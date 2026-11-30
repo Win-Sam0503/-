@@ -6283,6 +6283,76 @@ function adminGetTeacherStats(token) {
 }
 
 
+// =================== 📌 今天要做的事（管理者）：今天要叫貨的廠商、今天會送到的貨 ===================
+// 每家廠商的叫貨日（指令碼屬性 ORDER_DAYS）：{ 廠商: [{ wd: 叫貨星期(1～5), w: 0 本週／1 下週, from: 星期, to: 星期 }] }
+// 例：{ 'A菜商': [{ wd: 4, w: 1, from: 1, to: 2 }, { wd: 1, w: 0, from: 3, to: 5 }] } ＝週四叫下週一～二、週一叫本週三～五
+function orderDays_() {
+  try { const v = JSON.parse(PropertiesService.getScriptProperties().getProperty('ORDER_DAYS') || '{}'); return v && typeof v === 'object' ? v : {}; } catch (e) { return {}; }
+}
+function adminGetOrderDays(token) { auth_(token, true); return orderDays_(); }
+function adminSetOrderDays(token, map) {
+  auth_(token, true);
+  const out = {};
+  Object.keys(map || {}).slice(0, 40).forEach(function (v) {
+    const name = clean_(v, 30); if (!name) return;
+    const rules = (Array.isArray(map[v]) ? map[v] : []).slice(0, 6).map(function (r) {
+      const n = function (x, lo, hi) { x = Math.round(Number(x)); return x >= lo && x <= hi ? x : null; };
+      const x = { wd: n(r.wd, 1, 5), w: n(r.w, 0, 2), from: n(r.from, 1, 5), to: n(r.to, 1, 5) };
+      return x.wd && x.w !== null && x.from && x.to && x.from <= x.to ? x : null;
+    }).filter(Boolean);
+    if (rules.length) out[name] = rules;
+  });
+  PropertiesService.getScriptProperties().setProperty('ORDER_DAYS', JSON.stringify(out));
+  return out;
+}
+/** 管理者：今天要叫貨的廠商（照叫貨日設定）、今天會送到的貨（照確定的叫貨紀錄），各自做完了沒 */
+function adminTodayTasks(token) {
+  auth_(token, true);
+  const td = today_(), wd = td.getDay(), mon = addDays_(td, -((wd + 6) % 7)), tds = dateStr_(td);
+  const days = orderDays_();
+  // 叫貨紀錄：日期範圍內每家廠商的狀態
+  const pur = ss_().getSheetByName(SHEET.purchase) ? readTable_(SHEET.purchase, ['送貨日期', '廠商']).rows.map(function (x) {
+    return { d: purchaseDate_(x['送貨日期']), v: String(x['廠商'] || '').trim(), g: String(x['送貨組別'] || '').trim(), draft: String(x['狀態'] || '').trim() === '草稿' };
+  }) : [];
+  const toOrder = [];
+  if (wd >= 1 && wd <= 5) Object.keys(days).forEach(function (v) {
+    days[v].forEach(function (r) {
+      if (r.wd !== wd) return;
+      const base = addDays_(mon, 7 * r.w), f = dateStr_(addDays_(base, r.from - 1)), t = dateStr_(addDays_(base, r.to - 1));
+      const rows = pur.filter(function (p) { return p.v === v && p.d >= f && p.d <= t; });
+      const status = !rows.length ? 'none' : rows.every(function (p) { return !p.draft; }) ? 'done' : rows.some(function (p) { return !p.draft; }) ? 'part' : 'draft';
+      toOrder.push({ vendor: v, from: f, to: t, status: status });
+    });
+  });
+  // 有訂單、但這家廠商在這段期間的需求：讓管理者知道有沒有東西要叫（沒有就不用叫）
+  if (toOrder.length) {
+    const lo = toOrder.reduce(function (a, x) { return x.from < a ? x.from : a; }, '9999'), hi = toOrder.reduce(function (a, x) { return x.to > a ? x.to : a; }, '');
+    const need = {};
+    ordersBetween_(parseDate_(lo), (function () { const d = parseDate_(hi); d.setHours(23, 59, 59); return d; })()).forEach(function (o) {
+      if (o.status === '已取消') return;
+      o.items.forEach(function (it) {
+        if (it.status === '已取消' || it.noOrder || it.id === TOOL_ID) return;
+        toOrder.forEach(function (x) { if (it.vendor === x.vendor && o.useDate >= x.from && o.useDate <= x.to) need[x.vendor + x.from] = (need[x.vendor + x.from] || 0) + 1; });
+      });
+    });
+    toOrder.forEach(function (x) { x.lines = need[x.vendor + x.from] || 0; });
+  }
+  // 今天會送到的貨：確定的叫貨紀錄，送貨日期＝今天（一家廠商一個送貨組別一筆）；驗收了沒看驗收紀錄
+  const checked = {};
+  if (ss_().getSheetByName('驗收紀錄')) readTable_('驗收紀錄', ['驗收編號']).rows.forEach(function (r) { checked[String(r['驗收編號'] || '').trim()] = true; });
+  const arrive = {};
+  pur.forEach(function (p) {
+    if (p.draft || p.d !== tds) return;
+    const k = p.v + '|' + p.g, a = arrive[k] = arrive[k] || { vendor: p.v, group: p.g, lines: 0 };
+    a.lines++;
+  });
+  const pre = 'R' + dateStr_(mon).replace(/-/g, '');
+  const deliveries = Object.keys(arrive).map(function (k) { const a = arrive[k]; a.checked = !!checked[pre + '-' + a.vendor + '-' + a.group]; return a; })
+    .sort(function (a, b) { return a.vendor.localeCompare(b.vendor); });
+  return { today: tds, wd: wd, configured: Object.keys(days).length > 0, toOrder: toOrder.sort(function (a, b) { return a.vendor.localeCompare(b.vendor); }), deliveries: deliveries,
+    receiveUrl: PropertiesService.getScriptProperties().getProperty('RECEIVE_URL') || '' };
+}
+
 // =================== 📑 週報表（管理者）：每週一疊，列印、存 PDF 當紙本歷史資料 ===================
 // 金額（料單成本）在網頁上用跟「💰 成本」一樣的算法算；這裡給網頁算不到的：課表叫料狀態、叫貨、驗收、銷貨單、問題品項、經費
 const WEEK_REPORT_FOLDER = '三信家商餐飲科週報表';

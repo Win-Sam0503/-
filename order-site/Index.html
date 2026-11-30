@@ -1072,6 +1072,7 @@
         <button type="button" data-view="viewCrew" class="admin-only hidden">🧊 放置登記</button>
         <button type="button" data-view="viewCrewLook" class="crew-only hidden">🏅 課表料單</button>
         <button type="button" data-view="viewSchedule" class="admin-only hidden">🗓️ 總課表</button>
+        <button type="button" id="todayNav" class="admin-only hidden">📌 今天<span id="todayCount" class="badge-count hidden"></span></button>
         <button type="button" data-view="viewReport" class="admin-only hidden">📑 週報表</button>
         <button type="button" data-view="viewAchieve" class="admin-only hidden">🏆 老師成就</button>
         <button type="button" data-view="viewPending" class="admin-only hidden">✅ 審核食材<span id="pendingCount" class="badge-count hidden"></span></button>
@@ -1737,6 +1738,13 @@
       </div>
     </section>
     <section id="viewVendor" class="hidden">
+      <details class="panel noprint" id="odBox" style="padding:10px 16px">
+        <summary style="cursor:pointer;font-weight:700">📅 每家廠商哪天叫貨 <span class="muted small" style="font-weight:normal">設定後，登入就會提醒「今天要叫哪幾家」</span></summary>
+        <div class="muted small" style="margin:6px 0">每家廠商可以有好幾個叫貨日，例如菜商「星期四 叫 下週 星期一～星期二 的貨」＋「星期一 叫 本週 星期三～星期五 的貨」；乾貨「星期四 叫 下週 星期一～星期五」。沒設定的廠商不會提醒。</div>
+        <div id="odList"></div>
+        <div class="row" style="margin-top:8px"><span style="flex:1"></span><button type="button" class="btn small" id="odSave">💾 儲存叫貨日</button></div>
+        <div id="odMsg"></div>
+      </details>
       <div class="panel noprint">
         <h2>廠商訂貨單 <details class="vhelp"><summary>？說明</summary><div class="muted small">流程：① 產生「扣貨單」給學生扣庫存 → ② 學生交回後產生「訂貨單」，改實際叫貨量（可以改各班，也可以直接「改合計」），每家廠商可以先儲存（草稿）或確定叫貨 → ③ 產生「叫貨單」列印或複製文字給廠商；④ 跨教室領料單：只有另一科廠商有賣的，貼在那間教室讓學生去拿。⑤ 分班標籤：每班每一樣東西印一張貼紙（班級、科別、品名、數量、老師），分貨時貼上，避免拿錯。<br>每家廠商分成「食材合計」（重量換算成同一種單位）和「各班明細」，用「列印設定」選只印合計、只印明細，或分開兩頁都印。不含已取消、勾選「有貨」的品項，也不含器具。<br>產生後，下面的廠商按鈕（A菜商、B肉商…）可以只看某一家（列印也只印那一家）；每家右上角「收合」可以先收起來。</div></details></h2>
         <div class="vweek status-chips" id="vWeeks"><button type="button" data-vw="0">本週</button><button type="button" data-vw="1">下週</button><button type="button" data-vw="2">下下週</button>
@@ -2637,6 +2645,7 @@
     wishLoad(false);
     if (data.isAdmin) badgeFeedLogin();
     if (data.isAdmin) setTimeout(adminPrefetch, 1500);
+    if (data.isAdmin) setTimeout(function () { tdShow(true); }, 2500);   // 📌 今天要做的事
     if (data.isAdmin) setTimeout(wrAutoSaveLastWeek, 20000);   // 等常用的載入完再做
   }
   // 管理者登入：有老師拿到新的稀有徽章就提醒一次
@@ -3945,6 +3954,96 @@
     np.scrollIntoView({ behavior: 'smooth', block: 'start' }); $('ntText').focus();
     msg('ntMsg', 'info', '已幫你寫好給 ' + who + ' 的感謝卡，改一改按「💌 發佈留言」。');
   });
+
+  // =================== 📌 今天要做的事（管理者）＋📅 每家廠商哪天叫貨 ===================
+  var WDN = ['', '一', '二', '三', '四', '五'], odMap = null;
+  function odVendors() { return (data.vendors || []).filter(function (v) { return v && v !== data.selfVendor; }); }
+  function odSel(cls, v, opts) { return '<select class="' + cls + '" style="width:auto;padding:2px 4px">' + opts.map(function (o) { return '<option value="' + o[0] + '"' + (String(o[0]) === String(v) ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>'; }
+  function odRuleHtml(r) {
+    var days = [1, 2, 3, 4, 5].map(function (d) { return [d, '星期' + WDN[d]]; });
+    return '<div class="od-rule" style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;margin:3px 0">' + odSel('od-wd', r.wd, days) + ' 叫 ' +
+      odSel('od-w', r.w, [[0, '本週'], [1, '下週'], [2, '下下週']]) + odSel('od-from', r.from, days) + '～' + odSel('od-to', r.to, days) + ' 的貨' +
+      '<button type="button" class="btn ghost small" data-oddel title="刪掉這一條">✕</button></div>';
+  }
+  function odRender() {
+    $('odList').innerHTML = '<table class="small" style="width:100%"><tr><th style="width:110px">廠商</th><th>叫貨日（星期幾叫、叫哪幾天上課的貨）</th></tr>' + odVendors().map(function (v) {
+      var rules = (odMap || {})[v] || [];
+      return '<tr data-odv="' + esc(v) + '"><td><b>' + esc(v) + '</b></td><td><div class="od-rules">' + rules.map(odRuleHtml).join('') + '</div>' +
+        '<button type="button" class="btn ghost small" data-odadd>＋ 加一個叫貨日</button>' + (rules.length ? '' : ' <span class="muted">（沒設定＝不會提醒）</span>') + '</td></tr>';
+    }).join('') + '</table>';
+  }
+  function odCollect() {
+    var out = {};
+    Array.prototype.forEach.call($('odList').querySelectorAll('tr[data-odv]'), function (tr) {
+      var rules = Array.prototype.map.call(tr.querySelectorAll('.od-rule'), function (d) {
+        return { wd: +d.querySelector('.od-wd').value, w: +d.querySelector('.od-w').value, from: +d.querySelector('.od-from').value, to: +d.querySelector('.od-to').value };
+      });
+      if (rules.length) out[tr.getAttribute('data-odv')] = rules;
+    });
+    return out;
+  }
+  $('odBox').addEventListener('toggle', function () {
+    if (!this.open || odMap) return;
+    $('odList').innerHTML = '<span class="muted">讀取中…</span>';
+    call('adminGetOrderDays', token).then(function (m) { odMap = m || {}; odRender(); }).catch(function (e) { msg('odMsg', 'error', e.message); });
+  });
+  $('odList').addEventListener('click', function (e) {
+    var add = e.target.closest('[data-odadd]');
+    if (add) { add.parentNode.querySelector('.od-rules').insertAdjacentHTML('beforeend', odRuleHtml({ wd: 4, w: 1, from: 1, to: 5 })); return; }
+    var del = e.target.closest('[data-oddel]'); if (del) del.parentNode.remove();
+  });
+  $('odSave').addEventListener('click', function () {
+    var m = odCollect(), bad = [];
+    Object.keys(m).forEach(function (v) { m[v].forEach(function (r) { if (r.from > r.to) bad.push(v); }); });
+    if (bad.length) { msg('odMsg', 'error', bad.join('、') + '：「～」前面的星期不能比後面晚。'); return; }
+    var b = this; setBusy(b, true, '儲存中…');
+    call('adminSetOrderDays', token, m).then(function (r) { odMap = r; odRender(); msg('odMsg', 'ok', '已儲存。之後每天登入會提醒今天要叫哪幾家。'); })
+      .catch(function (e) { msg('odMsg', 'error', e.message); }).then(function () { setBusy(b, false); });
+  });
+
+  // 📌 今天要做的事：管理者登入就跳出來（還有沒做完的才跳；選單「📌 今天」隨時可以再看）
+  var tdTasks = null;
+  var TD_ST = { done: ['✅', '已確定叫貨', '#15803d'], part: ['🟡', '有一部分還沒確定', '#b45309'], draft: ['📝', '還是草稿，沒按「確定叫貨」', '#b45309'], none: ['⏳', '還沒叫', '#b91c1c'] };
+  function tdPending(r) { return r.toOrder.filter(function (x) { return x.status !== 'done' && x.lines; }).length + r.deliveries.filter(function (x) { return !x.checked; }).length; }
+  function tdBadge(r) { var n = r ? tdPending(r) : 0, el = $('todayCount'); if (el) { el.textContent = n; el.classList.toggle('hidden', !n); } }
+  function tdHtml(r) {
+    var d = parseDate(r.today), head = '<h3 style="margin:0 0 8px">📌 今天要做的事　' + (d.getMonth() + 1) + '/' + d.getDate() + '（' + '日一二三四五六'.charAt(d.getDay()) + '）</h3>';
+    var rng = function (x) { return shortDate(x.from) + (x.to !== x.from ? '～' + shortDate(x.to) : ''); };
+    var o = !r.configured ? '<div class="msg warn">還沒設定每家廠商哪天叫貨。<button type="button" class="btn small" data-tdset>去設定</button></div>'
+      : r.toOrder.length ? r.toOrder.map(function (x) {
+        var st = x.lines ? TD_ST[x.status] : ['➖', '這段期間沒有老師訂這家，不用叫', '#667085'];
+        return '<div style="display:flex;gap:8px;align-items:center;padding:6px 0;border-top:1px dashed var(--line)"><span style="font-size:20px">' + st[0] + '</span>' +
+          '<div style="flex:1"><b>' + esc(x.vendor) + '</b>　叫 ' + rng(x) + ' 的貨' + (x.lines ? '<span class="muted small">（' + x.lines + ' 項）</span>' : '') + '<div class="small" style="color:' + st[2] + '">' + st[1] + '</div></div>' +
+          (x.lines ? '<button type="button" class="btn small' + (x.status === 'done' ? ' ghost' : '') + '" data-tdo="' + esc(x.vendor) + '" data-f="' + x.from + '" data-t="' + x.to + '">' + (x.status === 'done' ? '看訂貨單' : '打開 ② 訂貨單') + '</button>' : '') + '</div>';
+      }).join('') : '<div class="muted small">今天沒有要叫貨的廠商。</div>';
+    var a = r.deliveries.length ? r.deliveries.map(function (x) {
+      return '<div style="display:flex;gap:8px;align-items:center;padding:6px 0;border-top:1px dashed var(--line)"><span style="font-size:20px">' + (x.checked ? '✅' : '📦') + '</span>' +
+        '<div style="flex:1"><b>' + esc(x.vendor) + '</b>' + (x.group ? '（' + esc(x.group) + '）' : '') + '<span class="muted small">　' + x.lines + ' 項</span><div class="small" style="color:' + (x.checked ? '#15803d' : '#b91c1c') + '">' + (x.checked ? '已驗收' : '今天送到，還沒驗收') + '</div></div></div>';
+    }).join('') + (r.receiveUrl && r.deliveries.some(function (x) { return !x.checked; }) ? '<a class="btn secondary small" style="margin-top:6px" href="' + esc(r.receiveUrl) + '" target="_blank">📦 打開驗收網站</a>' : '')
+      : '<div class="muted small">今天沒有確定要送到的貨。</div>';
+    return '<div style="text-align:left">' + head + '<div style="font-weight:700;margin-top:4px">🚚 今天要叫貨</div>' + o + '<div style="font-weight:700;margin-top:12px">📦 今天會送到（要驗收）</div>' + a +
+      '<div class="small muted" style="margin-top:10px">叫貨日在「🚚 廠商訂貨單 → 📅 每家廠商哪天叫貨」設定。<button type="button" class="btn ghost small" data-tdset>改設定</button></div></div>';
+  }
+  function tdShow(auto) {
+    if (!data || !data.isAdmin) return;
+    call('adminTodayTasks', token).then(function (r) {
+      tdTasks = r; tdBadge(r);
+      if (auto && r.configured && !tdPending(r)) return;   // 自動跳的：都做完了就不吵
+      if (auto) { try { var k = 'ckOrder.todaySeen.' + r.today; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); } catch (e) {} }
+      ask('', '知道了', { okOnly: true, html: tdHtml(r) });
+    }).catch(function (e) { if (!auto) notice('讀取今天的事失敗：' + e.message); });
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-tdo],[data-tdset]'); if (!b || !$('askText').contains(b)) return;
+    var y = $('askYes'); if (y) y.click();   // 關掉視窗
+    show('viewVendor');
+    if (b.hasAttribute('data-tdset')) { var od = $('odBox'); od.open = true; od.dispatchEvent(new Event('toggle')); od.scrollIntoView({ behavior: 'smooth' }); return; }
+    $('vFrom').value = b.getAttribute('data-f'); $('vTo').value = b.getAttribute('data-t');
+    $('vKind').value = 'order'; $('vKind').dispatchEvent(new Event('change'));
+    vTabSel = b.getAttribute('data-tdo');
+    $('vLoad').click();
+  });
+  $('todayNav').addEventListener('click', function (e) { e.stopImmediatePropagation(); tdShow(false); });
 
   // =================== 📑 週報表（管理者）：一週一疊，列印、存 PDF 到雲端硬碟當紙本歷史資料 ===================
   // 金額用跟「💰 成本」一樣的 orderCost／itemCost（有銷貨單用銷貨單，沒有就估算、標「估」）
