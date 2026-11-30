@@ -249,3 +249,11 @@
     .card.try:hover { border-color: var(--brand); transform: translateY(-3px); }
     .card.try p { flex: 1; }
     .try-btn { display: block; text-align: center; background: var(--brand); color: #fff; font-weight: 800; border-radius: 10px; padding: 10px; margin-top: 6px; }
+
+    /* ===== Excel 急診 ===== */
+    .er { display: flex; gap: 16px; align-items: center; justify-content: space-between; flex-wrap: wrap; background: #fff; border: 2px solid #f0a04b; border-radius: 16px; padding: 18px 22px; margin: 0 auto 22px; max-width: 900px; }
+    .er-t { font-size: 1.25rem; font-weight: 900; }
+    .er-s { color: var(--muted); margin: 2px 0 8px; }
+    .er-p { display: flex; gap: 8px; flex-wrap: wrap; }
+    .er-p span { background: #fff4e0; color: #8a4b00; border-radius: 999px; padding: 4px 12px; font-size: .9rem; }
+    .er-n { font-size: .82rem; color: var(--muted); margin-top: 8px; }
