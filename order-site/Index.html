@@ -3980,7 +3980,21 @@
     toast($('fDept').value + '課的「' + it.name + '」用「' + t.name + '」');
     return t;
   }
+  // 廠商不賣的東西（跟伺服器 NO_SELL_RULES 一樣）：肉商沒有賣牛肉。只提醒，老師一樣要訂就讓他訂，管理者再審
+  var NO_SELL_RULES = [{ vendor: /肉商/, name: /牛(?!奶|油|番茄|蒡|乳|軋)/, text: '肉商沒有賣牛肉' }];
+  function noSellText(name, vendor) {
+    var r = NO_SELL_RULES.filter(function (x) { return x.vendor.test(String(vendor || '')) && x.name.test(String(name || '')); })[0];
+    return r ? r.text : '';
+  }
+  function noSellAsk(name, vendor) {
+    return ask('', '仍要加入', { noText: '不加了', html: '<div class="info-check"><h3>⚠ ' + esc(noSellText(name, vendor)) + '</h3>' +
+      '<div class="muted small">「' + esc(name) + '」選的是' + esc(vName(vendor)) + '，可能叫不到貨。要用的話請先跟管理者確認；一樣要訂就按「仍要加入」，管理者會再審核。</div></div>' });
+  }
   function addExisting(it, qty, unit) {
+    if (it && !addExisting._vw && noSellText(it.name, it.vendor)) {
+      noSellAsk(it.name, it.vendor).then(function (ok) { if (!ok) return; addExisting._vw = true; try { addExisting(it, qty, unit); } finally { addExisting._vw = false; } });
+      return;
+    }
     if (it && it.prefer && itemById[it.prefer] && !addExisting._ok) {
       preferCheck(it).then(function (pc) { if (!pc) return; addExisting._ok = true; try { addExisting(pc.item, qty, unit); } finally { addExisting._ok = false; } var r = draft.cart[draft.cart.length - 1]; if (pc.note && r) { r.note = pc.note; saveDraft(); renderCart(); } });
       return;
@@ -4038,9 +4052,14 @@
     if (!vendor) { notice('請選擇廠商。'); return; }
     if (qty === null) { notice('數量請輸入數字，例如 2、0.5、半。'); $('nQty').focus(); return; }
     if ($('nUnit').value.trim() && !unit) { notice('單位要從清單選擇，可以打字搜尋，例如打「斤」「包」「克」。'); $('nUnit').focus(); return; }
-    draft.cart.push({ key: 'n' + Date.now(), id: '', name: name, vendor: vendor, qty: qty, unit: unit, note: '', isNew: true, noOrder: false, section: draft.activeSection, keepNew: newConfirmed });
-    $('nName').value = ''; $('nQty').value = ''; $('nUnit').value = '';
-    saveDraft(); renderCart();
+    var keepNew = newConfirmed;
+    var pushNew = function () {
+      draft.cart.push({ key: 'n' + Date.now(), id: '', name: name, vendor: vendor, qty: qty, unit: unit, note: '', isNew: true, noOrder: false, section: draft.activeSection, keepNew: keepNew });
+      $('nName').value = ''; $('nQty').value = ''; $('nUnit').value = '';
+      saveDraft(); renderCart();
+    };
+    if (noSellText(name, vendor)) { noSellAsk(name, vendor).then(function (ok) { if (ok) pushNew(); }); return; }
+    pushNew();
   });
 
   // ------------------------------------------------------------------
@@ -4796,10 +4815,13 @@
     var who = i.onBehalfOf ? '（代 ' + i.onBehalfOf + ' 老師訂）' : '';
     // 數量檢查：跟以前的料單比，差很多、單位怪的在確認視窗提醒（不擋送出；檢查失敗就照常）
     var qtyCheck = function () {
+      // 廠商不賣的（肉商的牛肉）：從範本、照上次訂、檔案帶入的也要提醒
+      var ns = draft.cart.filter(function (c) { return !c.noOrder && noSellText(c.name, c.vendor); });
+      var nsText = ns.length ? '\n\n⚠ ' + ns.map(function (c) { return noSellText(c.name, c.vendor) + '：' + c.name; }).join('、') + '（可能叫不到貨，管理者會再審核）' : '';
       var qi = draft.cart.filter(function (c) { return !c.isNew && c.id; }).map(function (c) { return { id: c.id, name: c.name, qty: toNum(c.qty), unit: c.unit, noOrder: !!c.noOrder }; });
-      if (!qi.length) return Promise.resolve('');
+      if (!qi.length) return Promise.resolve(nsText);
       return call('checkOrderQty', token, { groups: payload.groups, items: qi }).catch(function () { return []; }).then(function (w) {
-        return w && w.length ? '\n\n⚠ 請再確認數量（跟以前的料單差很多）：\n' + w.map(function (x) { return '・' + x.text; }).join('\n') + '\n有錯請按「取消」回去改；確定沒錯再送出。' : '';
+        return nsText + (w && w.length ? '\n\n⚠ 請再確認數量（跟以前的料單差很多）：\n' + w.map(function (x) { return '・' + x.text; }).join('\n') + '\n有錯請按「取消」回去改；確定沒錯再送出。' : '');
       });
     };
     if (draft.editing) {

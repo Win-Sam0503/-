@@ -2808,6 +2808,13 @@ function approveOrderNos_(orderNos, admin) {
   }
 }
 
+// ---- 廠商不賣的東西（跟網頁 NO_SELL_RULES 一樣）：老師加入時跳提醒，一樣要訂就讓他訂；自動審核會留給管理者看 ----
+const NO_SELL_RULES = [{ vendor: /肉商/, name: /牛(?!奶|油|番茄|蒡|乳|軋)/, text: '肉商沒有賣牛肉' }];
+function noSellText_(name, vendor) {
+  const r = NO_SELL_RULES.find(function (x) { return x.vendor.test(String(vendor || '')) && x.name.test(String(name || '')); });
+  return r ? r.text : '';
+}
+
 // ---- 數量檢查：跟同一樣食材以前的料單比（換成一組的量），差太多、單位怪、一組／全班搞混就提醒 ----
 const QTY_W_ = { 'g': 1, '兩': 37.5, '斤': 600, '公斤': 1000 };
 const QTY_V_ = { 'ml': 1, '公升': 1000, 'T': 15, 't': 5, '杯': 240 };
@@ -2944,6 +2951,8 @@ function autoApproveOrders_(from, to, who) {
     if (flags.orders[o.orderNo] || flags.items[o.orderNo]) why.push('有異常標記');
     if (!food.length) why.push('沒有食材');
     // 數量、單位跟以前差很多（以前是「食材 5 樣以下」就留下來，太多單要人看）
+    const ns = act.filter(function (i) { return !i.noOrder && noSellText_(i.name, i.vendor); });
+    if (ns.length) why.push(ns.map(function (i) { return noSellText_(i.name, i.vendor) + '：' + i.name; }).join('、'));
     const qw = stats ? qtyWarnings_(act, o.groups, stats) : [];
     if (qw.length) why.push('數量要確認：' + qw.map(function (x) { return x.text; }).join('；'));
     if (!stats && food.length <= 5) why.push('食材只有 ' + food.length + ' 樣');   // 數量統計失敗時照舊
