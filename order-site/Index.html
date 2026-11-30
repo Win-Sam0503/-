@@ -4772,6 +4772,13 @@
         refreshLessonCount();
       }).catch(function (e) {
         uprog.stop();
+        // 原本那張已經取消了（老師自己取消、或管理者取消）：料單保留，改成「新訂一張」，再按一次送出就好
+        if (/已取消/.test(e.message)) {
+          draft.editing = null; saveDraft();
+          msg('orderMsg', 'info', '訂單 ' + no + ' 已經取消了，不能修改。料單已幫你保留、改成「新訂一張」——確認上課日期、班級後，再按一次「送出訂單」就可以。');
+          toast('已改成新訂一張，請再按一次送出');
+          return;
+        }
         msg('orderMsg', 'error', '儲存失敗：' + e.message);
       }).then(function () { uprog.stop(); setBusy(ubtn, false); renderEditBanner(); });
       });
@@ -5047,6 +5054,10 @@
     writeInfo(); saveDraft(); renderCart(); renderResults(); updateDateHint();   // 先填畫面再存，saveDraft 會從畫面讀上課資訊
     show('viewOrder');
   }
+  // 取消（或刪除）的訂單如果正好是料單「正在修改」的那張：退出修改模式，料單留著變成新訂一張
+  function dropEditOf(no) {
+    if (draft && draft.editing && draft.editing.orderNo === no) { draft.editing = null; saveDraft(); renderEditBanner(); }
+  }
   function renderEditBanner() {
     var e = draft.editing;
     $('editBanner').classList.toggle('hidden', !e);
@@ -5167,6 +5178,7 @@
         var hide = $('cancelHide') && $('cancelHide').checked;
         setBusy(b, true, '取消中…');
         call(hide ? 'deleteMyOrder' : 'cancelOrder', token, no).then(function () {
+          dropEditOf(no);
           loadMine('訂單 ' + no + ' 已取消' + (hide ? '，也從清單移除了' : '') + '。');
         }).catch(function (err) { msg('mineMsg', 'error', '取消失敗：' + err.message); setBusy(b, false); });
       });
@@ -12986,6 +12998,7 @@
         if (!why) { notice('請點一個取消原因（或在下面寫原因）。').then(function () { b.click(); }); return; }
         setBusy(b, true, '取消中…');
         call('cancelOrder', token, cno, why).then(function () {
+          dropEditOf(cno);
           mineCache = [];   // 我的訂單下次重新讀
           loadLessons('訂單 ' + cno + ' 已取消。');
         }).catch(function (err) { msg('lessonsMsg', 'error', '取消失敗：' + err.message); setBusy(b, false); });
