@@ -2808,6 +2808,120 @@ function approveOrderNos_(orderNos, admin) {
   }
 }
 
+// ---- 數量檢查：跟同一樣食材以前的料單比（換成一組的量），差太多、單位怪、一組／全班搞混就提醒 ----
+const QTY_W_ = { 'g': 1, '兩': 37.5, '斤': 600, '公斤': 1000 };
+const QTY_V_ = { 'ml': 1, '公升': 1000, 'T': 15, 't': 5, '杯': 240 };
+const QTY_HI_GROUP = 4, QTY_HI_CLASS = 6;   // 一組的量差 4 倍、整班的量差 6 倍以上才提醒
+/** 單位分類：重量（換成 g）、容量（換成 ml），其他每個單位自己一類（顆、包…） */
+function qtyFam_(unit) {
+  const u = normUnit_(unit);
+  return QTY_W_[u] ? { fam: '重量', f: QTY_W_[u] } : QTY_V_[u] ? { fam: '容量', f: QTY_V_[u] } : { fam: u || '（沒有單位）', f: 1 };
+}
+function median_(a) {
+  const s = a.slice().sort(function (x, y) { return x - y; }), m = s.length >> 1;
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+}
+/**
+ * 每樣食材以前（約 13 個月）的常見量：{ 食材ID: { n, fams: { 單位分類: 次數 }, pg: { 分類: 一組的量中位數 }, raw: { 分類: 一張訂單的量中位數 } } }
+ * 只算有 4 筆以上的；結果存快取 1 小時。
+ */
+let QTY_STATS_ = null;   // 同一次執行只算一次（快取放不下時也不會重算）
+function qtyStats_() {
+  if (QTY_STATS_) return QTY_STATS_;
+  const cache = CacheService.getScriptCache();
+  try { const c = cache.get('qtyStats1'); if (c) return QTY_STATS_ = JSON.parse(c); } catch (e) {}
+  const since = addDays_(today_(), -400);
+  const acc = {};
+  withHistory_(readTable_(SHEET.orders, ['訂單編號', '使用日期']).rows, since).forEach(function (r) {
+    const d = toDate_(r['使用日期']);
+    if (!d || d < since || String(r['狀態']).trim() === '已取消' || isTrue_(r['不叫貨'])) return;
+    const id = String(r['食材ID'] || '').trim(), q = Number(r['數量']), g = Number(r['組數']);
+    if (!id || id === TOOL_ID || id === PENDING_ID || !(q > 0)) return;
+    const f = qtyFam_(r['單位']), v = q * f.f;
+    const a = acc[id] = acc[id] || { n: 0, fams: {}, pg: {}, raw: {} };
+    a.n++;
+    a.fams[f.fam] = (a.fams[f.fam] || 0) + 1;
+    (a.raw[f.fam] = a.raw[f.fam] || []).push(v);
+    if (g > 0) (a.pg[f.fam] = a.pg[f.fam] || []).push(v / g);
+  });
+  const out = {}, r4 = function (x) { return Math.round(x * 10000) / 10000; };
+  Object.keys(acc).forEach(function (id) {
+    const a = acc[id], o = { n: a.n, fams: a.fams, pg: {}, raw: {} };
+    Object.keys(a.raw).forEach(function (k) { if (a.raw[k].length >= 4) o.raw[k] = r4(median_(a.raw[k])); });
+    Object.keys(a.pg).forEach(function (k) { if (a.pg[k].length >= 4) o.pg[k] = r4(median_(a.pg[k])); });
+    out[id] = o;
+  });
+  try { cache.put('qtyStats1', JSON.stringify(out), 3600); } catch (e) {}   // 太大（超過 100KB）放不進快取就算了
+  return QTY_STATS_ = out;
+}
+/**
+ * 檢查一張訂單的數量。lines：[{ id, name, qty, unit, noOrder }]；groups：組數。
+ * 回傳 [{ name, kind: 'unit'｜'qty'｜'big', text }]（沒問題回傳 []）
+ */
+function qtyWarnings_(lines, groups, stats) {
+  const out = [];
+  groups = Number(groups) || 0;
+  const fmt = function (x) { return String(Math.round(x * 100) / 100); };
+  (lines || []).forEach(function (l) {
+    if (!l || !l.id || l.id === TOOL_ID || l.noOrder) return;
+    const q = Number(l.qty);
+    if (!(q > 0)) return;
+    const unit = String(l.unit || ''), f = qtyFam_(unit), v = q * f.f, s = l.id === PENDING_ID ? null : stats[l.id];
+    const head = l.name + ' ' + fmt(q) + unit + '：';
+    // 1. 單位：以前 8 成以上都用別種單位，這次的單位一次都沒出現過（檸檬 3g、小黃瓜 7g）
+    if (s && s.n >= 4 && !s.fams[f.fam]) {
+      const top = Object.keys(s.fams).sort(function (a, b) { return s.fams[b] - s.fams[a]; })[0];
+      if (s.fams[top] / s.n >= 0.8) {
+        out.push({ name: l.name, kind: 'unit', text: head + '以前都用「' + (top === '重量' ? '斤、兩、g' : top === '容量' ? 'ml、T' : top) + '」，單位是不是選錯了？' });
+        return;
+      }
+    }
+    // 2. 數量：跟以前一組（或一張訂單）的量比
+    let ratio = 0, usual = '', perGroup = false;
+    if (s && groups > 0 && s.pg[f.fam]) { ratio = v / groups / s.pg[f.fam]; usual = '平常一組約 ' + fmt(s.pg[f.fam] / f.f) + unit; perGroup = true; }
+    else if (s && s.raw[f.fam]) { ratio = v / s.raw[f.fam]; usual = '平常一張約 ' + fmt(s.raw[f.fam] / f.f) + unit; }
+    if (ratio) {
+      const hi = perGroup ? QTY_HI_GROUP : QTY_HI_CLASS;
+      if (ratio < hi && ratio > 1 / hi) return;
+      let hint = '';
+      if (perGroup && groups >= 3 && Math.abs(ratio - groups) / groups <= 0.35) hint = '是不是全班的量又乘了組數？';
+      else if (perGroup && groups >= 3 && Math.abs(1 / ratio - groups) / groups <= 0.35) hint = '是不是只填了一組的量？全班要再乘 ' + groups + ' 組。';
+      else if (ratio >= 8) hint = '是不是多打了 0，或單位選錯（g／公斤／斤）？';
+      out.push({ name: l.name, kind: 'qty', text: head + (ratio > 1 ? '比平常多約 ' + Math.round(ratio) + ' 倍' : '只有平常的約 1/' + Math.round(1 / ratio)) +
+        '（' + usual + (perGroup ? '，這次 ' + groups + ' 組' : '') + '）' + (hint ? '，' + hint : '') });
+      return;
+    }
+    // 3. 沒有以前的紀錄：只擋很誇張的（超過 30 公斤、30 公升、300 個）
+    if ((f.fam === '重量' && v > 30000) || (f.fam === '容量' && v > 30000) || (f.f === 1 && f.fam !== '重量' && f.fam !== '容量' && q > 300)) {
+      out.push({ name: l.name, kind: 'big', text: head + '數量很大' + (f.fam === '重量' ? '（約 ' + fmt(v / 1000) + ' 公斤）' : f.fam === '容量' ? '（約 ' + fmt(v / 1000) + ' 公升）' : '') + '，請確認沒有多打 0 或選錯單位。' });
+    }
+  });
+  return out;
+}
+/** 老師送出前檢查數量（不擋送出，只回傳提醒）。payload：{ groups, items: [{ id, name, qty, unit, noOrder }] } */
+function checkOrderQty(token, payload) {
+  auth_(token);
+  const p = payload || {};
+  const lines = (Array.isArray(p.items) ? p.items : []).slice(0, MAX_ITEMS_PER_ORDER).map(function (it) {
+    return { id: String(it && it.id || '').trim(), name: clean_(it && it.name, 40), qty: Number(it && it.qty), unit: clean_(it && it.unit, 10), noOrder: !!(it && it.noOrder) };
+  });
+  try { return qtyWarnings_(lines, p.groups, qtyStats_()); } catch (e) { console.error('數量檢查 ' + e.message); return []; }
+}
+/** 管理者：用最近 days 天的訂單試算，看數量檢查會提醒幾張（調整門檻用） */
+function adminQtyCheckTrial(token, days) {
+  auth_(token, true);
+  days = Math.min(Math.max(Number(days) || 28, 7), 120);
+  const stats = qtyStats_();
+  const from = addDays_(today_(), -days), to = addDays_(today_(), 30);
+  const orders = ordersBetween_(from, to).filter(function (o) { return o.status !== '已取消'; });
+  const hits = [];
+  orders.forEach(function (o) {
+    const w = qtyWarnings_(o.items.filter(function (i) { return i.status !== '已取消'; }), o.groups, stats);
+    if (w.length) hits.push({ orderNo: o.orderNo, date: o.useDate, teacher: o.onBehalfOf || o.teacher, className: o.className, project: o.project, warnings: w.map(function (x) { return x.text; }) });
+  });
+  return { days: days, orders: orders.length, flagged: hits.length, items: hits.reduce(function (s, h) { return s + h.warnings.length; }, 0), list: hits };
+}
+
 /** 自動審核：期間內「待處理」且沒有問題的訂單直接審核，有疑問的留給管理者看。
  *  留下來的：有待審核新食材、有異常標記、品項太少（5 樣以下）、同老師同天同班重複 */
 function autoApproveOrders_(from, to, who) {
@@ -2820,13 +2934,19 @@ function autoApproveOrders_(from, to, who) {
     seen[k] = (seen[k] || 0) + 1;
   });
   const ok = [], held = [];
+  let stats = null;
+  try { stats = qtyStats_(); } catch (e) { console.error('數量統計 ' + e.message); }
   orders.forEach(function (o) {
     const act = o.items.filter(function (i) { return i.status !== '已取消'; });
     const food = act.filter(function (i) { return i.id !== TOOL_ID; });
     const why = [];
     if (act.some(function (i) { return i.id === PENDING_ID; })) why.push('有新食材待審核');
     if (flags.orders[o.orderNo] || flags.items[o.orderNo]) why.push('有異常標記');
-    if (food.length <= 5) why.push('食材只有 ' + food.length + ' 樣');
+    if (!food.length) why.push('沒有食材');
+    // 數量、單位跟以前差很多（以前是「食材 5 樣以下」就留下來，太多單要人看）
+    const qw = stats ? qtyWarnings_(act, o.groups, stats) : [];
+    if (qw.length) why.push('數量要確認：' + qw.map(function (x) { return x.text; }).join('；'));
+    if (!stats && food.length <= 5) why.push('食材只有 ' + food.length + ' 樣');   // 數量統計失敗時照舊
     if (seen[(o.onBehalfOf || o.teacher) + '|' + o.useDate + '|' + o.classTime + '|' + o.className] > 1) why.push('同一堂課有重複訂單');
     const label = shortDateTw_(parseDate_(o.useDate)) + ' ' + (o.onBehalfOf || o.teacher) + ' ' + o.className + ' ' + o.project;
     if (why.length) held.push({ no: o.orderNo, text: label, why: why.join('、') });

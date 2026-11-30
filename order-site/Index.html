@@ -161,7 +161,7 @@
   .order { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; margin-bottom: 12px; }
   .order .head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
   .order .head b { font-size: 16px; }
-  #autoMsg .msg { white-space: pre-line; }
+  #autoMsg .msg, #sumMsg .msg { white-space: pre-line; }
   .lesson-table td { vertical-align: middle; }
   .ordbtns { display: flex; gap: 6px; align-items: center; justify-content: flex-end; flex-wrap: nowrap; width: 100%; }
   .ordbtns + .ordbtns { margin-top: 6px; }
@@ -4794,9 +4794,21 @@
       newUnits: draft.newUnits.filter(function (u) { return draft.cart.some(function (c) { return normUnit(c.unit) === u; }); })
     };
     var who = i.onBehalfOf ? '（代 ' + i.onBehalfOf + ' 老師訂）' : '';
+    // 數量檢查：跟以前的料單比，差很多、單位怪的在確認視窗提醒（不擋送出；檢查失敗就照常）
+    var qtyCheck = function () {
+      var qi = draft.cart.filter(function (c) { return !c.isNew && c.id; }).map(function (c) { return { id: c.id, name: c.name, qty: toNum(c.qty), unit: c.unit, noOrder: !!c.noOrder }; });
+      if (!qi.length) return Promise.resolve('');
+      return call('checkOrderQty', token, { groups: payload.groups, items: qi }).catch(function () { return []; }).then(function (w) {
+        return w && w.length ? '\n\n⚠ 請再確認數量（跟以前的料單差很多）：\n' + w.map(function (x) { return '・' + x.text; }).join('\n') + '\n有錯請按「取消」回去改；確定沒錯再送出。' : '';
+      });
+    };
     if (draft.editing) {
       var no = draft.editing.orderNo;
-      ask('確定儲存訂單 ' + no + ' 的修改？\n' + shortDate(i.useDate) + ' ' + i.className + '「' + i.project + '」，共 ' + draft.cart.length + ' 項食材' + (tools.length ? '、' + tools.length + ' 項器具' : ''), '儲存修改').then(function (ok) {
+      var sbtnE = $('submitBtn');
+      setBusy(sbtnE, true, '檢查中…');
+      qtyCheck().then(function (qtxt) {
+      setBusy(sbtnE, false);
+      ask('確定儲存訂單 ' + no + ' 的修改？\n' + shortDate(i.useDate) + ' ' + i.className + '「' + i.project + '」，共 ' + draft.cart.length + ' 項食材' + (tools.length ? '、' + tools.length + ' 項器具' : '') + qtxt, qtxt ? '確定沒錯，儲存' : '儲存修改').then(function (ok) {
       if (!ok) return;
       var ubtn = $('submitBtn');
       setBusy(ubtn, true, '儲存中…');
@@ -4825,6 +4837,7 @@
         msg('orderMsg', 'error', '儲存失敗：' + e.message);
       }).then(function () { uprog.stop(); setBusy(ubtn, false); renderEditBanner(); });
       });
+      });
       return;
     }
     // 代訂對象跟自己的帳號很像（例如 葉卜尚1 代訂 葉卜尚）多半是登錯帳號；新食材要等審核
@@ -4838,7 +4851,8 @@
     }));
     var sbtn0 = $('submitBtn');
     setBusy(sbtn0, true, '檢查中…');
-    call('checkDuplicateOrders', token, chk).catch(function () { return []; }).then(function (dups) {
+    Promise.all([call('checkDuplicateOrders', token, chk).catch(function () { return []; }), qtyCheck()]).then(function (rr) {
+    var dups = rr[0], qtxt = rr[1];
     setBusy(sbtn0, false);
     var dupText = dups && dups.length ? '\n\n⚠ 可能重複：你已經訂過\n' + dups.map(function (x) {
       return '・' + shortDate(x.useDate) + ' ' + x.session + ' ' + x.className + '「' + x.project + '」（' + x.orderNo + '，' + x.submitted + ' 送出）';
@@ -4846,7 +4860,7 @@
     ask('確定送出 ' + shortDate(i.useDate) + ' ' + i.className + '「' + i.project + '」' + who + '，共 ' + draft.cart.length + ' 項食材' + (tools.length ? '、' + tools.length + ' 項器具' : '') + '？' +
       (multi.length ? '\n\n同一份材料也會送給：' + multi.map(function (y) { return shortDate(y.date) + ' ' + y.session + ' ' + (y.className || ''); }).join('、') + '（共 ' + (multi.length + 1) + ' 張訂單）' : '') +
       (selfLike ? '\n\n⚠ 代訂對象「' + forWho + '」跟你登入的帳號「' + me + '」很像。如果是幫自己訂，請按「取消」，把代訂改回「自己」；也可能是登錯帳號，請用「' + forWho + '」登入。' : '') +
-      (nNew ? '\n\n清單裡有 ' + nNew + ' 項新食材，要等管理者審核。' : '') + dupText, dupText ? '仍要送出' : '送出訂單').then(function (ok) {
+      (nNew ? '\n\n清單裡有 ' + nNew + ' 項新食材，要等管理者審核。' : '') + qtxt + dupText, dupText ? '仍要送出' : qtxt ? '確定沒錯，送出' : '送出訂單').then(function (ok) {
     if (!ok) return;
     var btn = $('submitBtn');
     setBusy(btn, true, '送出中…');
@@ -6516,7 +6530,7 @@
     var nOdd = waits.length - sumWaitNos.length;
     Object.keys(sumPick).forEach(function (no) { if (!waits.some(function (o) { return o.orderNo === no; })) delete sumPick[no]; });
     var pickBar = waits.length ? '<div class="pick-bar noprint"><label><input type="checkbox" id="pickAll"' + (sumWaitNos.length ? '' : ' disabled') + '> 全選待處理（' + sumWaitNos.length + ' 張' + (nOdd ? '，不含數量要確認或可能重複的 ' + nOdd + ' 張' : '') + '）</label>' +
-      '<button type="button" class="btn approve small" id="pickGo" disabled>✓ 審核勾選的</button><button type="button" class="btn ghost small" id="autoAppr" title="有新食材待審、異常標記、食材 5 樣以下、同一堂課重複的會留下來">⚡ 自動審核沒問題的</button><span class="muted small">也可以直接按每張的「✓ 審核」</span></div>' : '';
+      '<button type="button" class="btn approve small" id="pickGo" disabled>✓ 審核勾選的</button><button type="button" class="btn ghost small" id="autoAppr" title="有新食材待審、異常標記、數量或單位跟以前差很多、同一堂課重複的會留下來">⚡ 自動審核沒問題的</button><button type="button" class="btn ghost small" id="qtyTrial" title="用最近 4 週的訂單試算：數量檢查會提醒幾張、提醒什麼（不會改任何東西）">🔍 試算數量檢查</button><span class="muted small">也可以直接按每張的「✓ 審核」</span></div>' : '';
     $('sumOrders').innerHTML = '<div class="panel" style="padding:12px 16px"><h2 style="margin:0">' + (who ? esc(who) + ' 老師的' : '各張') + (st ? '「' + esc(stLabel(st)) + '」' : '') + '訂單（' + list.length + ' 張）</h2>' + chips +
       '<div class="sum-bar">' + pmenu + sortBar + '</div>' + pickBar + warnUnp + '</div>' + costStatsHtml(list) +
       sortOrders(list, sby).map(function (o) { return orderCard(o, { admin: true }); }).join('');
@@ -6740,6 +6754,17 @@
         renderSummary();
         msg('sumMsg', 'ok', '⚡ 自動審核 ' + r.done.length + ' 張。' + (r.held.length ? '\n留給你看的 ' + r.held.length + ' 張：\n' + r.held.map(function (x) { return '・' + x.text + '（' + x.why + '）'; }).join('\n') : '其他都沒有要看的。'));
       }).catch(function (err) { msg('sumMsg', 'error', '自動審核失敗：' + err.message); setBusy(ab, false); });
+      return;
+    }
+    if (e.target.closest('#qtyTrial')) {
+      var qb = e.target.closest('#qtyTrial');
+      setBusy(qb, true, '試算中…');
+      call('adminQtyCheckTrial', token, 28).then(function (r) {
+        setBusy(qb, false);
+        msg('sumMsg', 'info', '🔍 最近 ' + r.days + ' 天（含接下來 30 天）共 ' + r.orders + ' 張訂單，數量檢查會提醒 ' + r.flagged + ' 張、' + r.items + ' 項' +
+          (r.list.length ? '：\n' + r.list.slice(0, 40).map(function (x) { return '・' + shortDate(x.date) + ' ' + x.teacher + ' ' + x.className + '「' + x.project + '」\n　' + x.warnings.join('\n　'); }).join('\n') +
+            (r.list.length > 40 ? '\n…還有 ' + (r.list.length - 40) + ' 張' : '') : '。'));
+      }).catch(function (err) { msg('sumMsg', 'error', '試算失敗：' + err.message); setBusy(qb, false); });
       return;
     }
     if (e.target.closest('#pickGo')) {
