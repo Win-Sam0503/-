@@ -5991,7 +5991,7 @@ const GAMES_ = ['catch', 'memo', 'sort', 'unit', 'recipe'];
 // 季節限定小遊戲：ginger 薑餅屋備料（只有 12 月能玩）；不算進「闖關王」的總關數，5 關全破拿限定徽章「🍪 薑餅屋師傅」
 const SEASON_GAMES_ = { ginger: 12 };
 // 後來加的小遊戲：serve 餐廳出餐。一樣拿經驗值，但不算進「闖關王」的總關數（不然老師已經拿到的闖關王會不見）
-const EXTRA_GAMES_ = ['serve'];
+const EXTRA_GAMES_ = ['serve', 'shop'];   // shop：開店大冒險
 
 /** 截止時間：上課日期那週的星期一往前一週的「截止星期幾 幾點」 */
 function deadlineFor_(classDate) {
@@ -6136,7 +6136,7 @@ function badgesOf_(t) {
   fam('team', '全科團隊週', '週', [['team1', '🤝', '團隊準時週', 1], ['team3', '🫶', '團隊好夥伴', 3], ['team6', '🏟️', '團隊傳奇', 6]], t.team || 0, function (g) { return '全科老師那週都準時送出（至少 ' + TEAM_MIN_ORDERS_ + ' 張），而且你那週也有叫料，累計 ' + g + ' 週'; });
   // 🎮 闖關
   const gm = t.game || {}, stages = GAMES_.reduce(function (a, k) { return a + (gm[k] || 0); }, 0);
-  fam('game', '小遊戲闖關', '關', [['game3', '🎮', '闖關新手', 3], ['game6', '🕹️', '闖關高手', 10], ['game10', '🏆', '闖關王', GAME_STAGES_ * GAMES_.length]], stages, function (g) { return '接食材、翻牌配對、食材分類、單位換算、食譜排序這 5 個小遊戲加起來過了 ' + g + ' 關（餐廳出餐、季節限定遊戲不算）'; });
+  fam('game', '小遊戲闖關', '關', [['game3', '🎮', '闖關新手', 3], ['game6', '🕹️', '闖關高手', 10], ['game10', '🏆', '闖關王', GAME_STAGES_ * GAMES_.length]], stages, function (g) { return '接食材、翻牌配對、食材分類、單位換算、食譜排序這 5 個小遊戲加起來過了 ' + g + ' 關（開店大冒險、餐廳出餐、季節限定遊戲不算）'; });
   // 🥚 彩蛋獵人：在網站各頁找到偶爾冒出來的小彩蛋
   fam('hunt', '小彩蛋尋寶', '個', [['hunt5', '🥚', '彩蛋獵人', 5], ['huntall', '🐣', '彩蛋大師', HUNT_EGGS_.length]], t.eggs || 0, function (g) { return '在網站各頁面找到 ' + g + ' 個偶爾冒出來的小彩蛋'; });
   // 🍪 12 月限定小遊戲「薑餅屋備料」5 關全破；12 月才顯示，拿到的永遠留著
@@ -6284,12 +6284,12 @@ function adminGetTeacherStats(token) {
 
 
 // =================== 🏆 老師成就（管理者）：等級、經驗值來源、遊戲闖關、徽章，加上升等和徽章的規則 ===================
-const GAME_NAMES_ = { serve: '🍳 餐廳出餐', memo: '🃏 翻牌配對', catch: '🧺 接食材', sort: '🗂️ 食材分類快手', unit: '⚖️ 單位換算挑戰', recipe: '🍰 食譜步驟排序', ginger: '🍪 薑餅屋備料（12 月限定）' };
+const GAME_NAMES_ = { shop: '🎲 開店大冒險', serve: '🍳 餐廳出餐', memo: '🃏 翻牌配對', catch: '🧺 接食材', sort: '🗂️ 食材分類快手', unit: '⚖️ 單位換算挑戰', recipe: '🍰 食譜步驟排序', ginger: '🍪 薑餅屋備料（12 月限定）' };
 function adminAchievements(token) {
   auth_(token, true);
   const all = orderStatsAll_(false), names = (bootStatic_().teachers || []).slice();
   Object.keys(all.by).forEach(function (w) { if (names.indexOf(w) < 0) names.push(w); });
-  const games = ['serve', 'memo', 'catch', 'sort', 'unit', 'recipe'].concat(Object.keys(SEASON_GAMES_));
+  const games = ['shop', 'serve', 'memo', 'catch', 'sort', 'unit', 'recipe'].concat(Object.keys(SEASON_GAMES_));
   PROP_CACHE_ = PropertiesService.getScriptProperties().getProperties();
   try {
     const list = names.map(function (w) {

@@ -274,6 +274,24 @@
   .ac-games { display: flex; flex-wrap: wrap; gap: 3px; max-width: 260px; } .ac-games span { font-size: 12px; padding: 1px 6px; border-radius: 999px; background: #f1f5f9; color: #64748b; white-space: nowrap; }
   .ac-games span.some { background: #fef3c7; color: #92400e; } .ac-games span.all { background: #dcfce7; color: #166534; font-weight: 700; }
   .ac-fam { margin: 6px 0; padding: 6px 10px; border-left: 4px solid var(--line); font-size: 14px; } .ac-fam > b { display: block; margin-bottom: 2px; }
+  /* 🎲 開店大冒險 */
+  #shWrap { position: relative; max-width: 640px; margin: 0 auto; }
+  #shBoard { display: grid; grid-template-columns: repeat(7, 1fr); grid-template-rows: repeat(7, minmax(58px, auto)); gap: 3px; background: #f3ead8; padding: 4px; border-radius: 14px; border: 2px solid var(--line); }
+  .sh-cell { position: relative; background: #fff; border-radius: 8px; padding: 2px; text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 11px; line-height: 1.15; overflow: hidden; min-width: 0; }
+  .sh-cell .ico { font-size: 20px; line-height: 1.1; } .sh-cell .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; } .sh-cell .pr { color: var(--muted); font-size: 10px; }
+  .sh-cell .tk { position: absolute; top: 1px; right: 1px; display: flex; gap: 1px; } .sh-cell .tk b { font-size: 13px; border-radius: 50%; width: 18px; height: 18px; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 0 0 2px #fff; }
+  .sh-cell.here { outline: 3px solid #f59e0b; z-index: 1; }
+  .sh-start, .sh-deadline, .sh-check, .sh-rest { background: #fef3c7; font-weight: 700; } .sh-quiz { background: #eff6ff; } .sh-chance { background: #fdf2f8; } .sh-fee { background: #f1f5f9; }
+  .sh-gA { border-top: 4px solid #65a30d; } .sh-gB { border-top: 4px solid #b91c1c; } .sh-gC { border-top: 4px solid #d97706; } .sh-gD { border-top: 4px solid #0284c7; } .sh-gE { border-top: 4px solid #92400e; } .sh-gF { border-top: 4px solid #7c3aed; }
+  .sh-mid { grid-row: 2 / 7; grid-column: 2 / 7; background: #fffdf8; border-radius: 10px; padding: 8px; overflow: auto; font-size: 14px; }
+  .sh-round { font-weight: 800; text-align: center; }
+  .sh-ps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin: 6px 0; } .sh-ps div { border: 2px solid; border-radius: 8px; padding: 3px 5px; font-size: 12px; }
+  .sh-die { text-align: center; font-size: 34px; line-height: 1; }
+  .sh-act { text-align: center; margin: 4px 0; } .sh-act .btn { margin: 4px 2px; }
+  .sh-log { font-size: 12px; border-top: 1px dashed var(--line); padding-top: 4px; } .sh-log div { margin: 2px 0; }
+  #shMsg { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; font-size: 20px; font-weight: 800; color: #7c2d12; background: rgba(255,250,242,.94); border-radius: 14px; padding: 12px; }
+  #shMsg.hidden { display: none; }
+  @media (max-width: 480px) { #shBoard { grid-template-rows: repeat(7, minmax(48px, auto)); gap: 2px; } .sh-cell .nm { font-size: 9px; } .sh-cell .pr { display: none; } .sh-cell .ico { font-size: 17px; } .sh-mid { font-size: 12px; } .sh-ps div { font-size: 11px; } }
   /* 🍳 餐廳出餐 */
   #svArea { position: relative; border-radius: 14px; border: 2px solid var(--line); background: #fffaf2; padding: 10px; min-height: 330px; user-select: none; -webkit-user-select: none; }
   #svTickets { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; min-height: 92px; }
@@ -1275,6 +1293,13 @@
     <!-- 🎮 遊戲（從徽章頁獨立出來） -->
     <section id="viewGames" class="hidden">
       <div class="panel" style="padding:12px 16px"><h2 style="margin:0 0 4px">🎮 遊戲</h2><div class="small muted">休息一下玩一關！點遊戲名稱打開，第一次過關會拿經驗值（⭐ 等級在「🏅 我的徽章」看）。</div></div>
+      <details class="panel game-fold" id="shPanel" style="padding:12px 16px">
+        <summary><h2 style="margin:0;font-size:17px;display:inline">🎮 小遊戲：🎲 餐飲科開店大冒險</h2> <span class="small muted" id="shFoldInfo">點開來玩</span></summary>
+        <div class="small muted">你 😊 對菜商阿伯 👴、烘焙學姊 👩！擲骰子繞校園美食街一圈又一圈：停到沒人買的攤位可以買下，別人經過要付過路費（同一家廠商全買齊加倍）；📋 料單題答對 +$100；⏰ 週一截止答錯要休息一回合；🎁 機會卡有好有壞；經過起點領 $150 學期經費。回合結束總資產（現金＋攤位）第一名就過關，一局大約 5～8 分鐘。</div>
+        <div class="stage-row" id="shStages"></div><div class="small" id="shGoal" style="font-weight:700"></div>
+        <div class="row" style="margin:8px 0;gap:12px;align-items:center"><button type="button" class="btn" id="shStart">▶ 開始</button><span style="flex:1"></span><span id="shBest" class="small"></span></div>
+        <div id="shWrap"><div id="shBoard" aria-label="開店大冒險棋盤"></div><div id="shMsg" class="hidden"></div></div>
+      </details>
       <details class="panel game-fold" id="svPanel" style="padding:12px 16px">
         <summary><h2 style="margin:0;font-size:17px;display:inline">🎮 小遊戲：🍳 餐廳出餐</h2> <span class="small muted" id="svFoldInfo">點開來玩</span></summary>
         <div class="small muted">客人點菜了！照單子上的順序點下面的食材放進盤子，放齊就自動出餐。越快出餐小費越多；放錯扣 2 秒，客人等太久會走掉。好幾位客人時，點單子切換要做哪一道。時間內營業額達標就過關！</div>
@@ -2866,7 +2891,7 @@
   function stageRow(game, cur, onPick) {
     var max = stageMax(game), n = (myStats && myStats.game && myStats.game.stages) || 5, h = '';
     for (var i = 1; i <= n; i++) h += '<button type="button" data-stage="' + i + '" class="' + (i === cur ? 'cur ' : '') + (i <= max ? 'done' : '') + '"' + (i > max + 1 ? ' disabled title="先過前一關"' : '') + '>' + (i <= max ? '✅ ' : i > max + 1 ? '🔒 ' : '') + i + '</button>';
-    var PX = { catch: 'gm', memo: 'mm', sort: 'so', unit: 'un', recipe: 'rc', ginger: 'gb', serve: 'sv' }[game];
+    var PX = { catch: 'gm', memo: 'mm', sort: 'so', unit: 'un', recipe: 'rc', ginger: 'gb', serve: 'sv', shop: 'sh' }[game];
     var el = $(PX + 'Stages'); el.innerHTML = '<span class="small muted">闖關：</span>' + h;
     var fi = $(PX + 'FoldInfo'); if (fi) fi.textContent = (max ? '已過 ' + max + '／' + n + ' 關' + (max >= n ? ' 🏆' : '') : '還沒闖關') + '・點開來玩';
     el.onclick = function (e) { var b = e.target.closest('[data-stage]'); if (b && !b.disabled) onPick(Number(b.getAttribute('data-stage'))); };
@@ -3165,6 +3190,233 @@
       if (on && !run) { showBest(); pickStage(Math.min(5, stageMax('ginger') + 1)); }
     };
     document.querySelector('#nav button[data-view="viewGames"]').addEventListener('click', function () { setTimeout(window.gingerRefresh, 0); });
+  })();
+
+  // =================== 🎲 小遊戲：餐飲科開店大冒險（在「🎮 遊戲」頁） ===================
+  // 你對 2 位電腦角色：擲骰子繞校園美食街，買攤位收過路費、答料單題、抽機會卡；回合結束比總資產（現金＋攤位），第一名就過關
+  (function shopGame() {
+    // 棋盤 24 格：t＝類型（start 起點、stall 攤位、quiz 料單題、chance 機會、deadline 截止、check 驗收日、fee 水電費、rest 放假）
+    var CELLS = [
+      { t: 'start', ico: '🏫', n: '起點' },
+      { t: 'stall', ico: '🥕', n: '紅蘿蔔攤', g: 'A', p: 100 }, { t: 'quiz', ico: '📋', n: '料單題' },
+      { t: 'stall', ico: '🥬', n: '青菜攤', g: 'A', p: 110 }, { t: 'stall', ico: '🧅', n: '洋蔥攤', g: 'A', p: 120 }, { t: 'chance', ico: '🎁', n: '機會' },
+      { t: 'deadline', ico: '⏰', n: '週一截止' },
+      { t: 'stall', ico: '🥚', n: '雞蛋攤', g: 'C', p: 140 }, { t: 'stall', ico: '🍳', n: '煎蛋攤', g: 'C', p: 150 }, { t: 'quiz', ico: '📋', n: '料單題' },
+      { t: 'stall', ico: '🍚', n: '米行', g: 'E', p: 160 }, { t: 'stall', ico: '🍯', n: '蜂蜜行', g: 'E', p: 170 },
+      { t: 'check', ico: '🚚', n: '驗收日' },
+      { t: 'stall', ico: '🍖', n: '豬肉攤', g: 'B', p: 190 }, { t: 'chance', ico: '🎁', n: '機會' }, { t: 'stall', ico: '🍗', n: '雞肉攤', g: 'B', p: 200 },
+      { t: 'fee', ico: '💸', n: '水電費' }, { t: 'stall', ico: '🐟', n: '魚攤', g: 'D', p: 220 },
+      { t: 'rest', ico: '🏖️', n: '放假' },
+      { t: 'stall', ico: '🦐', n: '蝦攤', g: 'D', p: 230 }, { t: 'quiz', ico: '📋', n: '料單題' },
+      { t: 'stall', ico: '🍹', n: '果汁吧', g: 'F', p: 260 }, { t: 'chance', ico: '🎁', n: '機會' }, { t: 'stall', ico: '☕', n: '咖啡吧', g: 'F', p: 280 }];
+    var GNAME = { A: 'A 菜商', B: 'B 肉商', C: 'C 蛋商', D: 'D 海鮮', E: 'E 乾貨', F: 'F 飲調' };
+    // 第 i 格在 7×7 格子的位置（從右下角起點往左繞一圈）
+    function rc(i) { return i <= 6 ? [7, 7 - i] : i <= 12 ? [7 - (i - 6), 1] : i <= 18 ? [1, i - 11] : [i - 17, 7]; }
+    var QUIZ = [
+      { q: '番茄炒蛋 8 組：雞蛋 24 顆', ok: true, why: '一組 3 顆，合理' },
+      { q: '檸檬汁 8 組：檸檬 36 斤', ok: false, why: '檸檬用「顆」，36 斤太多了' },
+      { q: '炒青菜 8 組：青菜 480 斤', ok: false, why: '多打了一個 0，大約 4.8 斤' },
+      { q: '雞蛋的單位選「公斤」', ok: false, why: '雞蛋用「顆」叫貨比較準' },
+      { q: '全班 8 組：洋蔥 0.25 顆', ok: false, why: '可能只填了一組的量，全班要乘組數' },
+      { q: '肉商叫「牛臂肉」', ok: false, why: '肉商沒有賣牛肉' },
+      { q: '蒜頭 8 兩（8 組）', ok: true, why: '一組 1 兩，合理' },
+      { q: '蛋糕 6 組：低筋麵粉 1500 g', ok: true, why: '一組 250 g，合理' },
+      { q: '小黃瓜 7 g', ok: false, why: '小黃瓜用「條」，7 g 不到半條' },
+      { q: '2 組飲調課：鮮奶 40 瓶', ok: false, why: '2 組用不到 40 瓶，多半多打了 0' },
+      { q: '奶油 250 g（5 組做餅乾）', ok: true, why: '一組 50 g，合理' },
+      { q: '教室有庫存的鹽，勾「有貨」不叫貨', ok: true, why: '有貨的勾起來，省錢又不浪費' },
+      { q: '截止後，老師可以自己改已送出的料單', ok: false, why: '截止後要請管理者改' },
+      { q: '黑豆乾 2.5 塊', ok: false, why: '廠商不會賣半塊，要進位成 3 塊（系統現在會自動進位）' },
+      { q: '白米 3200 g（8 組炒飯）', ok: true, why: '一組 400 g，合理' }];
+    // 機會卡：fx(p, all) 回傳說明文字
+    var CHANCE = [
+      { t: '🚚 驗收全部到齊，獎金 +150', fx: function (p) { p.money += 150; } },
+      { t: '📦 廠商缺貨，下一回合休息', fx: function (p) { p.skip = true; } },
+      { t: '🧊 惜料達人：用庫存省下 +100', fx: function (p) { p.money += 100; } },
+      { t: '🔥 爐子壞了，修理費 -120', fx: function (p) { p.money -= 120; } },
+      { t: '⭐ 準時叫料獎金 +200', fx: function (p) { p.money += 200; } },
+      { t: '🧾 單位填錯被退單，-80', fx: function (p) { p.money -= 80; } },
+      { t: '🤝 全科團隊準時週！每個人 +50', fx: function (p, all) { all.forEach(function (x) { if (!x.out) x.money += 50; }); } },
+      { t: '🏃 直接走回起點，領學期經費', fx: function (p) { p.pos = 0; p.money += PASS; } },
+      { t: '📝 月考週，這回合沒事', fx: function () {} }];
+    var PASS = 150;
+    // 各關：回合數、電腦買攤位的積極度、電腦答對率、電腦起始資金
+    var SH = [null,
+      { rounds: 10, buy: 0.45, iq: 0.55, aiMoney: 900 },
+      { rounds: 10, buy: 0.6, iq: 0.65, aiMoney: 1000 },
+      { rounds: 12, buy: 0.75, iq: 0.75, aiMoney: 1000 },
+      { rounds: 12, buy: 0.9, iq: 0.85, aiMoney: 1100 },
+      { rounds: 14, buy: 1, iq: 0.9, aiMoney: 1200 }];
+    var g = null, stage = 1, timer = null;
+    var pickStage = function (k) {
+      if (g && !g.over) return; stage = k; stageRow('shop', stage, pickStage);
+      var c = SH[k]; $('shGoal').textContent = '🎯 ' + STAGE_NAMES[k] + '：' + c.rounds + ' 回合後總資產第一名就過關（電腦起始資金 $' + c.aiMoney + '，越後面越會買攤位、越會答題）';
+    };
+    var bestKey = function () { return 'ckOrder.shopBest.' + (data ? data.account : ''); };
+    var best = function () { try { return Number(localStorage.getItem(bestKey()) || 0); } catch (e) { return 0; } };
+    var showBest = function () { var b = best(); $('shBest').textContent = b ? '🏆 最高總資產 $' + b : ''; };
+    function owned(i) { return g.owner[i] === undefined ? -1 : g.owner[i]; }
+    function rent(i) {
+      var c = CELLS[i], o = owned(i); if (o < 0) return 0;
+      var all = CELLS.every(function (x, j) { return x.g !== c.g || owned(j) === o; });   // 同一家廠商全部買齊：過路費加倍
+      return Math.round(c.p * 0.25) * (all ? 2 : 1);
+    }
+    function assets(p) { return p.money + CELLS.reduce(function (a, c, i) { return a + (owned(i) === p.id ? c.p : 0); }, 0); }
+    function log(t) { g.log.unshift(t); g.log = g.log.slice(0, 5); }
+    function buildBoard() {
+      var h = '';
+      CELLS.forEach(function (c, i) {
+        var p = rc(i);
+        h += '<div class="sh-cell sh-' + c.t + (c.g ? ' sh-g' + c.g : '') + '" id="shC' + i + '" style="grid-row:' + p[0] + ';grid-column:' + p[1] + '" title="' + esc(c.n + (c.p ? '　$' + c.p : '')) + '">' +
+          '<span class="ico">' + c.ico + '</span><span class="nm">' + esc(c.n) + '</span>' + (c.p ? '<span class="pr">$' + c.p + '</span>' : '') + '<span class="tk"></span></div>';
+      });
+      h += '<div class="sh-mid" id="shMid"></div>';
+      $('shBoard').innerHTML = h;
+    }
+    function render() {
+      CELLS.forEach(function (c, i) {
+        var el = $('shC' + i), o = owned(i);
+        el.style.boxShadow = o >= 0 ? 'inset 0 -5px 0 ' + g.ps[o].color : '';
+        el.querySelector('.tk').innerHTML = g.ps.filter(function (p) { return !p.out && p.pos === i; }).map(function (p) { return '<b style="background:' + p.color + '">' + p.ico + '</b>'; }).join('');
+        el.classList.toggle('here', g.ps[g.turn] && g.ps[g.turn].pos === i && !g.over);
+      });
+      var cur = g.ps[g.turn];
+      $('shMid').innerHTML =
+        '<div class="sh-round">第 ' + Math.min(g.round, g.rounds) + '／' + g.rounds + ' 回合' + (g.over ? '・結束' : '・輪到 ' + cur.ico + ' ' + esc(cur.n)) + '</div>' +
+        '<div class="sh-ps">' + g.ps.map(function (p, i) {
+          return '<div style="border-color:' + p.color + (i === g.turn && !g.over ? ';background:#fffbeb' : '') + '">' + p.ico + ' ' + esc(p.n) + (p.out ? '（破產）' : '') +
+            '<br><b>$' + p.money + '</b> <span class="small muted">資產 $' + assets(p) + '</span>' + (p.skip ? '<br><span class="small" style="color:#b45309">下回合休息</span>' : '') + '</div>';
+        }).join('') + '</div>' +
+        '<div class="sh-die">' + (g.die ? ['', '⚀', '⚁', '⚂', '⚃', '⚄', '⚅'][g.die] : '🎲') + '</div>' +
+        '<div class="sh-act" id="shAct">' + (g.act || '') + '</div>' +
+        '<div class="sh-log">' + g.log.map(function (t, i) { return '<div' + (i ? ' class="muted"' : '') + '>' + t + '</div>'; }).join('') + '</div>';
+    }
+    function later(fn, ms) { clearTimeout(timer); timer = setTimeout(function wait() {
+      if (!g) return;
+      if ($('viewGames').classList.contains('hidden') || !$('shPanel').open || document.hidden) { timer = setTimeout(wait, 800); return; }   // 換頁、收起來就暫停
+      fn();
+    }, ms); }
+    function start() {
+      var c = SH[stage];
+      g = { stage: stage, rounds: c.rounds, round: 1, turn: 0, owner: {}, die: 0, log: [], act: '', over: false, cfg: c,
+        ps: [{ id: 0, n: '你', ico: '😊', color: '#dc2626', money: 1000, pos: 0 },
+          { id: 1, n: '菜商阿伯', ico: '👴', color: '#2563eb', money: c.aiMoney, pos: 0, ai: true },
+          { id: 2, n: '烘焙學姊', ico: '👩', color: '#16a34a', money: c.aiMoney, pos: 0, ai: true }] };
+      buildBoard(); log('🏫 開店大冒險開始！每個人從起點出發，經過起點領 $' + PASS + ' 學期經費');
+      $('shStart').textContent = '↻ 重新開始';
+      $('shStages').querySelectorAll('button').forEach(function (b) { b.disabled = true; });
+      $('shMsg').classList.add('hidden');
+      beginTurn();
+    }
+    function beginTurn() {
+      if (!g || g.over) return;
+      var p = g.ps[g.turn];
+      if (p.out) { nextTurn(); return; }
+      if (p.skip) { p.skip = false; log(p.ico + ' ' + p.n + ' 休息一回合'); g.act = ''; render(); later(nextTurn, 700); return; }
+      if (p.ai) { g.act = '<span class="muted">' + p.n + ' 擲骰子中…</span>'; render(); later(roll, 800); }
+      else { g.act = '<button type="button" class="btn" data-sh="roll">🎲 擲骰子</button>'; render(); }
+    }
+    function roll() {
+      var p = g.ps[g.turn], d = 1 + Math.floor(Math.random() * 6), n = 0;
+      g.die = d; g.act = ''; log(p.ico + ' ' + p.n + ' 擲出 ' + d + ' 點');
+      (function step() {
+        p.pos = (p.pos + 1) % CELLS.length; n++;
+        if (p.pos === 0) { p.money += PASS; log(p.ico + ' 經過起點，領學期經費 +$' + PASS); }
+        render();
+        if (n < d) later(step, 180); else later(function () { land(p); }, 250);
+      })();
+    }
+    function land(p) {
+      var i = p.pos, c = CELLS[i], o = owned(i);
+      if (c.t === 'stall') {
+        if (o < 0) {
+          if (p.money < c.p) { log(p.ico + ' 錢不夠，買不起' + c.ico + c.n); return done(); }
+          if (p.ai) {
+            var want = Math.random() < g.cfg.buy && p.money - c.p >= 120;
+            if (want) buy(p, i); else log(p.ico + ' ' + p.n + ' 沒有買' + c.ico + c.n);
+            return done();
+          }
+          g.act = '<div>要買下 <b>' + c.ico + ' ' + c.n + '</b>（' + GNAME[c.g] + '）嗎？</div><div class="small muted">$' + c.p + '，別人經過付 $' + Math.round(c.p * 0.25) + '；同一家廠商全部買齊加倍</div>' +
+            '<button type="button" class="btn" data-sh="buy">買下 $' + c.p + '</button> <button type="button" class="btn ghost" data-sh="skipbuy">不買</button>';
+          render(); return;
+        }
+        if (o === p.id) { log(p.ico + ' 回到自己的' + c.ico + c.n); return done(); }
+        var r = rent(i), to = g.ps[o];
+        p.money -= r; to.money += r; log(p.ico + ' ' + p.n + ' 經過 ' + to.ico + to.n + ' 的' + c.ico + c.n + '，付過路費 $' + r);
+        return done();
+      }
+      if (c.t === 'quiz' || c.t === 'deadline') return quiz(p, c.t === 'deadline');
+      if (c.t === 'chance') {
+        var k = CHANCE[Math.floor(Math.random() * CHANCE.length)];
+        k.fx(p, g.ps); log(p.ico + ' 抽到機會卡：' + k.t); render();
+        return done();
+      }
+      if (c.t === 'check') { p.money += 100; log(p.ico + ' 驗收日，東西都到齊 +$100'); return done(); }
+      if (c.t === 'fee') { p.money -= 100; log(p.ico + ' 繳水電瓦斯費 -$100'); return done(); }
+      if (c.t === 'rest') { log(p.ico + ' 放假，休息一下 🏖️'); return done(); }
+      done();
+    }
+    function buy(p, i) { var c = CELLS[i]; p.money -= c.p; g.owner[i] = p.id; log(p.ico + ' ' + p.n + ' 買下' + c.ico + c.n + '（$' + c.p + '）'); }
+    function quiz(p, isDeadline) {
+      var q = QUIZ[Math.floor(Math.random() * QUIZ.length)];
+      var head = isDeadline ? '⏰ 週一中午截止！答對準時送單；答錯下回合休息' : '📋 料單題：答對 +$100，答錯 -$50';
+      var settle = function (ans) {
+        var right = ans === q.ok;
+        if (isDeadline) { if (!right) p.skip = true; log(p.ico + ' ' + (right ? '準時送出料單 ✅' : '答錯了，下回合休息 ⏳') + '（「' + q.q + '」' + (q.ok ? '沒問題' : '有錯') + '：' + q.why + '）'); }
+        else { p.money += right ? 100 : -50; log(p.ico + ' 料單題' + (right ? '答對 +$100 ✅' : '答錯 -$50 ❌') + '（「' + q.q + '」' + (q.ok ? '沒問題' : '有錯') + '：' + q.why + '）'); }
+        done();
+      };
+      if (p.ai) { var smart = Math.random() < g.cfg.iq; settle(smart ? q.ok : !q.ok); return; }
+      g.act = '<div class="small">' + head + '</div><div style="font-size:17px;margin:4px 0">這張料單對嗎？<br><b>「' + esc(q.q) + '」</b></div>' +
+        '<button type="button" class="btn" data-sh="ans" data-v="1">✅ 沒問題</button> <button type="button" class="btn secondary" data-sh="ans" data-v="0">❌ 有錯</button>';
+      g.pendingQuiz = settle; render();
+    }
+    function done() {
+      g.ps.forEach(function (p) {
+        if (!p.out && p.money < 0) {
+          p.out = true; log('💥 ' + p.ico + ' ' + p.n + ' 破產了，攤位收回');
+          Object.keys(g.owner).forEach(function (k) { if (g.owner[k] === p.id) delete g.owner[k]; });
+        }
+      });
+      g.act = ''; render();
+      if (g.ps[0].out || g.ps.filter(function (p) { return !p.out; }).length <= 1) return end();
+      later(nextTurn, g.ps[g.turn].ai ? 900 : 600);
+    }
+    function nextTurn() {
+      if (!g || g.over) return;
+      g.turn = (g.turn + 1) % g.ps.length;
+      if (g.turn === 0) { g.round++; if (g.round > g.rounds) return end(); }
+      beginTurn();
+    }
+    function end() {
+      g.over = true; clearTimeout(timer);
+      var rank = g.ps.slice().sort(function (a, b) { return (a.out - b.out) || assets(b) - assets(a); });
+      var me = g.ps[0], first = rank[0] === me, my = assets(me);
+      g.act = ''; render();
+      if (first) stageClear('shop', g.stage, function (r) { if (g.stage < 5 && r.max >= g.stage) pickStage(g.stage + 1); else pickStage(g.stage); });
+      else stageRow('shop', stage, pickStage);
+      if (my > best()) try { localStorage.setItem(bestKey(), String(my)); } catch (e) {}
+      showBest();
+      $('shMsg').innerHTML = '<div>' + (first ? '🎉 你是美食街第一名！<br>✅ 通過' + STAGE_NAMES[g.stage] : me.out ? '💥 破產了，下次再來！' : '差一點！你是第 ' + (rank.indexOf(me) + 1) + ' 名') + '</div>' +
+        '<div class="small" style="margin-top:8px;font-weight:400">' + rank.map(function (p, i) { return (i + 1) + '. ' + p.ico + ' ' + esc(p.n) + '　總資產 $' + assets(p) + (p.out ? '（破產）' : ''); }).join('<br>') + '</div>';
+      $('shMsg').classList.remove('hidden');
+      $('shStart').textContent = first && g.stage < 5 ? '▶ 開始' : '▶ 再玩一次';
+      if (first && typeof eggRain === 'function') eggRain(['🎲', '💰', '🏪', '🎉', '⭐'], 26, 6000);
+    }
+    $('shStart').addEventListener('click', function () { if (g && !g.over && !safeConfirm('重新開始這一局？')) return; clearTimeout(timer); start(); });
+    $('shBoard').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-sh]'); if (!b || !g || g.over) return;
+      var a = b.getAttribute('data-sh'), p = g.ps[g.turn];
+      if (p.ai) return;
+      if (a === 'roll') { g.act = ''; render(); roll(); }
+      else if (a === 'buy') { buy(p, p.pos); done(); }
+      else if (a === 'skipbuy') { log(p.ico + ' 你沒有買' + CELLS[p.pos].ico + CELLS[p.pos].n); done(); }
+      else if (a === 'ans' && g.pendingQuiz) { var f = g.pendingQuiz; g.pendingQuiz = null; f(b.getAttribute('data-v') === '1'); }
+    });
+    buildBoard();
+    $('shMid').innerHTML = '<div class="sh-round">按「▶ 開始」開店 🎲</div><div class="small muted" style="margin-top:6px">你 😊 對 菜商阿伯 👴、烘焙學姊 👩</div>';
+    document.querySelector('#nav button[data-view="viewGames"]').addEventListener('click', function () { setTimeout(function () { showBest(); if (!g || g.over) pickStage(Math.min(5, stageMax('shop') + 1)); }, 0); });
+    window.shopStageRefresh = function () { if (!g || g.over) pickStage(Math.min(stage, stageMax('shop') + 1)); };
   })();
 
   // =================== 🍳 小遊戲：餐廳出餐（在「🎮 遊戲」頁） ===================
@@ -3562,6 +3814,7 @@
     if (window.catchStageRefresh) window.catchStageRefresh();
     if (window.gingerRefresh) window.gingerRefresh();
     if (window.serveStageRefresh) window.serveStageRefresh();
+    if (window.shopStageRefresh) window.shopStageRefresh();
   }
   function setWhoTitle() {
     if (!data || !$('who')) return;
