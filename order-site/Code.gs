@@ -5990,6 +5990,8 @@ const GAME_STAGES_ = 5, GAME_DAILY_CAP_ = 10;
 const GAMES_ = ['catch', 'memo', 'sort', 'unit', 'recipe'];
 // 季節限定小遊戲：ginger 薑餅屋備料（只有 12 月能玩）；不算進「闖關王」的總關數，5 關全破拿限定徽章「🍪 薑餅屋師傅」
 const SEASON_GAMES_ = { ginger: 12 };
+// 後來加的小遊戲：serve 餐廳出餐。一樣拿經驗值，但不算進「闖關王」的總關數（不然老師已經拿到的闖關王會不見）
+const EXTRA_GAMES_ = ['serve'];
 
 /** 截止時間：上課日期那週的星期一往前一週的「截止星期幾 幾點」 */
 function deadlineFor_(classDate) {
@@ -6184,7 +6186,7 @@ function statsView_(t, semKey, eggs, who) {
   const title = who ? titleOf_(who, titles) : '';
   return { total: t.total, semKey: semKey, semN: t.sem.n, semOn: t.sem.on, rate: t.sem.n ? Math.round(t.sem.on / t.sem.n * 100) : null, stamps: t.stamps || 0, stampLast: t.stampLast || '', taskWd: lockRule_().wd === 1 ? 5 : lockRule_().wd - 1,
     streak: t.streak || 0, best: t.best || 0, medal: md ? { ico: md.ico, name: md.name } : null, badges: badges, eggsFound: Object.keys(eggs || {}), eggsTotal: HUNT_EGGS_.length,
-    level: level, titles: titles, title: title, game: GAMES_.concat(Object.keys(SEASON_GAMES_)).reduce(function (o, k) { o[k] = t.game[k] || 0; return o; }, { xp: t.game.xp || 0, stages: GAME_STAGES_ }) };
+    level: level, titles: titles, title: title, game: GAMES_.concat(EXTRA_GAMES_, Object.keys(SEASON_GAMES_)).reduce(function (o, k) { o[k] = t.game[k] || 0; return o; }, { xp: t.game.xp || 0, stages: GAME_STAGES_ }) };
 }
 // 🎮 闖關紀錄（指令碼屬性 GAME_<帳號>）
 function gameState_(account) {
@@ -6193,7 +6195,7 @@ function gameState_(account) {
 /** 老師過關：game＝catch（接食材）或 memo（翻牌配對），stage＝第幾關 */
 function gameClear(token, game, stage) {
   const account = auth_(token, false, false, true);
-  if (GAMES_.indexOf(game) < 0 && !SEASON_GAMES_[game]) throw new Error('沒有這個遊戲。');
+  if (GAMES_.indexOf(game) < 0 && EXTRA_GAMES_.indexOf(game) < 0 && !SEASON_GAMES_[game]) throw new Error('沒有這個遊戲。');
   if (SEASON_GAMES_[game] && today_().getMonth() + 1 !== SEASON_GAMES_[game]) throw new Error('這是 ' + SEASON_GAMES_[game] + ' 月限定的遊戲，現在不能玩喔。');
   stage = Number(stage);
   const lock = LockService.getScriptLock(); lock.waitLock(10000);
