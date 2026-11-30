@@ -1445,6 +1445,21 @@
           <button type="button" class="btn secondary small" id="noOrdAdd" style="margin-bottom:8px">新增</button>
         </div>
       </details>
+      <details class="panel noprint" id="brBox" style="padding:10px 16px">
+        <summary style="cursor:pointer;font-weight:700">📦 批次退單（月考、停課、露營…可以挑班別）</summary>
+        <div class="muted small" style="margin-top:6px">選日期和原因，再勾這次要停的<b>班別</b>（例如月考只勾正規班，輪調班照常上實作）。系統列出符合的訂單，每張還可以個別勾掉，確認後一次退完。<br>
+          退掉的課自動標「不用訂貨」、不會再提醒；<b>不傳 LINE</b>，老師在「我的訂單」看得到退單原因。已叫貨的訂單請記得打電話跟廠商取消。班別判斷錯了，在班級旁邊的選單改一次，之後都會記得。</div>
+        <div class="grid-tools">
+          <div><label for="brFrom">開始日期</label><input id="brFrom" type="date"></div>
+          <div><label for="brTo">結束日期（一天就不用填）</label><input id="brTo" type="date"></div>
+          <div><label for="brReason">原因</label><input id="brReason" type="text" maxlength="50" placeholder="例：月考" list="brReasons"></div>
+          <button type="button" class="btn secondary small" id="brLoad" style="margin-bottom:8px">列出訂單</button>
+        </div>
+        <datalist id="brReasons"><option>月考</option><option>停課</option><option>露營</option><option>校外教學</option><option>颱風假</option><option>戶外教學</option></datalist>
+        <div id="brMsg"></div>
+        <div id="brTypes" class="status-chips" style="margin:6px 0"></div>
+        <div id="brList" class="small"></div>
+      </details>
       <div class="status-chips noprint" id="gridKinds" style="margin:0 0 8px"></div>
       <div class="status-chips noprint" id="gridSize" style="margin:0 0 8px;align-items:center"><span class="muted small">大小：</span><button type="button" data-gsize="fit">整張放進畫面</button><button type="button" data-gsize="s">小</button><button type="button" data-gsize="m">中</button><button type="button" data-gsize="l">大</button></div>
       <div id="gridMsg" class="noprint"></div>
@@ -12645,6 +12660,106 @@
     var w = noOrdWords[Number(b.getAttribute('data-noord'))];
     if (!safeConfirm('移除「' + w + '」？之後這種課會算未叫料、也會提醒老師。')) return;
     saveNoOrder(noOrdWords.filter(function (x) { return x !== w; }), '已移除：' + w);
+  });
+
+  // 📦 批次退單：照班別挑（月考只停正規班，輪調班照常上）
+  var brData = null, brPick = {}, brTypesOn = [];
+  linkRange('brFrom', 'brTo');
+  function brKey() { return 'brTypes:' + ($('brReason').value.trim() || '_'); }
+  function brLoadTypes() {   // 這個原因上次勾了哪些班別（記在這台裝置）；第一次只勾正規班
+    try { var v = JSON.parse(localStorage.getItem(brKey()) || 'null'); if (Array.isArray(v)) return v; } catch (e) {}
+    return ['正規班'];
+  }
+  function brSaveTypes() { try { localStorage.setItem(brKey(), JSON.stringify(brTypesOn)); } catch (e) {} }
+  function brApplyTypes() {   // 照勾的班別重新勾訂單
+    brPick = {};
+    (brData ? brData.list : []).forEach(function (o) { if (brTypesOn.indexOf(o.type) >= 0) brPick[o.orderNo] = true; });
+  }
+  function brRender() {
+    if (!brData) { $('brTypes').innerHTML = ''; $('brList').innerHTML = ''; return; }
+    var list = brData.list;
+    if (!list.length) { $('brTypes').innerHTML = ''; $('brList').innerHTML = '<div class="muted">這段期間沒有還沒取消的訂單。</div>'; return; }
+    var cnt = {};
+    list.forEach(function (o) { cnt[o.type] = (cnt[o.type] || 0) + 1; });
+    $('brTypes').innerHTML = '<span class="muted small">這次要停的班別：</span>' + brData.types.filter(function (t) { return cnt[t]; }).map(function (t) {
+      return '<label class="check" style="margin-right:10px"><input type="checkbox" data-brt="' + esc(t) + '"' + (brTypesOn.indexOf(t) >= 0 ? ' checked' : '') + '> ' + esc(t) + '（' + cnt[t] + '）</label>';
+    }).join('');
+    // 依班級分組
+    var groups = [], byCls = {};
+    list.forEach(function (o) {
+      var k = o.classKey || o.className || '（沒填班級）';
+      if (!byCls[k]) { byCls[k] = { key: k, name: o.className, type: o.type, manual: o.manual, orders: [] }; groups.push(byCls[k]); }
+      byCls[k].orders.push(o);
+    });
+    groups.sort(function (a, b) { return brData.types.indexOf(a.type) - brData.types.indexOf(b.type) || String(a.key).localeCompare(String(b.key)); });
+    var n = 0, nCalled = 0;
+    var html = groups.map(function (g) {
+      var sel = '<select data-brcls="' + esc(g.name) + '" style="width:auto;padding:2px 4px;font-size:13px">' + brData.types.map(function (t) {
+        return '<option' + (t === g.type ? ' selected' : '') + '>' + esc(t) + '</option>';
+      }).join('') + '</select>' + (g.manual ? ' <span class="muted">（手動）</span>' : '');
+      return '<div style="border:1px solid var(--line);border-radius:10px;padding:6px 10px;margin:6px 0">' +
+        '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>' + esc(g.key) + '</b>' + sel + '</div>' +
+        g.orders.map(function (o) {
+          var on = !!brPick[o.orderNo]; if (on) { n++; if (o.status === '已叫貨') nCalled++; }
+          return '<label class="check" style="display:block;margin:3px 0"><input type="checkbox" data-bro="' + esc(o.orderNo) + '"' + (on ? ' checked' : '') + '> ' +
+            esc(shortDate(o.date) + ' ' + o.session + '　' + o.teacher + '　「' + (o.project || '') + '」') +
+            (o.className !== g.key ? ' <span class="muted">（' + esc(o.className) + '）</span>' : '') +
+            (o.status === '已叫貨' ? ' <span style="color:var(--bad);font-weight:700">已叫貨</span>' : o.status !== '待處理' ? ' <span class="muted">' + esc(o.status) + '</span>' : '') + '</label>';
+        }).join('') + '</div>';
+    }).join('');
+    $('brList').innerHTML = html + '<div style="margin-top:8px"><button type="button" class="btn small" id="brGo"' + (n ? '' : ' disabled') + '>退單 ' + n + ' 張</button>' +
+      (nCalled ? ' <span style="color:var(--bad)">其中 ' + nCalled + ' 張已叫貨，退單後請打電話跟廠商取消。</span>' : '') + '</div>';
+  }
+  function brFetch(note) {
+    var f = $('brFrom').value, t = $('brTo').value || f;
+    if (!f) { msg('brMsg', 'error', '請選開始日期。'); return; }
+    msg('brMsg', 'info', '查詢中…');
+    setBusy($('brLoad'), true, '查詢中…');
+    call('adminBatchReturnPreview', token, f, t).then(function (r) {
+      brData = r; brTypesOn = brLoadTypes(); brApplyTypes(); brRender();
+      msg('brMsg', note ? 'ok' : '', note || '');
+    }).catch(function (err) { msg('brMsg', 'error', err.message); }).then(function () { setBusy($('brLoad'), false); });
+  }
+  $('brLoad').addEventListener('click', function () { brFetch(); });
+  $('brReason').addEventListener('change', function () { if (brData) { brTypesOn = brLoadTypes(); brApplyTypes(); brRender(); } });
+  $('brTypes').addEventListener('change', function (e) {
+    var cb = e.target.closest('[data-brt]'); if (!cb) return;
+    var t = cb.getAttribute('data-brt');
+    brTypesOn = brTypesOn.filter(function (x) { return x !== t; });
+    if (cb.checked) brTypesOn.push(t);
+    brSaveTypes();
+    brData.list.forEach(function (o) { if (o.type === t) { if (cb.checked) brPick[o.orderNo] = true; else delete brPick[o.orderNo]; } });
+    brRender();
+  });
+  $('brList').addEventListener('change', function (e) {
+    var cb = e.target.closest('[data-bro]');
+    if (cb) { var no = cb.getAttribute('data-bro'); if (cb.checked) brPick[no] = true; else delete brPick[no]; brRender(); return; }
+    var sel = e.target.closest('[data-brcls]');
+    if (!sel) return;
+    var cls = sel.getAttribute('data-brcls'), type = sel.value;
+    call('adminSetClassType', token, cls, type).then(function (r) {
+      brData.list.forEach(function (o) {
+        if ((o.classKey || o.className) !== r.className && o.className !== cls) return;
+        o.type = r.type; o.manual = r.manual;
+        if (brTypesOn.indexOf(o.type) >= 0) brPick[o.orderNo] = true; else delete brPick[o.orderNo];
+      });
+      brRender();
+      msg('brMsg', 'ok', '「' + r.className + '」改成' + r.type + '，之後都會記得。');
+    }).catch(function (err) { msg('brMsg', 'error', err.message); });
+  });
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest || !e.target.closest('#brGo')) return;
+    var nos = Object.keys(brPick), reason = $('brReason').value.trim();
+    if (!reason) { msg('brMsg', 'error', '請填退單原因（例如：月考），老師在「我的訂單」看得到。'); $('brReason').focus(); return; }
+    if (!nos.length) return;
+    if (!safeConfirm('退單 ' + nos.length + ' 張訂單，原因「' + reason + '」？\n這幾堂課會標成「不用訂貨」，不傳 LINE。')) return;
+    var b = $('brGo');
+    setBusy(b, true, '退單中…（' + nos.length + ' 張，大約 ' + Math.max(5, nos.length * 2) + ' 秒）');
+    call('adminBatchReturn', token, nos, reason).then(function (r) {
+      var note = '已退單 ' + r.done.length + ' 張（' + reason + '）。' + (r.fail.length ? '⚠ 沒退成：' + r.fail.join('；') : '');
+      brFetch(note);
+      loadGrid(note);
+    }).catch(function (err) { msg('brMsg', 'error', err.message); setBusy(b, false); });
   });
   function renderGrid(r, note) {
     gridData = r;

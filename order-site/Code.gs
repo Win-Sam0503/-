@@ -3072,6 +3072,91 @@ function adminReturnOrder(token, orderNo, reason, notify, noClass) {
   return { ok: true, marked: marked, notify: notify === false ? '沒有通知老師。' : notifyTeacherOfEdit_(orderNo, admin, ['退單'], reason, noClass ? 'return-noclass' : 'return') };
 }
 
+// ---- 班別：正規班、輪調班、僑生班…（批次退單照班別挑：月考只停正規班，輪調班照常上實作） ----
+const CLASS_TYPES = ['正規班', '輪調班', '僑生班', '僑生輪調', '特教班', '國中技藝班', '國中生涯', '夜間部'];
+/** 班級寫法統一：全形數字轉半形、去空白、去括號內容和結尾的「班」（225(中品) → 225、國技3班 → 國技3） */
+function classNo_(c) {
+  return String(c || '').replace(/[０-９]/g, function (x) { return String.fromCharCode(x.charCodeAt(0) - 0xFEE0); })
+    .replace(/[(（][^)）]*[)）]/g, '').replace(/\s+/g, '').replace(/班$/, '').trim();
+}
+/** 從「班級人數」備註找班別：備註「109/110輪調班」→ 109、110 都是輪調班；備註寫僑生、特教也認 */
+function classTypeHints_() {
+  const out = {};
+  if (!ss_().getSheetByName(CLASS_SIZE_SHEET)) return out;
+  readTable_(CLASS_SIZE_SHEET, ['班級']).rows.forEach(function (r) {
+    const note = String(r['備註'] || '');
+    const t = /僑生/.test(note) ? (/輪調/.test(note) ? '僑生輪調' : '僑生班') : /輪調/.test(note) ? '輪調班' : /特教/.test(note) ? '特教班' : '';
+    if (!t) return;
+    classKeys_(r['班級']).concat(note.match(/\d{3}/g) || []).forEach(function (k) { k = classNo_(k); if (k && !out[k]) out[k] = t; });
+  });
+  return out;
+}
+/** 管理者手動指定的班別：{ 班級: 班別 }，存在指令碼屬性 CLASS_TYPES */
+function classTypeOverrides_() {
+  try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('CLASS_TYPES') || '{}') || {}; } catch (e) { return {}; }
+}
+function classTypeOf_(className, project, hints, ov) {
+  const raw = String(className || '').trim(), all = raw + ' ' + String(project || '');
+  const keys = [classNo_(raw)].concat(classKeys_(raw).map(classNo_)).filter(Boolean);
+  for (let i = 0; i < keys.length; i++) if (ov[keys[i]]) return ov[keys[i]];
+  if (/生涯/.test(all)) return '國中生涯';
+  if (/^國技|國技班/.test(raw)) return '國中技藝班';
+  if (/特教/.test(all)) return '特教班';
+  if (/僑生/.test(all)) return /輪調/.test(all) ? '僑生輪調' : '僑生班';
+  for (let i = 0; i < keys.length; i++) if (hints[keys[i]]) return hints[keys[i]];
+  if (/輪調/.test(raw)) return '輪調班';
+  if (/夜/.test(raw)) return '夜間部';
+  return '正規班';
+}
+/** 管理者：改某個班級的班別（type 空白＝改回自動判斷） */
+function adminSetClassType(token, className, type) {
+  auth_(token, true);
+  const k = classNo_(className);
+  if (!k) throw new Error('班級是空白的。');
+  if (type && CLASS_TYPES.indexOf(type) < 0) throw new Error('班別不正確。');
+  const ov = classTypeOverrides_();
+  if (type) ov[k] = type; else delete ov[k];
+  PropertiesService.getScriptProperties().setProperty('CLASS_TYPES', JSON.stringify(ov));
+  return { className: k, type: type || classTypeOf_(className, '', classTypeHints_(), ov), manual: !!type };
+}
+
+/** 管理者：批次退單的預覽：from～to 上課、還沒取消的訂單，每張標班別 */
+function adminBatchReturnPreview(token, from, to) {
+  auth_(token, true);
+  const f = parseDate_(from), t = parseDate_(to || from);
+  if (!f || !t) throw new Error('請選擇日期。');
+  if (t < f) throw new Error('結束日期不能比開始日期早。');
+  if ((t - f) / 864e5 > 31) throw new Error('一次最多選 31 天。');
+  t.setHours(23, 59, 59);
+  const hints = classTypeHints_(), ov = classTypeOverrides_();
+  const list = ordersBetween_(f, t).filter(function (o) { return o.status !== '已取消' && !o.archived; }).map(function (o) {
+    const k = classNo_(o.className);
+    return { orderNo: o.orderNo, date: o.useDate, session: sessionOf_(o.classTime), className: o.className, classKey: k,
+      teacher: o.onBehalfOf || o.teacher, project: o.project, status: o.status,
+      type: classTypeOf_(o.className, o.project, hints, ov), manual: !!(k && ov[k]) };
+  }).sort(function (a, b) {
+    return a.date < b.date ? -1 : a.date > b.date ? 1 : SESSIONS.indexOf(a.session) - SESSIONS.indexOf(b.session) || String(a.className).localeCompare(String(b.className));
+  });
+  return { list: list, types: CLASS_TYPES };
+}
+
+/** 管理者：批次退單（月考、停課、露營…）。這堂課自動標「不用訂貨」；不傳 LINE（老師在「我的訂單」看得到原因） */
+function adminBatchReturn(token, orderNos, reason) {
+  auth_(token, true);
+  reason = clean_(reason, 100);
+  if (!reason) throw new Error('請填寫退單原因（例如：月考），老師在「我的訂單」看得到。');
+  const nos = [];
+  (orderNos || []).forEach(function (n) { n = String(n || '').trim(); if (n && nos.indexOf(n) < 0) nos.push(n); });
+  if (!nos.length) throw new Error('請至少勾一張訂單。');
+  if (nos.length > 120) throw new Error('一次最多退 120 張，請分兩次。');
+  const done = [], fail = [];
+  nos.forEach(function (no) {
+    try { adminReturnOrder(token, no, reason, false, true); done.push(no); }
+    catch (e) { fail.push(no + '：' + e.message); }
+  });
+  return { done: done, fail: fail };
+}
+
 /**
  * 管理者改到老師的訂單（修改明細、取消）時，LINE 私訊那位老師（代訂的話傳給被代訂的老師）。
  * 老師沒綁定 LINE、管理者改自己的單、本月則數快用完時不傳。回傳結果文字（給畫面顯示）。
