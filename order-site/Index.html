@@ -3909,11 +3909,11 @@
     '細糖': '細砂糖', '砂糖': '細砂糖', '白糖': '細砂糖', '糖粉': '糖粉', '鮮奶': '鮮奶', '牛奶': '鮮奶', '鹽巴': '鹽', '食鹽': '鹽',
     '沙拉油': '沙拉油', '芝士': '起司', '乳酪': '起司', '牛油': '奶油', '蛋白液': '蛋白', '蛋黃液': '蛋黃' };
   // 異體字、全形半形當成一樣（蕃茄＝番茄、臺＝台）；只換寫法，番茄和番茄醬還是兩樣
-  var NAME_VARIANTS = { '蕃': '番', '臺': '台', '麪': '麵', '麫': '麵', '鷄': '雞', '荳': '豆', '菓': '果' };
+  var NAME_VARIANTS = { '蕃': '番', '臺': '台', '麪': '麵', '麫': '麵', '鷄': '雞', '荳': '豆', '菓': '果', '葱': '蔥', '酱': '醬' };
   function foldName(t) {
     var s = String(t || '');
     try { s = s.normalize('NFKC'); } catch (e) {}
-    return s.replace(/[蕃臺麪麫鷄荳菓]/g, function (c) { return NAME_VARIANTS[c]; });
+    return s.replace(/[蕃臺麪麫鷄荳菓葱酱]/g, function (c) { return NAME_VARIANTS[c]; });
   }
   function normName(t) { return foldName(t).replace(/[\s()（）\[\]【】]/g, '').toLowerCase(); }
   // 管理者對應過的叫法（別名完全一樣、而且只屬於一種食材；跟正式食材同名的不算，那個直接用正式食材）

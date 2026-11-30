@@ -3832,11 +3832,11 @@ function relinkItem_(fromId, toId, name, vendor) {
 /** 比對用：去掉空白、括號，英文小寫（跟網頁的 normName 一樣） */
 function learnKey_(t) { return foldName_(t).replace(/[\s()（）\[\]【】]/g, '').toLowerCase(); }
 /** 食材名稱的異體字、全形半形當成一樣（蕃茄＝番茄、臺＝台、ＡＢＣ＝ABC）。只換寫法，不會把不同的食材（番茄、番茄醬）合在一起 */
-const FOOD_VARIANTS_ = { '蕃': '番', '臺': '台', '麪': '麵', '麫': '麵', '鷄': '雞', '荳': '豆', '菓': '果' };
+const FOOD_VARIANTS_ = { '蕃': '番', '臺': '台', '麪': '麵', '麫': '麵', '鷄': '雞', '荳': '豆', '菓': '果', '葱': '蔥', '酱': '醬' };
 function foldName_(t) {
   let s = String(t || '');
   try { s = s.normalize('NFKC'); } catch (e) {}
-  return s.replace(/[蕃臺麪麫鷄荳菓]/g, function (c) { return FOOD_VARIANTS_[c]; });
+  return s.replace(/[蕃臺麪麫鷄荳菓葱酱]/g, function (c) { return FOOD_VARIANTS_[c]; });
 }
 
 /** 正式食材的名稱、別名索引：{ name: {key: [id]}, alias: {key: [id]} } */
