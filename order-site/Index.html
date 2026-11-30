@@ -266,6 +266,14 @@
   @keyframes gmPop { from { transform: translateY(0); opacity: 1; } to { transform: translateY(-40px); opacity: 0; } }
   #gmMsg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 22px; font-weight: 800; color: #7c2d12; background: rgba(255,255,255,.55); white-space: pre-line; }
   #gmMsg.hidden { display: none; }
+  /* 🏆 老師成就 */
+  .ac-sum { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; margin: 6px 0; }
+  .ac-sum div { background: var(--bg); border-radius: 10px; padding: 8px 10px; } .ac-sum b { display: block; font-size: 22px; } .ac-sum span { font-size: 13px; color: var(--muted); }
+  .ac-table td { vertical-align: top; padding: 6px; border-top: 1px solid var(--line); } .ac-table th { text-align: left; padding: 6px; }
+  .ac-bar { height: 6px; border-radius: 3px; background: #eee; overflow: hidden; margin: 3px 0; min-width: 120px; } .ac-bar i { display: block; height: 100%; background: #d4a72c; }
+  .ac-games { display: flex; flex-wrap: wrap; gap: 3px; max-width: 260px; } .ac-games span { font-size: 12px; padding: 1px 6px; border-radius: 999px; background: #f1f5f9; color: #64748b; white-space: nowrap; }
+  .ac-games span.some { background: #fef3c7; color: #92400e; } .ac-games span.all { background: #dcfce7; color: #166534; font-weight: 700; }
+  .ac-fam { margin: 6px 0; padding: 6px 10px; border-left: 4px solid var(--line); font-size: 14px; } .ac-fam > b { display: block; margin-bottom: 2px; }
   /* 🍳 餐廳出餐 */
   #svArea { position: relative; border-radius: 14px; border: 2px solid var(--line); background: #fffaf2; padding: 10px; min-height: 330px; user-select: none; -webkit-user-select: none; }
   #svTickets { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; min-height: 92px; }
@@ -1046,6 +1054,7 @@
         <button type="button" data-view="viewCrew" class="admin-only hidden">🧊 放置登記</button>
         <button type="button" data-view="viewCrewLook" class="crew-only hidden">🏅 課表料單</button>
         <button type="button" data-view="viewSchedule" class="admin-only hidden">🗓️ 總課表</button>
+        <button type="button" data-view="viewAchieve" class="admin-only hidden">🏆 老師成就</button>
         <button type="button" data-view="viewPending" class="admin-only hidden">✅ 審核食材<span id="pendingCount" class="badge-count hidden"></span></button>
         <button type="button" data-view="viewItems" class="admin-only hidden">🥕 食材管理</button>
         <button type="button" data-view="viewTrail" class="admin-only hidden">📜 紀錄</button>
@@ -1249,6 +1258,19 @@
 
     <section id="viewBadges" class="hidden">
       <div class="panel" id="myStats" style="padding:12px 16px"><span class="muted">讀取中…</span></div>
+    </section>
+    <!-- 🏆 老師成就（管理者） -->
+    <section id="viewAchieve" class="hidden">
+      <div class="panel">
+        <h2 style="margin:0">🏆 老師成就 <button type="button" class="btn ghost small" id="acReload">重新整理</button></h2>
+        <div class="muted small">每位老師的等級、經驗值從哪裡來、小遊戲過到第幾關、拿到哪些徽章（只有管理者看得到）。點老師名字看完整的徽章收藏冊。</div>
+        <div class="row" style="margin:8px 0"><input id="acSearch" placeholder="找老師" style="width:160px"></div>
+        <div id="acMsg"></div><div id="acBox"></div>
+      </div>
+      <details class="panel">
+        <summary style="cursor:pointer"><h2 style="display:inline">📖 升等條件、徽章怎麼拿</h2> <span class="muted small">經驗值算法、等級門檻、全部徽章的取得條件（含隱藏徽章）</span></summary>
+        <div id="acRules"></div>
+      </details>
     </section>
     <!-- 🎮 遊戲（從徽章頁獨立出來） -->
     <section id="viewGames" class="hidden">
@@ -3634,6 +3656,70 @@
     msg('ntMsg', 'info', '已幫你寫好給 ' + who + ' 的感謝卡，改一改按「💌 發佈留言」。');
   });
 
+  // =================== 🏆 老師成就（管理者）：等級、經驗值來源、遊戲闖關、徽章＋規則 ===================
+  var acData = null, acSort = 'xp', acQ = '';
+  function acLoad() {
+    msg('acMsg', 'info', '計算中…');
+    call('adminAchievements', token).then(function (r) { acData = r; msg('acMsg', '', ''); acRender(); }).catch(function (e) { msg('acMsg', 'error', e.message); });
+  }
+  function acRender() {
+    if (!acData) return;
+    var r = acData, G = r.games, S = r.stages;
+    var gsum = function (x) { return G.reduce(function (a, g) { return a + (x.game[g.k] || 0); }, 0); };
+    var key = { xp: function (x) { return x.level.xp; }, badges: function (x) { return x.nBadges; }, games: gsum, name: null };
+    var L = r.list.filter(function (x) { return !acQ || x.who.indexOf(acQ) >= 0; });
+    L.sort(acSort === 'name' ? function (a, b) { return a.who.localeCompare(b.who, 'zh-Hant'); } : function (a, b) { return key[acSort](b) - key[acSort](a) || a.who.localeCompare(b.who, 'zh-Hant'); });
+    var played = r.list.filter(function (x) { return gsum(x) > 0; }).length;
+    var head = '<div class="ac-sum">' +
+      '<div><b>' + r.list.length + '</b><span>位老師</span></div>' +
+      '<div><b>' + played + '</b><span>位玩過遊戲</span></div>' +
+      '<div><b>' + r.list.filter(function (x) { return x.level.lv >= 5; }).length + '</b><span>位 Lv.5 以上</span></div>' +
+      '<div><b>' + r.list.reduce(function (a, x) { return a + x.nBadges; }, 0) + '</b><span>個徽章</span></div></div>';
+    var th = function (k, t) { return '<th' + (k ? ' data-acsort="' + k + '" style="cursor:pointer;white-space:nowrap"' : '') + '>' + t + (acSort === k ? ' ▼' : '') + '</th>'; };
+    var rows = L.map(function (x) {
+      var lv = x.level, to = lv.to, pct = to ? Math.round((lv.xp - lv.from) / (to - lv.from) * 100) : 100;
+      var lvHtml = '<div style="white-space:nowrap"><b>' + lv.ico + ' Lv.' + lv.lv + '</b> ' + esc(lv.name) + '</div>' +
+        '<div class="ac-bar"><i style="width:' + pct + '%"></i></div>' +
+        '<div class="small muted" style="white-space:nowrap">' + lv.xp + ' 點' + (to ? '・再 ' + (to - lv.xp) + ' 點升「' + esc(lv.nextName) + '」' : '・最高級了 👑') + '</div>';
+      var X = x.xp, xpHtml = '<div class="small" style="white-space:nowrap">準時 ' + X.onTime + '・遲交 ' + X.late + '<br>徽章 ' + X.badges + '・彩蛋 ' + X.eggs + '<br>遊戲 ' + X.games + '</div>';
+      var gHtml = '<div class="ac-games">' + G.map(function (g) {
+        var n = x.game[g.k] || 0;
+        return '<span class="' + (n >= S ? 'all' : n ? 'some' : '') + '" title="' + esc(g.name) + '">' + esc(g.name.split(' ')[0]) + ' ' + n + '/' + S + '</span>';
+      }).join('') + '</div>';
+      var bHtml = '<div style="font-size:18px;line-height:1.4">' + (x.badges.length ? x.badges.map(function (b) { return '<span title="' + esc(b.name) + '">' + b.ico + '</span>'; }).join('') : '<span class="small muted">還沒有</span>') + '</div>' +
+        (x.near.length ? '<div class="small muted">快拿到：' + x.near.map(function (b) { return b.ico + esc(b.name) + '（' + b.cur + '/' + b.goal + '）'; }).join('、') + '</div>' : '');
+      return '<tr><td><button type="button" class="btn ghost small" data-acwho="' + esc(x.who) + '" style="font-weight:700;padding:1px 8px">' + esc(x.who) + '</button>' +
+        (x.title ? '<div class="small muted">' + esc(x.title) + '</div>' : '') + '<div class="small muted">' + x.total + ' 張' + (x.rate !== null && x.rate !== undefined ? '・準時 ' + x.rate + '%' : '') + '</div></td>' +
+        '<td>' + lvHtml + '</td><td>' + xpHtml + '</td><td>' + gHtml + '</td><td><b>' + x.nBadges + '</b> 個' + bHtml + '</td></tr>';
+    }).join('');
+    $('acBox').innerHTML = head + '<div class="small muted" style="margin:6px 0">本學期 ' + esc(r.sem) + '・更新 ' + esc(r.at) + '・點標題排序、點老師名字看完整徽章收藏冊</div>' +
+      '<div style="overflow:auto"><table class="small ac-table"><tr>' + th('name', '老師') + th('xp', '等級') + th('', '經驗值來源') + th('games', '遊戲闖關') + th('badges', '徽章') + '</tr>' + rows + '</table></div>';
+    // 規則
+    var lvRows = r.levels.map(function (l, i) { var nx = r.levels[i + 1]; return '<tr><td>' + l.ico + ' Lv.' + l.lv + '</td><td>' + esc(l.name) + '</td><td>' + l.xp + (nx ? '～' + (nx.xp - 1) : ' 以上') + ' 點</td></tr>'; }).join('');
+    var fams = {}, order = [];
+    r.rules.forEach(function (b) { var f = b.limited ? '期間限定' : b.hidden || b.name === '夜貓子' || b.name === '晨型人' ? '隱藏徽章（老師看不到條件）' : b.fam || '其他'; if (!fams[f]) { fams[f] = []; order.push(f); } fams[f].push(b); });
+    var bRules = order.map(function (f) {
+      return '<div class="ac-fam"><b>' + esc(f) + '</b>' + fams[f].map(function (b) { return '<div>' + b.ico + ' <b>' + esc(b.name) + '</b>：' + esc(b.how) + '</div>'; }).join('') + '</div>';
+    }).join('');
+    $('acRules').innerHTML =
+      '<h3 style="margin:8px 0 4px">⭐ 經驗值怎麼算</h3><ul class="small" style="margin:0;padding-left:20px">' +
+      '<li>準時送出的料單：一張 <b>10</b> 點；遲交的一張 <b>3</b> 點</li><li>每拿到一個徽章：<b>20</b> 點</li><li>每找到一個網站小彩蛋：<b>5</b> 點</li>' +
+      '<li>小遊戲第一次過關：第 N 關拿 <b>N×10</b> 點（第 1 關 10、第 5 關 50）；重玩過關每次 2 點，一天最多 ' + r.dailyCap + ' 點</li></ul>' +
+      '<h3 style="margin:12px 0 4px">📈 等級門檻</h3><table class="small"><tr><th>等級</th><th>稱號</th><th>經驗值</th></tr>' + lvRows + '</table>' +
+      '<h3 style="margin:12px 0 4px">🎮 遊戲</h3><div class="small">' + G.map(function (g) { return esc(g.name); }).join('、') + '：每個 ' + S + ' 關。「闖關」徽章只算原本 5 個（接食材、翻牌、分類、換算、食譜）。</div>' +
+      '<h3 style="margin:12px 0 4px">🏅 全部徽章怎麼拿</h3>' + bRules;
+  }
+  $('acReload').addEventListener('click', acLoad);
+  $('acSearch').addEventListener('input', function () { acQ = this.value.trim(); acRender(); });
+  $('acBox').addEventListener('click', function (e) {
+    var s0 = e.target.closest('[data-acsort]'); if (s0) { acSort = s0.getAttribute('data-acsort'); acRender(); return; }
+    var w = e.target.closest('[data-acwho]'); if (!w) return;
+    var who = w.getAttribute('data-acwho'); setBusy(w, true, '讀取中…');
+    call('adminGetTeacherBadges', token, who).then(function (st) {
+      ask('', '關閉', { okOnly: true, html: '<div style="text-align:left;max-height:70vh;overflow:auto"><h3 style="margin:0 0 8px">🏅 ' + esc(who) + ' 老師</h3>' + levelHtml(st, false) + statsPills(st) + badgesHtml(st, []).replace('我的徽章收藏冊', '徽章收藏冊') + '</div>' });
+    }).catch(function (err) { msg('acMsg', 'error', err.message); }).then(function () { setBusy(w, false); });
+  });
+
   // =================== 🙋 許願箱＋💐 謝謝卡 ===================
   var WISH_ST = { '待處理': ['#b45309', '⏳'], '處理中': ['#2563eb', '🔧'], '已完成': ['#15803d', '✅'], '不採用': ['#667085', '🙇'], '已收到': ['#db2777', '💕'] };
   function wishSeenKey() { return 'ckOrder.wishSeen.' + (data ? data.account : ''); }
@@ -4013,7 +4099,7 @@
 
   var keepMine = false;   // 從列印返回時不重新載入我的訂單
   function show(view, note) {
-    ['viewOrder', 'viewDone', 'viewMine', 'viewWish', 'viewBadges', 'viewGames', 'viewLessons', 'viewSummary', 'viewCost', 'viewVendor', 'viewSchedule', 'viewPending', 'viewSettings', 'viewAudit', 'viewCrew', 'viewCrewLook', 'viewTrail', 'viewItems', 'viewPrint', 'viewEditReport', 'viewPassword', 'viewQuick'].forEach(function (v) {
+    ['viewOrder', 'viewDone', 'viewMine', 'viewWish', 'viewBadges', 'viewGames', 'viewAchieve', 'viewLessons', 'viewSummary', 'viewCost', 'viewVendor', 'viewSchedule', 'viewPending', 'viewSettings', 'viewAudit', 'viewCrew', 'viewCrewLook', 'viewTrail', 'viewItems', 'viewPrint', 'viewEditReport', 'viewPassword', 'viewQuick'].forEach(function (v) {
       $(v).classList.toggle('hidden', v !== view);
     });
     Array.prototype.forEach.call(document.querySelectorAll('#nav button[data-view]'), function (b) {
@@ -4026,6 +4112,7 @@
     if (view === 'viewLessons') loadLessons();
     if (view === 'viewBadges') { if (myStats) renderMyStats(); loadMyStats(false); }
     if (view === 'viewGames') loadMyStats(false);   // 闖關進度在 myStats.game
+    if (view === 'viewAchieve') acLoad();
     if (view === 'viewWish') wishLoad(true);
     huntMaybe(view);
     if (view === 'viewSchedule') loadGrid();
