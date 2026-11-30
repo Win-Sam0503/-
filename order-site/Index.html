@@ -248,8 +248,10 @@
   #mmGrid .mm-in { position: relative; width: 100%; height: 100%; transition: transform .35s; transform-style: preserve-3d; }
   #mmGrid .mm-card.up .mm-in, #mmGrid .mm-card.ok .mm-in { transform: rotateY(180deg); }
   #mmGrid .mm-f, #mmGrid .mm-b { position: absolute; inset: 0; border-radius: 12px; display: flex; align-items: center; justify-content: center; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
-  #mmGrid .mm-f { background: linear-gradient(135deg, var(--brand, #8a2b1a), #b45309); color: #fff; font-size: 26px; box-shadow: 0 2px 6px rgba(0,0,0,.15); }
-  #mmGrid .mm-b { background: #fff; border: 2px solid #fcd34d; transform: rotateY(180deg); font-size: clamp(28px, 8vw, 44px); }
+  #mmGrid .mm-f { background: linear-gradient(135deg, var(--brand, #8a2b1a), #b45309); color: #fff; font-size: calc(var(--mmfs, 44px) * .6); box-shadow: 0 2px 6px rgba(0,0,0,.15); }
+  #mmGrid .mm-b { background: #fff; border: 2px solid #fcd34d; transform: rotateY(180deg); font-size: var(--mmfs, clamp(28px, 8vw, 44px)); }
+  #mmGrid.mm-n7 .mm-f, #mmGrid.mm-n7 .mm-b, #mmGrid.mm-n8 .mm-f, #mmGrid.mm-n8 .mm-b { border-radius: 8px; border-width: 1px; }
+  #mmGrid .mm-star { cursor: default; } #mmGrid .mm-star .mm-b { background: #fffbeb; border-color: #f59e0b; animation: none; }
   #mmGrid .mm-card.ok .mm-b { background: #ecfdf3; border-color: #22c55e; animation: mmPop .4s ease-out; }
   #mmGrid .mm-card.bad .mm-b { border-color: #ef4444; }
   #mmGrid .mm-empty { grid-column: 1 / -1; text-align: center; padding: 30px 0; color: var(--muted); }
@@ -264,6 +266,17 @@
   @keyframes gmPop { from { transform: translateY(0); opacity: 1; } to { transform: translateY(-40px); opacity: 0; } }
   #gmMsg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 22px; font-weight: 800; color: #7c2d12; background: rgba(255,255,255,.55); white-space: pre-line; }
   #gmMsg.hidden { display: none; }
+  /* 🍪 薑餅屋備料（12 月限定） */
+  #gbArea { position: relative; height: 360px; border-radius: 14px; overflow: hidden; background: linear-gradient(180deg, #14324a 0%, #2f5d50 70%, #f8f4ec 100%); border: 2px solid var(--line); touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+  #gbArea.playing { touch-action: none; cursor: none; }
+  #gbBasket { position: absolute; bottom: 6px; left: 50%; font-size: 46px; line-height: 1; transform: translateX(-50%); will-change: left; }
+  #gbArea .gm-it { position: absolute; top: 0; font-size: 32px; line-height: 1; will-change: transform; pointer-events: none; }
+  #gbArea .gm-pop { position: absolute; font-weight: 800; font-size: 20px; pointer-events: none; animation: gmPop .7s ease-out forwards; text-shadow: 0 0 3px #fff; }
+  #gbMsg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 22px; font-weight: 800; color: #fff; background: rgba(20,50,74,.45); white-space: pre-line; padding: 10px; }
+  #gbMsg.hidden { display: none; }
+  .gb-recipe { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+  .gb-recipe span { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 999px; background: #fff; border: 1px solid var(--line); font-size: 15px; }
+  .gb-recipe span.done { background: #ecfdf3; border-color: #22c55e; color: #15803d; }
   /* 🏅 準時達人、徽章收藏冊 */
   .st-row { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
   .st-pill { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; background: #f9fafb; border: 1px solid var(--line); font-weight: 700; }
@@ -1228,6 +1241,14 @@
         <div class="stage-row" id="gmStages"></div><div class="small" id="gmGoal" style="font-weight:700"></div>
         <div class="row" style="margin:8px 0;gap:12px;align-items:center"><button type="button" class="btn" id="gmStart">▶ 開始</button><b id="gmScore" style="margin-left:12px;font-size:18px">分數 0</b><span id="gmTime" class="muted" style="margin-left:12px">⏱ 30 秒</span><span style="flex:1"></span><span id="gmBest" class="small"></span></div>
         <div id="gmArea" aria-label="接食材遊戲區"><div id="gmBasket">🧺</div><div id="gmMsg">按「▶ 開始」</div></div>
+      </details>
+      <details class="panel game-fold hidden" id="gbPanel" style="padding:12px 16px">
+        <summary><h2 style="margin:0;font-size:17px;display:inline">🎄 12 月限定：🍪 薑餅屋備料</h2> <span class="small muted" id="gbFoldInfo">點開來玩</span></summary>
+        <div class="small muted">照配方卡接齊薑餅屋的材料！左右移動籃子：配方上的材料接到就打勾，<b>接到配方以外的（🧅🐟🌶️…）扣 3 秒</b>，接到 🎁 加 3 秒。時間內把配方卡全部集滿就過關，5 關都過拿限定徽章「🍪 薑餅屋師傅」。<br>電腦用滑鼠或 ← → 鍵，手機用手指左右滑。</div>
+        <div class="stage-row" id="gbStages"></div><div class="small" id="gbGoal" style="font-weight:700"></div>
+        <div id="gbRecipe" class="gb-recipe"></div>
+        <div class="row" style="margin:8px 0;gap:12px;align-items:center"><button type="button" class="btn" id="gbStart">▶ 開始</button><span id="gbTime" class="muted" style="margin-left:12px;font-size:18px;font-weight:700">⏱ 40 秒</span><span style="flex:1"></span><span id="gbBest" class="small"></span></div>
+        <div id="gbArea" aria-label="薑餅屋備料遊戲區"><div id="gbBasket">🧺</div><div id="gbMsg">按「▶ 開始」</div></div>
       </details>
       <details class="panel game-fold" id="soPanel" style="padding:12px 16px">
         <summary><h2 style="margin:0;font-size:17px;display:inline">🎮 小遊戲：🗂️ 食材分類快手</h2> <span class="small muted" id="soFoldInfo">點開來玩</span></summary>
@@ -2785,7 +2806,7 @@
   function stageRow(game, cur, onPick) {
     var max = stageMax(game), n = (myStats && myStats.game && myStats.game.stages) || 5, h = '';
     for (var i = 1; i <= n; i++) h += '<button type="button" data-stage="' + i + '" class="' + (i === cur ? 'cur ' : '') + (i <= max ? 'done' : '') + '"' + (i > max + 1 ? ' disabled title="先過前一關"' : '') + '>' + (i <= max ? '✅ ' : i > max + 1 ? '🔒 ' : '') + i + '</button>';
-    var PX = { catch: 'gm', memo: 'mm', sort: 'so', unit: 'un', recipe: 'rc' }[game];
+    var PX = { catch: 'gm', memo: 'mm', sort: 'so', unit: 'un', recipe: 'rc', ginger: 'gb' }[game];
     var el = $(PX + 'Stages'); el.innerHTML = '<span class="small muted">闖關：</span>' + h;
     var fi = $(PX + 'FoldInfo'); if (fi) fi.textContent = (max ? '已過 ' + max + '／' + n + ' 關' + (max >= n ? ' 🏆' : '') : '還沒闖關') + '・點開來玩';
     el.onclick = function (e) { var b = e.target.closest('[data-stage]'); if (b && !b.disabled) onPick(Number(b.getAttribute('data-stage'))); };
@@ -2801,11 +2822,15 @@
     }).catch(function (e) { notice(e.message); });
   }
   (function memoGame() {
-    var POOL = ['🥕', '🥚', '🧅', '🍅', '🥦', '🍖', '🐟', '🧈', '🍋', '🥬', '🍄', '🌶️', '🧄', '🍤', '🥔', '🍓', '🥛', '🧁'];
+    // 8×8 要 32 種：只用大部分手機都顯示得出來的食物 emoji
+    var POOL = ['🥕', '🥚', '🧅', '🍅', '🥦', '🍖', '🐟', '🧈', '🍋', '🥬', '🍄', '🌶️', '🧄', '🍤', '🥔', '🍓', '🥛', '🧁',
+      '🍇', '🍉', '🍌', '🍍', '🥥', '🥑', '🍆', '🌽', '🥒', '🍠', '🍗', '🥩', '🦐', '🦀', '🦑', '🍚', '🍞', '🧀', '🍯', '🥜', '🌰', '🍒'];
     var st = null, iv = null, stage = 1;
-    // 各關：幾對牌、限制（翻牌次數上限 moves、秒數上限 sec）
-    var MM = [null, { pairs: 6 }, { pairs: 8 }, { pairs: 8, moves: 16 }, { pairs: 10 }, { pairs: 10, sec: 75 }];
-    var goalText = function (k) { var c = MM[k]; return STAGE_NAMES[k] + '：' + c.pairs * 2 + ' 張牌' + (c.moves ? '，翻 ' + c.moves + ' 次以內' : '') + (c.sec ? '，' + c.sec + ' 秒以內' : '') + '配完'; };
+    // 各關：每過一關多一圈牌（4×4 → 5×5 → 6×6 → 7×7 → 8×8）；單數格的正中間放一張不用翻的 ⭐ 幸運星
+    var MM = [null, { n: 4 }, { n: 5 }, { n: 6 }, { n: 7 }, { n: 8 }];
+    MM.forEach(function (c) { if (c) c.pairs = Math.floor(c.n * c.n / 2); });
+    var MM_FS = { 4: 'clamp(28px, 8vw, 44px)', 5: 'clamp(22px, 6.4vw, 36px)', 6: 'clamp(18px, 5.2vw, 30px)', 7: 'clamp(15px, 4.4vw, 26px)', 8: 'clamp(13px, 3.8vw, 22px)' };
+    var goalText = function (k) { var c = MM[k]; return STAGE_NAMES[k] + '：' + c.n + '×' + c.n + '，' + c.pairs * 2 + ' 張牌' + (c.n % 2 ? '（正中間是 ⭐ 幸運星）' : '') + '全部配完'; };
     var pickStage = function (k) { if (st && !st.done && st.moves) return; stage = k; stageRow('memo', stage, pickStage); $('mmGoal').textContent = '🎯 ' + goalText(stage); };
     var bestKey = function () { return 'ckOrder.memoBest.' + (data ? data.account : ''); };
     var best = function () { try { return JSON.parse(localStorage.getItem(bestKey()) || 'null'); } catch (e) { return null; } };
@@ -2820,9 +2845,15 @@
     }
     function start() {
       var c = MM[stage], picks = shuffle(POOL.slice()).slice(0, c.pairs), deck = shuffle(picks.concat(picks));
-      $('mmGrid').style.gridTemplateColumns = 'repeat(' + (c.pairs === 10 ? 5 : 4) + ', 1fr)'; $('mmGrid').style.maxWidth = c.pairs === 10 ? '500px' : '';
+      if (c.n % 2) deck.splice((c.n * c.n - 1) / 2, 0, '⭐');   // 單數格：正中間放幸運星
+      var g = $('mmGrid');
+      g.style.gridTemplateColumns = 'repeat(' + c.n + ', 1fr)'; g.style.maxWidth = (300 + c.n * 30) + 'px';
+      g.style.gap = c.n >= 7 ? '4px' : c.n >= 5 ? '6px' : ''; g.style.setProperty('--mmfs', MM_FS[c.n]); g.className = 'mm-n' + c.n;
       st = { deck: deck, open: [], ok: 0, moves: 0, t0: Date.now(), lock: false, done: false, stage: stage, pairs: c.pairs };
-      $('mmGrid').innerHTML = deck.map(function (f, i) { return '<button type="button" class="mm-card" data-mi="' + i + '" aria-label="第 ' + (i + 1) + ' 張牌"><div class="mm-in"><div class="mm-f">？</div><div class="mm-b">' + f + '</div></div></button>'; }).join('');
+      g.innerHTML = deck.map(function (f, i) {
+        if (f === '⭐' && c.n % 2 && i === (c.n * c.n - 1) / 2) return '<div class="mm-card ok mm-star" aria-label="幸運星，不用翻"><div class="mm-in"><div class="mm-f"></div><div class="mm-b">⭐</div></div></div>';
+        return '<button type="button" class="mm-card" data-mi="' + i + '" aria-label="第 ' + (i + 1) + ' 張牌"><div class="mm-in"><div class="mm-f">？</div><div class="mm-b">' + f + '</div></div></button>';
+      }).join('');
       $('mmMoves').textContent = '翻了 0 次'; $('mmTime').textContent = '⏱ 0 秒'; $('mmStart').textContent = '↻ 重新洗牌';
       clearInterval(iv); iv = setInterval(tick, 500);
       showBest();
@@ -2834,13 +2865,13 @@
       var b = st.pairs === 8 ? best() : null, rec = st.pairs === 8 && (!b || st.moves < b.moves || (st.moves === b.moves && s0 < b.sec));
       if (rec) try { localStorage.setItem(bestKey(), JSON.stringify({ moves: st.moves, sec: s0 })); } catch (e) {}
       showBest();
-      eggRain(st.deck.slice(0, 8).concat(['🎉', '✨']), 26, 6000);
+      eggRain(st.deck.filter(function (f) { return f !== '⭐'; }).slice(0, 8).concat(['🎉', '✨']), 26, 6000);
       setTimeout(function () {
         ask('', '再玩一次', { noText: '休息一下', html: '<div style="text-align:center"><div style="font-size:54px">🃏</div><div style="font-size:20px;font-weight:800;color:var(--brand);margin-top:4px">' + (rec ? '🎉 新紀錄！' : '過關！') + '</div>' +
           '<div style="margin-top:6px;font-size:17px">翻了 <b>' + st.moves + '</b> 次・用了 <b>' + s0 + '</b> 秒</div>' +
           '<div style="margin-top:4px;font-weight:700;color:' + (pass ? '#15803d' : '#b45309') + '">' + (pass ? '✅ 通過' + STAGE_NAMES[st.stage] : '差一點！' + goalText(st.stage) + '才算過關') + '</div>' +
           (b && !rec ? '<div class="small muted" style="margin-top:4px">你的最佳（16 張）：' + b.moves + ' 次・' + b.sec + ' 秒</div>' : '') +
-          '<div class="small muted" style="margin-top:6px">' + (st.moves <= 10 ? '記憶力超好 🧠✨' : st.moves <= 14 ? '很厲害喔 👍' : '多玩幾次會越來越快 💪') + '</div></div>' })
+          '<div class="small muted" style="margin-top:6px">' + (st.moves <= st.pairs * 1.3 ? '記憶力超好 🧠✨' : st.moves <= st.pairs * 1.8 ? '很厲害喔 👍' : '多玩幾次會越來越快 💪') + '</div></div>' })
           .then(function (again) { if (again) start(); });
       }, 600);
     }
@@ -2949,6 +2980,131 @@
     $('gmStart').addEventListener('click', start);
     document.querySelector('#nav button[data-view="viewBadges"]').addEventListener('click', function () { setTimeout(function () { showBest(); pickStage(Math.min(5, stageMax('catch') + 1)); }, 0); });
     window.catchStageRefresh = function () { if (!run) pickStage(Math.min(stage, stageMax('catch') + 1)); };
+  })();
+
+  // =================== 🍪 12 月限定小遊戲：薑餅屋備料（在「🏅 我的徽章」頁） ===================
+  // 照配方卡接齊材料：配方上的接到打勾；配方以外的扣 3 秒；🎁 加 3 秒；時間內集滿就過關
+  (function gingerGame() {
+    var area = $('gbArea'), basket = $('gbBasket'), msgEl = $('gbMsg');
+    var NAME = { '🌾': '麵粉', '🧈': '奶油', '🥚': '雞蛋', '🍯': '蜂蜜', '🍬': '糖果', '🍭': '棒棒糖', '🍫': '巧克力' };
+    var WRONG = ['🧅', '🐟', '🌶️', '🥦', '🍖', '🧄', '🦐', '🥬'];
+    // 各關：配方（材料：要幾個）、秒數、速度倍率、配方以外的比例
+    var GB = [null,
+      { need: { '🌾': 3, '🧈': 2, '🥚': 2, '🍯': 2 }, sec: 40, sp: 1, bad: 0.22 },
+      { need: { '🌾': 4, '🧈': 3, '🥚': 3, '🍯': 2, '🍬': 2 }, sec: 40, sp: 1.1, bad: 0.26 },
+      { need: { '🌾': 5, '🧈': 3, '🥚': 3, '🍯': 3, '🍬': 3 }, sec: 40, sp: 1.2, bad: 0.28 },
+      { need: { '🌾': 6, '🧈': 4, '🥚': 4, '🍯': 3, '🍬': 3, '🍭': 2 }, sec: 45, sp: 1.3, bad: 0.3 },
+      { need: { '🌾': 7, '🧈': 5, '🥚': 4, '🍯': 4, '🍬': 4, '🍭': 3, '🍫': 2 }, sec: 50, sp: 1.45, bad: 0.32 }];
+    var run = null, bx = 0.5, stage = 1;
+    var total = function (c) { return Object.keys(c.need).reduce(function (a, k) { return a + c.need[k]; }, 0); };
+    function recipeHtml(c, got) {
+      return '<span class="small muted" style="border:0;background:none;padding:0">📜 配方卡：</span>' + Object.keys(c.need).map(function (k) {
+        var g = got ? Math.min(got[k] || 0, c.need[k]) : 0, ok = g >= c.need[k];
+        return '<span class="' + (ok ? 'done' : '') + '">' + k + ' ' + NAME[k] + ' ' + (got ? g + '／' : '×') + c.need[k] + (ok ? ' ✓' : '') + '</span>';
+      }).join('');
+    }
+    var pickStage = function (k) {
+      if (run) return; stage = k; stageRow('ginger', stage, pickStage);
+      var c = GB[k]; $('gbGoal').textContent = '🎯 ' + STAGE_NAMES[k] + '：' + c.sec + ' 秒內集滿配方卡（共 ' + total(c) + ' 樣）' + (k > 1 ? '，掉落速度 ×' + c.sp : '');
+      $('gbRecipe').innerHTML = recipeHtml(c, null); $('gbTime').textContent = '⏱ ' + c.sec + ' 秒';
+    };
+    var bestKey = function () { return 'ckOrder.gingerBest.' + (data ? data.account : ''); };
+    var best = function () { try { return JSON.parse(localStorage.getItem(bestKey()) || 'null'); } catch (e) { return null; } };
+    var showBest = function () { var b = best(); $('gbBest').textContent = b ? '🏆 最快：第 ' + b.stage + ' 關 ' + b.sec + ' 秒' : ''; };
+    var setX = function (fx) { bx = Math.max(0.05, Math.min(0.95, fx)); basket.style.left = (bx * 100) + '%'; };
+    var fromEvent = function (e) { var r = area.getBoundingClientRect(), x = (e.touches ? e.touches[0].clientX : e.clientX) - r.left; setX(x / r.width); };
+    area.addEventListener('mousemove', function (e) { if (run) fromEvent(e); });
+    area.addEventListener('touchstart', function (e) { if (run) fromEvent(e); }, { passive: true });
+    area.addEventListener('touchmove', function (e) { if (run) fromEvent(e); }, { passive: true });
+    var keys = {};
+    document.addEventListener('keydown', function (e) { if (!run || !/^Arrow(Left|Right)$/.test(e.key)) return; keys[e.key] = 1; e.preventDefault(); });
+    document.addEventListener('keyup', function (e) { delete keys[e.key]; });
+    function pop(x, y, txt, color) {
+      var p = document.createElement('div'); p.className = 'gm-pop'; p.textContent = txt; p.style.left = x + 'px'; p.style.top = y + 'px'; p.style.color = color; area.appendChild(p);
+      setTimeout(function () { p.remove(); }, 750);
+    }
+    function missing() { var c = GB[run.stage]; return Object.keys(c.need).filter(function (k) { return (run.got[k] || 0) < c.need[k]; }); }
+    function end(why) {
+      if (!run) return;
+      cancelAnimationFrame(run.raf); area.classList.remove('playing');
+      var stg = run.stage, used = Math.round((performance.now() - run.t0) / 1000), left = missing().length;
+      run.items.forEach(function (it) { it.el.remove(); }); run = null;
+      var pass = why === 'win';
+      if (pass) {
+        stageClear('ginger', stg, function (r) { if (stg < 5 && r.max >= stg) pickStage(stg + 1); else pickStage(stg); });
+        var b = best();
+        if (!b || stg > b.stage || (stg === b.stage && used < b.sec)) try { localStorage.setItem(bestKey(), JSON.stringify({ stage: stg, sec: used })); } catch (e) {}
+        if (typeof eggRain === 'function') eggRain(['🍪', '🏠', '🎄', '❄️', '⭐'], 26, 6000);
+      } else stageRow('ginger', stage, pickStage);
+      showBest();
+      msgEl.textContent = why === 'stop' ? '暫停了，再按「▶ 開始」重新玩'
+        : pass ? '🍪 薑餅屋材料備齊了！\n✅ 通過' + STAGE_NAMES[stg] + '（' + used + ' 秒）' + (stg < 5 ? '\n按「▶ 開始」挑戰下一關' : '\n🏆 5 關全破！')
+        : '時間到！\n還差 ' + left + ' 種材料\n按「▶ 再玩一次」';
+      msgEl.classList.remove('hidden');
+      $('gbStart').textContent = pass ? '▶ 開始' : '▶ 再玩一次';
+    }
+    function start() {
+      if (run) end('stop');
+      msgEl.classList.add('hidden'); setX(0.5);
+      var c = GB[stage];
+      run = { got: {}, t0: performance.now(), last: performance.now(), spawn: 0, items: [], raf: 0, stage: stage, bonus: 0 };
+      area.classList.add('playing');
+      $('gbStages').querySelectorAll('button').forEach(function (b) { b.disabled = true; });
+      $('gbRecipe').innerHTML = recipeHtml(c, run.got); $('gbStart').textContent = '↻ 重來';
+      var W = area.clientWidth, H = area.clientHeight;
+      var tick = function (now) {
+        if (!run) return;
+        if ($('viewBadges').classList.contains('hidden') || document.hidden || !$('gbPanel').open) { end('stop'); return; }
+        var dt = Math.min(50, now - run.last) / 1000, el = (now - run.t0) / 1000, left = Math.max(0, c.sec + run.bonus - el);
+        run.last = now;
+        $('gbTime').textContent = '⏱ ' + Math.ceil(left) + ' 秒';
+        if (left <= 0) { end('time'); return; }
+        if (keys.ArrowLeft) setX(bx - dt * 1.1);
+        if (keys.ArrowRight) setX(bx + dt * 1.1);
+        var speed = (130 + el * 6) * c.sp;
+        run.spawn -= dt;
+        if (run.spawn <= 0) {
+          run.spawn = Math.max(0.36, 0.78 - el * 0.01);
+          var r = Math.random(), miss = missing(), kind, ico;
+          if (r < c.bad) { kind = 'bad'; ico = WRONG[Math.floor(Math.random() * WRONG.length)]; }
+          else if (r < c.bad + 0.06) { kind = 'gift'; ico = '🎁'; }
+          else { kind = 'good'; var pool = miss.length && Math.random() < 0.7 ? miss : Object.keys(c.need); ico = pool[Math.floor(Math.random() * pool.length)]; }
+          var e = document.createElement('div'); e.className = 'gm-it'; e.textContent = ico;
+          var x = 16 + Math.random() * (W - 48); e.style.left = x + 'px'; area.appendChild(e);
+          run.items.push({ el: e, x: x, y: -36, v: speed * (0.85 + Math.random() * 0.35), kind: kind, ico: ico });
+        }
+        var bxPx = bx * W, won = false;
+        run.items = run.items.filter(function (it) {
+          if (won) return true;
+          it.y += it.v * dt; it.el.style.transform = 'translateY(' + it.y + 'px)';
+          if (it.y > H - 70 && it.y < H - 20 && Math.abs(it.x + 16 - bxPx) < 40) {   // 接到了
+            if (it.kind === 'bad') { run.bonus -= 3; pop(it.x, H - 90, '-3 秒', '#b91c1c'); }
+            else if (it.kind === 'gift') { run.bonus += 3; pop(it.x, H - 90, '+3 秒', '#15803d'); }
+            else {
+              var need = c.need[it.ico] || 0, had = run.got[it.ico] || 0;
+              run.got[it.ico] = had + 1;
+              pop(it.x, H - 90, had < need ? '✓ ' + NAME[it.ico] : '夠了', had < need ? '#15803d' : '#64748b');
+              $('gbRecipe').innerHTML = recipeHtml(c, run.got);
+              if (!missing().length) won = true;
+            }
+            it.el.remove(); return false;
+          }
+          if (it.y > H) { it.el.remove(); return false; }
+          return true;
+        });
+        if (won) { end('win'); return; }
+        run.raf = requestAnimationFrame(tick);
+      };
+      run.raf = requestAnimationFrame(tick);
+    }
+    $('gbStart').addEventListener('click', start);
+    // 12 月才出現（跟聖誕主題一樣看日期）；過了 12 月，已經拿到的徽章照樣留著
+    window.gingerRefresh = function () {
+      var on = seasonNow() === 'xmas';
+      $('gbPanel').classList.toggle('hidden', !on);
+      if (on && !run) { showBest(); pickStage(Math.min(5, stageMax('ginger') + 1)); }
+    };
+    document.querySelector('#nav button[data-view="viewBadges"]').addEventListener('click', function () { setTimeout(window.gingerRefresh, 0); });
   })();
 
   // =================== 🗂️ ⚖️ 問答小遊戲（每關 10 題、限時、四選一或點廠商） ===================
@@ -3214,6 +3370,7 @@
     if (window.memoStageRefresh) window.memoStageRefresh();
     (window.gameRefreshers || []).forEach(function (f) { f(); });
     if (window.catchStageRefresh) window.catchStageRefresh();
+    if (window.gingerRefresh) window.gingerRefresh();
   }
   function setWhoTitle() {
     if (!data || !$('who')) return;
@@ -13593,9 +13750,14 @@
     requestAnimationFrame(frame);
   }
   // 季節主題：依今天的月份自動換（12 月聖誕、1 月新年）。測試用：localStorage「ckOrder.theme」設 xmas／newyear／off
-  function applySeasonTheme() {
+  /** 現在是哪個季節主題：'xmas'（12 月）、'newyear'（1 月）、''；localStorage「ckOrder.theme」可以蓋掉（測試用） */
+  function seasonNow() {
     var m = new Date().getMonth() + 1, t = m === 12 ? 'xmas' : m === 1 ? 'newyear' : '';
     try { var o = localStorage.getItem('ckOrder.theme'); if (o) t = o === 'off' ? '' : o; } catch (e) {}
+    return t;
+  }
+  function applySeasonTheme() {
+    var t = seasonNow();
     document.body.classList.toggle('theme-xmas', t === 'xmas');
     document.body.classList.toggle('theme-newyear', t === 'newyear');
     xmasSnow(t === 'xmas'); xmasLights(t === 'xmas'); newYearFireworks(t === 'newyear');

@@ -5988,6 +5988,8 @@ const LEVELS_ = [
 const GAME_STAGES_ = 5, GAME_DAILY_CAP_ = 10;
 // 小遊戲：catch 接食材、memo 翻牌配對、sort 食材分類快手、unit 單位換算挑戰、recipe 食譜步驟排序
 const GAMES_ = ['catch', 'memo', 'sort', 'unit', 'recipe'];
+// 季節限定小遊戲：ginger 薑餅屋備料（只有 12 月能玩）；不算進「闖關王」的總關數，5 關全破拿限定徽章「🍪 薑餅屋師傅」
+const SEASON_GAMES_ = { ginger: 12 };
 
 /** 截止時間：上課日期那週的星期一往前一週的「截止星期幾 幾點」 */
 function deadlineFor_(classDate) {
@@ -6135,6 +6137,9 @@ function badgesOf_(t) {
   fam('game', '小遊戲闖關', '關', [['game3', '🎮', '闖關新手', 3], ['game6', '🕹️', '闖關高手', 10], ['game10', '🏆', '闖關王', GAME_STAGES_ * GAMES_.length]], stages, function (g) { return '所有小遊戲加起來過了 ' + g + ' 關'; });
   // 🥚 彩蛋獵人：在網站各頁找到偶爾冒出來的小彩蛋
   fam('hunt', '小彩蛋尋寶', '個', [['hunt5', '🥚', '彩蛋獵人', 5], ['huntall', '🐣', '彩蛋大師', HUNT_EGGS_.length]], t.eggs || 0, function (g) { return '在網站各頁面找到 ' + g + ' 個偶爾冒出來的小彩蛋'; });
+  // 🍪 12 月限定小遊戲「薑餅屋備料」5 關全破；12 月才顯示，拿到的永遠留著
+  const gingerGot = (gm.ginger || 0) >= GAME_STAGES_;
+  if (gingerGot || today_().getMonth() + 1 === 12) out.push({ k: 'ginger', ico: '🍪', name: '薑餅屋師傅', how: '12 月限定小遊戲「薑餅屋備料」5 關全破（已過 ' + (gm.ginger || 0) + '／' + GAME_STAGES_ + ' 關）', got: gingerGot, limited: true, cur: gm.ginger || 0, goal: GAME_STAGES_, unit: '關' });
   // 🎄 期間限定：還沒開始或進行中的都顯示；過了沒拿到就不顯示
   const td = dateStr_(today_()), lim = t.lim || [];
   LIMITED_.forEach(function (L) {
@@ -6179,7 +6184,7 @@ function statsView_(t, semKey, eggs, who) {
   const title = who ? titleOf_(who, titles) : '';
   return { total: t.total, semKey: semKey, semN: t.sem.n, semOn: t.sem.on, rate: t.sem.n ? Math.round(t.sem.on / t.sem.n * 100) : null, stamps: t.stamps || 0, stampLast: t.stampLast || '', taskWd: lockRule_().wd === 1 ? 5 : lockRule_().wd - 1,
     streak: t.streak || 0, best: t.best || 0, medal: md ? { ico: md.ico, name: md.name } : null, badges: badges, eggsFound: Object.keys(eggs || {}), eggsTotal: HUNT_EGGS_.length,
-    level: level, titles: titles, title: title, game: GAMES_.reduce(function (o, k) { o[k] = t.game[k] || 0; return o; }, { xp: t.game.xp || 0, stages: GAME_STAGES_ }) };
+    level: level, titles: titles, title: title, game: GAMES_.concat(Object.keys(SEASON_GAMES_)).reduce(function (o, k) { o[k] = t.game[k] || 0; return o; }, { xp: t.game.xp || 0, stages: GAME_STAGES_ }) };
 }
 // 🎮 闖關紀錄（指令碼屬性 GAME_<帳號>）
 function gameState_(account) {
@@ -6188,7 +6193,8 @@ function gameState_(account) {
 /** 老師過關：game＝catch（接食材）或 memo（翻牌配對），stage＝第幾關 */
 function gameClear(token, game, stage) {
   const account = auth_(token, false, false, true);
-  if (GAMES_.indexOf(game) < 0) throw new Error('沒有這個遊戲。');
+  if (GAMES_.indexOf(game) < 0 && !SEASON_GAMES_[game]) throw new Error('沒有這個遊戲。');
+  if (SEASON_GAMES_[game] && today_().getMonth() + 1 !== SEASON_GAMES_[game]) throw new Error('這是 ' + SEASON_GAMES_[game] + ' 月限定的遊戲，現在不能玩喔。');
   stage = Number(stage);
   const lock = LockService.getScriptLock(); lock.waitLock(10000);
   try {
