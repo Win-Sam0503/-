@@ -3830,7 +3830,14 @@ function relinkItem_(fromId, toId, name, vendor) {
 }
 
 /** 比對用：去掉空白、括號，英文小寫（跟網頁的 normName 一樣） */
-function learnKey_(t) { return String(t || '').replace(/[\s()（）\[\]【】]/g, '').toLowerCase(); }
+function learnKey_(t) { return foldName_(t).replace(/[\s()（）\[\]【】]/g, '').toLowerCase(); }
+/** 食材名稱的異體字、全形半形當成一樣（蕃茄＝番茄、臺＝台、ＡＢＣ＝ABC）。只換寫法，不會把不同的食材（番茄、番茄醬）合在一起 */
+const FOOD_VARIANTS_ = { '蕃': '番', '臺': '台', '麪': '麵', '麫': '麵', '鷄': '雞', '荳': '豆', '菓': '果' };
+function foldName_(t) {
+  let s = String(t || '');
+  try { s = s.normalize('NFKC'); } catch (e) {}
+  return s.replace(/[蕃臺麪麫鷄荳菓]/g, function (c) { return FOOD_VARIANTS_[c]; });
+}
 
 /** 正式食材的名稱、別名索引：{ name: {key: [id]}, alias: {key: [id]} } */
 function learnIndex_(catalog) {
@@ -6436,8 +6443,10 @@ function lessonsWithStatus_(from, to, teacher, st0) {
   }).map(function (x) {
     const k = x.teacher + '|' + x.date + '|' + x.session;
     const hol = holidayOf_(x.date);
-    x.status = have[k] || manual[k] ? 'ordered' : skip[k] ? 'skipped' : hol ? 'holiday' : 'todo';
+    const nw = have[k] || manual[k] || skip[k] || hol ? '' : noOrderWordOf_(x.course, x.room);   // 餐服、烘焙概論…不用叫料
+    x.status = have[k] || manual[k] ? 'ordered' : skip[k] ? 'skipped' : hol ? 'holiday' : nw ? 'skipped' : 'todo';
     if (x.status === 'skipped' && typeof skip[k] === 'string') x.skipNote = skip[k];
+    if (nw) { x.skipNote = '不用叫料的課（' + nw + '）'; x.autoSkip = true; }
     if (have[k]) x.orders = have[k].map(function (o) { return { project: o.project, status: o.status, orderNo: o.orderNo, career: !!o.career }; });   // 我的課顯示訂了什麼（例如巧克力餅乾）
     if (hol) x.holiday = hol;
     return x;
@@ -6874,6 +6883,33 @@ function adminUpdateSchedule(token, row, expect, action, fields, as) {
   return getMyLessons(token, as);
 }
 
+// ---- 不用叫料的課程（餐服、烘焙概論…）：課程名稱或教室含這些字，自動算「不用訂貨」，不算未叫料、不提醒 ----
+const NO_ORDER_DEFAULT = ['餐服', '餐飲服務', '烘焙概論'];
+let NO_ORDER_WORDS_ = null;   // 同一次執行只讀一次
+function noOrderWords_() {
+  if (NO_ORDER_WORDS_) return NO_ORDER_WORDS_;
+  let w = null;
+  try { w = JSON.parse(PropertiesService.getScriptProperties().getProperty('NO_ORDER_COURSES') || 'null'); } catch (e) { w = null; }
+  return NO_ORDER_WORDS_ = Array.isArray(w) ? w : NO_ORDER_DEFAULT.slice();
+}
+/** 這堂課是不是不用叫料：回傳對到的關鍵字（沒對到回傳 ''） */
+function noOrderWordOf_(course, room) {
+  const c = String(course || ''), r = String(room || '');
+  return noOrderWords_().find(function (w) { return w && (c.indexOf(w) >= 0 || r.indexOf(w) >= 0); }) || '';
+}
+/** 管理者：存「不用叫料的課程」關鍵字（整份清單取代） */
+function adminSetNoOrderCourses(token, words) {
+  auth_(token, true);
+  const out = [];
+  (Array.isArray(words) ? words : []).forEach(function (w) {
+    w = clean_(w, 20);
+    if (w && out.indexOf(w) < 0 && out.length < 30) out.push(w);
+  });
+  PropertiesService.getScriptProperties().setProperty('NO_ORDER_COURSES', JSON.stringify(out));
+  NO_ORDER_WORDS_ = out;
+  return out;
+}
+
 /** 管理者：總課表（「課表」分頁全部的課，含已取消的），依教室 × 星期 × 時段排成格子 */
 function adminGetSchedule(token, weekOf) {
   fastReads_();
@@ -6884,16 +6920,19 @@ function adminGetSchedule(token, weekOf) {
   readTable_(SHEET.accounts, ['帳號']).rows.forEach(function (r) { accounts[String(r['帳號']).trim()] = true; });
   rows.forEach(function (x) { x.noAccount = !!x.teacher && !accounts[x.teacher]; });
   const out = { rows: rows };
+  out.noOrder = noOrderWords_();
   const base = parseDate_(weekOf);
   if (!base) return out;
   // 這一週（週一～週五）每堂課的叫料狀態，再加上國技排班、老師自己新增的課
   const mon = addDays_(base, -((base.getDay() + 6) % 7)), fri = addDays_(mon, 4);
   const dates = [0, 1, 2, 3, 4].map(function (i) { return dateStr_(addDays_(mon, i)); });
   const st = lessonStatusMaps_(mon, fri);
-  const status = function (teacher, date, session) {
+  const status = function (teacher, date, session, course, room) {
     const k = teacher + '|' + date + '|' + session;
     const hol = holidayOf_(date);
-    const r = st.have[k] ? { status: 'ordered', orders: st.have[k] } : st.manual[k] ? { status: 'ordered', manual: st.manual[k] } : st.skip[k] ? { status: 'skipped' } : hol ? { status: 'holiday', holiday: hol } : { status: 'todo' };
+    const nw = noOrderWordOf_(course, room);   // 餐服、烘焙概論…不用叫料
+    const r = st.have[k] ? { status: 'ordered', orders: st.have[k] } : st.manual[k] ? { status: 'ordered', manual: st.manual[k] } : st.skip[k] ? { status: 'skipped' } : hol ? { status: 'holiday', holiday: hol } :
+      nw ? { status: 'skipped', autoSkip: nw } : { status: 'todo' };
     if (st.manual[k] || st.skip[k]) r.marked = true;   // 有手動標記（可以改回自動）
     return r;
   };
@@ -6902,8 +6941,9 @@ function adminGetSchedule(token, weekOf) {
     const i = '一二三四五'.indexOf(x.weekday);
     if (i < 0) return;
     if ((x.from && dates[i] < x.from) || (x.to && dates[i] > x.to) || altWeekOff_(x.alt, dates[i])) { x.outOfWeek = true; return; }
-    const r = status(x.teacher, dates[i], x.session);
+    const r = status(x.teacher, dates[i], x.session, x.course, x.room);
     x.status = r.status;
+    x.autoSkip = r.autoSkip || '';
     x.orders = r.orders || [];
     x.manual = r.manual || null;
     x.marked = !!r.marked;
@@ -6911,8 +6951,8 @@ function adminGetSchedule(token, weekOf) {
     x.date = dates[i];
   });
   out.extras = lessonsBetween_(mon, fri, null).filter(function (x) { return x.source !== '課表'; }).map(function (x) {
-    const r = status(x.teacher, x.date, x.session);
-    return { source: x.source, teacher: x.teacher, weekday: '一二三四五'.charAt(dates.indexOf(x.date)), session: x.session, course: x.course,
+    const r = status(x.teacher, x.date, x.session, x.course, x.room);
+    return { source: x.source, autoSkip: r.autoSkip || '', teacher: x.teacher, weekday: '一二三四五'.charAt(dates.indexOf(x.date)), session: x.session, course: x.course,
       className: x.className, room: x.room, status: r.status, orders: r.orders || [], noAccount: !!x.teacher && !accounts[x.teacher],
       manual: r.manual || null, marked: !!r.marked, date: x.date, holiday: r.holiday || '',
       kind: x.source === '自訂' && x.session === '晚上' ? '夜間部' : '日間部' };

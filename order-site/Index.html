@@ -1436,6 +1436,15 @@
         <div id="holPreview" class="small"></div>
         <div id="holList" class="hol-list small"></div>
       </details>
+      <details class="panel noprint" id="noOrdBox" style="padding:10px 16px">
+        <summary style="cursor:pointer;font-weight:700">🚫 不用叫料的課程（<span id="noOrdSum">餐服、烘焙概論…</span>）</summary>
+        <div class="muted small" style="margin-top:6px">課程名稱或教室<b>含有</b>這些字的課，自動算「不用訂貨」：不算未叫料、不會 LINE 提醒、不會出現在未叫料名單。老師真的要訂時，在「我的課」按「這次要訂」照樣可以訂。</div>
+        <div id="noOrdList" class="status-chips" style="margin:8px 0"></div>
+        <div class="grid-tools">
+          <div><label for="noOrdNew">新增關鍵字</label><input id="noOrdNew" type="text" maxlength="20" placeholder="例：餐服、烘焙概論"></div>
+          <button type="button" class="btn secondary small" id="noOrdAdd" style="margin-bottom:8px">新增</button>
+        </div>
+      </details>
       <div class="status-chips noprint" id="gridKinds" style="margin:0 0 8px"></div>
       <div class="status-chips noprint" id="gridSize" style="margin:0 0 8px;align-items:center"><span class="muted small">大小：</span><button type="button" data-gsize="fit">整張放進畫面</button><button type="button" data-gsize="s">小</button><button type="button" data-gsize="m">中</button><button type="button" data-gsize="l">大</button></div>
       <div id="gridMsg" class="noprint"></div>
@@ -3763,7 +3772,7 @@
   }
   function matches(it, q) {
     if (!q) return true;
-    return (it.name + ',' + it.alias + ',' + it.id + ',' + (it.code || '')).toLowerCase().indexOf(q) >= 0;
+    return foldName(it.name + ',' + it.alias + ',' + it.id + ',' + (it.code || '')).toLowerCase().indexOf(foldName(q).toLowerCase()) >= 0;
   }
   function renderResults() {
     var q = $('search').value.trim().toLowerCase();
@@ -3899,7 +3908,14 @@
   var SYNONYMS = { '全蛋': '雞蛋', '蛋': '雞蛋', '雞蛋液': '雞蛋', '高粉': '高筋麵粉', '中粉': '中筋麵粉', '低粉': '低筋麵粉',
     '細糖': '細砂糖', '砂糖': '細砂糖', '白糖': '細砂糖', '糖粉': '糖粉', '鮮奶': '鮮奶', '牛奶': '鮮奶', '鹽巴': '鹽', '食鹽': '鹽',
     '沙拉油': '沙拉油', '芝士': '起司', '乳酪': '起司', '牛油': '奶油', '蛋白液': '蛋白', '蛋黃液': '蛋黃' };
-  function normName(t) { return String(t || '').replace(/[\s()（）\[\]【】]/g, '').toLowerCase(); }
+  // 異體字、全形半形當成一樣（蕃茄＝番茄、臺＝台）；只換寫法，番茄和番茄醬還是兩樣
+  var NAME_VARIANTS = { '蕃': '番', '臺': '台', '麪': '麵', '麫': '麵', '鷄': '雞', '荳': '豆', '菓': '果' };
+  function foldName(t) {
+    var s = String(t || '');
+    try { s = s.normalize('NFKC'); } catch (e) {}
+    return s.replace(/[蕃臺麪麫鷄荳菓]/g, function (c) { return NAME_VARIANTS[c]; });
+  }
+  function normName(t) { return foldName(t).replace(/[\s()（）\[\]【】]/g, '').toLowerCase(); }
   // 管理者對應過的叫法（別名完全一樣、而且只屬於一種食材；跟正式食材同名的不算，那個直接用正式食材）
   function learnedItem(text) {
     var q = normName(text);
@@ -4640,7 +4656,13 @@
     var q = normName(name); if (!q) return null;
     var hit = data.items.filter(function (it) { return normName(it.name) === q || String(it.alias || '').split(/[,，、]+/).some(function (a) { return a && normName(a) === q; }); })[0];
     if (hit) return hit;
-    var part = data.items.filter(function (it) { var n = normName(it.name); return n.length >= 2 && q.indexOf(n) >= 0; }).sort(function (a, b) { return b.name.length - a.name.length; });
+    // 名稱只有「食材名稱＋數量單位」才算（雞蛋10顆 → 雞蛋）；多出別的字（番茄醬、小番茄）不算番茄，避免認錯
+    var part = data.items.filter(function (it) {
+      var n = normName(it.name);
+      if (n.length < 2 || q.indexOf(n) !== 0) return false;
+      var rest = q.slice(n.length);
+      return !rest || /^[\d.]+[^\d.]{0,3}$/.test(rest);
+    }).sort(function (a, b) { return b.name.length - a.name.length; });
     return part[0] || null;
   }
   document.addEventListener('click', function (e) {
@@ -12217,10 +12239,10 @@
     setLessonCount(r.nextWeek.todo);
     var nw = r.nextWeek;
     var head = nw.todo
-      ? '下一個截止是 ' + nw.deadline + '：' + shortDate(nw.from) + '～' + shortDate(nw.to) + ' 還有 ' + nw.todo + ' 堂課未訂貨。'
+      ? '⚠ 下一個截止是 ' + nw.deadline + '：' + shortDate(nw.from) + '～' + shortDate(nw.to) + ' 還有 ' + nw.todo + ' 堂課未訂貨，請在截止前送出料單。'
       : shortDate(nw.from) + '～' + shortDate(nw.to) + ' 的課都處理好了（截止 ' + nw.deadline + '）。';
     if (viewingOther()) head = '正在查看「' + lessonAs + '」老師的課。' + head;
-    msg('lessonsMsg', nw.todo ? 'info' : 'ok', (note ? note + '　' : '') + head);
+    msg('lessonsMsg', nw.todo ? 'error' : 'ok', (note ? note + '　' : '') + head);
     renderLessonLine(r.line);
     if (!r.lessons.length && !unmList(r).length) {
       $('lessonsList').innerHTML = '<div class="panel muted">接下來 30 天沒有找到你的課。如果有夜間部或其他課，請在下面「我自己新增的課」加上去。</div>';
@@ -12250,6 +12272,7 @@
             var btns = x.status === 'todo'
               ? '<label class="check lpick"><input type="checkbox" data-lpick> 勾選</label><button type="button" class="btn small" data-lact="order">去訂貨</button>' +
                 '<button type="button" class="btn secondary small" data-lact="orderlast" title="帶入上次同一堂課的材料和實作項目">⚡ 照上次訂</button><button type="button" class="btn ghost small" data-lact="skip">不用訂貨</button>'
+              : x.status === 'skipped' && x.autoSkip ? '<button type="button" class="btn ghost small" data-lact="order" title="這種課平常不用叫料；這次需要的話照樣可以訂">這次要訂</button>'
               : x.status === 'skipped' ? '<button type="button" class="btn ghost small" data-lact="unskip">改回要訂貨</button>'
               : (x.orders || []).map(function (o) {
                 // 一張訂單一行：料單／修改／取消（好幾張時前面標實作項目），不跳行
@@ -12445,7 +12468,7 @@
   // 這一週這堂課的叫料狀態（管理者可以手動改：老師訂單日期／時段填錯，系統對不起來時）
   function gridStatusHtml(x) {
     if (!gridData.week || !x.status) return '';
-    var auto = x.orders && x.orders.length ? '已叫料' : '未叫料';
+    var auto = x.orders && x.orders.length ? '已叫料' : x.autoSkip ? '不用叫料的課（' + x.autoSkip + '）' : '未叫料';
     var cur = x.manual ? 'ordered' : x.marked && x.status === 'skipped' ? 'skipped' : 'auto';
     var mine = (gridData.weekOrders || []).filter(function (o) { return o.teacher === x.teacher; });
     var opt = function (v, t) { return '<label class="check" style="display:block;margin:2px 0"><input type="radio" name="gridMark" value="' + v + '"' + (v === cur ? ' checked' : '') + '> ' + t + '</label>'; };
@@ -12588,9 +12611,38 @@
   }
   gridSize();
   $('gridSize').addEventListener('click', function (e) { var b = e.target.closest('[data-gsize]'); if (b) gridSize(b.getAttribute('data-gsize')); });
+  // 不用叫料的課程（餐服、烘焙概論…）
+  var noOrdWords = [];
+  function renderNoOrder(list) {
+    noOrdWords = (list || []).slice();
+    $('noOrdSum').textContent = noOrdWords.length ? noOrdWords.join('、') : '沒有設定';
+    $('noOrdList').innerHTML = noOrdWords.length ? noOrdWords.map(function (w, i) {
+      return '<button type="button" data-noord="' + i + '" title="按一下移除">' + esc(w) + ' ✕</button>';
+    }).join('') : '<span class="muted small">沒有設定，所有課都要叫料。</span>';
+  }
+  function saveNoOrder(list, okText) {
+    call('adminSetNoOrderCourses', token, list).then(function (r) { renderNoOrder(r); loadGrid(okText); })
+      .catch(function (err) { msg('gridMsg', 'error', err.message); });
+  }
+  $('noOrdAdd').addEventListener('click', function () {
+    var w = $('noOrdNew').value.trim();
+    if (!w) return;
+    if (noOrdWords.indexOf(w) >= 0) { $('noOrdNew').value = ''; return; }
+    if (w.length < 2 && !safeConfirm('「' + w + '」只有一個字，課程名稱或教室含有這個字的課都會變成不用叫料，確定？')) return;
+    $('noOrdNew').value = '';
+    saveNoOrder(noOrdWords.concat([w]), '已新增不用叫料的課程：' + w);
+  });
+  $('noOrdList').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-noord]');
+    if (!b) return;
+    var w = noOrdWords[Number(b.getAttribute('data-noord'))];
+    if (!safeConfirm('移除「' + w + '」？之後這種課會算未叫料、也會提醒老師。')) return;
+    saveNoOrder(noOrdWords.filter(function (x) { return x !== w; }), '已移除：' + w);
+  });
   function renderGrid(r, note) {
     gridData = r;
     if (r.holidays) renderHolidays(r.holidays);
+    if (r.noOrder) renderNoOrder(r.noOrder);
     gridRows = r.rows || [];
     if (note) msg('gridMsg', 'ok', note);
     var names = [];
