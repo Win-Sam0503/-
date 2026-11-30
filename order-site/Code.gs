@@ -1137,6 +1137,7 @@ function submitOrder(token, payload) {
   try {
     const orderNo = nextOrderNo_();
     const res = writeOrder_(o, orderNo, new Date(), account, account, {});
+    res.rounded = o.rounded;
     SpreadsheetApp.flush();
     res.line = lineSyncInfo_(account);   // 送出成功畫面：告訴老師可以在 LINE 查看這張料單
     return res;
@@ -1187,6 +1188,7 @@ function updateOrder(token, orderNo, payload) {
     deleteRows_(t.sheet, rows.map(function (r) { return r._row; }));
     const submitted = r0['送出時間'] instanceof Date ? r0['送出時間'] : new Date();
     res = writeOrder_(o, orderNo, submitted, operator || account, account, pendingNames);
+    res.rounded = o.rounded;
     SpreadsheetApp.flush();
   } finally {
     lock.releaseLock();
@@ -1368,12 +1370,31 @@ function validateOrder_(p, account, isAdmin) {
 
   if (!lines.length) throw new Error('請至少選擇一項食材或器具。');
   if (lines.length > MAX_ITEMS_PER_ORDER) throw new Error('一張訂單最多 ' + MAX_ITEMS_PER_ORDER + ' 項食材。');
+  const rounded = roundUpCountable_(lines);
 
   return {
     useDate: useDate, dept: dept, classTime: classTime, room: clean_(p.room, 30),
-    className: className, project: project, onBehalfOf: onBehalfOf, groups: groups, lines: lines, learned: learned,
+    className: className, project: project, onBehalfOf: onBehalfOf, groups: groups, lines: lines, learned: learned, rounded: rounded,
     newUnits: newUnits.filter(function (u) { return lines.some(function (l) { return l.unit === u; }); }),
   };
+}
+
+// 一個一個算的單位（顆、條、包、盒…）：廠商不會賣半個，小數無條件進位（2.5 塊 → 3 塊）。
+// 重量、容量（斤、g、公斤、ml、T…）和「打」不進位；勾「有貨」的（用庫存）也不進位。
+const CEIL_UNITS = ['顆', '條', '把', '朵', '片', '塊', '隻', '尾', '付', '包', '袋', '盒', '罐', '瓶', '桶', '箱', '張', '串', '捆', '卷', '捲', '球'];
+/** 直接改 lines 的 qty；回傳改了哪些：['黑豆乾 2.5塊→3塊', …] */
+function roundUpCountable_(lines) {
+  const out = [];
+  lines.forEach(function (l) {
+    if (l.noOrder) return;
+    const tool = l.id === TOOL_ID;
+    if (!tool && CEIL_UNITS.indexOf(normUnit_(l.unit)) < 0) return;
+    const c = Math.ceil(l.qty - 1e-9);
+    if (c === l.qty) return;
+    out.push((tool ? '器具「' + l.name + '」' : l.name + ' ') + l.qty + (l.unit || '') + '→' + c + (l.unit || ''));
+    l.qty = c;
+  });
+  return out;
 }
 
 function qty_(v, name) {

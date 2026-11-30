@@ -4242,9 +4242,14 @@
 
   // 數量欄：填全班的量，或填一組的量（下面顯示全班）
   function round2(n) { return Math.round(n * 100) / 100; }
+  // 一個一個算的單位（顆、條、包、盒…）送出時無條件進位（跟伺服器 CEIL_UNITS 一樣）；器具也是；勾「有貨」的不進位
+  var CEIL_UNITS = ['顆', '條', '把', '朵', '片', '塊', '隻', '尾', '付', '包', '袋', '盒', '罐', '瓶', '桶', '箱', '張', '串', '捆', '卷', '捲', '球'];
+  function ceilsUp(c) { return !c.noOrder && (!('unit' in c) || CEIL_UNITS.indexOf(normUnit(c.unit)) >= 0); }
   function totText(c) {
     var g = currentGroups(), p = toNum(c.per);
-    return g && p > 0 ? '全班 ' + round2(p * g) : (g ? '' : '請先填組數');
+    if (!(g && p > 0)) return g ? '' : '請先填組數';
+    var t = round2(p * g), up = Math.ceil(t - 1e-9);
+    return '全班 ' + t + (ceilsUp(c) && up !== t ? '，送出時進位成 ' + up : '');
   }
   function qtyCell(c, label) {
     var attrs = 'type="text" class="num-input" autocomplete="off" maxlength="10"';
@@ -4782,15 +4787,16 @@
       setBusy(ubtn, true, '儲存中…');
       msg('orderMsg', '', '');
       var uprog = sendProgress('儲存訂單修改中');
-      call('updateOrder', token, no, payload).then(function () {
+      call('updateOrder', token, no, payload).then(function (ures) {
         uprog.stop();
+        var rnd = ures && ures.rounded && ures.rounded.length ? '小數已自動進位：' + ures.rounded.join('、') + '。' : '';
         payload.newUnits.forEach(function (u) { if (data.pendingUnits.indexOf(u) < 0) data.pendingUnits.push(u); });
         var keep = { dept: draft.info.dept, classTime: draft.info.classTime, room: draft.info.room, groups: draft.info.groups };
         draft = emptyDraft(); draft.info = keep; saveDraft();
         writeInfo(); renderCart(); renderResults(); updateDateHint();
         keepMine = true;   // 下一行自己載入，才能顯示「已修改」
         show('viewMine');
-        loadMine('訂單 ' + no + ' 已修改。');
+        loadMine('訂單 ' + no + ' 已修改。' + rnd);
         refreshLessonCount();
       }).catch(function (e) {
         uprog.stop();
@@ -4855,6 +4861,7 @@
         (res.pending ? '（其中 ' + res.pending + ' 項新食材待管理者審核）' : '') +
         (res.tools ? '、' + res.tools + ' 項器具' : '') +
         (res.learned && res.learned.length ? '。已自動換成：' + res.learned.map(function (x) { return x.from + '→' + x.to + (x.dept ? '（' + x.dept + '課）' : ''); }).join('、') : '') +
+        (res.rounded && res.rounded.length ? '。小數已自動進位：' + res.rounded.join('、') : '') +
         (all.extra.length ? '。同一份材料也送出：' + all.extra.join('、') : '') +
         (all.fail.length ? '。⚠ 沒有送出：' + all.fail.join('；') + '（請到「我的課」再訂一次）' : '');
       lastSubmitted = res.orderNo;
