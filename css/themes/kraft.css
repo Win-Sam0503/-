@@ -1,0 +1,36 @@
+/* ===== 文青・牛皮紙 ===== */
+@import url('https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;700;900&family=Noto+Sans+TC:wght@400;500;700&display=swap');
+:root {
+  --bg: #d9c3a0; --card: #f3e9d6; --text: #3a2c1f; --muted: #6e5a45; --line: #c9b28c;
+  --brand: #6b4e2e; --brand-dark: #523a20; --brand-soft: #eadcc2; --deep: #3a2c1f; --mint: #b5541c;
+}
+body {
+  font-family: "Noto Sans TC", system-ui, sans-serif; letter-spacing: .02em;
+  background-color: #d4bb93;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='k'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' seed='3'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .25 0 0 0 0 .14 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23k)' opacity='.35'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='700' height='700'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012 .2' numOctaves='3' seed='11'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .32 0 0 0 0 .18 0 0 0 -6 3.2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)' opacity='.25'/%3E%3C/svg%3E");
+}
+h1, h2, h3, .logo, .section-title h2, .price .amt, .er-t { font-family: "Noto Serif TC", serif; font-weight: 700; letter-spacing: .06em; }
+.hero h1 em, .logo span { color: var(--mint); }
+header { background: rgba(217,195,160,.92); border-bottom: 1px dashed #a88a62; }
+.tag { background: var(--card); color: var(--brand); border: 1px dashed var(--brand); border-radius: 2px; transform: rotate(-1.5deg); }
+.btn { border-radius: 3px; letter-spacing: .1em; }
+.btn-primary { background: var(--brand); box-shadow: 2px 3px 0 rgba(58,44,31,.35); }
+.btn-ghost { background: var(--card); color: var(--brand); border: 1px dashed var(--brand); }
+.card, .panel, details, .step, .pay li, .er, .pain-item {
+  background: var(--card); border: 1px solid #c9b28c; border-radius: 3px;
+  box-shadow: 3px 4px 0 rgba(58,44,31,.12);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.7' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 .4 0 0 0 0 .3 0 0 0 0 .2 0 0 0 .18 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23p)'/%3E%3C/svg%3E");
+}
+.card:nth-child(odd) { transform: rotate(-.4deg); } .card:nth-child(even) { transform: rotate(.4deg); }
+.icon { background: transparent; border: 1px dashed var(--brand); border-radius: 50%; }
+.section-title h2 { display: inline-block; background: #f3e9d6; padding: 4px 22px; box-shadow: 2px 3px 0 rgba(58,44,31,.15); transform: rotate(-1deg); }
+.pain { background: transparent; border: 0; }
+.contact, .cta-band { background: #3a2c1f; border-radius: 3px; box-shadow: 4px 5px 0 rgba(58,44,31,.3); }
+.card li::before { color: var(--mint); }
+.result { background: #eadcc2 !important; color: var(--brand) !important; border-radius: 2px !important; }
+.try-btn { background: var(--brand); border-radius: 3px; }
+.step::before { background: var(--mint); font-family: "Noto Serif TC", serif; }
+.avatar { background: var(--deep); font-family: "Noto Serif TC", serif; }
+.offer { background: #f3e9d6; border: 1px dashed var(--mint); color: var(--mint); border-radius: 2px; }
