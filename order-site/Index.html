@@ -2064,8 +2064,23 @@
       var tm = setTimeout(function () { if (done) return; n++; call1.apply(null, args).then(ok, bad); }, HEDGE_MS);
     });
   }
+  // ⚡ 訂單彙整、廠商訂貨單的讀取結果在這台裝置暫存 90 秒：換頁回來、再按一次「產生」不用再等伺服器。
+  // 任何寫入（審核、修改、叫貨、儲存…）都會清掉暫存，所以不會看到改之前的舊資料。
+  var RCACHE = {}, RCACHE_FN = /^(adminGetOrders|adminGetPurchase|adminGetPickups)$/, RCACHE_MS = 90000;
+  function rcacheClear() { RCACHE = {}; }
   function call(fn) {
     var args = arguments, tries = 0;
+    if (RCACHE_FN.test(fn)) {
+      var key = JSON.stringify(Array.prototype.slice.call(args)), hit = RCACHE[key];
+      var copy = function (v) { return v == null ? v : JSON.parse(JSON.stringify(v)); };   // 每次給一份新的（畫面會在資料上加標記，不能共用同一份）
+      // 訂單彙整（完整版）留 10 分鐘，畫面會在背景再拿最新的對一次；廠商訂貨單用的（精簡版、叫貨紀錄）只留 90 秒
+      var ttl = fn === 'adminGetOrders' && !args[4] ? 600000 : RCACHE_MS;
+      if (hit && Date.now() - hit.t < ttl) { speedLog(fn + '（暫存）', 0, true); return hit.p.then(copy); }
+      var p0 = callRead(args).catch(function (e) { delete RCACHE[key]; throw e; });
+      RCACHE[key] = { t: Date.now(), p: p0 };
+      return p0.then(copy);
+    }
+    if (!READ_FN.test(fn) && !/^(logClientError|speed|ping|checkOrderQty|checkDuplicateOrders|foundEgg|gameClear|adminAchievements|adminBadgeFeed|adminScheduleTeachers|adminItemsAll|adminPrice|adminQtyCheckTrial|adminMissingPrices|adminHolidayOrders|adminBatchReturnPreview|adminSlipItems|adminCrewRoster$|adminReceiveSite)/.test(fn)) rcacheClear();   // 寫入：清掉暫存（只讀不寫的不用清）
     var go = function () {
       return (READ_FN.test(fn) ? callRead(args) : call1.apply(null, args)).catch(function (e) {
         if (/RESOURCE_EXHAUSTED|儲存空間時發生伺服器錯誤|INTERNAL/i.test(e.message) && tries++ < 1) return new Promise(function (r) { setTimeout(r, 2000); }).then(go);
@@ -2601,6 +2616,7 @@
     loadMyStats(false);
     wishLoad(false);
     if (data.isAdmin) badgeFeedLogin();
+    if (data.isAdmin) setTimeout(adminPrefetch, 1500);
   }
   // 管理者登入：有老師拿到新的稀有徽章就提醒一次
   function badgeFeedLogin() {
@@ -6059,9 +6075,19 @@
     $('sumVendors').innerHTML = ''; $('sumOrders').innerHTML = skeleton(4);
     var btn = $('sLoad');
     setBusy(btn, true, '查詢中…');
+    var ck = JSON.stringify(['adminGetOrders', token, from, to]), hit = RCACHE[ck], age = hit ? Date.now() - hit.t : 0;
     call('adminGetOrders', token, from, to).then(function (list) {
       sumCache = list; markDups(sumCache);
       renderSummary();
+      // 用的是暫存（超過 15 秒）：背景再拿一次最新的，有變才重畫（老師剛送出、別的管理者剛改）
+      if (age > 15000) {
+        delete RCACHE[ck];
+        var sig = function (L) { return JSON.stringify(L.map(function (o) { return [o.orderNo, o.status, o.items.length, (o.edits || []).length]; })); }, before = sig(list);
+        call('adminGetOrders', token, from, to).then(function (fresh) {
+          if ($('sFrom').value !== from || ($('sTo').value || $('sFrom').value) !== to || sig(fresh) === before) return;
+          sumCache = fresh; markDups(sumCache); renderSummary(); toast('訂單彙整已更新到最新');
+        }).catch(function () {});
+      }
     }).catch(function (e) { $('sumOrders').innerHTML = ''; msg('sumMsg', 'error', '載入失敗：' + e.message); })
       .then(function () { setBusy(btn, false); });
   }
@@ -9123,6 +9149,19 @@
   // 日期快速鍵：本週／下週／下下週（星期一到星期五）
   // 星期一、二／星期三、四、五：跟送貨組別一樣分兩批；「全部」＝星期一到五
   var vDays = '';
+  // ⚡ 管理者登入後，背景先載入「訂單彙整」（預設日期）和「廠商訂貨單」（下週一～五）的資料，點進去就不用等
+  function adminPrefetch() {
+    if (!data || !data.isAdmin || document.hidden) return;
+    var quiet = function () {};
+    if (data.minDate && !$('sFrom').value) call('adminGetOrders', token, data.minDate, data.minDate).catch(quiet);
+    var t = new Date(), mon = new Date(t.getFullYear(), t.getMonth(), t.getDate() - (t.getDay() + 6) % 7 + 7);
+    var f = isoDate(mon), to = isoDate(new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + 4));
+    call('adminGetOrders', token, f, to, true).catch(quiet);
+    call('adminGetPurchase', token, f, to).catch(quiet);
+    // 訂單彙整的「下週」（週一～週日）
+    var nw = rangeOf('nextWeek');
+    setTimeout(function () { call('adminGetOrders', token, isoDate(nw[0]), isoDate(nw[1])).catch(quiet); }, 2500);
+  }
   function setVendorWeek(n) {
     var t = new Date(), mon = new Date(t.getFullYear(), t.getMonth(), t.getDate() - (t.getDay() + 6) % 7 + 7 * n);
     var a = vDays === '345' ? 2 : 0, z = vDays === '12' ? 1 : 4;
