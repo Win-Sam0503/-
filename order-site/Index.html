@@ -1292,6 +1292,7 @@
           <button type="button" class="btn secondary small" id="wrPrint" style="margin-bottom:8px" disabled>🖨 列印</button>
           <button type="button" class="btn ghost small" id="wrSave" style="margin-bottom:8px" disabled>💾 存 PDF 到雲端硬碟</button>
         </div>
+        <div class="small" id="wrSemBox" style="margin:4px 0"></div>
         <div id="wrMsg"></div><div id="wrSaved" class="small"></div>
       </div>
       <div id="wrPages"></div>
@@ -3955,10 +3956,15 @@
     '.wr td.r,.wr th.r{text-align:right}.wr tr.sum td{background:#f4f4f4;font-weight:700}.wr .est{color:#92400e;font-size:10.5px}' +
     '.wr .bad{color:#b91c1c;font-weight:700}.wr .muted{color:#666}.wr .none{color:#888;padding:6px 0}' +
     '.wr .cards{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.wr .cards div{flex:1 1 150px;border:1px solid #999;border-radius:6px;padding:6px 8px}.wr .cards b{display:block;font-size:18px}' +
-    '.wr .sign{display:flex;gap:0;margin-top:18px}.wr .sign div{flex:1;border:1px solid #111;height:86px;padding:4px 6px;font-weight:700}' +
+    '.wr .sign{display:flex;gap:0;margin-top:18px}.wr .sign div{flex:1;border:1px solid #111;height:110px;padding:4px 6px;font-weight:700;display:flex;flex-direction:column;justify-content:space-between}.wr .sign small{font-weight:400;font-size:11.5px}' +
+    '.wr .cv-top{display:flex;align-items:center;gap:14px;margin-bottom:6px}.wr .cv-top svg{flex:none}.wr .cv-t{flex:1}.wr .cv-sem{font-size:16px;font-weight:700;margin-top:2px}' +
+    '.wr .cv-no{border:2px solid #111;padding:4px 10px;text-align:center;font-size:11px;line-height:1.3}.wr .cv-no b{display:block;font-size:16px;letter-spacing:.5px}' +
     '.wr .ft{margin-top:12px;font-size:10.5px;color:#666;border-top:1px solid #ccc;padding-top:3px;display:flex;justify-content:space-between}' +
     '@media print{.wr-page{box-shadow:none;margin:0;padding:0;max-width:none;page-break-after:always}.wr-page:last-child{page-break-after:auto}.wr thead{display:table-header-group}.wr tr{page-break-inside:avoid}}';
   var wrData = null;
+  function wrLogo() {
+    return LOGO_SVG.replace(/<path class="ln"[^>]*><\/path>|<path class="ln"[^>]*\/>/g, '').replace('class="fl"', 'fill="#8c2d19"').replace('class="sx"', 'width="62" height="66"');
+  }
   function wrMonday(d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate() - (d.getDay() + 6) % 7); }
   function wrSetWeek(n) {
     var m = wrMonday(new Date()); m.setDate(m.getDate() + 7 * n);
@@ -3972,7 +3978,7 @@
   function wrBuild(orders, r) {
     var range = r.from.replace(/-/g, '/') + '（一）～' + r.to.slice(5).replace('-', '/') + '（五）';
     var head = function (t, s) { return '<h2>' + t + '</h2><div class="sub">' + range + '　依上課日期' + (s ? '　' + s : '') + '</div>'; };
-    var foot = '<div class="ft"><span>三信家商餐飲科　訂貨週報表　' + range + '</span><span>製表 ' + esc(r.generated) + '（' + esc(r.by) + '）</span></div>';
+    var foot = '<div class="ft"><span>三信家商餐飲科　訂貨週報表　' + range + (r.sem && r.sem.code ? '　歸檔編號 ' + esc(r.sem.code) : '') + '</span><span>製表 ' + esc(r.generated) + '（' + esc(r.by) + '）</span></div>';
     var page = function (h) { return '<div class="wr-page">' + h + foot + '</div>'; };
     var act = orders.filter(function (o) { return o.status !== '已取消'; });
     var cost = {}; orders.forEach(function (o) { cost[o.orderNo] = wrCost(o); });
@@ -3995,7 +4001,9 @@
     var todoN = notChecked.length + noSlip.length + bigDiff.length + r.issues.length;
     var pages = [];
     // 封面
-    pages.push(page('<h1>三信家商餐飲科　訂貨週報表</h1><div class="sub" style="font-size:15px">' + range + '　（依上課日期）</div>' +
+    var sem = r.sem || {}, semText = sem.roc ? sem.roc + ' 學年度第 ' + sem.term + ' 學期' + (sem.week ? '　第 ' + sem.week + ' 週' : '') : '';
+    pages.push(page('<div class="cv-top">' + wrLogo() + '<div class="cv-t"><h1>三信家商餐飲科　訂貨週報表</h1>' + (semText ? '<div class="cv-sem">' + semText + '</div>' : '') + '</div>' +
+      '<div class="cv-no">歸檔編號<b>' + esc(sem.code || '') + '</b></div></div><div class="sub" style="font-size:15px">' + range + '　（依上課日期）</div>' +
       '<div class="cards"><div>料單<b>' + act.length + ' 張</b>' + Object.keys(teachers).length + ' 位老師' + (orders.length - act.length ? '，另有 ' + (orders.length - act.length) + ' 張已取消' : '') + '</div>' +
       '<div>料單金額<b>$' + wrMoney(total) + '</b>' + (estN ? estN + ' 張含估算' : '全部依銷貨單') + '</div>' +
       '<div>銷貨單金額合計<b>$' + wrMoney(slipSum) + '</b>' + r.deliveries.filter(function (d) { return d.amount > 0; }).length + ' 張銷貨單</div></div>' +
@@ -4003,7 +4011,7 @@
       '<div>沒叫料<b class="' + (cnt.todo ? 'bad' : '') + '">' + cnt.todo + ' 堂</b>見第三部分</div>' +
       '<div>對帳待辦<b class="' + (todoN ? 'bad' : '') + '">' + todoN + ' 件</b>未驗收 ' + notChecked.length + '・缺銷貨單 ' + noSlip.length + '・金額差 ' + bigDiff.length + '・問題品項 ' + r.issues.length + '</div></div>' +
       '<h3>目錄</h3><div>一、本週金額（依廠商、依科別）<br>二、訂單總覽（一張一列）、各老師小計<br>三、課表叫料狀況（每一堂課）<br>四、對帳待辦<br>五、經費支出<br>六、異動紀錄（退單、修改、取消）</div>' +
-      '<div class="sign"><div>製表</div><div>核對</div><div>科主任</div></div>'));
+      '<div class="sign">' + ['製表', '核對', '科主任'].map(function (t) { return '<div><span>' + t + '</span><small>日期：　　　年　　月　　日</small></div>'; }).join('') + '</div>'));
     // 一、金額
     var D = {}; act.forEach(function (o) { var k = o.dept || '（未填科別）'; D[k] = D[k] || { n: 0, sum: 0 }; D[k].n++; D[k].sum += cost[o.orderNo].sum; });
     pages.push(page(head('一、本週金額') +
@@ -4108,6 +4116,9 @@
     Promise.all([call('adminGetOrders', token, from, to), call('adminWeekReport', token, from, to)]).then(function (res) {
       wrData = res[1];
       $('wrPages').innerHTML = wrBuild(res[0], res[1]);
+      var sm = res[1].sem || {};
+      $('wrSemBox').innerHTML = '📅 ' + sm.roc + ' 學年度第 ' + sm.term + ' 學期開學日（封面算第幾週用）：<input type="date" id="wrSemStart" value="' + esc(sm.start || '') + '" style="width:auto;padding:2px 6px"> <button type="button" class="btn ghost small" id="wrSemSave" data-key="' + esc(sm.key) + '">儲存</button>' +
+        (sm.start ? '' : ' <span style="color:var(--bad)">還沒設定，封面只寫學年度學期，不寫第幾週</span>');
       msg('wrMsg', '', '');
       $('wrPrint').disabled = $('wrSave').disabled = false;
       // 已經結束的週：雲端硬碟還沒有這週的 PDF 就自動存一份（當電子備份）
@@ -4120,6 +4131,12 @@
   (function () { var st = document.createElement('style'); st.textContent = WR_CSS; document.head.appendChild(st); })();
   $('wrWeeks').addEventListener('click', function (e) { var b = e.target.closest('[data-wrw]'); if (!b) return; wrSetWeek(Number(b.getAttribute('data-wrw'))); wrLoad(); });
   $('wrGo').addEventListener('click', wrLoad);
+  $('wrSemBox').addEventListener('click', function (e) {
+    var b = e.target.closest('#wrSemSave'); if (!b) return;
+    setBusy(b, true, '儲存中…');
+    call('adminSetSemStart', token, b.getAttribute('data-key'), $('wrSemStart').value).then(function () { toast('開學日已儲存'); wrLoad(); })
+      .catch(function (err) { msg('wrMsg', 'error', err.message); setBusy(b, false); });
+  });
   $('wrPrint').addEventListener('click', function () { doPrint(); });
   $('wrSave').addEventListener('click', function () { wrSave(false); });
   $('wrFrom').addEventListener('change', function () { var d = parseDate(this.value); if (!d) return; var m = wrMonday(d); this.value = isoDate(m); $('wrTo').value = isoDate(new Date(m.getFullYear(), m.getMonth(), m.getDate() + 4)); });

@@ -6352,8 +6352,32 @@ function adminWeekReport(token, from, to) {
     const x = funds[c] = funds[c] || { code: c, name: fundIdx[d.code] || '', amount: 0, vendors: [] };
     x.amount += d.amount; if (x.vendors.indexOf(d.vendor) < 0) x.vendors.push(d.vendor);
   });
-  return { from: dateStr_(f), to: dateStr_(t), monday: dateStr_(mon), generated: fmtDateTime_(new Date()), by: auth_(token, true),
+  return { from: dateStr_(f), to: dateStr_(t), monday: dateStr_(mon), generated: fmtDateTime_(new Date()), by: auth_(token, true), sem: weekSem_(mon),
     lessons: lessons, deliveries: deliveries, issues: issues, funds: Object.keys(funds).map(function (k) { return funds[k]; }).sort(function (a, b) { return b.amount - a.amount; }) };
+}
+/**
+ * 週報表封面的學年度、學期、第幾週。8～1 月＝上學期（第 1 學期）、2～7 月＝下學期（第 2 學期）；
+ * 學年度＝民國年（8 月起算新學年）。第幾週照管理者設定的開學日（指令碼屬性 SEM_START_115-1）算，開學那週＝第 1 週。
+ */
+function weekSem_(mon) {
+  const y = mon.getFullYear(), m = mon.getMonth() + 1;
+  const roc = m >= 8 ? y - 1911 : y - 1912, term = m >= 8 || m === 1 ? 1 : 2, key = roc + '-' + term;
+  const start = PropertiesService.getScriptProperties().getProperty('SEM_START_' + key) || '';
+  let week = null;
+  const sd = parseDate_(start);
+  if (sd) { const sm = addDays_(sd, -((sd.getDay() + 6) % 7)); week = Math.floor(Math.round((mon - sm) / 864e5) / 7) + 1; }
+  return { roc: roc, term: term, key: key, start: start, week: week, code: key + (week ? '-W' + ('0' + week).slice(-2) : '-' + dateStr_(mon).slice(5).replace('-', '')) };
+}
+/** 管理者：設定某學期的開學日（週報表算第幾週用）。key＝'115-1'，date＝'yyyy-mm-dd'（空白＝清掉） */
+function adminSetSemStart(token, key, date) {
+  auth_(token, true);
+  key = String(key || '').trim();
+  if (!/^\d{2,3}-[12]$/.test(key)) throw new Error('學期代碼不正確。');
+  const p = PropertiesService.getScriptProperties();
+  if (!date) { p.deleteProperty('SEM_START_' + key); return ''; }
+  const d = parseDate_(date); if (!d) throw new Error('日期不正確。');
+  p.setProperty('SEM_START_' + key, dateStr_(d));
+  return dateStr_(d);
 }
 /** 週報表存成 PDF 放雲端硬碟（同名的換新版）。回傳 { url, name } */
 function adminSaveWeekReport(token, html, name) {
