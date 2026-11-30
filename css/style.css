@@ -1,3 +1,4 @@
+@import url('https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;700;900&family=Noto+Sans+TC:wght@400;500;700&display=swap');
     :root {
       --bg: #f4f7f6;
       --card: #ffffff;
@@ -257,3 +258,54 @@
     .er-p { display: flex; gap: 8px; flex-wrap: wrap; }
     .er-p span { background: #fff4e0; color: #8a4b00; border-radius: 999px; padding: 4px 12px; font-size: .9rem; }
     .er-n { font-size: .82rem; color: var(--muted); margin-top: 8px; }
+
+
+/* ===== 文青・大理石 ===== */
+:root {
+  --bg: #f6f4f0; --card: rgba(255,255,255,.78); --text: #2b2a28; --muted: #77726a; --line: #e3ddd3;
+  --brand: #3f5f55; --brand-dark: #2e463f; --brand-soft: #ece8e0; --deep: #2f3a36; --mint: #b89b6a;
+}
+body {
+  font-family: "Noto Sans TC", system-ui, sans-serif; letter-spacing: .02em;
+  background-color: #f7f5f1;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='2000' height='1400'%3E%3Cfilter id='v'%3E%3CfeTurbulence type='turbulence' baseFrequency='.0028 .006' numOctaves='6' seed='9' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -3 0 0 0 1.15'/%3E%3CfeComponentTransfer%3E%3CfeFuncA type='gamma' amplitude='1' exponent='3' offset='0'/%3E%3C/feComponentTransfer%3E%3CfeColorMatrix values='0 0 0 0 .42  0 0 0 0 .40  0 0 0 0 .37  0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23v)'/%3E%3C/svg%3E");
+  background-attachment: fixed;
+}
+h1, h2, h3, .logo, .section-title h2, .price .amt, .er-t { font-family: "Noto Serif TC", serif; font-weight: 700; letter-spacing: .06em; }
+.hero h1 { font-weight: 700; }
+.hero h1 em, .logo span { color: var(--mint); }
+header { background: rgba(246,244,240,.85); border-bottom: 1px solid var(--line); }
+.tag { background: transparent; border: 1px solid var(--mint); color: #8a7348; border-radius: 0; letter-spacing: .15em; }
+.btn { border-radius: 2px; letter-spacing: .12em; }
+.btn-primary { background: var(--deep); }
+.btn-primary:hover { background: #1f2724; }
+.btn-ghost { background: transparent; border: 1px solid var(--deep); color: var(--deep); }
+.card, .panel, details, .step, .pay li, .er { border-radius: 4px; border: 1px solid var(--line); backdrop-filter: blur(2px); box-shadow: 0 1px 0 rgba(0,0,0,.02); }
+.icon { background: transparent; border: 1px solid var(--mint); border-radius: 50%; }
+.section-title h2::after { content: ""; display: block; width: 40px; height: 1px; background: var(--mint); margin: 14px auto 0; }
+.pain { background: rgba(255,255,255,.45); }
+.pain-item { background: rgba(255,255,255,.7); border-radius: 2px; }
+.contact, .cta-band { background: var(--deep); border-radius: 4px; }
+.card li::before { color: var(--mint); }
+.result { border-radius: 2px !important; }
+.shot { border-radius: 2px; }
+.try-btn { border-radius: 2px; background: var(--deep); letter-spacing: .12em; }
+.step::before { background: transparent; color: var(--deep); border: 1px solid var(--deep); font-family: "Noto Serif TC", serif; }
+.avatar { background: var(--deep); font-family: "Noto Serif TC", serif; }
+.offer { border-radius: 0; background: transparent; border: 1px solid var(--mint); color: #8a7348; }
+
+/* 大理石：細節統一 */
+.demo-bar { background: rgba(236,232,224,.9) !important; border-bottom: 1px solid var(--line) !important; }
+.demo-bar b { color: #8a7348 !important; }
+.svc-price { background: transparent; border: 1px solid var(--mint); color: #8a7348; border-radius: 0; }
+.btn-ig { background: #8a6f5c; }
+.btn-ig:hover { background: #745c4b; filter: none; }
+.role, .tab, .roles .role, .tabs .tab, .seg { border-radius: 2px !important; }
+.role[aria-selected="true"], .tab[aria-selected="true"] { background: var(--deep) !important; border-color: var(--deep) !important; }
+.chip, .chips .chip { border-radius: 2px; }
+.chip.on { background: var(--deep); border-color: var(--deep); }
+.hint, .answer { border-radius: 2px; }
+.tool { border-color: var(--deep); border-radius: 2px; }
+.er { border-color: var(--mint); border-radius: 2px; }
+.er-p span { background: #f3ede2; color: #7a6440; border-radius: 0; }
+.cta-mini { background: var(--deep); border-radius: 2px; }
