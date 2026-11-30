@@ -6283,6 +6283,102 @@ function adminGetTeacherStats(token) {
 }
 
 
+// =================== 📑 週報表（管理者）：每週一疊，列印、存 PDF 當紙本歷史資料 ===================
+// 金額（料單成本）在網頁上用跟「💰 成本」一樣的算法算；這裡給網頁算不到的：課表叫料狀態、叫貨、驗收、銷貨單、問題品項、經費
+const WEEK_REPORT_FOLDER = '三信家商餐飲科週報表';
+function adminWeekReport(token, from, to) {
+  auth_(token, true);
+  const f = parseDate_(from), t = parseDate_(to || from);
+  if (!f || !t) throw new Error('請選擇週次。');
+  t.setHours(23, 59, 59);
+  const mon = addDays_(f, -((f.getDay() + 6) % 7)), pre = 'R' + dateStr_(mon).replace(/-/g, '');
+  const inWeek = function (id) { return String(id || '').indexOf(pre) === 0; };
+  const has = function (n) { return !!ss_().getSheetByName(n); };
+  // 1. 課表上每一堂課的叫料狀態
+  const lessons = lessonsWithStatus_(f, t, null).map(function (x) {
+    return { date: x.date, session: x.session, teacher: x.teacher, course: x.course || '', className: x.className || '', room: x.room || '', status: x.status,
+      note: x.skipNote || x.holiday || '', projects: (x.orders || []).map(function (o) { return o.project; }).filter(Boolean).join('、') };
+  }).sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : SESSIONS.indexOf(a.session) - SESSIONS.indexOf(b.session) || String(a.room).localeCompare(String(b.room)); });
+  // 2. 確定叫貨（一家廠商一個送貨組別一張）
+  const pur = {};
+  if (has(SHEET.purchase)) readTable_(SHEET.purchase, ['送貨日期', '廠商']).rows.forEach(function (x) {
+    const d = purchaseDate_(x['送貨日期']); if (!d || d < dateStr_(f) || d > dateStr_(t)) return;
+    if (String(x['狀態'] || '').trim() === '草稿') return;
+    const v = String(x['廠商'] || '').trim(), g = String(x['送貨組別'] || '').trim(), k = v + '|' + g;
+    const p = pur[k] = pur[k] || { vendor: v, group: g, lines: 0, dates: {} };
+    p.lines++; p.dates[d] = 1;
+  });
+  // 3. 驗收紀錄、銷貨單紀錄（驗收編號＝R＋那週星期一＋廠商＋送貨組別）
+  const checks = {};
+  if (has('驗收紀錄')) readTable_('驗收紀錄', ['驗收編號']).rows.forEach(function (r) {
+    const id = String(r['驗收編號'] || '').trim(); if (!inWeek(id)) return;
+    checks[id] = { id: id, vendor: String(r['廠商'] || ''), group: String(r['送貨組別'] || ''), time: fmtDateTime_(r['驗收時間']), items: Number(r['品項數']) || 0,
+      problems: Number(r['問題數']) || 0, by: String(r['驗收人'] || ''), amount: r['銷貨單金額'] === '' ? '' : Number(r['銷貨單金額']) };
+  });
+  const slips = {}, fundIdx = {};
+  if (has('經費編號')) readTable_('經費編號', ['編號']).rows.forEach(function (r) { const c = String(r['編號'] || '').trim().toUpperCase(); if (c) fundIdx[c] = String(r['實習課程名稱'] || ''); });
+  const codeIn = function (note) { const m = String(note || '').toUpperCase().match(/[A-Z]\d{5}/g); return m ? m.filter(function (c) { return fundIdx[c] !== undefined; })[0] || '' : ''; };
+  if (has('銷貨單紀錄')) readTable_('銷貨單紀錄', ['驗收編號']).rows.forEach(function (r) {
+    const id = String(r['驗收編號'] || '').trim(); if (!inWeek(id)) return;
+    const amt = r['銷貨單金額'] !== '' && r['銷貨單金額'] !== undefined ? Number(r['銷貨單金額']) : r['銷貨單合計'] !== '' && r['銷貨單合計'] !== undefined ? Number(r['銷貨單合計']) : '';
+    slips[id] = { id: id, vendor: String(r['廠商'] || ''), group: String(r['送貨組別'] || ''), amount: amt, none: isTrue_(r['沒有銷貨單']),
+      code: String(r['經費編號'] || '').trim().toUpperCase() || codeIn(r['備註']), invoice: String(r['發票號碼'] || '').replace(/\n/g, '、') };
+  });
+  // 4. 問題品項（少送、沒送、送錯、多送、品質不好、缺貨、其他；停送不算）
+  const issues = [];
+  if (has('驗收明細')) readTable_('驗收明細', ['驗收編號']).rows.forEach(function (r) {
+    const id = String(r['驗收編號'] || '').trim(), st = String(r['狀態'] || '').trim();
+    if (!inWeek(id) || !st || st === '到齊' || st === '停送') return;
+    issues.push({ id: id, vendor: String(r['廠商'] || ''), className: String(r['班級'] || ''), name: String(r['食材名稱'] || ''), expect: String(r['應到'] || ''), got: String(r['實到'] || ''),
+      status: st, note: String(r['備註'] || ''), handle: String(r['處理狀態'] || ''), handleNote: String(r['處理備註'] || '') });
+  });
+  // 叫貨 × 驗收 × 銷貨單：一家廠商一個送貨組別一列
+  const keys = {};
+  Object.keys(pur).forEach(function (k) { keys[k] = 1; });
+  Object.keys(checks).concat(Object.keys(slips)).forEach(function (id) { const x = checks[id] || slips[id]; keys[x.vendor + '|' + x.group] = 1; });
+  const today = dateStr_(today_());
+  const deliveries = Object.keys(keys).map(function (k) {
+    const v = k.split('|')[0], g = k.split('|')[1], id = pre + '-' + v + '-' + g, p = pur[k], c = checks[id], s = slips[id];
+    const dates = p ? Object.keys(p.dates).sort() : [];
+    const amount = s && s.amount !== '' ? s.amount : c && c.amount !== '' ? c.amount : '';
+    return { vendor: v, group: g, id: id, ordered: !!p, lines: p ? p.lines : 0, dates: dates, due: dates.length ? dates[dates.length - 1] <= today : false,
+      checked: !!c, checkTime: c ? c.time : '', checker: c ? c.by : '', problems: c ? c.problems : 0, amount: amount, noSlip: !!(s && s.none), code: s ? s.code : '', invoice: s ? s.invoice : '' };
+  }).sort(function (a, b) { return a.vendor.localeCompare(b.vendor) || a.group.localeCompare(b.group); });
+  // 經費：這週銷貨單金額照經費編號加總
+  const funds = {};
+  deliveries.forEach(function (d) {
+    if (d.amount === '' || !(d.amount > 0)) return;
+    const c = d.code || '（沒填經費編號）';
+    const x = funds[c] = funds[c] || { code: c, name: fundIdx[d.code] || '', amount: 0, vendors: [] };
+    x.amount += d.amount; if (x.vendors.indexOf(d.vendor) < 0) x.vendors.push(d.vendor);
+  });
+  return { from: dateStr_(f), to: dateStr_(t), monday: dateStr_(mon), generated: fmtDateTime_(new Date()), by: auth_(token, true),
+    lessons: lessons, deliveries: deliveries, issues: issues, funds: Object.keys(funds).map(function (k) { return funds[k]; }).sort(function (a, b) { return b.amount - a.amount; }) };
+}
+/** 週報表存成 PDF 放雲端硬碟（同名的換新版）。回傳 { url, name } */
+function adminSaveWeekReport(token, html, name) {
+  auth_(token, true);
+  name = clean_(name, 80) || '週報表';
+  html = String(html || '');
+  if (html.length < 200 || html.length > 3000000) throw new Error('週報表內容不正確。');
+  const it = DriveApp.getFoldersByName(WEEK_REPORT_FOLDER), folder = it.hasNext() ? it.next() : DriveApp.createFolder(WEEK_REPORT_FOLDER);
+  const old = folder.getFilesByName(name + '.pdf');
+  while (old.hasNext()) old.next().setTrashed(true);
+  const pdf = Utilities.newBlob(html, 'text/html', name + '.html').getAs('application/pdf').setName(name + '.pdf');
+  const file = folder.createFile(pdf);
+  return { url: file.getUrl(), name: file.getName(), folder: folder.getUrl() };
+}
+/** 這週的週報表 PDF 存過了沒（網頁打開已結束的週，沒存過就自動存一份） */
+function adminWeekReportSaved(token, name) {
+  auth_(token, true);
+  const it = DriveApp.getFoldersByName(WEEK_REPORT_FOLDER);
+  if (!it.hasNext()) return null;
+  const fs = it.next().getFilesByName(clean_(name, 80) + '.pdf');
+  if (!fs.hasNext()) return null;
+  const x = fs.next();
+  return { url: x.getUrl(), time: fmtDateTime_(x.getLastUpdated()) };
+}
+
 // =================== 🏆 老師成就（管理者）：等級、經驗值來源、遊戲闖關、徽章，加上升等和徽章的規則 ===================
 const GAME_NAMES_ = { shop: '🎲 開店大冒險', serve: '🍳 餐廳出餐', memo: '🃏 翻牌配對', catch: '🧺 接食材', sort: '🗂️ 食材分類快手', unit: '⚖️ 單位換算挑戰', recipe: '🍰 食譜步驟排序', ginger: '🍪 薑餅屋備料（12 月限定）' };
 function adminAchievements(token) {

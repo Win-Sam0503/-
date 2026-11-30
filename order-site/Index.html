@@ -1072,6 +1072,7 @@
         <button type="button" data-view="viewCrew" class="admin-only hidden">🧊 放置登記</button>
         <button type="button" data-view="viewCrewLook" class="crew-only hidden">🏅 課表料單</button>
         <button type="button" data-view="viewSchedule" class="admin-only hidden">🗓️ 總課表</button>
+        <button type="button" data-view="viewReport" class="admin-only hidden">📑 週報表</button>
         <button type="button" data-view="viewAchieve" class="admin-only hidden">🏆 老師成就</button>
         <button type="button" data-view="viewPending" class="admin-only hidden">✅ 審核食材<span id="pendingCount" class="badge-count hidden"></span></button>
         <button type="button" data-view="viewItems" class="admin-only hidden">🥕 食材管理</button>
@@ -1276,6 +1277,24 @@
 
     <section id="viewBadges" class="hidden">
       <div class="panel" id="myStats" style="padding:12px 16px"><span class="muted">讀取中…</span></div>
+    </section>
+    <!-- 📑 週報表（管理者） -->
+    <section id="viewReport" class="hidden">
+      <div class="panel noprint">
+        <h2 style="margin:0">📑 週報表</h2>
+        <div class="muted small">一週一疊，列印後當紙本歷史資料（交接用）：本週金額、訂單總覽、各老師小計、每一堂課的叫料狀況、對帳待辦、經費支出、異動紀錄，封面有製表／核對／科主任簽核欄。依上課日期週一～週五。<br>
+          已經結束的週，打開時雲端硬碟「三信家商餐飲科週報表」資料夾還沒有這週的 PDF，就會自動存一份。</div>
+        <div class="status-chips" id="wrWeeks" style="margin:8px 0"><button type="button" data-wrw="-2">上上週</button><button type="button" data-wrw="-1">上週</button><button type="button" data-wrw="0">本週</button></div>
+        <div class="grid-tools">
+          <div><label for="wrFrom">週一</label><input id="wrFrom" type="date"></div>
+          <div><label for="wrTo">週五</label><input id="wrTo" type="date"></div>
+          <button type="button" class="btn small" id="wrGo" style="margin-bottom:8px">產生</button>
+          <button type="button" class="btn secondary small" id="wrPrint" style="margin-bottom:8px" disabled>🖨 列印</button>
+          <button type="button" class="btn ghost small" id="wrSave" style="margin-bottom:8px" disabled>💾 存 PDF 到雲端硬碟</button>
+        </div>
+        <div id="wrMsg"></div><div id="wrSaved" class="small"></div>
+      </div>
+      <div id="wrPages"></div>
     </section>
     <!-- 🏆 老師成就（管理者） -->
     <section id="viewAchieve" class="hidden">
@@ -2617,6 +2636,7 @@
     wishLoad(false);
     if (data.isAdmin) badgeFeedLogin();
     if (data.isAdmin) setTimeout(adminPrefetch, 1500);
+    if (data.isAdmin) setTimeout(wrAutoSaveLastWeek, 20000);   // 等常用的載入完再做
   }
   // 管理者登入：有老師拿到新的稀有徽章就提醒一次
   function badgeFeedLogin() {
@@ -3925,6 +3945,185 @@
     msg('ntMsg', 'info', '已幫你寫好給 ' + who + ' 的感謝卡，改一改按「💌 發佈留言」。');
   });
 
+  // =================== 📑 週報表（管理者）：一週一疊，列印、存 PDF 到雲端硬碟當紙本歷史資料 ===================
+  // 金額用跟「💰 成本」一樣的 orderCost／itemCost（有銷貨單用銷貨單，沒有就估算、標「估」）
+  var WR_CSS = '.wr{font-family:"Noto Sans TC","Microsoft JhengHei",sans-serif;color:#111;font-size:12.5px;line-height:1.45}' +
+    '.wr-page{background:#fff;padding:28px 34px;margin:0 auto 18px;max-width:794px;box-sizing:border-box;box-shadow:0 1px 6px rgba(0,0,0,.15)}' +
+    '.wr h1{font-size:22px;margin:0 0 4px}.wr h2{font-size:17px;margin:0 0 4px;border-bottom:2px solid #111;padding-bottom:3px}.wr h3{font-size:14px;margin:14px 0 4px}' +
+    '.wr .sub{color:#555;margin-bottom:10px}.wr table{width:100%;border-collapse:collapse;margin:4px 0 8px}' +
+    '.wr th,.wr td{border:1px solid #999;padding:3px 5px;text-align:left;vertical-align:top}.wr th{background:#eee;white-space:nowrap}' +
+    '.wr td.r,.wr th.r{text-align:right}.wr tr.sum td{background:#f4f4f4;font-weight:700}.wr .est{color:#92400e;font-size:10.5px}' +
+    '.wr .bad{color:#b91c1c;font-weight:700}.wr .muted{color:#666}.wr .none{color:#888;padding:6px 0}' +
+    '.wr .cards{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.wr .cards div{flex:1 1 150px;border:1px solid #999;border-radius:6px;padding:6px 8px}.wr .cards b{display:block;font-size:18px}' +
+    '.wr .sign{display:flex;gap:0;margin-top:18px}.wr .sign div{flex:1;border:1px solid #111;height:86px;padding:4px 6px;font-weight:700}' +
+    '.wr .ft{margin-top:12px;font-size:10.5px;color:#666;border-top:1px solid #ccc;padding-top:3px;display:flex;justify-content:space-between}' +
+    '@media print{.wr-page{box-shadow:none;margin:0;padding:0;max-width:none;page-break-after:always}.wr-page:last-child{page-break-after:auto}.wr thead{display:table-header-group}.wr tr{page-break-inside:avoid}}';
+  var wrData = null;
+  function wrMonday(d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate() - (d.getDay() + 6) % 7); }
+  function wrSetWeek(n) {
+    var m = wrMonday(new Date()); m.setDate(m.getDate() + 7 * n);
+    $('wrFrom').value = isoDate(m); $('wrTo').value = isoDate(new Date(m.getFullYear(), m.getMonth(), m.getDate() + 4));
+  }
+  function wrMoney(n) { return Math.round(n || 0).toLocaleString('en-US'); }
+  function wrD(ds) { var d = parseDate(ds); return d ? (d.getMonth() + 1) + '/' + d.getDate() + '（' + '日一二三四五六'.charAt(d.getDay()) + '）' : esc(ds || ''); }
+  function wrTeacher(o) { return o.onBehalfOf || o.teacher || ''; }
+  // 一張訂單的金額：{ sum, est }（est＝有幾項是估的）
+  function wrCost(o) { var c = orderCost(o); return { sum: c.sum, est: c.est + c.none, real: c.real }; }
+  function wrBuild(orders, r) {
+    var range = r.from.replace(/-/g, '/') + '（一）～' + r.to.slice(5).replace('-', '/') + '（五）';
+    var head = function (t, s) { return '<h2>' + t + '</h2><div class="sub">' + range + '　依上課日期' + (s ? '　' + s : '') + '</div>'; };
+    var foot = '<div class="ft"><span>三信家商餐飲科　訂貨週報表　' + range + '</span><span>製表 ' + esc(r.generated) + '（' + esc(r.by) + '）</span></div>';
+    var page = function (h) { return '<div class="wr-page">' + h + foot + '</div>'; };
+    var act = orders.filter(function (o) { return o.status !== '已取消'; });
+    var cost = {}; orders.forEach(function (o) { cost[o.orderNo] = wrCost(o); });
+    var total = act.reduce(function (a, o) { return a + cost[o.orderNo].sum; }, 0), estN = act.filter(function (o) { return cost[o.orderNo].est; }).length;
+    var teachers = {}; act.forEach(function (o) { teachers[wrTeacher(o)] = 1; });
+    var L = r.lessons, cnt = { ordered: 0, skipped: 0, holiday: 0, todo: 0 }; L.forEach(function (x) { cnt[x.status] = (cnt[x.status] || 0) + 1; });
+    var slipSum = r.deliveries.reduce(function (a, d) { return a + (d.amount > 0 ? d.amount : 0); }, 0);
+    // 廠商：料單估算 vs 銷貨單
+    var V = {};
+    act.forEach(function (o) { (o.items || []).forEach(function (it) {
+      if (it.id === TOOL || it.noOrder || it.vendor === data.selfVendor || it.status === '已取消') return;
+      var c = itemCost(it), v = V[it.vendor] = V[it.vendor] || { vendor: it.vendor, est: 0, n: 0, miss: 0, slip: 0, slipN: 0, groups: 0, pend: 0 };
+      v.n++; if (c) v.est += c.amt; else v.miss++;
+    }); });
+    r.deliveries.forEach(function (d) { var v = V[d.vendor] = V[d.vendor] || { vendor: d.vendor, est: 0, n: 0, miss: 0, slip: 0, slipN: 0, groups: 0, pend: 0 }; v.groups++; if (d.amount > 0) { v.slip += d.amount; v.slipN++; } else if (d.ordered && !d.noSlip) v.pend++; });
+    var VL = Object.keys(V).map(function (k) { return V[k]; }).sort(function (a, b) { return a.vendor.localeCompare(b.vendor); });
+    var bigDiff = VL.filter(function (v) { return v.slip > 0 && v.est > 0 && !v.pend && Math.abs(v.slip - v.est) / v.est > 0.2; });   // 還有銷貨單沒輸入的廠商先不比（差額不準）
+    var notChecked = r.deliveries.filter(function (d) { return d.ordered && !d.checked; });
+    var noSlip = r.deliveries.filter(function (d) { return d.checked && (d.amount === '' || d.amount === null) && !d.noSlip; });
+    var todoN = notChecked.length + noSlip.length + bigDiff.length + r.issues.length;
+    var pages = [];
+    // 封面
+    pages.push(page('<h1>三信家商餐飲科　訂貨週報表</h1><div class="sub" style="font-size:15px">' + range + '　（依上課日期）</div>' +
+      '<div class="cards"><div>料單<b>' + act.length + ' 張</b>' + Object.keys(teachers).length + ' 位老師' + (orders.length - act.length ? '，另有 ' + (orders.length - act.length) + ' 張已取消' : '') + '</div>' +
+      '<div>料單金額<b>$' + wrMoney(total) + '</b>' + (estN ? estN + ' 張含估算' : '全部依銷貨單') + '</div>' +
+      '<div>銷貨單金額合計<b>$' + wrMoney(slipSum) + '</b>' + r.deliveries.filter(function (d) { return d.amount > 0; }).length + ' 張銷貨單</div></div>' +
+      '<div class="cards"><div>課表上的課<b>' + L.length + ' 堂</b>已叫料 ' + cnt.ordered + '・不用叫料 ' + cnt.skipped + '・放假 ' + cnt.holiday + '</div>' +
+      '<div>沒叫料<b class="' + (cnt.todo ? 'bad' : '') + '">' + cnt.todo + ' 堂</b>見第三部分</div>' +
+      '<div>對帳待辦<b class="' + (todoN ? 'bad' : '') + '">' + todoN + ' 件</b>未驗收 ' + notChecked.length + '・缺銷貨單 ' + noSlip.length + '・金額差 ' + bigDiff.length + '・問題品項 ' + r.issues.length + '</div></div>' +
+      '<h3>目錄</h3><div>一、本週金額（依廠商、依科別）<br>二、訂單總覽（一張一列）、各老師小計<br>三、課表叫料狀況（每一堂課）<br>四、對帳待辦<br>五、經費支出<br>六、異動紀錄（退單、修改、取消）</div>' +
+      '<div class="sign"><div>製表</div><div>核對</div><div>科主任</div></div>'));
+    // 一、金額
+    var D = {}; act.forEach(function (o) { var k = o.dept || '（未填科別）'; D[k] = D[k] || { n: 0, sum: 0 }; D[k].n++; D[k].sum += cost[o.orderNo].sum; });
+    pages.push(page(head('一、本週金額') +
+      '<h3>依廠商</h3><table><thead><tr><th>廠商</th><th class="r">料單品項</th><th class="r">料單估算</th><th class="r">銷貨單金額</th><th class="r">差額</th><th>備註</th></tr></thead><tbody>' +
+      (VL.length ? VL.map(function (v) {
+        var diff = v.slip > 0 ? v.slip - v.est : null, big = bigDiff.indexOf(v) >= 0;
+        return '<tr><td>' + esc(v.vendor) + '</td><td class="r">' + v.n + '</td><td class="r">' + wrMoney(v.est) + (v.miss ? ' <span class="est">' + v.miss + ' 項算不出</span>' : '') + '</td>' +
+          '<td class="r">' + (v.slip > 0 ? wrMoney(v.slip) : '—') + '</td><td class="r' + (big ? ' bad' : '') + '">' + (diff === null ? '—' : (diff > 0 ? '+' : '') + wrMoney(diff)) + '</td>' +
+          '<td>' + (v.pend ? '<span class="bad">' + v.pend + ' 張銷貨單待補</span>' : '') + (big ? ' 差 20% 以上' : '') + '</td></tr>';
+      }).join('') : '<tr><td colspan="6" class="none">這週沒有資料</td></tr>') +
+      '<tr class="sum"><td>合計</td><td class="r">' + VL.reduce(function (a, v) { return a + v.n; }, 0) + '</td><td class="r">' + wrMoney(VL.reduce(function (a, v) { return a + v.est; }, 0)) + '</td><td class="r">' + wrMoney(slipSum) + '</td><td></td><td></td></tr></tbody></table>' +
+      '<div class="muted">料單估算：每一項有那週銷貨單單價就用銷貨單，沒有就用最近一次單價或單價表估。銷貨單金額：驗收網站輸入的銷貨單合計。</div>' +
+      '<h3>依科別</h3><table><thead><tr><th>科別</th><th class="r">料單張數</th><th class="r">料單金額</th></tr></thead><tbody>' +
+      Object.keys(D).sort().map(function (k) { return '<tr><td>' + esc(k) + '</td><td class="r">' + D[k].n + '</td><td class="r">' + wrMoney(D[k].sum) + '</td></tr>'; }).join('') +
+      '<tr class="sum"><td>合計</td><td class="r">' + act.length + '</td><td class="r">' + wrMoney(total) + '</td></tr></tbody></table>'));
+    // 二、訂單總覽 A
+    var sorted = orders.slice().sort(function (a, b) { return a.useDate < b.useDate ? -1 : a.useDate > b.useDate ? 1 : String(a.classTime).localeCompare(String(b.classTime)) || String(a.className).localeCompare(String(b.className)); });
+    pages.push(page(head('二、訂單總覽', '共 ' + act.length + ' 張' + (orders.length - act.length ? '（另有 ' + (orders.length - act.length) + ' 張已取消）' : '') + '、' + Object.keys(teachers).length + ' 位老師') +
+      '<table><thead><tr><th>上課日</th><th>時段</th><th>班級</th><th>老師</th><th>實作項目</th><th class="r">品項</th><th class="r">金額</th><th>狀態</th><th>訂單編號</th></tr></thead><tbody>' +
+      (sorted.length ? sorted.map(function (o) {
+        var c = cost[o.orderNo], n = (o.items || []).filter(function (it) { return it.id !== TOOL && it.status !== '已取消'; }).length, x = o.status === '已取消';
+        return '<tr' + (x ? ' style="color:#888"' : '') + '><td>' + wrD(o.useDate) + '</td><td>' + esc(sessionLabel(o.classTime)) + '</td><td>' + esc(o.className) + '</td><td>' + esc(wrTeacher(o)) + (o.onBehalfOf ? '<div class="muted">（' + esc(o.teacher) + ' 代訂）</div>' : '') + '</td>' +
+          '<td>' + esc(o.project || '') + '</td><td class="r">' + n + '</td><td class="r">' + (x ? '—' : wrMoney(c.sum) + (c.est ? ' <span class="est">估</span>' : '')) + '</td><td>' + esc(o.status) + '</td><td>' + esc(o.orderNo) + '</td></tr>';
+      }).join('') : '<tr><td colspan="9" class="none">這週沒有訂單</td></tr>') +
+      '<tr class="sum"><td colspan="5">合計（不含已取消）</td><td class="r">' + act.reduce(function (a, o) { return a + (o.items || []).filter(function (it) { return it.id !== TOOL && it.status !== '已取消'; }).length; }, 0) + '</td><td class="r">' + wrMoney(total) + '</td><td colspan="2">' + (estN ? '含估算 ' + estN + ' 張' : '') + '</td></tr></tbody></table>'));
+    // 二之二、各老師小計 B
+    var T = {};
+    orders.forEach(function (o) {
+      var k = wrTeacher(o), t = T[k] = T[k] || { n: 0, items: 0, sum: 0, cancel: 0, ret: 0, edit: 0 };
+      if (o.status === '已取消') t.cancel++; else { t.n++; t.items += (o.items || []).filter(function (it) { return it.id !== TOOL && it.status !== '已取消'; }).length; t.sum += cost[o.orderNo].sum; }
+      (o.edits || []).forEach(function (e) { if (/退單/.test(e.text)) t.ret++; else t.edit++; });
+    });
+    var TK = Object.keys(T).sort(function (a, b) { return T[b].sum - T[a].sum || a.localeCompare(b, 'zh-Hant'); });
+    pages.push(page(head('二之二、各老師小計') +
+      '<table><thead><tr><th>老師</th><th class="r">訂單張數</th><th class="r">品項數</th><th class="r">金額</th><th class="r">已取消</th><th class="r">被退單</th><th class="r">修改次數</th></tr></thead><tbody>' +
+      TK.map(function (k) { var t = T[k]; return '<tr><td>' + esc(k) + '</td><td class="r">' + t.n + '</td><td class="r">' + t.items + '</td><td class="r">' + wrMoney(t.sum) + '</td><td class="r">' + t.cancel + '</td><td class="r">' + t.ret + '</td><td class="r">' + t.edit + '</td></tr>'; }).join('') +
+      '<tr class="sum"><td>合計</td><td class="r">' + act.length + '</td><td class="r">' + TK.reduce(function (a, k) { return a + T[k].items; }, 0) + '</td><td class="r">' + wrMoney(total) + '</td><td class="r">' + TK.reduce(function (a, k) { return a + T[k].cancel; }, 0) + '</td><td class="r">' + TK.reduce(function (a, k) { return a + T[k].ret; }, 0) + '</td><td class="r">' + TK.reduce(function (a, k) { return a + T[k].edit; }, 0) + '</td></tr></tbody></table>'));
+    // 三、叫料狀況（全部的課）
+    var ST = { ordered: '已叫料', skipped: '不用叫料', holiday: '放假', todo: '<span class="bad">沒叫料</span>' };
+    pages.push(page(head('三、課表叫料狀況', '共 ' + L.length + ' 堂：已叫料 ' + cnt.ordered + '、不用叫料 ' + cnt.skipped + '、放假 ' + cnt.holiday + '、<b>沒叫料 ' + cnt.todo + '</b>') +
+      '<table><thead><tr><th>日期</th><th>時段</th><th>教室</th><th>班級</th><th>課程</th><th>老師</th><th>狀態</th><th>實作項目／原因</th></tr></thead><tbody>' +
+      (L.length ? L.map(function (x) {
+        return '<tr><td>' + wrD(x.date) + '</td><td>' + esc(x.session) + '</td><td>' + esc(x.room) + '</td><td>' + esc(x.className) + '</td><td>' + esc(x.course) + '</td><td>' + esc(x.teacher) + '</td><td>' + (ST[x.status] || esc(x.status)) + '</td><td>' + esc(x.projects || x.note || '') + '</td></tr>';
+      }).join('') : '<tr><td colspan="8" class="none">這週課表上沒有課</td></tr>') + '</tbody></table>'));
+    // 四、對帳待辦
+    var dRow = function (d, extra) { return '<tr><td>' + esc(d.vendor) + '</td><td>' + esc(d.group || '') + '</td><td>' + (d.dates.length ? d.dates.map(wrD).join('、') : '—') + '</td><td class="r">' + (d.lines || '—') + '</td><td>' + extra + '</td></tr>'; };
+    pages.push(page(head('四、對帳待辦', '共 ' + todoN + ' 件') +
+      '<h3>4-1 叫貨了但還沒驗收（' + notChecked.length + '）</h3><table><thead><tr><th>廠商</th><th>送貨組別</th><th>送貨日</th><th class="r">叫貨品項</th><th>說明</th></tr></thead><tbody>' +
+      (notChecked.length ? notChecked.map(function (d) { return dRow(d, d.due ? '<span class="bad">已過送貨日，還沒驗收</span>' : '還沒到送貨日'); }).join('') : '<tr><td colspan="5" class="none">沒有</td></tr>') + '</tbody></table>' +
+      '<h3>4-2 驗收了但沒輸入銷貨單金額（' + noSlip.length + '）</h3><table><thead><tr><th>廠商</th><th>送貨組別</th><th>送貨日</th><th class="r">叫貨品項</th><th>驗收</th></tr></thead><tbody>' +
+      (noSlip.length ? noSlip.map(function (d) { return dRow(d, esc(d.checkTime + (d.checker ? '（' + d.checker + '）' : ''))); }).join('') : '<tr><td colspan="5" class="none">沒有</td></tr>') + '</tbody></table>' +
+      '<h3>4-3 銷貨單金額跟料單估算差 20% 以上（' + bigDiff.length + '）</h3><table><thead><tr><th>廠商</th><th class="r">料單估算</th><th class="r">銷貨單金額</th><th class="r">差額</th><th class="r">差幾 %</th></tr></thead><tbody>' +
+      (bigDiff.length ? bigDiff.map(function (v) { return '<tr><td>' + esc(v.vendor) + '</td><td class="r">' + wrMoney(v.est) + '</td><td class="r">' + wrMoney(v.slip) + '</td><td class="r">' + (v.slip > v.est ? '+' : '') + wrMoney(v.slip - v.est) + '</td><td class="r">' + Math.round((v.slip - v.est) / v.est * 100) + '%</td></tr>'; }).join('') : '<tr><td colspan="5" class="none">沒有</td></tr>') + '</tbody></table>' +
+      '<div class="muted">差很多常見原因：② 訂貨單改過叫貨量、補庫存、運費、銷貨單還有別週的貨，或料單單位換算不準。</div>' +
+      '<h3>4-4 少送、沒送、品質不好等問題品項（' + r.issues.length + '）</h3><table><thead><tr><th>廠商</th><th>班級</th><th>食材</th><th>應到</th><th>實到</th><th>狀況</th><th>備註／處理</th></tr></thead><tbody>' +
+      (r.issues.length ? r.issues.map(function (x) { return '<tr><td>' + esc(x.vendor) + '</td><td>' + esc(x.className) + '</td><td>' + esc(x.name) + '</td><td>' + esc(x.expect) + '</td><td>' + esc(x.got) + '</td><td class="bad">' + esc(x.status) + '</td><td>' + esc([x.note, x.handle, x.handleNote].filter(Boolean).join('；')) + '</td></tr>'; }).join('') : '<tr><td colspan="7" class="none">沒有</td></tr>') + '</tbody></table>'));
+    // 五、經費支出（不寫剩多少預算）
+    var fSum = r.funds.reduce(function (a, f) { return a + f.amount; }, 0);
+    pages.push(page(head('五、經費支出', '依銷貨單金額、銷貨單上填的經費編號') +
+      '<table><thead><tr><th>經費編號</th><th>實習課程名稱</th><th>廠商</th><th class="r">金額</th></tr></thead><tbody>' +
+      (r.funds.length ? r.funds.map(function (f) { return '<tr><td>' + esc(f.code) + '</td><td>' + esc(f.name) + '</td><td>' + esc(f.vendors.join('、')) + '</td><td class="r">' + wrMoney(f.amount) + '</td></tr>'; }).join('') : '<tr><td colspan="4" class="none">這週還沒有輸入金額的銷貨單</td></tr>') +
+      '<tr class="sum"><td colspan="3">合計</td><td class="r">' + wrMoney(fSum) + '</td></tr></tbody></table>' +
+      (r.deliveries.some(function (d) { return d.amount > 0 && !d.code; }) ? '<div class="muted">「沒填經費編號」的請到驗收網站的銷貨單補上經費編號。</div>' : '')));
+    // 六、異動紀錄
+    var E = [];
+    orders.forEach(function (o) { (o.edits || []).forEach(function (e) { E.push({ time: e.time, who: e.who, text: e.text, o: o }); }); });
+    E.sort(function (a, b) { return a.time < b.time ? -1 : 1; });
+    pages.push(page(head('六、異動紀錄', '這週的訂單被退單、修改、取消的紀錄（共 ' + E.length + ' 筆）') +
+      '<table><thead><tr><th>時間</th><th>訂單</th><th>修改人</th><th>內容</th></tr></thead><tbody>' +
+      (E.length ? E.map(function (e) { return '<tr><td style="white-space:nowrap">' + esc(e.time) + '</td><td>' + wrD(e.o.useDate) + ' ' + esc(e.o.className) + '<br>' + esc(wrTeacher(e.o)) + '「' + esc(e.o.project || '') + '」</td><td>' + esc(e.who) + '</td><td>' + esc(e.text) + '</td></tr>'; }).join('') : '<tr><td colspan="4" class="none">沒有</td></tr>') + '</tbody></table>'));
+    return '<div class="wr">' + pages.join('') + '</div>';
+  }
+  function sessionLabel(t) { t = String(t || ''); return t.indexOf('晚上') === 0 ? '晚上' : t.indexOf('下午') === 0 ? '下午' : t.indexOf('上午') === 0 ? '上午' : t; }
+  function wrName(f, t) { return '週報表 ' + (f || $('wrFrom').value) + '～' + (t || $('wrTo').value); }
+  function wrPdfDoc(inner) { return '<!DOCTYPE html><html><head><meta charset="utf-8"><style>@page{size:A4;margin:12mm}body{margin:0}' + WR_CSS + '.wr-page{box-shadow:none;margin:0;padding:0;max-width:none;page-break-after:always}</style></head><body>' + (inner || $('wrPages').innerHTML) + '</body></html>'; }
+  // 每週自動存：管理者登入後背景檢查「上週」的 PDF 存了沒，沒有就產生一份存到雲端硬碟（不用打開週報表頁）
+  function wrAutoSaveLastWeek() {
+    if (!data || !data.isAdmin) return;
+    var m = wrMonday(new Date()); m.setDate(m.getDate() - 7);
+    var f = isoDate(m), t = isoDate(new Date(m.getFullYear(), m.getMonth(), m.getDate() + 4)), key = 'ckOrder.wrAuto.' + f;
+    try { if (localStorage.getItem(key)) return; } catch (e) {}
+    call('adminWeekReportSaved', token, wrName(f, t)).then(function (s) {
+      if (s) { try { localStorage.setItem(key, '1'); } catch (e) {} return; }
+      return Promise.all([call('adminGetOrders', token, f, t), call('adminWeekReport', token, f, t)]).then(function (res) {
+        return call('adminSaveWeekReport', token, wrPdfDoc(wrBuild(res[0], res[1])), wrName(f, t));
+      }).then(function () { try { localStorage.setItem(key, '1'); } catch (e) {} toast('📑 上週週報表已自動存到雲端硬碟'); });
+    }).catch(function () {});
+  }
+  function wrSave(auto) {
+    if (!wrData) return;
+    var b = $('wrSave'); setBusy(b, true, '存檔中…');
+    call('adminSaveWeekReport', token, wrPdfDoc(), wrName()).then(function (r) {
+      $('wrSaved').innerHTML = '✅ ' + (auto ? '已自動存一份 PDF 到雲端硬碟' : '已存到雲端硬碟') + '：<a href="' + esc(r.url) + '" target="_blank">' + esc(r.name) + '</a>（資料夾「' + esc(WEEK_FOLDER_NAME) + '」）';
+    }).catch(function (e) { $('wrSaved').textContent = '存 PDF 失敗：' + e.message; }).then(function () { setBusy(b, false); });
+  }
+  var WEEK_FOLDER_NAME = '三信家商餐飲科週報表';
+  function wrLoad() {
+    var from = $('wrFrom').value, to = $('wrTo').value || from;
+    if (!from) { msg('wrMsg', 'error', '請選擇週次。'); return; }
+    var btn = $('wrGo'); setBusy(btn, true, '產生中…'); msg('wrMsg', 'info', '產生中…（要讀訂單、課表、驗收、銷貨單，大約 5～15 秒）');
+    $('wrPrint').disabled = $('wrSave').disabled = true; $('wrSaved').textContent = '';
+    Promise.all([call('adminGetOrders', token, from, to), call('adminWeekReport', token, from, to)]).then(function (res) {
+      wrData = res[1];
+      $('wrPages').innerHTML = wrBuild(res[0], res[1]);
+      msg('wrMsg', '', '');
+      $('wrPrint').disabled = $('wrSave').disabled = false;
+      // 已經結束的週：雲端硬碟還沒有這週的 PDF 就自動存一份（當電子備份）
+      if (to < isoDate(new Date())) call('adminWeekReportSaved', token, wrName()).then(function (s) {
+        if (s) $('wrSaved').innerHTML = '📁 雲端硬碟已有這週的 PDF（' + esc(s.time) + '）：<a href="' + esc(s.url) + '" target="_blank">打開</a>；內容有更新的話按「💾 存 PDF」換新版。';
+        else wrSave(true);
+      }).catch(function () {});
+    }).catch(function (e) { msg('wrMsg', 'error', '產生失敗：' + e.message); }).then(function () { setBusy(btn, false); });
+  }
+  (function () { var st = document.createElement('style'); st.textContent = WR_CSS; document.head.appendChild(st); })();
+  $('wrWeeks').addEventListener('click', function (e) { var b = e.target.closest('[data-wrw]'); if (!b) return; wrSetWeek(Number(b.getAttribute('data-wrw'))); wrLoad(); });
+  $('wrGo').addEventListener('click', wrLoad);
+  $('wrPrint').addEventListener('click', function () { doPrint(); });
+  $('wrSave').addEventListener('click', function () { wrSave(false); });
+  $('wrFrom').addEventListener('change', function () { var d = parseDate(this.value); if (!d) return; var m = wrMonday(d); this.value = isoDate(m); $('wrTo').value = isoDate(new Date(m.getFullYear(), m.getMonth(), m.getDate() + 4)); });
+
   // =================== 🏆 老師成就（管理者）：等級、經驗值來源、遊戲闖關、徽章＋規則 ===================
   var acData = null, acSort = 'xp', acQ = '';
   function acLoad() {
@@ -4368,7 +4567,7 @@
 
   var keepMine = false;   // 從列印返回時不重新載入我的訂單
   function show(view, note) {
-    ['viewOrder', 'viewDone', 'viewMine', 'viewWish', 'viewBadges', 'viewGames', 'viewAchieve', 'viewLessons', 'viewSummary', 'viewCost', 'viewVendor', 'viewSchedule', 'viewPending', 'viewSettings', 'viewAudit', 'viewCrew', 'viewCrewLook', 'viewTrail', 'viewItems', 'viewPrint', 'viewEditReport', 'viewPassword', 'viewQuick'].forEach(function (v) {
+    ['viewOrder', 'viewDone', 'viewMine', 'viewWish', 'viewBadges', 'viewGames', 'viewAchieve', 'viewReport', 'viewLessons', 'viewSummary', 'viewCost', 'viewVendor', 'viewSchedule', 'viewPending', 'viewSettings', 'viewAudit', 'viewCrew', 'viewCrewLook', 'viewTrail', 'viewItems', 'viewPrint', 'viewEditReport', 'viewPassword', 'viewQuick'].forEach(function (v) {
       $(v).classList.toggle('hidden', v !== view);
     });
     Array.prototype.forEach.call(document.querySelectorAll('#nav button[data-view]'), function (b) {
@@ -4382,6 +4581,7 @@
     if (view === 'viewBadges') { if (myStats) renderMyStats(); loadMyStats(false); }
     if (view === 'viewGames') loadMyStats(false);   // 闖關進度在 myStats.game
     if (view === 'viewAchieve') acLoad();
+    if (view === 'viewReport' && !$('wrFrom').value) { wrSetWeek(-1); wrLoad(); }   // 預設上週（已經結束的週）
     if (view === 'viewWish') wishLoad(true);
     huntMaybe(view);
     if (view === 'viewSchedule') loadGrid();
