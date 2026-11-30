@@ -153,7 +153,7 @@ const EDIT_HEADERS = ['時間', '訂單編號', '修改人', '內容'];
 const PRINT_HEADERS = ['訂單編號', '列印時間', '列印人'];
 const FLAG_HEADERS = ['訂單編號', '說明', '標記人', '標記時間', '狀態', '解決時間', '解決人', '食材'];   // 狀態：異常／已解決；食材空白＝整張訂單
 // 廠商聯絡：傳真、電話，印在叫貨單上
-const CONTACT_HEADERS = ['廠商', '傳真', '電話', '聯絡人', '備註'];
+const CONTACT_HEADERS = ['廠商', '傳真', '電話', '聯絡人', '備註', '電子郵件'];
 // 放假日（國定假日、補假、校慶補假…）：這幾天的課不算未訂貨、不提醒
 const HOLIDAY_HEADERS = ['開始日期', '結束日期', '名稱'];
 const ERROR_HEADERS = ['時間', '帳號', '功能', '類型', '訊息', '畫面'];
@@ -778,7 +778,7 @@ function readVendorContacts_() {
   if (!sh || sh.getLastRow() < 2) return out;
   readTable_(SHEET.contacts, ['廠商']).rows.forEach(function (r) {
     const v = String(r['廠商']).trim();
-    if (v) out[v] = { fax: String(r['傳真'] || '').trim(), phone: String(r['電話'] || '').trim(), person: String(r['聯絡人'] || '').trim(), note: String(r['備註'] || '').trim() };
+    if (v) out[v] = { fax: String(r['傳真'] || '').trim(), phone: String(r['電話'] || '').trim(), person: String(r['聯絡人'] || '').trim(), note: String(r['備註'] || '').trim(), email: String(r['電子郵件'] || '').trim() };
   });
   return out;
 }
@@ -851,7 +851,9 @@ function adminSaveVendorContact(token, vendor, f) {
   const v = clean_(vendor, 40);
   if (!v) throw new Error('沒有廠商名稱。');
   f = f || {};
-  const set = { '傳真': clean_(f.fax, 30), '電話': clean_(f.phone, 30), '聯絡人': clean_(f.person, 30), '備註': clean_(f.note, 100) };
+  const email = clean_(f.email, 200).replace(/\s+/g, '');
+  if (email && !email.split(/[,;，；]/).every(function (x) { return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x); })) throw new Error('電子郵件格式不對（好幾個請用逗號隔開）。');
+  const set = { '傳真': clean_(f.fax, 30), '電話': clean_(f.phone, 30), '聯絡人': clean_(f.person, 30), '備註': clean_(f.note, 100), '電子郵件': email.replace(/[;，；]/g, ',') };
   const lock = scriptLock_();
   lock.waitLock(20000);
   try {
@@ -2745,6 +2747,10 @@ function adminSetStatus(token, orderNo, status) {
 /** 管理者：勾選的訂單一次審核（只改還是「待處理」的品項；別人剛改過狀態的不動） */
 function adminApproveMany(token, orderNos) {
   const admin = auth_(token, true);
+  return approveOrderNos_(orderNos, admin);
+}
+
+function approveOrderNos_(orderNos, admin) {
   const want = {};
   (orderNos || []).slice(0, 300).forEach(function (no) { want[String(no).trim()] = true; });
   const lock = scriptLock_();
@@ -2779,6 +2785,42 @@ function adminApproveMany(token, orderNos) {
   } finally {
     lock.releaseLock();
   }
+}
+
+/** 自動審核：期間內「待處理」且沒有問題的訂單直接審核，有疑問的留給管理者看。
+ *  留下來的：有待審核新食材、有異常標記、品項太少（5 樣以下）、同老師同天同班重複 */
+function autoApproveOrders_(from, to, who) {
+  const orders = ordersBetween_(from, to).filter(function (o) { return o.status === '待處理' && !o.archived; });
+  if (!orders.length) return { done: [], held: [] };
+  const flags = flagsFor_(orders.map(function (o) { return o.orderNo; }));
+  const seen = {};
+  orders.forEach(function (o) {
+    const k = (o.onBehalfOf || o.teacher) + '|' + o.useDate + '|' + o.classTime + '|' + o.className;
+    seen[k] = (seen[k] || 0) + 1;
+  });
+  const ok = [], held = [];
+  orders.forEach(function (o) {
+    const act = o.items.filter(function (i) { return i.status !== '已取消'; });
+    const food = act.filter(function (i) { return i.id !== TOOL_ID; });
+    const why = [];
+    if (act.some(function (i) { return i.id === PENDING_ID; })) why.push('有新食材待審核');
+    if (flags.orders[o.orderNo] || flags.items[o.orderNo]) why.push('有異常標記');
+    if (food.length <= 5) why.push('食材只有 ' + food.length + ' 樣');
+    if (seen[(o.onBehalfOf || o.teacher) + '|' + o.useDate + '|' + o.classTime + '|' + o.className] > 1) why.push('同一堂課有重複訂單');
+    const label = shortDateTw_(parseDate_(o.useDate)) + ' ' + (o.onBehalfOf || o.teacher) + ' ' + o.className + ' ' + o.project;
+    if (why.length) held.push({ no: o.orderNo, text: label, why: why.join('、') });
+    else ok.push({ no: o.orderNo, text: label });
+  });
+  if (ok.length) approveOrderNos_(ok.map(function (x) { return x.no; }), who || '系統自動審核');
+  return { done: ok, held: held };
+}
+
+/** 管理者：手動按「⚡ 自動審核沒問題的」 */
+function adminAutoApprove(token, from, to) {
+  const admin = auth_(token, true);
+  const r = purchaseRange_(from, to);
+  const end = parseDate_(r.to); end.setHours(23, 59, 59);
+  return autoApproveOrders_(parseDate_(r.from), end, admin + '（自動審核）');
 }
 
 // ---- 確定訂貨（實際叫貨量） ----
@@ -2827,7 +2869,7 @@ function adminGetPurchase(token, from, to) {
  * kind '合計'：在 ③ 叫貨單直接改的合計（這個送貨組別這個食材給廠商的總量，0 ＝ 不叫），各班明細不變。
  * quiet：只是在 ③ 改合計，不再傳 LINE／Email。
  */
-function adminSavePurchase(token, from, to, vendor, rows, confirm, quiet) {
+function adminSavePurchase(token, from, to, vendor, rows, confirm, quiet, mailVendor) {
   const admin = auth_(token, true);
   const r = purchaseRange_(from, to);
   vendor = clean_(vendor, 30);
@@ -2934,7 +2976,48 @@ function adminSavePurchase(token, from, to, vendor, rows, confirm, quiet) {
         '<p>明細在試算表「' + SHEET.purchase + '」分頁。</p>',
       null /* 只寄 Email，不傳 LINE（省則數）*/);
   } catch (e) { console.error(e.message); }
-  return { saved: out.length, orders: changedOrders, notify: notify, status: status };
+  let mailed = '';
+  if (mailVendor) { try { mailed = mailVendorOrder_(vendor, range, out); } catch (e) { mailed = '寄給廠商失敗：' + e.message; } }
+  return { saved: out.length, orders: changedOrders, notify: notify, status: status, mailed: mailed };
+}
+
+/** 📧 確定叫貨後把叫貨單（合計＋備註）用 Email 寄給廠商。廠商聯絡要有「電子郵件」。回傳結果文字 */
+function mailVendorOrder_(vendor, range, out) {
+  const cs = readVendorContacts_(), c = cs[vendor] || cs[groupVendor_(vendor)] || {};
+  if (!c.email) return '「' + vendor + '」沒有設定電子郵件，沒有寄';
+  const by = {}, order = [];
+  out.forEach(function (x) {
+    if (x['類型'] === '合計' || !(x['叫貨量'] > 0)) return;
+    const g = x['送貨組別'] || '', k = g + '|' + x['食材名稱'] + '|' + x['叫貨單位'];
+    if (!by[k]) { by[k] = { g: g, name: x['食材名稱'], unit: x['叫貨單位'], qty: 0, notes: [] }; order.push(k); }
+    by[k].qty += Number(x['叫貨量']) || 0;
+    const nt = String(x['備註'] || '').trim(); if (nt && by[k].notes.indexOf(nt) < 0) by[k].notes.push(nt);
+  });
+  out.forEach(function (x) {   // ③ 直接改過的合計：蓋掉各班加總（0 ＝ 不叫）
+    if (x['類型'] !== '合計') return;
+    const g = x['送貨組別'] || '';
+    order.filter(function (k) { return by[k].g === g && by[k].name === x['食材名稱']; }).forEach(function (k) { by[k].qty = 0; });
+    const k = g + '|' + x['食材名稱'] + '|' + x['叫貨單位'];
+    if (!by[k]) { by[k] = { g: g, name: x['食材名稱'], unit: x['叫貨單位'], qty: 0, notes: [] }; order.push(k); }
+    by[k].qty = Number(x['叫貨量']) || 0;
+  });
+  const groups = [];
+  order.forEach(function (k) { if (by[k].qty > 0 && groups.indexOf(by[k].g) < 0) groups.push(by[k].g); });
+  if (!groups.length) return '這次沒有要叫的品項，沒有寄';
+  const gl = function (g) { const c2 = /生涯$/.test(g), b = g.replace(/生涯$/, ''); return (c2 ? '【生涯實作・請另開單據】' : '') + (b ? '送貨組別 ' + b + '（星期' + b.split('').join('、') + '）' : ''); };
+  let html = '<p>' + escHtml_((c.person ? c.person + ' 您好' : '您好')) + '：</p><p>三信家商餐飲科 ' + escHtml_(range) + ' 的叫貨如下，麻煩您了，謝謝！</p>';
+  let text = '三信家商餐飲科 ' + range + ' 叫貨\n';
+  groups.forEach(function (g) {
+    const ks = order.filter(function (k) { return by[k].g === g && by[k].qty > 0; }).sort(function (a, b) { return by[a].name.localeCompare(by[b].name, 'zh-Hant'); });
+    if (gl(g)) { html += '<h3 style="margin:14px 0 4px">' + escHtml_(gl(g)) + '</h3>'; text += '\n' + gl(g) + '\n'; }
+    html += '<table style="border-collapse:collapse" border="1" cellpadding="6"><tr style="background:#eee"><th>品名</th><th>數量</th><th>單位</th><th>備註</th></tr>' +
+      ks.map(function (k) { const t = by[k], q = Math.round(t.qty * 100) / 100; text += t.name + ' ' + q + ' ' + t.unit + (t.notes.length ? '（' + t.notes.join('；') + '）' : '') + '\n';
+        return '<tr><td>' + escHtml_(t.name) + '</td><td style="text-align:right">' + q + '</td><td>' + escHtml_(t.unit) + '</td><td>' + escHtml_(t.notes.join('；')) + '</td></tr>'; }).join('') + '</table>';
+  });
+  const admins = notifyEmails_();
+  html += '<p>有缺貨或問題請回信或來電，謝謝。</p><p style="color:#888;font-size:12px">' + SITE_TITLE + ' 自動寄出</p>';
+  MailApp.sendEmail({ to: c.email, subject: '【三信家商餐飲科】叫貨單 ' + range + '（' + vendor + '）', htmlBody: html, body: text, replyTo: admins[0] || undefined, cc: admins.join(',') || undefined });
+  return '已 Email 給廠商（' + c.email + '）';
 }
 
 /** 管理者退單給老師：整張取消，LINE 告訴老師退單原因，請老師用「再訂一次」修改後重新送出 */
@@ -7879,12 +7962,18 @@ function mergeDetailBlocks_(sh, firstRow, lines) {
 function runVendorOrders_() {
   const r = nextWeekRange_();
   const range = shortDateTw_(r.from) + '～' + shortDateTw_(r.to);
+  // 截止了：先把沒問題的訂單自動審核，有疑問的列在通知裡給管理者看
+  let aa = { done: [], held: [] };
+  try { aa = autoApproveOrders_(r.from, r.to, '系統自動審核'); } catch (e) { console.error('autoApprove ' + e.message); }
+  const aaHtml = '<p>✅ 自動審核 ' + aa.done.length + ' 張' + (aa.held.length ? '；⚠️ 有 ' + aa.held.length + ' 張要你看一下：' : '。') + '</p>' +
+    (aa.held.length ? '<ul>' + aa.held.map(function (x) { return '<li>' + escHtml_(x.text) + '：' + escHtml_(x.why) + '</li>'; }).join('') + '</ul>' : '');
+  const aaLine = '\n✅ 自動審核 ' + aa.done.length + ' 張' + (aa.held.length ? '\n⚠️ 待你確認 ' + aa.held.length + ' 張：\n' + aa.held.slice(0, 15).map(function (x) { return '・' + x.text + '（' + x.why + '）'; }).join('\n') : '');
   const book = vendorBook_(ordersBetween_(r.from, r.to));
   const vendors = Object.keys(book).sort();
   if (!vendors.length) {
     const n = notify_('【訂貨單】' + range + ' 沒有需要叫貨的品項',
-      '<p>' + range + ' 目前沒有需要跟廠商叫貨的品項，所以沒有產生訂貨單。</p>',
-      '【訂貨單】' + range + ' 沒有需要叫貨的品項，沒有產生訂貨單。');
+      '<p>' + range + ' 目前沒有需要跟廠商叫貨的品項，所以沒有產生訂貨單。</p>' + aaHtml,
+      '【訂貨單】' + range + ' 沒有需要叫貨的品項，沒有產生訂貨單。' + aaLine);
     return { url: '', vendors: [], notify: n };
   }
 
@@ -7927,8 +8016,8 @@ function runVendorOrders_() {
     '<p>' + range + ' 的訂貨已截止，廠商訂貨單已經產生：</p><ul>' +
       summary.map(function (x) { return '<li>' + escHtml_(x) + '</li>'; }).join('') + '</ul>' +
       '<p><a href="' + url + '">打開廠商訂貨單（Google 試算表）</a></p>' +
-      '<p>每家廠商一個分頁，上面是食材合計、下面是各班明細。</p>',
-    '【訂貨單已產生】' + range + '\n' + summary.join('\n') + '\n\n' + url);
+      '<p>每家廠商一個分頁，上面是食材合計、下面是各班明細。</p>' + aaHtml,
+    '【訂貨單已產生】' + range + '\n' + summary.join('\n') + aaLine + '\n\n' + url);
   return { url: url, vendors: summary, notify: n };
 }
 

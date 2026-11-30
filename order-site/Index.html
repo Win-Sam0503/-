@@ -6460,7 +6460,7 @@
     var nOdd = waits.length - sumWaitNos.length;
     Object.keys(sumPick).forEach(function (no) { if (!waits.some(function (o) { return o.orderNo === no; })) delete sumPick[no]; });
     var pickBar = waits.length ? '<div class="pick-bar noprint"><label><input type="checkbox" id="pickAll"' + (sumWaitNos.length ? '' : ' disabled') + '> 全選待處理（' + sumWaitNos.length + ' 張' + (nOdd ? '，不含數量要確認或可能重複的 ' + nOdd + ' 張' : '') + '）</label>' +
-      '<button type="button" class="btn approve small" id="pickGo" disabled>✓ 審核勾選的</button><span class="muted small">也可以直接按每張的「✓ 審核」</span></div>' : '';
+      '<button type="button" class="btn approve small" id="pickGo" disabled>✓ 審核勾選的</button><button type="button" class="btn ghost small" id="autoAppr" title="有新食材待審、異常標記、食材 5 樣以下、同一堂課重複的會留下來">⚡ 自動審核沒問題的</button><span class="muted small">也可以直接按每張的「✓ 審核」</span></div>' : '';
     $('sumOrders').innerHTML = '<div class="panel" style="padding:12px 16px"><h2 style="margin:0">' + (who ? esc(who) + ' 老師的' : '各張') + (st ? '「' + esc(stLabel(st)) + '」' : '') + '訂單（' + list.length + ' 張）</h2>' + chips +
       '<div class="sum-bar">' + pmenu + sortBar + '</div>' + pickBar + warnUnp + '</div>' + costStatsHtml(list) +
       sortOrders(list, sby).map(function (o) { return orderCard(o, { admin: true }); }).join('');
@@ -6673,6 +6673,17 @@
     if (bk) {
       var kind = bk.getAttribute('data-bulk');
       printOrders(bulkList(sumBase, kind), 'viewSummary', kind === 'ok' ? '已審核訂單 ' : kind === 'unprinted' ? '尚未列印的料單 ' : '未審核訂單 ');
+      return;
+    }
+    if (e.target.closest('#autoAppr')) {
+      var ab = e.target.closest('#autoAppr'), af = $('sFrom').value, at = $('sTo').value || af;
+      if (!af) { msg('sumMsg', 'error', '請先選日期。'); return; }
+      setBusy(ab, true, '檢查中…');
+      call('adminAutoApprove', token, af, at).then(function (r) {
+        setApproved(r.done.map(function (x) { return x.no; }));
+        renderSummary();
+        msg('sumMsg', 'ok', '⚡ 自動審核 ' + r.done.length + ' 張。' + (r.held.length ? '\n留給你看的 ' + r.held.length + ' 張：\n' + r.held.map(function (x) { return '・' + x.text + '（' + x.why + '）'; }).join('\n') : '其他都沒有要看的。'));
+      }).catch(function (err) { msg('sumMsg', 'error', '自動審核失敗：' + err.message); setBusy(ab, false); });
       return;
     }
     if (e.target.closest('#pickGo')) {
@@ -8538,6 +8549,7 @@
     if (c && c.fax) parts.push('傳真：' + esc(c.fax));
     if (c && c.phone) parts.push('電話：' + esc(c.phone));
     if (c && c.person) parts.push('聯絡人：' + esc(c.person));
+    if (c && c.email) parts.push('Email：' + esc(c.email));
     return '<div class="vcontact">' + (parts.length ? parts.join('　') : '<span class="none noprint">還沒設定傳真號碼</span>') +
       (c && c.note ? '<div class="small" style="font-weight:normal">' + esc(c.note) + '</div>' : '') +
       ' <button type="button" class="btn ghost small noprint" data-vcontact="' + esc(v) + '">' + (parts.length ? '✎ 修改' : '＋ 設定傳真、電話') + '</button></div>';
@@ -8547,13 +8559,13 @@
     if (!b) return;
     var v = b.getAttribute('data-vcontact'), c = contactOf(v) || {};
     var base = Object.keys(data.vendorSplit || {}).find(function (k) { var x = data.vendorSplit[k]; return x.baking === v || x.other === v; });
-    var f = function (id, label, val, ph) { return '<div style="text-align:left;margin-top:8px"><label for="' + id + '">' + label + '</label><input id="' + id + '" type="text" maxlength="' + (id === 'vcNote' ? 100 : 30) + '" value="' + esc(val || '') + '" placeholder="' + ph + '" autocomplete="off"></div>'; };
+    var f = function (id, label, val, ph) { return '<div style="text-align:left;margin-top:8px"><label for="' + id + '">' + label + '</label><input id="' + id + '" type="text" maxlength="' + (id === 'vcNote' || id === 'vcEmail' ? 100 : 30) + '" value="' + esc(val || '') + '" placeholder="' + ph + '" autocomplete="off"></div>'; };
     ask('', '儲存', { html: '<div style="font-weight:700;font-size:17px">' + esc(v) + ' 聯絡資料</div>' +
       '<div class="muted small" style="text-align:left">存一次就會印在這家廠商的叫貨單、訂貨單上面。' + (base ? '（「' + esc(base) + '」的烘焙、中餐兩張單共用）' : '') + '</div>' +
-      f('vcFax', '傳真', c.fax, '例：07-1234567') + f('vcPhone', '電話', c.phone, '例：0912-345678') + f('vcPerson', '聯絡人', c.person, '例：王老闆') + f('vcNote', '備註', c.note, '例：傳真後請打電話確認') })
+      f('vcFax', '傳真', c.fax, '例：07-1234567') + f('vcPhone', '電話', c.phone, '例：0912-345678') + f('vcPerson', '聯絡人', c.person, '例：王老闆') + f('vcEmail', '電子郵件（確定叫貨時可直接寄給廠商，多個用逗號分開）', c.email, '例：shop@example.com') + f('vcNote', '備註', c.note, '例：傳真後請打電話確認') })
       .then(function (ok) {
         if (!ok) return;
-        var fields = { fax: $('vcFax').value.trim(), phone: $('vcPhone').value.trim(), person: $('vcPerson').value.trim(), note: $('vcNote').value.trim() };
+        var fields = { fax: $('vcFax').value.trim(), phone: $('vcPhone').value.trim(), person: $('vcPerson').value.trim(), email: $('vcEmail').value.trim(), note: $('vcNote').value.trim() };
         call('adminSaveVendorContact', token, base || v, fields).then(function (r) {
           data.vendorContacts = r;
           Array.prototype.forEach.call(document.querySelectorAll('#vendorSheets .vcontact'), function (el) {
@@ -10413,9 +10425,10 @@
     }).concat((pState.overrides || []).filter(function (o) { return o.vendor === v; }).map(function (o) {   // ③ 叫貨單直接改的合計，重新儲存也保留
       return { date: o.date, group: o.group, vendor: o.vendor, orderNo: '', className: '', teacher: '', name: o.name, id: o.id || '', need: '', needUnit: '', qty: Number(o.qty) || 0, unit: o.unit, kind: '合計', note: o.note || '' };
     }));
+    var vc = contactOf(v) || {}, mail = false;
     var go = function () {
       setBusy(btn, true, '儲存中…');
-      call('adminSavePurchase', token, pState.from, pState.to, v, rows, confirm).then(function (res) {
+      call('adminSavePurchase', token, pState.from, pState.to, v, rows, confirm, false, mail).then(function (res) {
         pState.vstate[v] = { status: res.status, time: '剛剛', by: data.account };
         pState.dirty[v] = false;
         pDraftSave();   // 這家存好了：暫存裡拿掉（全部都存好就整個清掉）
@@ -10424,14 +10437,17 @@
         renderPurchase();
         msg('vendorMsg', 'ok', confirm
           ? v + ' 已確定叫貨（' + res.saved + ' 筆）。' + (res.orders ? res.orders + ' 張訂單的廠商都確定了，改成「已叫貨」。' : '') +
-            (res.notify ? '　LINE：' + res.notify.line : '') + '\n要給廠商的單子：「要產生」選「叫貨單」→「產生」。'
+            (res.notify ? '　LINE：' + res.notify.line : '') +
+            (mail && res.mailed ? (/^已 Email/.test(res.mailed) ? '\n📧 ' + res.mailed + '。' : '\n⚠️ ' + res.mailed + '，請改用傳真。') : '') + '\n要給廠商的單子：「要產生」選「叫貨單」→「產生」。'
           : v + ' 已先儲存（草稿），訂單狀態沒有改，也沒有通知。改完再按「確定 ' + v + ' 叫貨」。');
       }).catch(function (e) { msg('vendorMsg', 'error', '儲存失敗：' + e.message); setBusy(btn, false); });
     };
     if (!confirm) { go(); return; }
     ask('', '確定叫貨', { noText: '再檢查一下', html: '<div class="info-check"><h3>確定 ' + esc(v) + ' ' + esc(rangeText(pState.from, pState.to)) + ' 的叫貨？</h3>' +
       '<div style="line-height:1.8">' + pSummary(v) + '</div>' +
-      '<div class="muted small" style="margin-top:8px">確定後：叫貨紀錄存到試算表「叫貨紀錄」分頁，並用 LINE 傳摘要給你。訂單裡每家廠商都確定了，那張訂單才會改成「已叫貨」（老師就不能再改）。之後還可以再修改、再確定。</div></div>' }).then(function (ok) { if (ok) go(); });
+      '<div class="muted small" style="margin-top:8px">確定後：叫貨紀錄存到試算表「叫貨紀錄」分頁，並用 LINE 傳摘要給你。訂單裡每家廠商都確定了，那張訂單才會改成「已叫貨」（老師就不能再改）。之後還可以再修改、再確定。</div>' +
+      (vc.email ? '<label style="display:block;margin-top:10px;text-align:left"><input type="checkbox" id="pMailV" checked> 📧 確定後直接 Email 叫貨單給廠商（' + esc(vc.email) + '）</label>'
+        : '<div class="muted small" style="margin-top:8px">💡 在叫貨單上方「✎ 修改」填廠商的 Email，以後確定時就能直接寄給廠商。</div>') + '</div>' }).then(function (ok) { mail = !!($('pMailV') && $('pMailV').checked); if (ok) go(); });
   }
 
   // ------------------------------------------------------------------
