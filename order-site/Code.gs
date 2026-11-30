@@ -3082,12 +3082,18 @@ function classNo_(c) {
 /** 從「班級人數」備註找班別：備註「109/110輪調班」→ 109、110 都是輪調班；備註寫僑生、特教也認 */
 function classTypeHints_() {
   const out = {};
-  if (!ss_().getSheetByName(CLASS_SIZE_SHEET)) return out;
-  readTable_(CLASS_SIZE_SHEET, ['班級']).rows.forEach(function (r) {
+  if (ss_().getSheetByName(CLASS_SIZE_SHEET)) readTable_(CLASS_SIZE_SHEET, ['班級']).rows.forEach(function (r) {
     const note = String(r['備註'] || '');
     const t = /僑生/.test(note) ? (/輪調/.test(note) ? '僑生輪調' : '僑生班') : /輪調/.test(note) ? '輪調班' : /特教/.test(note) ? '特教班' : '';
     if (!t) return;
     classKeys_(r['班級']).concat(note.match(/\d{3}/g) || []).forEach(function (k) { k = classNo_(k); if (k && !out[k]) out[k] = t; });
+  });
+  // 課表上課程寫「特教」（例如特教正規班）的班級＝特教班；寫「僑生」的＝僑生班（比備註優先）
+  const sh = ss_().getSheetByName(SHEET.schedule);
+  if (sh && sh.getLastRow() >= 2) readTable_(SHEET.schedule, ['課程', '班級']).rows.forEach(function (r) {
+    const co = String(r['課程'] || '');
+    const t = /特教/.test(co) ? '特教班' : /僑生/.test(co) ? (/輪調/.test(co) ? '僑生輪調' : '僑生班') : '';
+    if (t) classKeys_(r['班級']).forEach(function (k) { k = classNo_(k); if (k) out[k] = t; });
   });
   return out;
 }
