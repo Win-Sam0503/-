@@ -894,6 +894,85 @@
     .grid2 { grid-template-columns: 1fr; }
     .results { grid-template-columns: 1fr; }
   }
+
+    /* ---- 季節主題：12 月聖誕（燈串＋飄雪）、1 月新年（煙火），其他月份不套用；程式在 applySeasonTheme ---- */
+  /* 🎄 聖誕節主題（12 月自動套用） */
+  body.theme-xmas {
+    --brand: #b3261e; --brand-dark: #8c1d17; --brand-soft: #fdecea;
+    --bg: #f8f4ec; --line: #e9e1d3; --radius: 16px;
+    background-color: var(--bg);
+    background-image: radial-gradient(circle at 20px 20px, rgba(31,77,54,.06) 2px, transparent 2.5px);
+    background-size: 48px 48px;
+  }
+  body.theme-xmas header {
+    background: #1f4d36; border-bottom: 0; padding-bottom: 22px;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='60'><g fill='none' stroke='%23ffffff' stroke-opacity='.10' stroke-width='1.2'><path d='M20 10v20M10 20h20M13 13l14 14M27 13L13 27'/><path d='M80 35v14M73 42h14M75 37l10 10M85 37L75 47'/></g></svg>");
+  }
+  body.theme-xmas header h1 { font-family: "Noto Serif TC", "PMingLiU", serif; letter-spacing: .04em; }
+  body.theme-xmas header h1::before { content: ""; display: inline-block; width: 22px; height: 22px; margin-right: 6px; vertical-align: -3px;
+    background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M12 2l3 5h-2l3 5h-2l4 6H6l4-6H8l3-5H9z' fill='%2378b38a'/><rect x='11' y='18' width='2' height='4' fill='%23c9a46a'/><circle cx='12' cy='2.5' r='1.6' fill='%23f2c94c'/><circle cx='10' cy='11' r='1' fill='%23e5534b'/><circle cx='14' cy='15' r='1' fill='%23e5534b'/></svg>") no-repeat center/contain; }
+  body.theme-xmas nav button { border-color: rgba(255,255,255,.35); }
+  body.theme-xmas nav button.active { background: #fff; color: #1f4d36; }
+  body.theme-xmas .panel { border-color: var(--line); box-shadow: 0 1px 2px rgba(60,40,20,.05), 0 6px 18px rgba(60,40,20,.05); }
+  body.theme-xmas .panel h2 { font-family: "Noto Serif TC", "PMingLiU", serif; color: #1f4d36; }
+  body.theme-xmas .btn { border-radius: 999px; }
+  body.theme-xmas .chip.active { background: #1f4d36; border-color: #1f4d36; }
+  body.theme-xmas .item { border-radius: 12px; }
+  body.theme-xmas .item:hover { border-color: #b3261e; }
+  body.theme-xmas #watermark { opacity: .45; }
+  body.theme-xmas .xmas-banner { display: flex; align-items: center; gap: 10px; background: #fff; border: 1px solid var(--line); border-left: 6px solid #b3261e;
+    border-radius: 0; padding: 10px 14px; margin-bottom: 14px; color: #1f4d36; font-family: "Noto Serif TC", "PMingLiU", serif; }
+  
+  /* 飄雪（像 LINE）：雪花形狀、大小速度不一、左右搖晃；點不到、列印不出現、減少動態時不播 */
+  #snow { position: fixed; inset: 0; pointer-events: none; z-index: 45; overflow: hidden; }
+  #snow .fall { position: absolute; top: -30px; animation: snowFall linear infinite; will-change: transform; }
+  #snow .flake { display: block; animation: snowSway ease-in-out infinite alternate; opacity: .85;
+    background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='-12 -12 24 24'><g stroke='%23ffffff' stroke-width='1.6' stroke-linecap='round' fill='none'><g id='a'><path d='M0 -10V10M0 -6l-3 -3M0 -6l3 -3M0 6l-3 3M0 6l3 3'/></g><use href='%23a' transform='rotate(60)'/><use href='%23a' transform='rotate(120)'/></g></svg>") center/contain no-repeat;
+    filter: drop-shadow(0 0 1.5px rgba(90,130,170,.55)); }
+  #snow .flake.dot { background: radial-gradient(circle, #fff 45%, rgba(255,255,255,0) 70%); filter: drop-shadow(0 0 1px rgba(90,130,170,.5)); }
+  @keyframes snowFall { to { transform: translateY(calc(100vh + 60px)); } }
+  @keyframes snowSway { from { transform: translateX(-18px) rotate(0deg); } to { transform: translateX(18px) rotate(160deg); } }
+  @media print { #snow { display: none; } }
+  
+  /* 聖誕燈串：掛在標題列下緣，彩色燈泡輪流閃 */
+  body.theme-xmas header { position: sticky; }
+  .xmas-lights { position: absolute; left: 0; right: 0; bottom: -10px; height: 30px; pointer-events: none; display: flex; justify-content: space-around; align-items: flex-start;
+    background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='64' height='30' preserveAspectRatio='none'><path d='M0 6 Q16 16 32 6 T64 6' fill='none' stroke='%23163a28' stroke-width='2'/></svg>") repeat-x 0 0 / 64px 30px; }
+  .xmas-lights i { position: relative; display: block; width: 9px; height: 14px; margin-top: 10px; border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+    background: var(--c); box-shadow: 0 0 6px 2px var(--c); animation: xmasBlink 1.6s ease-in-out infinite; }
+  .xmas-lights i::before { content: ""; position: absolute; top: -4px; left: 2px; width: 5px; height: 5px; border-radius: 1px; background: #2b2b2b; }
+  .xmas-lights i:nth-child(4n+1) { --c: #ff4d4d; }
+  .xmas-lights i:nth-child(4n+2) { --c: #ffd23f; animation-delay: .4s; }
+  .xmas-lights i:nth-child(4n+3) { --c: #4cd27a; animation-delay: .8s; }
+  .xmas-lights i:nth-child(4n)   { --c: #4fb3ff; animation-delay: 1.2s; }
+  .xmas-lights i:nth-child(odd) { margin-top: 13px; }
+  @keyframes xmasBlink { 0%, 100% { opacity: 1; box-shadow: 0 0 8px 3px var(--c); } 50% { opacity: .45; box-shadow: 0 0 2px 0 var(--c); } }
+  @media (prefers-reduced-motion: reduce) { .xmas-lights i { animation: none; } }
+  @media print { .xmas-lights { display: none; } }
+  
+  /* 🎆 新年主題（1 月自動套用） */
+  body.theme-newyear {
+    --brand: #b8860b; --brand-dark: #8a6508; --brand-soft: #fbf3df;
+    --bg: #f6f5f1; --line: #e6e1d4; --radius: 16px;
+    background-color: var(--bg);
+  }
+  body.theme-newyear header { background: #14213d; border-bottom: 3px solid #d4a72c; }
+  body.theme-newyear header h1 { font-family: "Noto Serif TC", "PMingLiU", serif; letter-spacing: .04em; }
+  body.theme-newyear nav button { border-color: rgba(255,255,255,.3); }
+  body.theme-newyear nav button.active { background: #d4a72c; color: #14213d; border-color: #d4a72c; }
+  body.theme-newyear .panel { border-color: var(--line); box-shadow: 0 1px 2px rgba(20,33,61,.05), 0 6px 18px rgba(20,33,61,.05); }
+  body.theme-newyear .panel h2 { font-family: "Noto Serif TC", "PMingLiU", serif; color: #14213d; }
+  body.theme-newyear .btn { border-radius: 999px; }
+  body.theme-newyear .btn:not(.secondary):not(.ghost) { background: #14213d; border-color: #14213d; color: #fff; }
+  body.theme-newyear .chip.active { background: #14213d; border-color: #14213d; }
+  body.theme-newyear .item { border-radius: 12px; }
+  body.theme-newyear .item:hover { border-color: #d4a72c; }
+  body.theme-newyear #watermark { opacity: .45; }
+  body.theme-newyear .ny-banner { display: flex; align-items: center; gap: 10px; background: #fff; border: 1px solid var(--line); border-left: 6px solid #d4a72c;
+    padding: 10px 14px; margin-bottom: 14px; color: #14213d; font-family: "Noto Serif TC", "PMingLiU", serif; }
+  #fireworks { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 45; }
+  @media print { #fireworks { display: none; } }
+
 </style>
 </head>
 <body>
@@ -13435,6 +13514,102 @@
   // ------------------------------------------------------------------
   try { $('lAccount').value = localStorage.getItem('ckOrder.lastAccount') || ''; } catch (e) {}
   // LINE 管理者選單「補訂貨」「訂貨系統」的一次性登入連結（?lt=…）：直接登入，不用打密碼
+  // ------------------------------------------------------------------
+  // 季節主題（聖誕燈串、飄雪、新年煙火）
+  // ------------------------------------------------------------------
+  function xmasSnow(on) {
+    var box = document.getElementById('snow');
+    if (!on) { if (box) box.parentNode.removeChild(box); return; }
+    if (box) return;
+    try { if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return; } catch (e) {}
+    box = document.createElement('div'); box.id = 'snow'; box.setAttribute('aria-hidden', 'true');
+    var n = window.innerWidth < 700 ? 16 : 28, h = '';
+    for (var i = 0; i < n; i++) {
+      var dot = i % 3 === 0, size = dot ? 4 + Math.random() * 4 : 10 + Math.random() * 12;
+      var fall = 9 + Math.random() * 10, delay = -Math.random() * fall, sway = 2.5 + Math.random() * 3;
+      h += '<span class="fall" style="left:' + (Math.random() * 100).toFixed(1) + '%;animation-duration:' + fall.toFixed(1) + 's;animation-delay:' + delay.toFixed(1) + 's">' +
+        '<span class="flake' + (dot ? ' dot' : '') + '" style="width:' + size.toFixed(0) + 'px;height:' + size.toFixed(0) + 'px;animation-duration:' + sway.toFixed(1) + 's;opacity:' + (0.55 + Math.random() * 0.4).toFixed(2) + '"></span></span>';
+    }
+    box.innerHTML = h;
+    document.body.appendChild(box);
+  }
+  
+  function xmasLights(on) {
+    var hd = document.querySelector('#app > header') || document.querySelector('header');
+    var old = document.getElementById('xmasLights');
+    if (!on || !hd) { if (old) old.parentNode.removeChild(old); return; }
+    if (old) return;
+    var d = document.createElement('div'); d.id = 'xmasLights'; d.className = 'xmas-lights'; d.setAttribute('aria-hidden', 'true');
+    var n = Math.max(10, Math.round(window.innerWidth / 32)), h = '';
+    for (var i = 0; i < n; i++) h += '<i></i>';
+    d.innerHTML = h;
+    hd.appendChild(d);
+  }
+  // 煙火：每 1.5～3.5 秒在上半部炸開一朵，粒子拖著短尾巴慢慢落下淡掉；畫面切走就停，減少動態時不放
+  function newYearFireworks(on) {
+    var cv = document.getElementById('fireworks');
+    if (!on) { if (cv) { cv._stop = true; cv.parentNode.removeChild(cv); } return; }
+    if (cv) return;
+    try { if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return; } catch (e) {}
+    cv = document.createElement('canvas'); cv.id = 'fireworks'; cv.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(cv);
+    var ctx = cv.getContext('2d'), dpr = Math.min(window.devicePixelRatio || 1, 2), W = 0, H = 0, parts = [], next = 600, last = 0;
+    var COLORS = ['#e0a100', '#e63946', '#2a9d8f', '#2b7bd6', '#f3722c', '#9b5de5', '#d4a72c'];   // 淺色背景上也看得到的飽和色
+    function size() { W = window.innerWidth; H = window.innerHeight; cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); }
+    size(); window.addEventListener('resize', size);
+    function burst() {
+      var x = W * (0.15 + Math.random() * 0.7), y = H * (0.12 + Math.random() * 0.3);
+      var c = COLORS[Math.floor(Math.random() * COLORS.length)], c2 = COLORS[Math.floor(Math.random() * COLORS.length)];
+      var n = W < 700 ? 40 : 60, sp = W < 700 ? 3.2 : 4.2;
+      for (var i = 0; i < n; i++) {
+        var a = Math.PI * 2 * i / n + Math.random() * 0.12, v = sp * (0.55 + Math.random() * 0.55);
+        parts.push({ x: x, y: y, px: x, py: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1, decay: 0.011 + Math.random() * 0.008, c: i % 3 ? c : c2, r: 1.5 + Math.random() * 1.2 });
+      }
+    }
+    function tick() {   // 一格（約 1/60 秒）
+      ctx.clearRect(0, 0, W, H);
+      for (var i = parts.length - 1; i >= 0; i--) {
+        var p = parts[i];
+        p.px = p.x; p.py = p.y;
+        p.vx *= 0.975; p.vy = p.vy * 0.975 + 0.04; p.x += p.vx; p.y += p.vy; p.life -= p.decay;
+        if (p.life <= 0) { parts.splice(i, 1); continue; }
+        ctx.globalAlpha = Math.max(0, p.life) * 0.8;
+        ctx.strokeStyle = ctx.fillStyle = p.c; ctx.lineWidth = p.r;
+        ctx.beginPath(); ctx.moveTo(p.px - p.vx * 3, p.py - p.vy * 3); ctx.lineTo(p.x, p.y); ctx.stroke();
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+    function frame(t) {
+      if (cv._stop) return;
+      var dt = Math.min(50, t - (last || t)); last = t;
+      if (!document.hidden) {
+        next -= dt;
+        if (next <= 0) { burst(); next = 1500 + Math.random() * 2000; }
+        tick();
+      }
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  }
+  // 季節主題：依今天的月份自動換（12 月聖誕、1 月新年）。測試用：localStorage「ckOrder.theme」設 xmas／newyear／off
+  function applySeasonTheme() {
+    var m = new Date().getMonth() + 1, t = m === 12 ? 'xmas' : m === 1 ? 'newyear' : '';
+    try { var o = localStorage.getItem('ckOrder.theme'); if (o) t = o === 'off' ? '' : o; } catch (e) {}
+    document.body.classList.toggle('theme-xmas', t === 'xmas');
+    document.body.classList.toggle('theme-newyear', t === 'newyear');
+    xmasSnow(t === 'xmas'); xmasLights(t === 'xmas'); newYearFireworks(t === 'newyear');
+    var v = document.getElementById('viewOrder'), b = document.getElementById('seasonBanner');
+    if (b) b.parentNode.removeChild(b);
+    if (v && t) {
+      b = document.createElement('div'); b.id = 'seasonBanner'; b.className = t === 'xmas' ? 'xmas-banner noprint' : 'ny-banner noprint';
+      b.innerHTML = t === 'xmas' ? '<span style="font-size:20px" aria-hidden="true">🎄</span> 聖誕快樂！這學期最後幾週的料單也麻煩老師們囉'
+        : '<span style="font-size:20px" aria-hidden="true">🎆</span> 新年快樂！新的一年也請老師們多多指教';
+      v.insertBefore(b, v.firstChild);
+    }
+  }
+  try { applySeasonTheme(); } catch (e) {}
+
   (function boot() {
     var go = function () { if (token) start(); else showLogin(''); };
     try {
