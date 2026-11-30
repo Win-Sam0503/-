@@ -3957,13 +3957,19 @@
     '.wr .bad{color:#b91c1c;font-weight:700}.wr .muted{color:#666}.wr .none{color:#888;padding:6px 0}' +
     '.wr .cards{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.wr .cards div{flex:1 1 150px;border:1px solid #999;border-radius:6px;padding:6px 8px}.wr .cards b{display:block;font-size:18px}' +
     '.wr .sign{display:flex;gap:0;margin-top:18px}.wr .sign div{flex:1;border:1px solid #111;height:110px;padding:4px 6px;font-weight:700;display:flex;flex-direction:column;justify-content:space-between}.wr .sign small{font-weight:400;font-size:11.5px}' +
+    '.wr .wr-cover{text-align:center;padding-top:150px;min-height:1000px}.wr .wr-cover svg{display:block;margin:0 auto 30px}' +
+    '.wr .cv-school{font-size:40px;font-weight:700;letter-spacing:12px}.wr .cv-dept{font-size:30px;font-weight:700;letter-spacing:10px;margin-top:6px}' +
+    '.wr .cv-title{font-size:46px;font-weight:800;letter-spacing:8px;margin:44px 0 30px;padding:14px 0;border-top:3px solid #111;border-bottom:3px solid #111}' +
+    '.wr .cv-week{font-size:22px;font-weight:700}.wr .cv-range{font-size:18px;margin-top:8px;color:#333}.wr .cv-code{margin-top:120px;font-size:14px;color:#555}' +
+    '@media print{.wr .wr-cover{min-height:0;padding-top:120px}}' +
     '.wr .cv-top{display:flex;align-items:center;gap:14px;margin-bottom:6px}.wr .cv-top svg{flex:none}.wr .cv-t{flex:1}.wr .cv-sem{font-size:16px;font-weight:700;margin-top:2px}' +
     '.wr .cv-no{border:2px solid #111;padding:4px 10px;text-align:center;font-size:11px;line-height:1.3}.wr .cv-no b{display:block;font-size:16px;letter-spacing:.5px}' +
     '.wr .ft{margin-top:12px;font-size:10.5px;color:#666;border-top:1px solid #ccc;padding-top:3px;display:flex;justify-content:space-between}' +
     '@media print{.wr-page{box-shadow:none;margin:0;padding:0;max-width:none;page-break-after:always}.wr-page:last-child{page-break-after:auto}.wr thead{display:table-header-group}.wr tr{page-break-inside:avoid}}';
   var wrData = null;
-  function wrLogo() {
-    return LOGO_SVG.replace(/<path class="ln"[^>]*><\/path>|<path class="ln"[^>]*\/>/g, '').replace('class="fl"', 'fill="#8c2d19"').replace('class="sx"', 'width="62" height="66"');
+  function wrLogo(w) {
+    w = w || 62;
+    return LOGO_SVG.replace(/<path class="ln"[^>]*><\/path>|<path class="ln"[^>]*\/>/g, '').replace('class="fl"', 'fill="#8c2d19"').replace('class="sx"', 'width="' + w + '" height="' + Math.round(w * 231 / 218) + '"');
   }
   function wrMonday(d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate() - (d.getDay() + 6) % 7); }
   function wrSetWeek(n) {
@@ -4002,8 +4008,12 @@
     var pages = [];
     // 封面
     var sem = r.sem || {}, semText = sem.roc ? sem.roc + ' 學年度第 ' + sem.term + ' 學期' + (sem.week ? '　第 ' + sem.week + ' 週' : '') : '';
-    pages.push(page('<div class="cv-top">' + wrLogo() + '<div class="cv-t"><h1>三信家商餐飲科　訂貨週報表</h1>' + (semText ? '<div class="cv-sem">' + semText + '</div>' : '') + '</div>' +
-      '<div class="cv-no">歸檔編號<b>' + esc(sem.code || '') + '</b></div></div><div class="sub" style="font-size:15px">' + range + '　（依上課日期）</div>' +
+    // 封面：簡單就好（校徽、三信家商、餐飲科、訂貨週報表、週次）
+    pages.push('<div class="wr-page wr-cover">' + wrLogo(150) + '<div class="cv-school">三信家商</div><div class="cv-dept">餐飲科</div><div class="cv-title">訂貨週報表</div>' +
+      (semText ? '<div class="cv-week">' + semText + '</div>' : '') + '<div class="cv-range">' + range + '</div>' +
+      (sem.code ? '<div class="cv-code">歸檔編號　' + esc(sem.code) + '</div>' : '') + '</div>');
+    // 內文第一頁：摘要（料單、金額…）＋簽核
+    pages.push(page('<h2>本週摘要</h2><div class="sub">' + range + '　依上課日期' + (semText ? '　' + semText : '') + '</div>' +
       '<div class="cards"><div>料單<b>' + act.length + ' 張</b>' + Object.keys(teachers).length + ' 位老師' + (orders.length - act.length ? '，另有 ' + (orders.length - act.length) + ' 張已取消' : '') + '</div>' +
       '<div>料單金額<b>$' + wrMoney(total) + '</b>' + (estN ? estN + ' 張含估算' : '全部依銷貨單') + '</div>' +
       '<div>銷貨單金額合計<b>$' + wrMoney(slipSum) + '</b>' + r.deliveries.filter(function (d) { return d.amount > 0; }).length + ' 張銷貨單</div></div>' +
