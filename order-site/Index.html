@@ -4051,15 +4051,16 @@
 
   // =================== 📑 週報表（管理者）：一週一疊，列印、存 PDF 到雲端硬碟當紙本歷史資料 ===================
   // 金額用跟「💰 成本」一樣的 orderCost／itemCost（有銷貨單用銷貨單，沒有就估算、標「估」）
-  var WR_CSS = '.wr{font-family:"Noto Sans TC","Microsoft JhengHei",sans-serif;color:#111;font-size:12.5px;line-height:1.45}' +
-    '.wr-page{background:#fff;padding:28px 34px;margin:0 auto 18px;max-width:794px;box-sizing:border-box;box-shadow:0 1px 6px rgba(0,0,0,.15)}' +
-    '.wr h1{font-size:22px;margin:0 0 4px}.wr h2{font-size:17px;margin:0 0 4px;border-bottom:2px solid #111;padding-bottom:3px}.wr h3{font-size:14px;margin:14px 0 4px}' +
-    '.wr .sub{color:#555;margin-bottom:10px}.wr .sub .dt{font-size:16px;font-weight:700;color:#111}.wr table{width:100%;border-collapse:collapse;margin:4px 0 8px}' +
-    '.wr th,.wr td{border:1px solid #333;padding:3px 5px;text-align:left;vertical-align:top}.wr th{background:#e4e4e4;white-space:nowrap}' +
+  var WR_CSS = '.wr{font-family:"Noto Sans TC","Microsoft JhengHei",sans-serif;color:#111;font-size:11px;line-height:1.3}' +
+    '.wr-page{background:#fff;padding:24px 30px;margin:0 auto 18px;max-width:calc(186mm + 60px);box-sizing:border-box;box-shadow:0 1px 6px rgba(0,0,0,.15)}' +
+    '.wr h1{font-size:22px;margin:0 0 4px}.wr h2{font-size:15px;margin:0 0 3px;border-bottom:2px solid #111;padding-bottom:2px}.wr h3{font-size:12.5px;margin:8px 0 3px}.wr .wr-sec+.wr-sec{margin-top:16px}' +
+    '.wr .sub{color:#555;margin-bottom:6px}.wr .sub .dt{font-size:14px;font-weight:700;color:#111}.wr table{width:100%;border-collapse:collapse;margin:4px 0 8px}' +
+    '.wr th,.wr td{border:1px solid #333;padding:2px 4px;text-align:left;vertical-align:top}.wr th{background:#e4e4e4;white-space:nowrap}' +
     '.wr td.r,.wr th.r{text-align:right}.wr tr.sum td{background:#f4f4f4;font-weight:700}.wr .est{color:#92400e;font-size:10.5px}' +
     '.wr .bad{color:#b91c1c;font-weight:700}.wr .muted{color:#666}.wr .none{color:#888;padding:6px 0}' +
-    '.wr .cards{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.wr .cards div{flex:1 1 150px;border:1px solid #999;border-radius:6px;padding:6px 8px}.wr .cards b{display:block;font-size:18px}' +
-    '.wr .sign{display:flex;gap:0;margin-top:18px}.wr .sign div{flex:1;border:1px solid #111;height:110px;padding:4px 6px;font-weight:700;display:flex;flex-direction:column;justify-content:space-between}.wr .sign small{font-weight:400;font-size:11.5px}' +
+    '.wr .cards{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.wr .cards div{flex:1 1 150px;border:1px solid #999;border-radius:6px;padding:6px 8px}.wr .cards b{display:block;font-size:16px}'+
+    '.wr.t1{font-size:10px;line-height:1.22}.wr.t1 th,.wr.t1 td{padding:1px 3px}.wr.t2{font-size:9px;line-height:1.15}.wr.t2 th,.wr.t2 td{padding:0 3px}.wr.t2 h3{margin:5px 0 2px}.wr.t2 .wr-sec+.wr-sec{margin-top:10px}.wr.t3 .opt{display:none}.wr-measure .wr-page{padding:0;margin:0;max-width:none;box-shadow:none}' +
+    '.wr .sign{display:flex;gap:0;margin-top:18px}.wr .sign div{flex:1;border:1px solid #111;height:80px;padding:4px 6px;font-weight:700;display:flex;flex-direction:column;justify-content:space-between}.wr .sign small{font-weight:400;font-size:11.5px}' +
     '.wr .wr-cover{text-align:center;padding-top:150px;min-height:1000px}.wr .wr-cover svg{display:block;margin:0 auto 30px}' +
     '.wr .cv-school{font-size:40px;font-weight:700;letter-spacing:12px}.wr .cv-dept{font-size:30px;font-weight:700;letter-spacing:10px;margin-top:6px}' +
     '.wr .cv-title{font-size:46px;font-weight:800;letter-spacing:8px;margin:44px 0 30px;padding:14px 0;border-top:3px solid #111;border-bottom:3px solid #111}' +
@@ -4068,7 +4069,7 @@
     '.wr .cv-top{display:flex;align-items:center;gap:14px;margin-bottom:6px}.wr .cv-top svg{flex:none}.wr .cv-t{flex:1}.wr .cv-sem{font-size:16px;font-weight:700;margin-top:2px}' +
     '.wr .cv-no{border:2px solid #111;padding:4px 10px;text-align:center;font-size:11px;line-height:1.3}.wr .cv-no b{display:block;font-size:16px;letter-spacing:.5px}' +
     '.wr .ft{margin-top:12px;font-size:10.5px;color:#666;border-top:1px solid #ccc;padding-top:3px;display:flex;justify-content:space-between}' +
-    '@media print{.wr-page{box-shadow:none;margin:0;padding:0;max-width:none;page-break-after:always;break-after:page}.wr-page:last-child{page-break-after:auto;break-after:auto}.wr thead{display:table-header-group}.wr tr{page-break-inside:avoid;break-inside:avoid}.wr h3{page-break-after:avoid;break-after:avoid}}';   // 每一部分從新的一頁開始；表格太長自動接下一頁、每頁重印表頭
+    '@media print{.wr-page{box-shadow:none;margin:0;padding:0;max-width:none;page-break-after:always;break-after:page}.wr-page:last-child{page-break-after:auto;break-after:auto}.wr thead{display:table-header-group}.wr tr{page-break-inside:avoid;break-inside:avoid}.wr h2,.wr h3{page-break-after:avoid;break-after:avoid}}';   // 每一部分從新的一頁開始；表格太長自動接下一頁、每頁重印表頭
   var wrData = null;
   function wrLogo(w) {
     w = w || 62;
@@ -4088,7 +4089,7 @@
     var range = r.from.replace(/-/g, '/') + '（一）～' + r.to.slice(5).replace('-', '/') + '（五）';
     var head = function (t, s) { return '<h2>' + t + '</h2><div class="sub"><span class="dt">' + range + '</span>　依上課日期' + (s ? '　' + s : '') + '</div>'; };
     var foot = '<div class="ft"><span>三信家商餐飲科　訂貨週報表　' + range + (r.sem && r.sem.code ? '　歸檔編號 ' + esc(r.sem.code) : '') + '</span><span>製表 ' + esc(r.generated) + '（' + esc(r.by) + '）</span></div>';
-    var page = function (h) { return '<div class="wr-page">' + h + foot + '</div>'; };
+    var page = function (h) { return '<div class="wr-sec">' + h + '</div>'; };   // 封面以外不再每一部分換新頁，接著印（雙面約 20 面內）
     var act = orders.filter(function (o) { return o.status !== '已取消'; });
     var cost = {}; orders.forEach(function (o) { cost[o.orderNo] = wrCost(o); });
     var total = act.reduce(function (a, o) { return a + cost[o.orderNo].sum; }, 0), estN = act.filter(function (o) { return cost[o.orderNo].est; }).length;
@@ -4143,13 +4144,13 @@
     // 二、訂單總覽 A
     var sorted = orders.slice().sort(function (a, b) { return a.useDate < b.useDate ? -1 : a.useDate > b.useDate ? 1 : String(a.classTime).localeCompare(String(b.classTime)) || String(a.className).localeCompare(String(b.className)); });
     pages.push(page(head('二、訂單總覽', '共 ' + act.length + ' 張' + (orders.length - act.length ? '（另有 ' + (orders.length - act.length) + ' 張已取消）' : '') + '、' + Object.keys(teachers).length + ' 位老師') +
-      '<table><thead><tr><th>上課日</th><th>時段</th><th>班級</th><th>老師</th><th>實作項目</th><th class="r">品項</th><th class="r">金額</th><th>狀態</th><th>訂單編號</th></tr></thead><tbody>' +
+      '<table><thead><tr><th>上課日</th><th>時段</th><th>班級</th><th>老師</th><th>實作項目</th><th class="r">品項</th><th class="r">金額</th><th>狀態</th><th class="opt">訂單編號</th></tr></thead><tbody>' +
       (sorted.length ? sorted.map(function (o) {
         var c = cost[o.orderNo], n = (o.items || []).filter(function (it) { return it.id !== TOOL && it.status !== '已取消'; }).length, x = o.status === '已取消';
-        return '<tr' + (x ? ' style="color:#888"' : '') + '><td>' + wrD(o.useDate) + '</td><td>' + esc(sessionLabel(o.classTime)) + '</td><td>' + esc(o.className) + '</td><td>' + esc(wrTeacher(o)) + (o.onBehalfOf ? '<div class="muted">（' + esc(o.teacher) + ' 代訂）</div>' : '') + '</td>' +
-          '<td>' + esc(o.project || '') + '</td><td class="r">' + n + '</td><td class="r">' + (x ? '—' : wrMoney(c.sum) + (c.est ? ' <span class="est">估</span>' : '')) + '</td><td>' + esc(o.status) + '</td><td>' + esc(o.orderNo) + '</td></tr>';
+        return '<tr' + (x ? ' style="color:#888"' : '') + '><td>' + wrD(o.useDate) + '</td><td>' + esc(sessionLabel(o.classTime)) + '</td><td>' + esc(o.className) + '</td><td>' + esc(wrTeacher(o)) + (o.onBehalfOf ? '<span class="muted">（' + esc(o.teacher) + '代）</span>' : '') + '</td>' +
+          '<td>' + esc(o.project || '') + '</td><td class="r">' + n + '</td><td class="r">' + (x ? '—' : wrMoney(c.sum) + (c.est ? ' <span class="est">估</span>' : '')) + '</td><td>' + esc(o.status) + '</td><td class="opt">' + esc(o.orderNo) + '</td></tr>';
       }).join('') : '<tr><td colspan="9" class="none">這週沒有訂單</td></tr>') +
-      '<tr class="sum"><td colspan="5">合計（不含已取消）</td><td class="r">' + act.reduce(function (a, o) { return a + (o.items || []).filter(function (it) { return it.id !== TOOL && it.status !== '已取消'; }).length; }, 0) + '</td><td class="r">' + wrMoney(total) + '</td><td colspan="2">' + (estN ? '含估算 ' + estN + ' 張' : '') + '</td></tr></tbody></table>'));
+      '<tr class="sum"><td colspan="5">合計（不含已取消）</td><td class="r">' + act.reduce(function (a, o) { return a + (o.items || []).filter(function (it) { return it.id !== TOOL && it.status !== '已取消'; }).length; }, 0) + '</td><td class="r">' + wrMoney(total) + '</td><td>' + (estN ? '含估算 ' + estN + ' 張' : '') + '</td><td class="opt"></td></tr></tbody></table>'));
     // 二之二、各老師小計 B
     var T = {};
     orders.forEach(function (o) {
@@ -4165,9 +4166,9 @@
     // 三、叫料狀況（全部的課）
     var ST = { ordered: '已叫料', skipped: '不用叫料', holiday: '放假', todo: '<span class="bad">沒叫料</span>' };
     pages.push(page(head('三、課表叫料狀況', '共 ' + L.length + ' 堂：已叫料 ' + cnt.ordered + '、不用叫料 ' + cnt.skipped + '、放假 ' + cnt.holiday + '、<b>沒叫料 ' + cnt.todo + '</b>') +
-      '<table><thead><tr><th>日期</th><th>時段</th><th>教室</th><th>班級</th><th>課程</th><th>老師</th><th>狀態</th><th>實作項目／原因</th></tr></thead><tbody>' +
+      '<table><thead><tr><th>日期</th><th>時段</th><th class="opt">教室</th><th>班級</th><th>課程</th><th>老師</th><th>狀態</th><th>實作項目／原因</th></tr></thead><tbody>' +
       (L.length ? L.map(function (x) {
-        return '<tr><td>' + wrD(x.date) + '</td><td>' + esc(x.session) + '</td><td>' + esc(x.room) + '</td><td>' + esc(x.className) + '</td><td>' + esc(x.course) + '</td><td>' + esc(x.teacher) + '</td><td>' + (ST[x.status] || esc(x.status)) + '</td><td>' + esc(x.projects || x.note || '') + '</td></tr>';
+        return '<tr><td>' + wrD(x.date) + '</td><td>' + esc(x.session) + '</td><td class="opt">' + esc(x.room) + '</td><td>' + esc(x.className) + '</td><td>' + esc(x.course) + '</td><td>' + esc(x.teacher) + '</td><td>' + (ST[x.status] || esc(x.status)) + '</td><td>' + esc(x.projects || x.note || '') + '</td></tr>';
       }).join('') : '<tr><td colspan="8" class="none">這週課表上沒有課</td></tr>') + '</tbody></table>'));
     // 四、對帳待辦
     var dRow = function (d, extra) { return '<tr><td>' + esc(d.vendor) + '</td><td>' + esc(d.group || '') + '</td><td>' + (d.dates.length ? d.dates.map(wrD).join('、') : '—') + '</td><td class="r">' + (d.lines || '—') + '</td><td>' + extra + '</td></tr>'; };
@@ -4194,8 +4195,24 @@
     E.sort(function (a, b) { return a.time < b.time ? -1 : 1; });
     pages.push(page(head('六、異動紀錄', '這週的訂單被退單、修改、取消的紀錄（共 ' + E.length + ' 筆）') +
       '<table><thead><tr><th>時間</th><th>訂單</th><th>修改人</th><th>內容</th></tr></thead><tbody>' +
-      (E.length ? E.map(function (e) { return '<tr><td style="white-space:nowrap">' + esc(e.time) + '</td><td>' + wrD(e.o.useDate) + ' ' + esc(e.o.className) + '<br>' + esc(wrTeacher(e.o)) + '「' + esc(e.o.project || '') + '」</td><td>' + esc(e.who) + '</td><td>' + esc(e.text) + '</td></tr>'; }).join('') : '<tr><td colspan="4" class="none">沒有</td></tr>') + '</tbody></table>'));
-    return '<div class="wr">' + pages.join('') + '</div>';
+      (E.length ? E.map(function (e) { return '<tr><td style="white-space:nowrap">' + esc(String(e.time).replace(/^\d{4}\//, '')) + '</td><td style="white-space:nowrap">' + wrD(e.o.useDate).replace(/（.）/, '') + ' ' + esc(e.o.className) + ' ' + esc(wrTeacher(e.o)) + '</td><td>' + esc(e.who) + '</td><td>' + esc(e.text) + '</td></tr>'; }).join('') : '<tr><td colspan="4" class="none">沒有</td></tr>') + '</tbody></table>'));
+    return wrFit('<div class="wr">' + pages[0] + '<div class="wr-page wr-body">' + pages.slice(1).join('') + foot + '</div></div>');
+  }
+  // 估計印出來幾面（A4 可印約 186×270 mm）：雙面印，超過 20 面就字縮小一級、再超過再縮一級
+  var wrPagesEst = 0;
+  function wrFit(html) {
+    var box = document.createElement('div'), PH = 270 / 25.4 * 96, lv = ['', 't1', 't2', 't2 t3'], out = html;
+    box.className = 'wr-measure'; box.style.cssText = 'position:absolute;left:-10000px;top:0;width:186mm;visibility:hidden';
+    document.body.appendChild(box);
+    for (var i = 0; i < lv.length; i++) {
+      out = lv[i] ? html.replace('<div class="wr">', '<div class="wr ' + lv[i] + '">') : html;
+      box.innerHTML = out;
+      var b = box.querySelector('.wr-body');
+      wrPagesEst = 1 + Math.ceil((b ? b.offsetHeight : 0) / PH);
+      if (wrPagesEst <= 22) break;   // 雙面列印約 20 面（10 張），多 2 面沒關係
+    }
+    box.remove();
+    return out;
   }
   function sessionLabel(t) { t = String(t || ''); return t.indexOf('晚上') === 0 ? '晚上' : t.indexOf('下午') === 0 ? '下午' : t.indexOf('上午') === 0 ? '上午' : t; }
   function wrName(f, t) { return '週報表 ' + (f || $('wrFrom').value) + '～' + (t || $('wrTo').value); }
@@ -4232,7 +4249,7 @@
       var sm = res[1].sem || {};
       $('wrSemBox').innerHTML = '📅 ' + sm.roc + ' 學年度第 ' + sm.term + ' 學期開學日（封面算第幾週用）：<input type="date" id="wrSemStart" value="' + esc(sm.start || '') + '" style="width:auto;padding:2px 6px"> <button type="button" class="btn ghost small" id="wrSemSave" data-key="' + esc(sm.key) + '">儲存</button>' +
         (sm.start ? '' : ' <span style="color:var(--bad)">還沒設定，封面只寫學年度學期，不寫第幾週</span>');
-      msg('wrMsg', '', '');
+      msg('wrMsg', wrPagesEst > 22 ? 'warn' : 'info', '印出來大約 ' + wrPagesEst + ' 面（含封面），雙面列印約 ' + Math.ceil(wrPagesEst / 2) + ' 張' + (wrPagesEst > 22 ? '：這週資料太多，字已經縮到最小，還是超過 20 面' : ''));
       $('wrPrint').disabled = $('wrSave').disabled = false;
       // 已經結束的週：雲端硬碟還沒有這週的 PDF 就自動存一份（當電子備份）
       if (to < isoDate(new Date())) call('adminWeekReportSaved', token, wrName()).then(function (s) {
