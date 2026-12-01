@@ -4094,6 +4094,12 @@
     var cost = {}; orders.forEach(function (o) { cost[o.orderNo] = wrCost(o); });
     var total = act.reduce(function (a, o) { return a + cost[o.orderNo].sum; }, 0), estN = act.filter(function (o) { return cost[o.orderNo].est; }).length;
     var teachers = {}; act.forEach(function (o) { teachers[wrTeacher(o)] = 1; });
+    // 材料費預算：用課表找這張單是哪一門課（同一天、同時段、同班），找不到就用老師
+    var LC = {}; (r.lessons || []).forEach(function (x) { LC[x.date + '|' + sessionLabel(x.session) + '|' + x.className] = x.course; });
+    var BG = {}, overN = 0; act.forEach(function (o) {
+      var b = budgetFor(o.className, LC[o.useDate + '|' + sessionLabel(o.classTime) + '|' + o.className] || '', wrTeacher(o), o.useDate);
+      if (b) { BG[o.orderNo] = b; if (cost[o.orderNo].sum > b.amt) overN++; }
+    });
     var L = r.lessons, cnt = { ordered: 0, skipped: 0, holiday: 0, todo: 0 }; L.forEach(function (x) { cnt[x.status] = (cnt[x.status] || 0) + 1; });
     var slipSum = r.deliveries.reduce(function (a, d) { return a + (d.amount > 0 ? d.amount : 0); }, 0);
     // 廠商：料單估算 vs 銷貨單
@@ -4119,7 +4125,7 @@
     // 內文第一頁：摘要（料單、金額…）＋簽核
     pages.push(page('<h2>本週摘要</h2><div class="sub"><span class="dt">' + range + '</span>　依上課日期' + (semText ? '　' + semText : '') + '</div>' +
       '<div class="cards"><div>料單<b>' + act.length + ' 張</b>' + Object.keys(teachers).length + ' 位老師' + (orders.length - act.length ? '，另有 ' + (orders.length - act.length) + ' 張已取消' : '') + '</div>' +
-      '<div>料單金額<b>$' + wrMoney(total) + '</b>' + (estN ? estN + ' 張含估算' : '全部依銷貨單') + '</div>' +
+      '<div>料單金額<b>$' + wrMoney(total) + '</b>' + (estN ? estN + ' 張含估算' : '全部依銷貨單') + (overN ? '・<span class="bad">' + overN + ' 張超過可用食材</span>' : '') + '</div>' +
       '<div>銷貨單金額合計<b>$' + wrMoney(slipSum) + '</b>' + r.deliveries.filter(function (d) { return d.amount > 0; }).length + ' 張銷貨單</div></div>' +
       '<div class="cards"><div>課表上的課<b>' + L.length + ' 堂</b>已叫料 ' + cnt.ordered + '・不用叫料 ' + cnt.skipped + '・放假 ' + cnt.holiday + '</div>' +
       '<div>沒叫料<b class="' + (cnt.todo ? 'bad' : '') + '">' + cnt.todo + ' 堂</b>見第三部分</div>' +
@@ -4144,13 +4150,14 @@
     // 二、訂單總覽 A
     var sorted = orders.slice().sort(function (a, b) { return a.useDate < b.useDate ? -1 : a.useDate > b.useDate ? 1 : String(a.classTime).localeCompare(String(b.classTime)) || String(a.className).localeCompare(String(b.className)); });
     pages.push(page(head('二、訂單總覽', '共 ' + act.length + ' 張' + (orders.length - act.length ? '（另有 ' + (orders.length - act.length) + ' 張已取消）' : '') + '、' + Object.keys(teachers).length + ' 位老師') +
-      '<table><thead><tr><th>上課日</th><th>時段</th><th>班級</th><th>老師</th><th>實作項目</th><th class="r">品項</th><th class="r">金額</th><th>狀態</th><th class="opt">訂單編號</th></tr></thead><tbody>' +
+      '<table><thead><tr><th>上課日</th><th>時段</th><th>班級</th><th>老師</th><th>實作項目</th><th class="r">品項</th><th class="r">金額</th><th class="r">可用</th><th>狀態</th><th class="opt">訂單編號</th></tr></thead><tbody>' +
       (sorted.length ? sorted.map(function (o) {
         var c = cost[o.orderNo], n = (o.items || []).filter(function (it) { return it.id !== TOOL && it.status !== '已取消'; }).length, x = o.status === '已取消';
         return '<tr' + (x ? ' style="color:#888"' : '') + '><td>' + wrD(o.useDate) + '</td><td>' + esc(sessionLabel(o.classTime)) + '</td><td>' + esc(o.className) + '</td><td>' + esc(wrTeacher(o)) + (o.onBehalfOf ? '<span class="muted">（' + esc(o.teacher) + '代）</span>' : '') + '</td>' +
-          '<td>' + esc(o.project || '') + '</td><td class="r">' + n + '</td><td class="r">' + (x ? '—' : wrMoney(c.sum) + (c.est ? ' <span class="est">估</span>' : '')) + '</td><td>' + esc(o.status) + '</td><td class="opt">' + esc(o.orderNo) + '</td></tr>';
-      }).join('') : '<tr><td colspan="9" class="none">這週沒有訂單</td></tr>') +
-      '<tr class="sum"><td colspan="5">合計（不含已取消）</td><td class="r">' + act.reduce(function (a, o) { return a + (o.items || []).filter(function (it) { return it.id !== TOOL && it.status !== '已取消'; }).length; }, 0) + '</td><td class="r">' + wrMoney(total) + '</td><td>' + (estN ? '含估算 ' + estN + ' 張' : '') + '</td><td class="opt"></td></tr></tbody></table>'));
+          '<td>' + esc(o.project || '') + '</td><td class="r">' + n + '</td><td class="r' + (!x && BG[o.orderNo] && c.sum > BG[o.orderNo].amt ? ' bad' : '') + '">' + (x ? '—' : wrMoney(c.sum) + (c.est ? ' <span class="est">估</span>' : '')) + '</td><td class="r">' + (BG[o.orderNo] ? wrMoney(BG[o.orderNo].amt) : '—') + '</td><td>' + esc(o.status) + '</td><td class="opt">' + esc(o.orderNo) + '</td></tr>';
+      }).join('') : '<tr><td colspan="10" class="none">這週沒有訂單</td></tr>') +
+      '<tr class="sum"><td colspan="5">合計（不含已取消）</td><td class="r">' + act.reduce(function (a, o) { return a + (o.items || []).filter(function (it) { return it.id !== TOOL && it.status !== '已取消'; }).length; }, 0) + '</td><td class="r">' + wrMoney(total) + '</td><td></td><td>' + (estN ? '含估算 ' + estN + ' 張' : '') + '</td><td class="opt"></td></tr></tbody></table>' +
+      '<div class="muted">可用：材料費預算的「每次可用食材」（人數×每人每次食材）；金額標紅＝超過可用（' + overN + ' 張）。—＝對不到預算（課表找不到這門課）。</div>'));
     // 二之二、各老師小計 B
     var T = {};
     orders.forEach(function (o) {
@@ -4833,6 +4840,7 @@
     $('fClassSize').textContent = z ? '👥 ' + z.n + ' 人' + (z.course ? '（' + z.course + '）' : z.detail ? '（' + z.detail + '）' : '') : '';
   }
   $('fClass').addEventListener('input', updateClassHint);
+  ['fClass', 'fDate', 'fFor'].forEach(function (id) { var e = $(id); if (e) e.addEventListener('change', function () { try { renderCost(); } catch (x) {} }); });   // 換班級、日期：可用食材跟著換
   function writeInfo() {
     Object.keys(INFO_FIELDS).forEach(function (k) { $(INFO_FIELDS[k]).value = draft.info[k] || ''; });
     if (draft.info.useDate && (draft.info.useDate < data.minDate || draft.info.useDate > data.maxDate)) $('fDate').value = '';
@@ -5610,6 +5618,39 @@
     return '單價 $' + money0(x.p) + '／' + esc(x.u) + (x.c ? '<span class="muted">（' + esc(x.c.q + ' ' + x.c.u) + '）</span>' : '') +
       (a !== null ? '・約 <b>$' + money0(a) + '</b>' + (c.noOrder ? '<span class="muted">（有貨，不算）</span>' : '') : '');
   }
+  // ---- 材料費預算（試算表「材料費預算」）：這堂課每次可用的食材錢 ----
+  function bgNorm(x) { return String(x || '').replace(/[\s()（）]/g, '').replace(/烹飪/g, '烹調'); }
+  // 上課期間：「整學期」都算；「9/1–11/27 在校」看日期；「只上：9/9、9/16…」看是不是那幾天
+  function bgInPeriod(p, ds) {
+    var d = ds ? parseDate(ds) : null; if (!d) return true;
+    var md = function (m, dd) { m = Number(m); return (m < 8 ? m + 12 : m) * 100 + Number(dd); }, x = md(d.getMonth() + 1, d.getDate());
+    var r = String(p || '').match(/(\d{1,2})\/(\d{1,2})\s*[–\-~～]\s*(\d{1,2})\/(\d{1,2})/);
+    if (r) return x >= md(r[1], r[2]) && x <= md(r[3], r[4]);
+    if (/只上/.test(p)) return String(p).split(/[：:、,，\s]+/).some(function (t) { var m = t.match(/^(\d{1,2})\/(\d{1,2})$/); return m && md(m[1], m[2]) === x; });
+    return true;
+  }
+  // 班級（合班「309/310」照日期挑在校的那班；真的一起上就加總）＋課程（沒有就用老師）→ { amt, n, per, label }
+  function budgetFor(cls, course, teacher, ds) {
+    var B = (data && data.budget) || [], parts = String(cls || '').split(/[\/、,，\s]+/).filter(Boolean);
+    if (!B.length || !parts.length) return null;
+    var c = bgNorm(course), hits = B.filter(function (r) { return parts.indexOf(r[0]) >= 0; });
+    if (c) { var h2 = hits.filter(function (r) { return bgNorm(r[1]) === c; }); if (!h2.length) h2 = hits.filter(function (r) { var b = bgNorm(r[1]); return b.indexOf(c) >= 0 || c.indexOf(b) >= 0; }); hits = h2; }
+    else if (teacher) hits = hits.filter(function (r) { return r[2] === teacher; });
+    else return null;
+    var inP = hits.filter(function (r) { return bgInPeriod(r[6], ds); }); if (inP.length) hits = inP;
+    var seen = {}; hits = hits.filter(function (r) { if (seen[r[0]]) return false; seen[r[0]] = 1; return true; });   // 同一班同一門課一週好幾堂：算一堂
+    if (!hits.length || (!c && hits.length > 1)) return null;   // 沒選課、這位老師在這班有好幾門課：不知道是哪一門
+    var amt = hits.reduce(function (a, r) { return a + r[5]; }, 0), n = hits.reduce(function (a, r) { return a + r[3]; }, 0);
+    return { amt: amt, n: n, per: hits.length === 1 ? hits[0][4] : Math.round(amt / n), label: hits.map(function (r) { return r[0]; }).join('/') + ' ' + hits[0][1] };
+  }
+  function formBudget() {
+    var g = function (id) { var e = $(id); return e ? e.value.trim() : ''; };
+    return budgetFor(g('fClass'), draft.lessonCourse || '', g('fFor') || data.account, g('fDate'));
+  }
+  function cartEst() {
+    var sum = 0; draft.cart.forEach(function (c) { if (c.noOrder || c.vendor === data.selfVendor) return; var a = estCost(c); if (a !== null) sum += a; });
+    return sum;
+  }
   function renderCost() {
     var sum = 0, none = 0, any = false;
     draft.cart.forEach(function (c) {
@@ -5618,7 +5659,9 @@
       var a = estCost(c);
       if (a === null) none++; else sum += a;
     });
-    $('cartCost').innerHTML = any ? '預估約 $' + money0(sum) + (none ? '<span class="muted" style="font-weight:400">（' + none + ' 項沒有單價，沒算進去）</span>' : '') : '';
+    var bg = formBudget(), over = bg && sum > bg.amt;
+    $('cartCost').innerHTML = (any ? '預估約 $' + money0(sum) + (none ? '<span class="muted" style="font-weight:400">（' + none + ' 項沒有單價，沒算進去）</span>' : '') : '') +
+      (bg ? ' <span style="font-weight:400;color:' + (over ? 'var(--bad)' : '#475467') + '">／這堂課可用食材 $' + money0(bg.amt) + '（' + esc(bg.label) + '，' + bg.n + ' 人×$' + bg.per + '）' + (over ? '<b> 超過 $' + money0(sum - bg.amt) + '</b>' : '') + '</span>' : '');
   }
   function jinCart(c) { var j = jinOf(c.qty, c.unit, c.vendor, c.name); return j ? '＝ 約 ' + esc(j) + '（菜商、肉商用斤兩送）' : ''; }
   // 單位跟平常不一樣（小黃瓜 3 片，平常是條）：提醒，一鍵改
@@ -5927,6 +5970,8 @@
       // 廠商不賣的（肉商的牛肉）：從範本、照上次訂、檔案帶入的也要提醒
       var ns = draft.cart.filter(function (c) { return !c.noOrder && noSellText(c.name, c.vendor); });
       var nsText = ns.length ? '\n\n⚠ ' + ns.map(function (c) { return noSellText(c.name, c.vendor) + '：' + c.name; }).join('、') + '（可能叫不到貨，管理者會再審核）' : '';
+      var bg = formBudget(), est = cartEst();   // 超過這堂課可用的食材錢：只提醒，一樣可以送
+      if (bg && est > bg.amt) nsText += '\n\n⚠ 預估 $' + money0(est) + '，超過這堂課可用食材 $' + money0(bg.amt) + '（' + bg.label + '，' + bg.n + ' 人×$' + bg.per + '），多 $' + money0(est - bg.amt) + '。確定需要再送出。';
       var qi = draft.cart.filter(function (c) { return !c.isNew && c.id; }).map(function (c) { return { id: c.id, name: c.name, qty: toNum(c.qty), unit: c.unit, noOrder: !!c.noOrder }; });
       if (!qi.length) return Promise.resolve(nsText);
       return call('checkOrderQty', token, { groups: payload.groups, items: qi }).catch(function () { return []; }).then(function (w) {

@@ -460,6 +460,7 @@ function bootStatic_() {
     holidays: holidaysBetween_(addDays_(today_(), -7), addDays_(today_(), MAX_DAYS_AHEAD + 30)),
     prices: orderPrices_(),
     classSizes: readClassSizes_(),
+    budget: readBudget_(),
     unitConv: readUnitConv_(),
     unitHist: itemUnitHist_(),
   };
@@ -546,6 +547,7 @@ function getBootstrap(token) {
     placeEnabled: placeEnabled_(),
     auditEnabled: PropertiesService.getScriptProperties().getProperty('AUDIT_ENABLED') === '1',
     classSizes: st.classSizes || {},
+    budget: st.budget || [],
     unitConv: st.unitConv || {},
     unitHist: st.unitHist || {},
     notes: notesFor_(account),
@@ -659,6 +661,17 @@ const CLASS_SIZE_SHEET = '班級人數', CLASS_SIZE_HEADERS = ['班級', '人數
 function classSizeKey_(cls, course) { return String(cls || '').replace(/\s+/g, '') + '|' + String(course || '').trim(); }
 
 /** { 班級: 人數 }；選修課另外放在 courseSizes：{ 「314/316|創意饅頭製作」: 36 } */
+// ---- 材料費預算（材料費試算匯入）：每班每門課每次上課可用的食材錢；老師訂貨時顯示、超過提醒，週報表比對 ----
+const BUDGET_SHEET = '材料費預算';
+/** [[班級, 課程, 授課老師, 人數, 每人每次食材, 每次可用食材, 上課期間, 學期], …] */
+function readBudget_() {
+  if (!ss_().getSheetByName(BUDGET_SHEET)) return [];
+  return readTable_(BUDGET_SHEET, ['班級', '課程']).rows.map(function (r) {
+    return [String(r['班級']).trim(), String(r['課程']).trim(), String(r['授課老師'] || '').trim(), Number(r['人數']) || 0,
+      Number(r['每人每次食材(元)']) || 0, Number(r['每次可用食材(元)']) || 0, String(r['上課期間'] || '').trim(), String(r['學期'] || '').trim()];
+  }).filter(function (x) { return x[0] && x[5] > 0; });
+}
+
 function readClassSizes_() {
   const out = {}, course = {};
   if (ss_().getSheetByName(CLASS_SIZE_SHEET)) readTable_(CLASS_SIZE_SHEET, ['班級', '人數']).rows.forEach(function (r) {
