@@ -2892,6 +2892,23 @@
     t.value = String(amt0(v));
     t.dispatchEvent(new Event('input', { bubbles: true }));
   });
+  // 斤的數量照廠商寫法打小數（5.4＝5斤4兩、2.12＝2斤12兩）：離開那一格時，看哪個算法對得上單上的金額，對得上斤兩就自動換成「5斤4兩」
+  $('slipBox').addEventListener('change', function (e) {
+    var t = e.target, f = t.getAttribute && (t.getAttribute('data-pf') || t.getAttribute('data-f'));
+    if (f !== 'qty') return;
+    var m = String(t.value || '').replace(/\s/g, '').match(/^(\d+)\.(\d{1,2})$/);
+    if (!m || Number(m[2]) < 1 || Number(m[2]) > 15) return;
+    var o = t.hasAttribute('data-pi') ? paperRowOf(t) : t.hasAttribute('data-sn') ? cur.slip.rows[t.getAttribute('data-sn')] : t.hasAttribute('data-x') ? cur.slip.extras[Number(t.getAttribute('data-x'))] : null;
+    if (!o || !isJin(o.unit) || String(o.unit).trim() === '兩' || o.pu === '兩' || (t.hasAttribute('data-pi') && hasWt(o))) return;
+    var a = numv(o.amount); if (a === null || a <= 0) return;
+    var dec = Number(m[1] + '.' + m[2]), alt = Number(m[1]) + Number(m[2]) / 16, tol = Math.max(1, Math.min(5, a * 0.01));
+    var p = o.pAuto ? null : numv(o.price), fits = function (q) { return Math.abs(q * p - a) <= tol; };
+    var ok = function (q, st) { var x = a / q, pi = Math.round(x / st) * st; return pi > 0 && Math.abs(q * pi - a) <= tol; };   // 單價沒填：看哪個算得出整十（或整五）的單價
+    if (p) { if (!fits(alt) || fits(dec)) return; }
+    else if (!(ok(alt, 10) && !ok(dec, 10)) && !(ok(alt, 5) && !ok(dec, 5))) return;
+    t.value = jinText(alt);
+    t.dispatchEvent(new Event('input', { bubbles: true }));
+  });
   // 電腦打字快：Enter 往下一格（數量 → 單價 → 金額 → 下一行數量；單位已經帶好，跳過，要改用 Tab 或點它）
   $('slipBox').addEventListener('keydown', function (e) {
     var t = e.target, f = t.getAttribute && t.getAttribute('data-f');
