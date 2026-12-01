@@ -6369,6 +6369,12 @@ function adminTodayTasks(token) {
 // =================== 📑 週報表（管理者）：每週一疊，列印、存 PDF 當紙本歷史資料 ===================
 // 金額（料單成本）在網頁上用跟「💰 成本」一樣的算法算；這裡給網頁算不到的：課表叫料狀態、叫貨、驗收、銷貨單、問題品項、經費
 const WEEK_REPORT_FOLDER = '三信家商餐飲科週報表';
+/** 驗收網站把 C烘焙蛋、C中餐蛋 合成一張「C蛋商」（生涯實作另外一張）：週報表照同樣的方式對驗收編號 */
+function rcvVendor_(vendor, group) {
+  const v = String(vendor || '').trim(), g = String(group || '').trim();
+  if (v === 'C烘焙蛋' || v === 'C中餐蛋') return ['C蛋商', /生涯$/.test(g) ? '生涯' : ''];
+  return [v, g];
+}
 function adminWeekReport(token, from, to) {
   auth_(token, true);
   const f = parseDate_(from), t = parseDate_(to || from);
@@ -6387,7 +6393,7 @@ function adminWeekReport(token, from, to) {
   if (has(SHEET.purchase)) readTable_(SHEET.purchase, ['送貨日期', '廠商']).rows.forEach(function (x) {
     const d = purchaseDate_(x['送貨日期']); if (!d || d < dateStr_(f) || d > dateStr_(t)) return;
     if (String(x['狀態'] || '').trim() === '草稿') return;
-    const v = String(x['廠商'] || '').trim(), g = String(x['送貨組別'] || '').trim(), k = v + '|' + g;
+    const vg = rcvVendor_(x['廠商'], x['送貨組別']), v = vg[0], g = vg[1], k = v + '|' + g;
     const p = pur[k] = pur[k] || { vendor: v, group: g, lines: 0, dates: {} };
     p.lines++; p.dates[d] = 1;
   });
@@ -6421,7 +6427,7 @@ function adminWeekReport(token, from, to) {
   Object.keys(checks).concat(Object.keys(slips)).forEach(function (id) { const x = checks[id] || slips[id]; keys[x.vendor + '|' + x.group] = 1; });
   const today = dateStr_(today_());
   const deliveries = Object.keys(keys).map(function (k) {
-    const v = k.split('|')[0], g = k.split('|')[1], id = pre + '-' + v + '-' + g, p = pur[k], c = checks[id], s = slips[id];
+    const v = k.split('|')[0], g = k.split('|')[1], id = pre + '-' + v + (g ? '-' + g : ''), p = pur[k], c = checks[id], s = slips[id];   // 跟驗收網站的驗收編號一樣：沒有送貨組別就不加「-」
     const dates = p ? Object.keys(p.dates).sort() : [];
     const amount = s && s.amount !== '' ? s.amount : c && c.amount !== '' ? c.amount : '';
     return { vendor: v, group: g, id: id, ordered: !!p, lines: p ? p.lines : 0, dates: dates, due: dates.length ? dates[dates.length - 1] <= today : false,
