@@ -4057,7 +4057,7 @@
     '.wr .sub{color:#555;margin-bottom:6px}.wr .sub .dt{font-size:14px;font-weight:700;color:#111}.wr table{width:100%;border-collapse:collapse;margin:4px 0 8px}' +
     '.wr th,.wr td{border:1px solid #333;padding:2px 4px;text-align:left;vertical-align:top}.wr th{background:#e4e4e4;white-space:nowrap}' +
     '.wr td.r,.wr th.r{text-align:right}.wr tr.sum td{background:#f4f4f4;font-weight:700}.wr .est{color:#92400e;font-size:10.5px}' +
-    '.wr .bad{color:#b91c1c;font-weight:700}.wr .muted{color:#666}.wr .none{color:#888;padding:6px 0}' +
+    '.wr .bad{color:#b91c1c;font-weight:700}.wr span.bad,.wr b.bad{border:1.5px solid #000;padding:0 3px;border-radius:3px}.wr td.bad{outline:2.5px solid #000;outline-offset:-3px}.wr .muted{color:#666}.wr .none{color:#888;padding:6px 0}' +
     '.wr .cards{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.wr .cards div{flex:1 1 150px;border:1px solid #999;border-radius:6px;padding:6px 8px}.wr .cards b{display:block;font-size:16px}'+
     '.wr.t1{font-size:10px;line-height:1.22}.wr.t1 th,.wr.t1 td{padding:1px 3px}.wr.t2{font-size:9px;line-height:1.15}.wr.t2 th,.wr.t2 td{padding:0 3px}.wr.t2 h3{margin:5px 0 2px}.wr.t2 .wr-sec+.wr-sec{margin-top:10px}.wr.t3 .opt{display:none}.wr-measure .wr-page{padding:0;margin:0;max-width:none;box-shadow:none}' +
     '.wr .sign{display:flex;gap:0;margin-top:18px}.wr .sign div{flex:1;border:1px solid #111;height:80px;padding:4px 6px;font-weight:700;display:flex;flex-direction:column;justify-content:space-between}.wr .sign small{font-weight:400;font-size:11.5px}' +
@@ -4154,10 +4154,10 @@
       (sorted.length ? sorted.map(function (o) {
         var c = cost[o.orderNo], n = (o.items || []).filter(function (it) { return it.id !== TOOL && it.status !== '已取消'; }).length, x = o.status === '已取消';
         return '<tr' + (x ? ' style="color:#888"' : '') + '><td>' + wrD(o.useDate) + '</td><td>' + esc(sessionLabel(o.classTime)) + '</td><td>' + esc(o.className) + '</td><td>' + esc(wrTeacher(o)) + (o.onBehalfOf ? '<span class="muted">（' + esc(o.teacher) + '代）</span>' : '') + '</td>' +
-          '<td>' + esc(o.project || '') + '</td><td class="r">' + n + '</td><td class="r' + (!x && BG[o.orderNo] && c.sum > BG[o.orderNo].amt ? ' bad' : '') + '">' + (x ? '—' : wrMoney(c.sum) + (c.est ? ' <span class="est">估</span>' : '')) + '</td><td class="r">' + (BG[o.orderNo] ? wrMoney(BG[o.orderNo].amt) : '—') + '</td><td>' + esc(o.status) + '</td><td class="opt">' + esc(o.orderNo) + '</td></tr>';
+          '<td>' + esc(o.project || '') + '</td><td class="r">' + n + '</td><td class="r' + (!x && BG[o.orderNo] && c.sum > BG[o.orderNo].amt ? ' bad' : '') + '">' + (x ? '—' : (BG[o.orderNo] && c.sum > BG[o.orderNo].amt ? '▲' : '') + wrMoney(c.sum) + (c.est ? ' <span class="est">估</span>' : '')) + '</td><td class="r">' + (BG[o.orderNo] ? wrMoney(BG[o.orderNo].amt) : '—') + '</td><td>' + esc(o.status) + '</td><td class="opt">' + esc(o.orderNo) + '</td></tr>';
       }).join('') : '<tr><td colspan="10" class="none">這週沒有訂單</td></tr>') +
       '<tr class="sum"><td colspan="5">合計（不含已取消）</td><td class="r">' + act.reduce(function (a, o) { return a + (o.items || []).filter(function (it) { return it.id !== TOOL && it.status !== '已取消'; }).length; }, 0) + '</td><td class="r">' + wrMoney(total) + '</td><td></td><td>' + (estN ? '含估算 ' + estN + ' 張' : '') + '</td><td class="opt"></td></tr></tbody></table>' +
-      '<div class="muted">可用：材料費預算的「每次可用食材」（人數×每人每次食材）；金額標紅＝超過可用（' + overN + ' 張）。—＝對不到預算（課表找不到這門課）。</div>'));
+      '<div class="muted">可用：材料費預算的「每次可用食材」（人數×每人每次食材）；金額加框、前面有 ▲＝超過可用（' + overN + ' 張）。—＝對不到預算（課表找不到這門課）。</div>'));
     // 二之二、各老師小計 B
     var T = {};
     orders.forEach(function (o) {
