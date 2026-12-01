@@ -12300,7 +12300,47 @@
   // 校隊版 LINE 選單圖片（2×2）
   // LINE 選單圖片（2×3，七彩）：紅、橘、黃、綠、藍、紫，每格漸層＋圓角，在瀏覽器畫好傳上去
   var RAINBOW = [['#ff5f6d', '#e5233b'], ['#ff9a3c', '#f26a0f'], ['#ffd23f', '#f2a900'], ['#3ddc84', '#12a150'], ['#4facfe', '#1f6fe5'], ['#b26bff', '#7b2ff7']];
+  // 聖誕版（12 月按「設定官方帳號選單」就是這個；1 月再按一次換回七彩）：夜空綠底＋雪花，紅綠交錯、金邊、頂上積雪，角落小裝飾
+  function xmasMenuPng(items) {
+    var W = 2500, H = 1686, cw = Math.floor(W / 3), rh = H / 2, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    var g = cv.getContext('2d'), EMO = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif', TC = '"Noto Sans TC","Microsoft JhengHei","PingFang TC",sans-serif';
+    var bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#0b3326'); bg.addColorStop(1, '#06231a'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    var seed = 7, rnd = function () { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
+    for (var s = 0; s < 260; s++) { g.fillStyle = 'rgba(255,255,255,' + (0.25 + rnd() * 0.5) + ')'; g.beginPath(); g.arc(rnd() * W, rnd() * H, 3 + rnd() * 7, 0, Math.PI * 2); g.fill(); }
+    var rr = function (x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
+    var COL = [['#e8433f', '#a8121f'], ['#2fa463', '#0f6a3c']], DECO = ['🎄', '🎁', '🔔', '⭐', '❄️', '🎅'];
+    items.forEach(function (it, i) {
+      var c = i % 3, r = Math.floor(i / 3), x = c * cw, y = r * rh, w = c === 2 ? W - x : cw, col = COL[(c + r) % 2];
+      var bx = x + 26, by = y + 30, bw = w - 52, bh = rh - 56;
+      var gr = g.createLinearGradient(x, y, x + w, y + rh); gr.addColorStop(0, col[0]); gr.addColorStop(1, col[1]);
+      g.save(); g.shadowColor = 'rgba(0,0,0,.45)'; g.shadowBlur = 28; g.shadowOffsetY = 10; rr(bx, by, bw, bh, 56); g.fillStyle = gr; g.fill(); g.restore();
+      g.save(); rr(bx, by, bw, bh, 56); g.clip();
+      // 斜條紋（拐杖糖感，很淡）
+      g.strokeStyle = 'rgba(255,255,255,.07)'; g.lineWidth = 34; for (var k = -bh; k < bw; k += 110) { g.beginPath(); g.moveTo(bx + k, by + bh); g.lineTo(bx + k + bh, by); g.stroke(); }
+      // 頂上積雪
+      g.fillStyle = '#fbfdff'; g.beginPath(); g.moveTo(bx, by); g.lineTo(bx, by + 46);
+      for (var sx = 0; sx <= bw; sx += 70) g.quadraticCurveTo(bx + sx + 35, by + 46 + (sx / 70 % 2 ? 40 : 18), bx + sx + 70, by + 46);
+      g.lineTo(bx + bw, by); g.closePath(); g.fill();
+      g.restore();
+      // 金邊
+      g.lineWidth = 9; g.strokeStyle = '#f6c945'; rr(bx, by, bw, bh, 56); g.stroke();
+      // 圖示：白圓＋金圈
+      g.fillStyle = 'rgba(255,255,255,.95)'; g.beginPath(); g.arc(x + w / 2, y + 270, 140, 0, Math.PI * 2); g.fill();
+      g.lineWidth = 10; g.strokeStyle = '#f6c945'; g.stroke();
+      g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#000';
+      g.font = '160px ' + EMO; g.fillText(it[0], x + w / 2, y + 278);
+      g.font = '96px ' + EMO; g.fillText(DECO[i % DECO.length], bx + bw - 95, by + 150);   // 右上角，不會壓到字
+      g.save(); g.shadowColor = 'rgba(0,0,0,.4)'; g.shadowBlur = 12; g.shadowOffsetY = 4; g.fillStyle = '#fff';
+      var t = String(it[1]), fs = t.length > 5 ? 110 : 130;
+      g.font = 'bold ' + fs + 'px ' + TC; g.fillText(t, x + w / 2, y + 530);
+      g.font = '66px ' + TC; g.fillStyle = '#ffe9a8'; g.fillText(it[2], x + w / 2, y + 670);
+      g.restore();
+    });
+    for (var q = 0.9; q > 0.4; q -= 0.1) { var u = cv.toDataURL('image/jpeg', q); if (u.length < 1250000) return u; }
+    return cv.toDataURL('image/jpeg', 0.4);
+  }
   function rainbowMenuPng(items) {
+    if (new Date().getMonth() === 11) return xmasMenuPng(items);
     var W = 2500, H = 1686, cw = Math.floor(W / 3), rh = H / 2, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
     var g = cv.getContext('2d');
     g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, H);
@@ -12331,7 +12371,7 @@
   // 校隊版（2×3）
   function crewMenuPng() {
     return rainbowMenuPng([['📋', '今天料單', '每張料單的食材'], ['📋', '明天料單', '每張料單的食材'], ['🔍', '查老師', '這週下週有沒有課'],
-      ['👩‍🍳', '今天課表', '誰上課、哪一班'], ['🧑‍🍳', '明天課表', '誰上課、哪一班'], ['🗓', '總課表', '網頁：課表＋料單']]);
+      ['👩‍🍳', '今天課表', '誰上課、哪一班'], ['🍳', '明天課表', '誰上課、哪一班'], ['🗓', '總課表', '網頁：課表＋料單']]);
   }
   // 管理者版（2×3）
   function adminMenuPng() {
