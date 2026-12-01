@@ -1293,7 +1293,7 @@ function findClassBatch_(vendor, no, around, exceptId) {
  * 單子沒寫班級、這張叫貨單裡又猜不到：照打的品名，在前後 3 週這家廠商的叫貨單裡找最像的班（晚開單、提早送常打錯張）
  * names: [品名]；回傳 [{ id, group, dates, cls, teacher, items, hit, all }]
  */
-function findPaperBatch_(vendor, names, around, exceptId) {
+function findPaperBatch_(vendor, names, around, exceptId, byBatch) {
   vendor = String(vendor || '').trim();
   names = (names || []).map(function (n) { return String(n || '').trim(); }).filter(Boolean);
   const a = parseDate_(around) || today_();
@@ -1312,8 +1312,9 @@ function findPaperBatch_(vendor, names, around, exceptId) {
     if (v !== vendor || r.status === '草稿') return;
     const id = checkId_(dateStr_(mondayOf_(parseDate_(r.date))), v, sv ? '' : r.group);
     if (id === exceptId) return;
-    const k = id + '|' + r.date + '|' + r.className + '|' + r.teacher;
-    const o = by[k] = by[k] || { id: id, group: sv ? '' : r.group, dates: [r.date], cls: r.className, teacher: r.teacher, items: [] };
+    const k = byBatch ? id : id + '|' + r.date + '|' + r.className + '|' + r.teacher;   // byBatch：整張叫貨單一起比（不分班的廠商）
+    const o = by[k] = by[k] || { id: id, group: sv ? '' : r.group, dates: [], cls: byBatch ? '' : r.className, teacher: byBatch ? '' : r.teacher, items: [] };
+    if (o.dates.indexOf(r.date) < 0) o.dates.push(r.date);
     if (o.items.indexOf(r.name) < 0) o.items.push(r.name);
   });
   return Object.keys(by).map(function (k) {
@@ -1321,6 +1322,7 @@ function findPaperBatch_(vendor, names, around, exceptId) {
     o.hit = names.filter(function (n) { return o.items.some(function (w) { return like(n, w); }); }).length;
     o.all = o.items.length;
     o.sc = o.hit / (names.length + o.all - o.hit);
+    o.dates.sort();
     return o;
   }).filter(function (o) { return o.hit >= 2 && o.sc >= 0.3; })
     .sort(function (x, y) { return y.sc - x.sc || Math.abs(parseDate_(x.dates[0]) - a) - Math.abs(parseDate_(y.dates[0]) - a); }).slice(0, 3);

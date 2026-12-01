@@ -296,7 +296,7 @@
         <span><button type="button" class="btn ghost small" id="slNoSlip" title="颱風假、停課：廠商整張沒送，沒有銷貨單">⛔ 這次沒有銷貨單</button>
         <button type="button" class="btn ghost small" id="slBack">← 回列表</button></span>
       </div>
-      <div id="slDraftMsg"></div><div id="slStopMsg"></div>
+      <div id="slDraftMsg"></div><div id="slStopMsg"></div><div id="bFarMsg"></div>
         <div class="row">
           <label class="btn ghost small" for="photoIn" style="cursor:pointer">📷 拍銷貨單</label>
           <label class="btn ghost small" for="photoFile" style="cursor:pointer" title="選手機相簿、電腦裡已經有的照片（掃描的 JPG、PNG 也可以），可以一次選很多張">🖼 選照片檔</label>
@@ -953,7 +953,7 @@
     show('vMonth'); loadMonth().then(function () { if (t) msg('monMsg', 'ok', t); });
   }
   function openSlip(b) {
-    msg('doneMsg', '', ''); msg('slMsg', '', ''); clsMiss = {}; clsMissNo = {}; farSig = {};
+    msg('doneMsg', '', ''); msg('slMsg', '', ''); clsMiss = {}; clsMissNo = {}; farSig = {}; bfSig = ''; if ($('bFarMsg')) $('bFarMsg').innerHTML = '';
     var sl = b.slip;
     cur = { mode: 'slip', b: b, marks: {}, photos: sl ? sl.photos.slice() : [], slip: sl && (sl.rows.length || sl.total !== '') ? slipFromSaved({ rows: sl.rows, total: sl.total }) : null };
     var d = readSlipDraft(b);
@@ -1890,6 +1890,36 @@
   function itemUnit(n) { var r = (hxItemList || []).filter(function (x) { return x[0] === n; })[0]; return r && r[3] || ''; }
   // ---- 菜商（照班級點的廠商）：一班一張銷貨單，每張選是哪一班 ----
   // 銷貨單一班一張（每張選班級）：只有菜商（杰善一班開一張）；肉商、海鮮是全部班級混在一張收據，不用選班級
+  // 不分班的廠商：打的品名跟這張叫貨單叫的比；前後三週別張叫貨單明顯更像（這週送、下週才用）→ 提醒＋整份搬過去
+  var bfSig = '', bfT = null;
+  function nmLike(x, y) {
+    var p = String(x).replace(/[(（][^)）]*[)）]/g, '').trim(), q = String(y).replace(/[(（][^)）]*[)）]/g, '').trim();
+    if (!p || !q) return false;
+    if (p === q || p.indexOf(q) >= 0 || q.indexOf(p) >= 0) return true;
+    var c = 0; for (var i = 0; i < p.length; i++) if (q.indexOf(p[i]) >= 0 && p.indexOf(p[i]) === i) c++;
+    return c >= 2;
+  }
+  function batchFar() {
+    var box = $('bFarMsg'); if (!box) return;
+    if (!cur || !cur.b || cur.b.extra || clsSlip() || !cur.slip || !cur.slip.papers) { box.innerHTML = ''; bfSig = ''; return; }
+    var names = []; cur.slip.papers.forEach(function (pp) { if (pp.kind === '器材') return; pp.rows.forEach(function (r) { var n = String(r.name || '').trim(); if (n && names.indexOf(n) < 0) names.push(n); }); });
+    var sig = names.length >= 3 ? cur.b.id + '|' + names.join('|') : '';
+    if (sig === bfSig) return;
+    bfSig = sig; clearTimeout(bfT);
+    if (!sig) { box.innerHTML = ''; return; }
+    var own = slipNames(), hit = names.filter(function (n) { return own.some(function (w) { return nmLike(n, w); }); }).length;
+    var sc = hit / (names.length + own.length - hit), b = cur.b;
+    bfT = setTimeout(function () {
+      call('findPaperBatch', b.vendor, names, bFrom(b), b.id || '', true).then(function (list) {
+        if (!cur || cur.b !== b || bfSig !== sig) return;
+        list = list.filter(function (x) { return x.sc >= sc + 0.2 && x.hit >= Math.max(3, hit + 2); });
+        box.innerHTML = !list.length ? '' : '<div class="msg warn">🔎 <b>這份銷貨單比較像別張叫貨單</b>：這張只對到 ' + hit + '／' + names.length + ' 樣（可能是這週送、下週才用的貨）' + list.map(function (x) {
+          return '<div style="margin:6px 0 0 8px">👉 <b>' + x.dates.map(mdw).join('、') + (x.group ? ' 送貨組別' + esc(x.group) : '') + '</b> 的叫貨單：對到 <b>' + x.hit + '</b>／' + names.length + ' 樣 <span class="small">（' + esc(x.items.slice(0, 8).join('、') + (x.items.length > 8 ? '…' : '')) + '）</span>' +
+            ' <button type="button" class="btn small" data-pgo="' + esc(x.id) + '" data-pall>📦 整份搬過去</button></div>';
+        }).join('') + '<div class="small" style="margin-top:6px">打好的單子、照片會一起搬過去，這裡不留。確定是這張就不用理它。</div></div>';
+      }).catch(function () {});
+    }, 1200);
+  }
   function clsSlip() { return !!(cur && cur.b && cur.b.perClass && /^A/.test(cur.b.vendor || '')); }
   function clsGroups() {
     var by = {}, out = [];
@@ -2002,7 +2032,8 @@
     if (pp.cls || clsMissNo[i]) return;
     var names = pp.rows.map(function (r) { return String(r.name || '').trim(); }).filter(Boolean);
     var gu = names.length >= 2 ? clsGuess(pp, gs, clsUsed(i)) : [];
-    var sig = names.length >= 2 && !(gu.length && gu[0].sc >= 0.3) ? names.join('|') : '';
+    var best = gu.length ? gu[0].sc : 0;   // 這張叫貨單裡最像的班；別張的要明顯更像才提醒（這週送、下週才用的常打錯張）
+    var sig = names.length >= 2 && (best < 0.3 || names.length >= 3) ? names.join('|') : '';
     if (sig === (farSig[i] || '')) return;
     farSig[i] = sig; clearTimeout(farT[i]);
     if (!sig) { if (clsMiss[i] && /data-pfar/.test(clsMiss[i])) { clsMiss[i] = ''; var e0 = document.querySelector('[data-pmiss="' + i + '"]'); if (e0) e0.innerHTML = ''; } return; }
@@ -2010,11 +2041,12 @@
     farT[i] = setTimeout(function () {
       call('findPaperBatch', b.vendor, names, b.extra ? b.date : bFrom(b), b.id || '').then(function (list) {
         if (!cur || cur.b !== b || farSig[i] !== sig || pp.cls) return;
-        var h = !list.length ? '' : '<div class="msg warn" data-pfar>🔎 <b>這張叫貨單裡找不到像的班</b>，別張叫貨單比較像（可能是晚開單或提早送）：' + list.map(function (x) {
+        if (best >= 0.3) list = list.filter(function (x) { return x.sc >= best + 0.2 && x.hit >= 3; });
+        var h = !list.length ? '' : '<div class="msg warn" data-pfar>🔎 <b>' + (best >= 0.3 ? '別張叫貨單比這張更像' : '這張叫貨單裡找不到像的班') + '</b>（可能是這週送、下週才用，或晚開單）：' + list.map(function (x) {
           return '<div style="margin:6px 0 0 8px">👉 <b>' + x.dates.map(mdw).join('、') + (x.group ? ' 送貨組別' + esc(x.group) : '') + '</b> ' + esc(x.cls + ' ' + x.teacher) +
             ' <span class="small">（對到 ' + x.hit + '／' + x.all + ' 樣：' + esc(x.items.slice(0, 8).join('、') + (x.items.length > 8 ? '…' : '')) + '）</span>' +
-            ' <button type="button" class="btn small" data-pgo="' + esc(x.id) + '">打開那張</button></div>';
-        }).join('') + '<div class="small" style="margin-top:6px">確定是那張的話：這一張刪掉（或不要存），到那張叫貨單打。</div></div>';
+            ' <button type="button" class="btn small" data-pgo="' + esc(x.id) + '" data-pi="' + i + '">📦 把這張搬過去</button></div>';
+        }).join('') + '<div class="small" style="margin-top:6px">按「把這張搬過去」：這張單子打好的內容會整張搬到那張叫貨單，這裡不留。</div></div>';
         clsMiss[i] = h; var e = document.querySelector('[data-pmiss="' + i + '"]'); if (e) e.innerHTML = h;
       }).catch(function () {});
     }, 900);
@@ -2167,6 +2199,7 @@
   // 每張小計、品項合計（跟叫貨量對照）、總計
   function paperTotals() {
     try { clsRefresh(); } catch (e) {}
+    try { batchFar(); } catch (e) {}
     var sl = cur.slip, by = {}, order = [];
     sl.papers.forEach(function (pp, i) {
       var sub = 0;
@@ -2238,18 +2271,37 @@
         var ds = x.dates.sort();
         return '<div style="margin:6px 0 0 8px">👉 <b>' + ds.map(mdw).join('、') + (x.group ? ' 送貨組別' + esc(x.group) : '') + '</b>' + (x.group && x.group.charAt(0) === '一' ? ' <span class="small">（前一週四、五提早送到）</span>' : '') +
           ' 的叫貨單：' + esc(x.cls + ' ' + x.teacher) + ' 叫了 ' + esc(x.items.slice(0, 10).join('、') + (x.items.length > 10 ? '…' : '')) +
-          ' <button type="button" class="btn small" data-pgo="' + esc(x.id) + '">打開那張</button></div>';
-      }).join('') + '<div class="small" style="margin-top:6px">這一張打的內容不會跟著過去：請先把這一張刪掉（或不要存），再到那張叫貨單打。</div></div>');
+          ' <button type="button" class="btn small" data-pgo="' + esc(x.id) + '" data-pi="' + i + '">📦 把這張搬過去</button></div>';
+      }).join('') + '<div class="small" style="margin-top:6px">按「把這張搬過去」：這張單子打好的內容會一起搬過去，這裡不留。</div></div>');
     }).catch(function () { put(''); });
   }
   $('slipBox').addEventListener('click', function (e) {
     var go = e.target.closest('[data-pgo]'); if (!go) return;
-    if (!window.confirm('離開這張、打開另一張叫貨單的銷貨單？\n（這張還沒存的內容會留在這台的暫存，回來時會問要不要恢復）')) return;
+    // 帶著打好的單子過去（data-pi＝第幾張；data-pall＝整份）。這張已經存過的不能直接搬（會兩邊都算），請用「搬到別張」
+    var pi = go.getAttribute('data-pi'), all = go.hasAttribute('data-pall'), saved = !!(cur.b.slip && ((cur.b.slip.rows || []).length || cur.b.slip.amount > 0));
+    var take = !saved && cur.slip && cur.slip.papers && (all || (pi !== null && cur.slip.papers[Number(pi)]));
+    if (!window.confirm(take ? '把打好的' + (all ? '整份銷貨單（含照片）' : '這張單子') + '搬到那張叫貨單？（這裡不留）' : '離開這張、打開另一張叫貨單的銷貨單？\n（這張還沒存的內容會留在這台的暫存，回來時會問要不要恢復）' + (saved ? '\n這張已經存過：要整份搬，請用上面的「搬到別張」。' : ''))) return;
+    var carry = null, photos = [];
+    if (take) {
+      var src = all ? cur.slip.papers.splice(0) : cur.slip.papers.splice(Number(pi), 1);
+      carry = JSON.parse(JSON.stringify(src)).map(function (pp) { delete pp.cls; delete pp.auto; delete pp.multiNo; delete pp.edited; return pp; });
+      if (all) { photos = cur.photos.slice(); cur.photos = []; }
+      if (!cur.slip.papers.length) cur.slip.papers.push(newPaper());
+      saveDraft();
+    }
     var keep = slipRet; go.disabled = true;
     call('getSlipBatch', go.getAttribute('data-pgo')).then(function (r) {
       if (r.lastUnits && week) week.lastUnits = r.lastUnits;
       slipRet = keep; openSlip(r.extra ? extraBatch(r.extra) : r.batch); window.scrollTo(0, 0);
-      msg('slMsg', 'info', '已打開正確的叫貨單，在這裡打這張單子。');
+      if (carry) {
+        paperMode();
+        var ps = cur.slip.papers, empty = function (pp) { return !pp.rows.some(function (x) { return String(x.name || '').trim() || numv(x.amount) !== null; }); };
+        if (ps.length === 1 && empty(ps[0])) ps.splice(0, 1);
+        carry.forEach(function (pp) { ps.push(pp); });
+        photos.forEach(function (u) { if (cur.photos.indexOf(u) < 0) cur.photos.push(u); });
+        renderThumbs(); renderSlip(); saveDraft();
+        msg('slMsg', 'ok', '已把 ' + carry.length + ' 張單子搬到這張叫貨單，請核對後按「💾 儲存銷貨單」。');
+      } else msg('slMsg', 'info', '已打開正確的叫貨單，在這裡打這張單子。');
     }).catch(function (err) { go.disabled = false; window.alert(err.message); });
   });
   var clsNoBusy = false;
