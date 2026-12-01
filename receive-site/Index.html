@@ -2513,6 +2513,10 @@
   function slipCheck() {
     var sl = cur.slip, out = [], rows = [];
     if (!sl || sl.totalOnly) return out;
+    if (sl.papers) { var td0 = new Date(), today0 = td0.getFullYear() + '-' + ('0' + (td0.getMonth() + 1)).slice(-2) + '-' + ('0' + td0.getDate()).slice(-2);
+      sl.papers.forEach(function (pp, i) {   // 日期還沒到（例如單上 11/27 打成 12/27）
+        if (pp.date && pp.date > today0) out.push({ text: '第' + (i + 1) + '張 日期 ' + pp.date.slice(5).replace('-', '/') + ' 還沒到，是不是月份選錯？請對一下銷貨單上的日期', sel: '[data-pd="' + i + '"]' });
+      }); }
     if (sl.papers) sl.papers.forEach(function (pp, i) {
       if (pp.kind === '器材') return;
       pp.rows.forEach(function (r, j) { var n = String(r.name || '').trim(); if (n || numv(r.amount) !== null) rows.push({ n: n, r: r, label: '第' + (i + 1) + '張「' + (n || '第 ' + (j + 1) + ' 行') + '」', sel: function (f) { return '[data-pi="' + i + '"][data-pj="' + j + '"][data-pf="' + f + '"]'; }, paper: true }); });
@@ -2930,8 +2934,24 @@
       if (bd <= Math.max(1, a * 0.02)) { o.pb = best; pbRefresh(o, sib); return; }
     }
     var q = priceQty(o), pr = hasW ? numv(o.price) : slipPrice(o), mul = !hasW && jinRow(o) && o.pu === '兩' ? 16 : 1;
-    if ((f === 'qty' || f === 'price' || f === 'pu' || f === 'unit' || f === 'wt' || f === 'pb') && q !== null && pr !== null) { o.amount = amt0(q * pr); if (sib('amount')) sib('amount').value = o.amount; }
-    else if (f === 'amount' && q && a !== null) { o.price = r2(a / q / mul); if (sib('price')) sib('price').value = o.price; }
+    // 金額是照銷貨單打的（廠商常把 787.5 寫成 785）：差幾塊錢以內就留著，不要被「數量×單價」蓋掉
+    if (f === 'amount') o.amtHand = a !== null;
+    var tolA = function (x) { return Math.max(1, Math.min(5, x * 0.01)); }, keepA = o.amtHand && a !== null;
+    // 金額 ÷ 數量 算單價：差不多是整數就取整數（785 ÷ 5斤4兩 ＝ 149.52 → 150）
+    // 單價先試 10 的倍數、5 的倍數、整數（410 ÷ 2斤12兩 ＝ 149.09，廠商其實是 150 × 2.75 ＝ 412.5 寫 410）
+    var niceP = function (qq) { var p = a / qq / mul; for (var s = [10, 5, 1], k = 0; k < 3; k++) { var pi = Math.round(p / s[k]) * s[k]; if (pi > 0 && Math.abs(qq * pi * mul - a) <= tolA(a)) return pi; } return r2(p); };
+    if (f === 'price') o.pAuto = false;   // 自己打的單價
+    var setP = function () { o.price = niceP(q); o.pAuto = true; if (sib('price')) sib('price').value = o.price; };
+    if (f === 'qty' || f === 'price' || f === 'pu' || f === 'unit' || f === 'wt' || f === 'pb') {
+      // 金額是照單打的：金額不動；單價空白或是算出來的 → 跟著數量重算單價（對不上的話，存檔前的檢查會提醒）
+      if (keepA) { if (q && f !== 'price' && (pr === null || o.pAuto)) setP(); }
+      else if (q !== null && pr !== null) { o.amount = amt0(q * pr); if (sib('amount')) sib('amount').value = o.amount; }
+    }
+    else if (f === 'amount' && q && a !== null) setP();
+    else if (f === 'amount' && !hasW && pr && a !== null && !String(o.qty || '').trim()) {   // 只打品名＋金額、單價是上次的：倒算數量（斤的算到幾兩）
+      var jn = jinRow(o) || isJin(o.unit), q0 = a / pr, qs = jn ? Math.round(q0 * 16) / 16 : Math.round(q0);
+      if (qs > 0 && Math.abs(qs * pr - a) <= Math.min(tolA(a), jn ? pr / 16 * 0.49 : pr * 0.49)) { o.qty = jn ? jinShow(qs) : String(qs); if (sib('qty')) sib('qty').value = o.qty; }
+    }
   }
   $('slipBox').addEventListener('change', function (e) {
     var t = e.target;
