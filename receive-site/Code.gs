@@ -93,7 +93,7 @@ const API_ = {
   priceSearch: function (a) { return priceSearch_.apply(null, a); },
   aiKeyStatus: function () { return aiKeyStatus_(); }, aiKeySet: function (a) { return aiKeySet_.apply(null, a); },
   aiModelSet: function (a) { return aiModelSet_.apply(null, a); },
-  getMonth: function (a) { return getMonthBySlip_.apply(null, a); }, getSlipBatch: function (a) { return getSlipBatch_.apply(null, a); }, findClassBatch: function (a) { return findClassBatch_.apply(null, a); }, findPaperBatch: function (a) { return findPaperBatch_.apply(null, a); }, saveMonth: function (a) { return saveMonth_.apply(null, a); },
+  getMonth: function (a) { return getMonthBySlip_.apply(null, a); }, getSlipBatch: function (a) { return getSlipBatch_.apply(null, a); }, findClassBatch: function (a) { return findClassBatch_.apply(null, a); }, findPaperBatch: function (a) { return findPaperBatch_.apply(null, a); }, auditSlips: function (a) { return auditSlips_.apply(null, a); }, movePaper: function (a) { return movePaper_.apply(null, a); }, saveMonth: function (a) { return saveMonth_.apply(null, a); },
   saveDraftRemote: function (a) { return saveDraftRemote_.apply(null, a); }, slipDraftSave: function (a) { return slipDraftSave_.apply(null, a); }, slipDraftGet: function (a) { return slipDraftGet_.apply(null, a); }, dropDraftRemote: function (a) { return dropDraftRemote_.apply(null, a); },
   getIssues: function (a) { return getIssues_.apply(null, a); }, setIssues: function (a) { return setIssues_.apply(null, a); },
   whoAmI: function () { return CURRENT_USER_; }, dataVer: function () { return CacheService.getScriptCache().get('rcvDataVer') || ''; },
@@ -1326,6 +1326,108 @@ function findPaperBatch_(vendor, names, around, exceptId, byBatch) {
     return o;
   }).filter(function (o) { return o.hit >= 2 && o.sc >= 0.3; })
     .sort(function (x, y) { return y.sc - x.sc || Math.abs(parseDate_(x.dates[0]) - a) - Math.abs(parseDate_(y.dates[0]) - a); }).slice(0, 3);
+}
+
+/**
+ * 🔎 以前存過的銷貨單，有沒有打錯張（這週送、下週才用的常算到別週）：
+ * 每一張（菜商照「第幾張」一班一張；其他廠商整份）跟自己那張叫貨單比，前後三週別張叫貨單明顯更像的列出來。
+ * 回傳 [{ id, vendor, group, from, sheets, cls, n, amount, own: { hit }, best: { id, group, dates, cls, hit, items }, used }]
+ */
+function auditSlips_(f, t) {
+  const tt = parseDate_(t) || today_(), ff = parseDate_(f) || addDays_(tt, -56);
+  const recs = readSlipRecs_(); if (!SLIPS_MEMO_) SLIPS_MEMO_ = slipsById_();
+  const G = {};   // 叫貨單（整張）和叫貨單裡的每一班
+  purchaseRows_(dateStr_(addDays_(ff, -28)), dateStr_(addDays_(tt, 28))).forEach(function (r) {
+    if (r.status === '草稿') return;
+    const sv = SITE_VENDORS[r.vendor], v = sv ? sv.base : r.vendor, mon = dateStr_(mondayOf_(parseDate_(r.date))), id = checkId_(mon, v, sv ? '' : r.group);
+    [['B|' + id, ''], ['C|' + id + '|' + r.className, r.className]].forEach(function (kc) {
+      const o = G[kc[0]] = G[kc[0]] || { lvl: kc[0].charAt(0), id: id, vendor: v, mon: mon, group: sv ? '' : r.group, dates: [], cls: kc[1], items: [] };
+      if (o.dates.indexOf(r.date) < 0) o.dates.push(r.date);
+      if (o.items.indexOf(r.name) < 0) o.items.push(r.name);
+    });
+  });
+  const used = {};
+  try { hxReadInvoices_().forEach(function (inv) { inv.checks.forEach(function (c) { used[String(c).split('@')[0]] = inv.no || inv.id; }); }); } catch (e) {}
+  const strip = function (x) { return String(x).replace(/[(（][^)）]*[)）]/g, '').trim(); };
+  const like = function (x, y) {
+    const p = strip(x), q = strip(y); if (!p || !q) return false;
+    if (p === q || p.indexOf(q) >= 0 || q.indexOf(p) >= 0) return true;
+    let c = 0; for (let i = 0; i < p.length; i++) if (q.indexOf(p[i]) >= 0 && p.indexOf(p[i]) === i) c++;
+    return c >= 2;
+  };
+  const score = function (names, g) { const hit = names.filter(function (n) { return g.items.some(function (w) { return like(n, w); }); }).length; return { hit: hit, sc: hit / (names.length + g.items.length - hit) }; };
+  const fs = dateStr_(mondayOf_(ff)), ts = dateStr_(tt), out = [];
+  Object.keys(SLIPS_MEMO_).forEach(function (id) {
+    const m = id.match(/^R(\d{4})(\d{2})(\d{2})-/), rec = recs[id];
+    if (!m || !rec) return;
+    const mon = m[1] + '-' + m[2] + '-' + m[3];
+    if (mon < fs || mon > ts) return;
+    const rows = SLIPS_MEMO_[id].filter(function (x) { return x.kind !== '器材'; }), per = rows.some(function (x) { return x.cls; });
+    const U = {};
+    rows.forEach(function (x) {
+      const k = per ? String(x.sheet || 0) : 'all', u = U[k] = U[k] || { sheets: [], names: [], cls: '', amount: 0 };
+      const n = x.name || x.slipName; if (n && u.names.indexOf(n) < 0) u.names.push(n);
+      if (u.sheets.indexOf(Number(x.sheet) || 0) < 0) u.sheets.push(Number(x.sheet) || 0);
+      if (x.cls) u.cls = x.cls; u.amount += Number(x.amount) || 0;
+    });
+    Object.keys(U).forEach(function (k) {
+      const u = U[k]; if (u.names.length < 3) return;
+      const lvl = per ? 'C' : 'B', a = parseDate_(mon);
+      let own = { hit: 0, sc: 0 }, best = null, bs = null;
+      Object.keys(G).forEach(function (gk) {
+        const g = G[gk]; if (g.lvl !== lvl || g.vendor !== rec.vendor) return;
+        if (Math.abs(parseDate_(g.mon) - a) > 21 * 86400000) return;
+        const s = score(u.names, g);
+        if (g.id === id) { if (s.sc > own.sc) own = s; return; }
+        if (!bs || s.sc > bs.sc) { bs = s; best = g; }
+      });
+      if (!best || bs.sc < own.sc + 0.2 || bs.hit < Math.max(3, own.hit + 2)) return;
+      out.push({ id: id, vendor: rec.vendor, group: rec.group, from: mon, sheets: u.sheets.sort(), cls: u.cls, n: u.names.length, amount: Math.round(u.amount),
+        own: { hit: own.hit }, best: { id: best.id, from: best.mon, group: best.group, dates: best.dates.slice().sort(), cls: best.cls, hit: bs.hit, items: best.items.slice(0, 10) }, used: used[id] || '' });
+    });
+  });
+  return out.sort(function (x, y) { return x.id < y.id ? 1 : -1; }).slice(0, 80);
+}
+
+/**
+ * 存過的銷貨單裡「某幾張」（第幾張）搬到別張叫貨單：銷貨單明細改編號、接在那張後面；兩邊的銷貨單金額重算。照片留在原本那張。
+ * t = { id: 目標叫貨單編號, from: 那週星期一, group }
+ */
+function movePaper_(fromId, sheets, t) {
+  fromId = clean_(fromId, 60); t = t || {};
+  sheets = (sheets || []).map(Number);
+  const recs = readSlipRecs_(), rec = recs[fromId];
+  if (!rec) throw new Error('這張還沒存過銷貨單。');
+  const used = hxReadInvoices_().filter(function (inv) { return inv.checks.some(function (c) { return String(c).split('@')[0] === fromId; }); })[0];
+  if (used) throw new Error('這張已經拿去核銷了（發票 ' + (used.no || used.id) + '），請先到核銷把它取消勾選再搬。');
+  const toId = clean_(t.id, 60), m = toId.match(/^R(\d{4})(\d{2})(\d{2})-/);
+  if (!m || toId === fromId) throw new Error('要搬到哪一張不正確。');
+  const from = m[1] + '-' + m[2] + '-' + m[3], group = clean_(t.group, 10), vendor = rec.vendor;
+  if (recs[toId] && hxReadInvoices_().some(function (inv) { return inv.checks.some(function (c) { return String(c).split('@')[0] === toId; }); })) throw new Error('要搬過去的那張已經核銷了，不能再加。');
+  const lock = waitLock_();
+  let moved = 0, amt = 0;
+  try {
+    const st = readTable_(SHEET.slip, ['驗收編號']);
+    let max = 0;
+    st.rows.forEach(function (r) { if (String(r['驗收編號']).trim() === toId) max = Math.max(max, Number(r['第幾張']) || 0); });
+    const map = {}; sheets.forEach(function (s, i) { map[s] = max + i + 1; });
+    st.rows.forEach(function (r) {
+      if (String(r['驗收編號']).trim() !== fromId || map[Number(r['第幾張']) || 0] === undefined) return;
+      setCell_(st, r._row, '驗收編號', toId); setCell_(st, r._row, '送貨日期（起）', from); setCell_(st, r._row, '第幾張', map[Number(r['第幾張']) || 0]);
+      moved++; amt += Number(r['金額']) || 0;
+    });
+    if (!moved) throw new Error('找不到要搬的那幾張（可能已經改過了），請重新整理。');
+    const rt = readTable_(SLIP_REC, ['驗收編號']), now = new Date();
+    const fr = rt.rows.filter(function (r) { return String(r['驗收編號']).trim() === fromId; })[0];
+    if (fr) { setCell_(rt, fr._row, '銷貨單金額', Math.max(0, Math.round(((Number(fr['銷貨單金額']) || 0) - amt) * 100) / 100)); setCell_(rt, fr._row, '更新時間', now); setCell_(rt, fr._row, '更新人', CURRENT_USER_ || ''); }
+    const tr = rt.rows.filter(function (r) { return String(r['驗收編號']).trim() === toId; })[0];
+    if (tr) { setCell_(rt, tr._row, '銷貨單金額', Math.round(((Number(tr['銷貨單金額']) || 0) + amt) * 100) / 100); setCell_(rt, tr._row, '更新時間', now); setCell_(rt, tr._row, '更新人', CURRENT_USER_ || ''); }
+    else appendRows_(SLIP_REC, [{ '驗收編號': toId, '送貨日期（起）': from, '廠商': vendor, '送貨組別': group, '銷貨單金額': Math.round(amt * 100) / 100, '備註': '（從 ' + fromId + ' 搬過來）', '更新時間': now, '更新人': CURRENT_USER_ || '' }]);
+    SLIPS_MEMO_ = null;
+  } finally {
+    lock.releaseLock();
+  }
+  return { id: toId, moved: moved, amount: Math.round(amt) };
 }
 
 /** 月結對帳點一列：拿那一張叫貨單（或臨時銷貨單）的完整資料，直接打開銷貨單查看／修改 */

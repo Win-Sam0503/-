@@ -248,6 +248,9 @@
         <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap"><select id="psV" style="width:auto;max-width:200px"><option value="">全部廠商</option></select><input id="psQ" type="search" placeholder="例如：洋蔥、奶油、雞胸（選了廠商可以不打）" autocomplete="off" style="max-width:280px;flex:1"><button type="button" class="btn small" id="psGo">查詢</button>
         <select id="psSort" style="width:auto" title="排序"><option value="date">最近買的排前面</option><option value="name">照名稱</option><option value="up">漲最多的排前面</option><option value="down">跌最多的排前面</option></select></div>
         <div id="psOut"></div></details>
+    <details class="panel noprint hidden" id="auBox" style="padding:12px 16px"><summary style="cursor:pointer"><b>🔎 檢查以前打錯張的銷貨單</b> <span class="muted small">這週送、下週才用的貨，常存到別週的叫貨單：找出來一鍵搬回去</span></summary>
+        <div class="row" style="margin-top:8px"><label class="small">從 <input type="date" id="auF" style="width:auto"></label><label class="small">到 <input type="date" id="auT" style="width:auto"></label><button type="button" class="btn small" id="auGo">開始檢查</button></div>
+        <div id="auOut"></div></details>
     <div id="doneMsg"></div>
     <div id="listMsg"></div>
     <div id="cards" class="cards"></div>
@@ -559,7 +562,7 @@
     $('weekFor').textContent = listMode === 'slip' ? '💰 銷貨單的週：' : '✅ 驗收的週：';
     // 銷貨單常常要補前幾週的：多「上上週」「上上上週」
     Array.prototype.forEach.call(document.querySelectorAll('.slip-only[data-w]'), function (b) { b.classList.toggle('hidden', listMode !== 'slip'); });
-    $('psBox').classList.toggle('hidden', listMode !== 'slip');   // 🔎 查單價只在銷貨單頁
+    $('psBox').classList.toggle('hidden', listMode !== 'slip'); $('auBox').classList.toggle('hidden', listMode !== 'slip');   // 🔎 查單價只在銷貨單頁
   }
   var PS_CALL = function (q, v) { return call('priceSearch', q, v); };
   // ---- 🔎 查單價：銷貨單上的食材單價（最近一次、每週走勢）。訂貨系統、驗收系統各一份，改的時候兩邊一起改 ----
@@ -683,6 +686,40 @@
   document.addEventListener('click', function (e) { if (e.target && e.target.id === 'psPrint') psPrint(); });
   document.getElementById('psV').addEventListener('change', psSearch);
   document.getElementById('psSort').addEventListener('change', function () { if (psLast) document.getElementById('psOut').innerHTML = psRender(psLast); });
+  // 🔎 以前存過、可能打錯張的銷貨單
+  var auList = [];
+  document.getElementById('auBox').addEventListener('toggle', function () {
+    if (!this.open || $('auF').value) return;
+    var t = new Date(), f = new Date(t.getFullYear(), t.getMonth(), t.getDate() - 56);
+    $('auF').value = iso(f); $('auT').value = iso(t);
+  });
+  function auRender() {
+    $('auOut').innerHTML = !auList.length ? '<div class="msg ok">✓ 沒找到打錯張的銷貨單。</div>' :
+      '<div class="small muted" style="margin:6px 0">找到 ' + auList.length + ' 筆可能打錯張的。「單子」＝哪一張的品名對到幾樣；按「搬過去」會把那幾張的明細搬到正確的叫貨單（照片留在原本那張），兩邊金額自動重算。</div>' +
+      '<div class="slipwrap"><table class="small"><tr><th>存在</th><th>單子</th><th class="r">金額</th><th>比較像</th><th></th></tr>' + auList.map(function (x, i) {
+        return '<tr' + (x.done ? ' style="opacity:.5"' : '') + '><td>' + esc(vco(x.vendor)) + (x.group ? ' ' + esc(x.group) : '') + '<br>' + mdw(x.from) + ' 那週</td>' +
+          '<td>' + (x.cls ? esc(x.cls) + ' 班　' : '') + (x.sheets.length && x.sheets[0] ? '第 ' + x.sheets.join('、') + ' 張' : '整份') + '<br>這張叫貨單只對到 <b>' + x.own.hit + '</b>／' + x.n + ' 樣</td>' +
+          '<td class="r">$' + money(x.amount) + '</td>' +
+          '<td><b>' + x.best.dates.map(mdw).join('、') + (x.best.group ? ' ' + esc(x.best.group) : '') + '</b>' + (x.best.cls ? ' ' + esc(x.best.cls) + ' 班' : '') + '<br>對到 <b>' + x.best.hit + '</b>／' + x.n + ' 樣 <span class="muted">（' + esc(x.best.items.join('、')) + '）</span></td>' +
+          '<td style="white-space:nowrap">' + (x.done ? '✓ ' + esc(x.done) : x.used ? '<span class="muted">已核銷（' + esc(x.used) + '），要先取消勾選</span>' : '<button type="button" class="btn small" data-aumv="' + i + '">📦 搬過去</button>') +
+          ' <button type="button" class="btn ghost small" data-auop="' + esc(x.id) + '">打開</button></td></tr>';
+      }).join('') + '</table></div>';
+  }
+  $('auGo').addEventListener('click', function () {
+    var b = this; b.disabled = true; $('auOut').innerHTML = '<div class="msg info">檢查中…（要比對每一張銷貨單，大約 10～30 秒）</div>';
+    call('auditSlips', $('auF').value, $('auT').value).then(function (list) { auList = list || []; auRender(); })
+      .catch(function (e) { $('auOut').innerHTML = '<div class="msg error">' + esc(e.message) + '</div>'; }).then(function () { b.disabled = false; });
+  });
+  $('auOut').addEventListener('click', function (e) {
+    var mv = e.target.closest('[data-aumv]'), op = e.target.closest('[data-auop]');
+    if (op) { call('getSlipBatch', op.getAttribute('data-auop')).then(function (r) { if (r.lastUnits && week) week.lastUnits = r.lastUnits; openSlip(r.batch); window.scrollTo(0, 0); }).catch(function (err) { window.alert(err.message); }); return; }
+    if (!mv) return;
+    var x = auList[Number(mv.getAttribute('data-aumv'))];
+    if (!window.confirm('把 ' + vco(x.vendor) + ' ' + mdw(x.from) + ' 那週' + (x.cls ? ' ' + x.cls + ' 班' : '') + '（$' + money(x.amount) + '）\n搬到 ' + x.best.dates.map(mdw).join('、') + (x.best.group ? ' ' + x.best.group : '') + ' 的叫貨單？')) return;
+    mv.disabled = true;
+    call('movePaper', x.id, x.sheets, { id: x.best.id, from: x.best.from, group: x.best.group }).then(function (r) { x.done = '已搬 ' + r.moved + ' 行（$' + money(r.amount) + '）'; auRender(); })
+      .catch(function (err) { mv.disabled = false; window.alert(err.message); });
+  });
   document.getElementById('psBox').addEventListener('toggle', function () {   // 打開時先載入廠商清單
     if (!this.open || document.getElementById('psV').options.length > 1) return;
     PS_CALL('', '').then(function (r) { psVendors(r.vendors); }).catch(function () {});
