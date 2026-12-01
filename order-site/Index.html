@@ -4065,7 +4065,7 @@
     '.wr .cv-school{font-size:40px;font-weight:700;letter-spacing:12px}.wr .cv-dept{font-size:30px;font-weight:700;letter-spacing:10px;margin-top:6px}' +
     '.wr .cv-title{font-size:46px;font-weight:800;letter-spacing:8px;margin:44px 0 30px;padding:14px 0;border-top:3px solid #111;border-bottom:3px solid #111}' +
     '.wr .cv-week{font-size:24px;font-weight:700}.wr .cv-range{font-size:32px;font-weight:800;margin-top:14px;color:#111;letter-spacing:1px}.wr .cv-code{margin-top:120px;font-size:14px;color:#555}' +
-    '@media print{.wr .wr-cover{min-height:0;padding-top:120px}}' +
+    '@media print{.wr .wr-cover{min-height:0;height:250mm;padding-top:30mm;box-sizing:border-box;overflow:hidden}.wr .cv-code{margin-top:25mm}}' +
     '.wr .cv-top{display:flex;align-items:center;gap:14px;margin-bottom:6px}.wr .cv-top svg{flex:none}.wr .cv-t{flex:1}.wr .cv-sem{font-size:16px;font-weight:700;margin-top:2px}' +
     '.wr .cv-no{border:2px solid #111;padding:4px 10px;text-align:center;font-size:11px;line-height:1.3}.wr .cv-no b{display:block;font-size:16px;letter-spacing:.5px}' +
     '.wr .ft{margin-top:12px;font-size:10.5px;color:#666;border-top:1px solid #ccc;padding-top:3px;display:flex;justify-content:space-between}' +
@@ -4208,8 +4208,8 @@
       out = lv[i] ? html.replace('<div class="wr">', '<div class="wr ' + lv[i] + '">') : html;
       box.innerHTML = out;
       var b = box.querySelector('.wr-body');
-      wrPagesEst = 1 + Math.ceil((b ? b.offsetHeight : 0) / PH);
-      if (wrPagesEst <= 22) break;   // 雙面列印約 20 面（10 張），多 2 面沒關係
+      wrPagesEst = 1 + Math.ceil((b ? b.offsetHeight : 0) * 1.12 / PH);
+      if (wrPagesEst <= 21) break;   // 雙面列印約 20 面（10 張），多 2 面沒關係
     }
     box.remove();
     return out;
