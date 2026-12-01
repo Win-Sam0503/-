@@ -2894,8 +2894,10 @@
   });
   // 斤的數量照廠商寫法打小數（5.4＝5斤4兩、2.12＝2斤12兩）：離開那一格時，看哪個算法對得上單上的金額，對得上斤兩就自動換成「5斤4兩」
   $('slipBox').addEventListener('change', function (e) {
-    var t = e.target, f = t.getAttribute && (t.getAttribute('data-pf') || t.getAttribute('data-f'));
-    if (f !== 'qty') return;
+    var t0 = e.target, f = t0.getAttribute && (t0.getAttribute('data-pf') || t0.getAttribute('data-f'));
+    if (f !== 'qty' && f !== 'amount') return;   // 先打數量 5.4、後打金額 785 也要換
+    var t = f === 'qty' ? t0 : t0.closest('tr') && t0.closest('tr').querySelector(t0.hasAttribute('data-pf') ? '[data-pf="qty"]' : '[data-f="qty"]');
+    if (!t) return;
     var m = String(t.value || '').replace(/\s/g, '').match(/^(\d+)\.(\d{1,2})$/);
     if (!m || Number(m[2]) < 1 || Number(m[2]) > 15) return;
     var o = t.hasAttribute('data-pi') ? paperRowOf(t) : t.hasAttribute('data-sn') ? cur.slip.rows[t.getAttribute('data-sn')] : t.hasAttribute('data-x') ? cur.slip.extras[Number(t.getAttribute('data-x'))] : null;
