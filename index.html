@@ -133,7 +133,8 @@ function drawSug(){
 $("sug").onclick=e=>{const b=e.target.closest("button");if(!b)return;$("q").value=b.dataset.s;render();drawSug();$("q").focus()};
 $("q").oninput=()=>{render();drawSug()};
 
-const icon=d=>d.img?`<img src="${d.img}" alt="${d.w}">`:d.e;
+const SRC=p=>(window.IMGS&&IMGS[p])||p; // 單檔版會把圖片內嵌在 IMGS
+const icon=d=>d.img?`<img src="${SRC(d.img)}" alt="${d.w}">`:d.e;
 
 function render(){
   const q=$("q").value.trim();
@@ -169,7 +170,7 @@ function drawTray(){
   const s=$("sentence");
   if(sent.length){s.className="";s.textContent=sentText()}else{s.className="empty";s.textContent="組句區：點上面的卡片，依序加入"}
   $("items").innerHTML=sent.map((k,i)=>{const d=byKey(k);
-    return `<div class="chip" data-i="${i}"><img src="${d.img}" alt="${d.w}"><div class="cw">${d.w}</div><div class="ctl"><button data-a="l" title="往左移">◀</button><button class="x" data-a="x" title="移除">✕</button><button data-a="r" title="往右移">▶</button></div></div>`}).join("");
+    return `<div class="chip" data-i="${i}"><img src="${SRC(d.img)}" alt="${d.w}"><div class="cw">${d.w}</div><div class="ctl"><button data-a="l" title="往左移">◀</button><button class="x" data-a="x" title="移除">✕</button><button data-a="r" title="往右移">▶</button></div></div>`}).join("");
   $("tray").style.display="";
   document.body.style.paddingBottom=($("tray").offsetHeight+20)+"px";
 }
@@ -192,7 +193,7 @@ const loadImg=src=>new Promise((res,rej)=>{const im=new Image();im.onload=()=>re
 $("bPng").onclick=async()=>{
   if(!sent.length)return;
   try{
-    const ims=await Promise.all(sent.map(k=>loadImg(byKey(k).img)));
+    const ims=await Promise.all(sent.map(k=>loadImg(SRC(byKey(k).img))));
     const W=1200,P=24,G=18,H=150,LH=22,MAXW=W-2*P;
     const items=ims.map((im,i)=>{let h=H,w=im.naturalWidth*h/im.naturalHeight;if(w>MAXW){w=MAXW;h=im.naturalHeight*w/im.naturalWidth}
       const lab=im.naturalWidth/im.naturalHeight<2.5;return{im,w,h,lab,t:byKey(sent[i]).w}});
