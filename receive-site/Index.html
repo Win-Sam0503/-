@@ -266,6 +266,7 @@
       <div class="row" style="margin-top:10px">
         <button type="button" class="btn small" id="allOk">✓ 全部到齊</button>
         <button type="button" class="btn ghost small" id="allStop" title="颱風假、停課：廠商沒送也不用送">⛔ 整張停送</button>
+        <button type="button" class="btn ghost small" id="doSheet" title="印一張給校隊點貨用：要點的貨、扣貨已扣掉的品項、少送時怎麼處理">🖨 印點貨表</button>
         <span class="muted small" id="allOkHint">先按全部到齊，再改有問題的那幾項。</span>
       </div>
       <div class="row" style="margin-top:10px">
@@ -1478,6 +1479,42 @@
     if (why === null) return;
     cur.b.lines.forEach(function (x) { if (x.date === d) cur.marks[x.key] = { status: '停送', note: why }; });
     renderDo(); saveDraft();
+  });
+  // 🖨 點貨核對表：給校隊拿著點貨（① 要點的貨 ② 扣貨已扣掉：用庫存、不用點 ③ 少送／沒送時的處理方式）
+  $('doSheet').addEventListener('click', function () {
+    var b = cur && cur.b; if (!b) return;
+    var now = new Date(), today = now.getFullYear() + '/' + (now.getMonth() + 1) + '/' + now.getDate();
+    var title = '點貨核對表　' + vco(b.vendor) + (b.group ? '　送貨組別 ' + b.group : '');
+    var last = null, n = 0, rows = '';
+    b.lines.forEach(function (x) {
+      if (b.perClass || x.cls) {
+        var g = (x.date ? mdw(x.date) + '　' : '') + x.cls + (x.teacher ? '　' + x.teacher : '');
+        if (g !== last) { rows += '<tr class="grp"><td colspan="6">' + esc(g) + '</td></tr>'; last = g; }
+      }
+      n++;
+      rows += '<tr><td class="c">' + n + '</td><td><b>' + esc(x.name) + '</b>' + (x.note ? '<div class="s">' + esc(x.note) + '</div>' : '') + (x.ded ? '<div class="s blue">另有部分用庫存：' + esc(x.ded) + '</div>' : '') + '</td><td class="q">' + esc(x.expect) + '</td>' +
+        '<td class="k">□ 到齊</td><td class="k">□ 少送 ＿＿＿＿　□ 沒送</td><td></td></tr>';
+    });
+    var ded = b.deducted || [];
+    var dedRows = ded.map(function (d, i) {
+      return '<tr><td class="c">' + (i + 1) + '</td><td><b>' + esc(d.name) + '</b></td><td class="q">' + esc(d.need) + '</td><td colspan="2">' + esc((d.date ? mdw(d.date) + '　' : '') + d.cls + (d.teacher ? '　' + d.teacher : '')) + '</td><td class="k">庫存　□ 夠　□ 不夠</td></tr>';
+    }).join('');
+    var html = '<!doctype html><html><head><meta charset="utf-8"><title>' + esc(title) + '</title><style>' +
+      'body{font-family:"Microsoft JhengHei","Noto Sans TC",sans-serif;margin:16px;color:#111;font-size:13px;line-height:1.5}h1{font-size:20px;margin:0 0 2px}h2{font-size:15px;margin:14px 0 4px;border-left:5px solid #8a2b1a;padding-left:8px;page-break-after:avoid}.sub{font-size:12px;color:#555}' +
+      'table{width:100%;border-collapse:collapse;margin:4px 0}th,td{border:1px solid #999;padding:4px 6px;text-align:left;vertical-align:top}th{background:#eee;white-space:nowrap}tr{page-break-inside:avoid}thead{display:table-header-group}' +
+      'td.c{text-align:center;width:28px}td.q{white-space:nowrap}td.k{white-space:nowrap}tr.grp td{background:#f3f4f6;font-weight:700}.s{font-size:11px;color:#555}.blue{color:#1d4ed8}' +
+      '.how{border:1px solid #999;padding:6px 10px;margin:6px 0}.how span{margin-right:14px;white-space:nowrap}.sig{margin-top:16px;display:flex;gap:30px}.sig div{border-bottom:1px solid #333;min-width:160px;padding-top:20px}' +
+      '.bar{margin-bottom:10px}@media print{.bar{display:none}body{margin:0}}@page{size:A4;margin:12mm}</style></head><body>' +
+      '<div class="bar"><button onclick="window.print()" style="font-size:16px;padding:6px 14px">🖨 列印／存 PDF</button> <button onclick="window.close()" style="font-size:16px;padding:6px 14px">關閉</button></div>' +
+      '<h1>' + esc(title) + '</h1><div class="sub">送貨 ' + esc(mdw(bFrom(b)) + '～' + mdw(bTo(b))) + '　要點 ' + n + ' 項' + (ded.length ? '　扣貨已扣掉 ' + ded.length + ' 項' : '') + '　列印 ' + today + '</div>' +
+      '<h2>① 要點的貨（到了打勾，少送請寫實到多少）</h2><table><thead><tr><th>#</th><th>食材</th><th>應到</th><th>到齊</th><th>少送／沒送</th><th>備註</th></tr></thead>' + (rows || '<tr><td colspan="6">這次沒有要點的貨</td></tr>') + '</table>' +
+      (ded.length ? '<h2>② 扣貨已扣掉（用庫存，廠商不會送，不用點）</h2><div class="sub">請從庫存拿給該班老師，並確認庫存夠不夠，不夠請回報管理者補叫。</div><table><thead><tr><th>#</th><th>食材</th><th>老師訂</th><th colspan="2">日期・班級・老師</th><th>庫存</th></tr></thead>' + dedRows + '</table>' : '') +
+      '<h2>' + (ded.length ? '③' : '②') + ' 有少送、沒送時怎麼處理</h2><div class="how"><span>□ 請廠商補送</span><span>□ 換貨</span><span>□ 退貨</span><span>□ 扣款</span><span>□ 不用補</span></div>' +
+      '<div class="sub">處理方式請交給管理者，到驗收網的「驗收」頁登記少送、沒送，才會進問題追蹤。</div>' +
+      '<div class="sig"><div>點貨人簽名：</div><div>日期：</div></div></body></html>';
+    var w = window.open('', '_blank', 'width=900,height=900');
+    if (!w) { alert('列印視窗被瀏覽器擋住了：請按網址列右邊的「已封鎖彈出式視窗」圖示 → 選「一律允許」，再按一次。'); return; }
+    w.document.open(); w.document.write(html); w.document.close(); w.focus();
   });
   $('allOk').addEventListener('click', function () {
     visibleLines().forEach(function (x) { var m = cur.marks[x.key] = cur.marks[x.key] || {}; if (!m.status) m.status = '到齊'; });
@@ -4194,8 +4231,51 @@
   function hxStatsView() {
     var d = new Date(), to = hxYm(d), from = hxYm(new Date(d.getFullYear(), d.getMonth() - 5, 1));
     $('hxBox').innerHTML = '<div class="panel"><div class="row noprint"><input id="hxSf" type="month" style="width:auto" value="' + from + '"> ～ <input id="hxSt" type="month" style="width:auto" value="' + to + '">' +
-      '<button type="button" class="btn small" id="hxSgo">產生</button><button type="button" class="btn ghost small" id="hxSprint" title="開一個乾淨的視窗，列印或在「目的地」選「另存為 PDF」">🖨 列印／存 PDF</button><button type="button" class="btn ghost small" id="hxScsv">💾 存 Excel</button></div><div id="hxSbox" style="margin-top:8px"></div></div>';
+      '<button type="button" class="btn small" id="hxSgo">產生</button><button type="button" class="btn ghost small" id="hxSprint" title="開一個乾淨的視窗，列印或在「目的地」選「另存為 PDF」">🖨 列印／存 PDF</button><button type="button" class="btn ghost small" id="hxScsv">💾 存 Excel</button></div>' +
+      '<div class="row noprint" style="margin-top:6px"><span class="small"><b>月帳冊：</b></span><input id="hxBm" type="month" style="width:auto" value="' + to + '"><button type="button" class="btn small" id="hxBook" title="把這個月的核銷帳目印成一本（封面、各類別小計、發票逐張、付款方式、未核銷清單）">📒 印月帳冊</button></div>' +
+      '<div id="hxSbox" style="margin-top:8px"></div></div>';
     $('hxSgo').click();
+  }
+  // 📒 月帳冊：選一個月，印成 A4 一本（封面、各類別小計、發票逐張、付款方式、未核銷清單）
+  function hxBookPrint(r, ym) {
+    var hc = {}; Object.keys(hxHide.cats || {}).forEach(function (k) { hc[k] = 1; }); ((hx && hx.allCats) || []).forEach(function (c) { if (c.hidden) hc[c.name] = 1; });
+    var ok = function (c) { return !hc[c]; };
+    var rows = (r.rows || []).filter(function (x) { return ok(x.cat); });
+    var invs = (r.invoices || []).map(function (v) { var al = v.allocs.filter(function (a) { return ok(a.cat); }); if (!al.length) return null; var y = {}; Object.keys(v).forEach(function (k) { y[k] = v[k]; }); y.allocs = al; return y; }).filter(Boolean)
+      .sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
+    var tot = 0, done = 0, byCat = {};
+    rows.forEach(function (x) { tot = r2(tot + x.amount); done = r2(done + x.done); var c = byCat[x.cat] = byCat[x.cat] || { amount: 0, done: 0, n: 0 }; c.amount = r2(c.amount + x.amount); c.done = r2(c.done + x.done); c.n += x.n; });
+    var pend = invs.filter(function (v) { return v.allocs.some(function (a) { return a.status !== '已核銷'; }); });
+    var now = new Date(), today = now.getFullYear() + '/' + (now.getMonth() + 1) + '/' + now.getDate();
+    var title = '核銷月帳冊　' + ym.slice(0, 4) + ' 年 ' + Number(ym.slice(5)) + ' 月';
+    var st = function (a) { return a.status === '已核銷' ? '✓已核銷' + (a.doneDate ? ' ' + esc(a.doneDate) : '') : '待核銷'; };
+    var catRows = Object.keys(byCat).sort().map(function (c) { var x = byCat[c]; return '<tr><td>' + esc(c) + '</td><td class="n">' + x.n + '</td><td class="n">$' + money(x.amount) + '</td><td class="n">$' + money(x.done) + '</td><td class="n">' + (r2(x.amount - x.done) ? '$' + money(r2(x.amount - x.done)) : '$0') + '</td></tr>'; }).join('');
+    var invRows = invs.map(function (v, i) {
+      return '<tr><td>' + (i + 1) + '</td><td>' + esc(v.date.slice(5)) + '</td><td>' + esc(v.nos.join('、') || '—') + '</td><td>' + esc(v.vendor) + '</td><td class="n">$' + money(v.amount) + '</td><td>' +
+        v.allocs.map(function (a) { return esc(a.cat) + ' $' + money(a.amount) + ' ' + st(a); }).join('<br>') + '</td><td>' + esc(v.allocs.map(function (a) { return a.codes.join('、'); }).filter(Boolean).join('、')) + '</td><td>' + esc(v.pays.join('、')) + '</td><td>' + esc(v.note || '') + '</td></tr>';
+    }).join('');
+    var ps = (r.pays || []), pt = ps.reduce(function (n, p) { return n + p.amount; }, 0);
+    var payRows = ps.map(function (p) { return '<tr><td>' + esc(p.pay) + '</td><td>' + esc(p.payee || '—') + '</td><td class="n">' + p.n + '</td><td class="n">$' + money(p.amount) + '</td></tr>'; }).join('');
+    var pendRows = pend.map(function (v) { return '<tr><td>' + esc(v.date.slice(5)) + '</td><td>' + esc(v.nos.join('、') || '—') + '</td><td>' + esc(v.vendor) + '</td><td>' +
+      v.allocs.filter(function (a) { return a.status !== '已核銷'; }).map(function (a) { return esc(a.cat) + ' $' + money(a.amount); }).join('<br>') + '</td></tr>'; }).join('');
+    var html = '<!doctype html><html><head><meta charset="utf-8"><title>' + esc(title) + '</title><style>' +
+      'body{font-family:"Microsoft JhengHei","Noto Sans TC",sans-serif;margin:16px;color:#111;font-size:12px;line-height:1.6}h1{font-size:24px;margin:0 0 4px}h2{font-size:15px;margin:18px 0 4px;border-left:5px solid #8a2b1a;padding-left:8px;page-break-after:avoid}.sub{font-size:12px;color:#555}' +
+      'table{width:100%;border-collapse:collapse;margin:4px 0}th,td{border:1px solid #999;padding:3px 6px;text-align:left;vertical-align:top}th{background:#eee;white-space:nowrap}td.n{text-align:right;white-space:nowrap}tr{page-break-inside:avoid}thead{display:table-header-group}' +
+      '.cover{text-align:center;padding:60px 0 40px;page-break-after:always}.cover .big{font-size:32px;margin:6px 0}.kv{display:inline-block;text-align:left;margin-top:18px}.kv div{font-size:16px;line-height:2}.bar{margin-bottom:10px}@media print{.bar{display:none}body{margin:0}}@page{size:A4 landscape;margin:12mm}</style></head><body>' +
+      '<div class="bar"><button onclick="window.print()" style="font-size:16px;padding:6px 14px">🖨 列印／存 PDF</button> <button onclick="window.close()" style="font-size:16px;padding:6px 14px">關閉</button> <span class="sub">存 PDF：列印視窗的「目的地」選「另存為 PDF」</span></div>' +
+      '<div class="cover"><div class="sub">三信家商餐飲科　進貨驗收／核銷系統</div><h1 class="big">' + esc(title) + '</h1><div class="kv">' +
+      '<div>發票張數：<b>' + invs.length + '</b> 張</div><div>發票分到類別合計：<b>$' + money(tot) + '</b></div><div>已核銷：<b>$' + money(done) + '</b></div><div>待核銷：<b>$' + money(r2(tot - done)) + '</b>（' + pend.length + ' 張）</div></div>' +
+      '<div class="sub" style="margin-top:40px">列印日期 ' + today + (Object.keys(hc).length ? '　（不含隱藏的類別：' + esc(Object.keys(hc).join('、')) + '）' : '') + '</div></div>' +
+      '<h2>一、各類別小計</h2><table><tr><th>類別</th><th>筆數</th><th>金額</th><th>已核銷</th><th>待核銷</th></tr>' + (catRows || '<tr><td colspan="5">這個月沒有發票</td></tr>') +
+      '<tr><td><b>總計</b></td><td class="n"></td><td class="n"><b>$' + money(tot) + '</b></td><td class="n"><b>$' + money(done) + '</b></td><td class="n"><b>$' + money(r2(tot - done)) + '</b></td></tr></table>' +
+      '<h2>二、發票逐張清單（依發票日期）</h2><table><thead><tr><th>#</th><th>日期</th><th>發票號碼</th><th>廠商</th><th>發票金額</th><th>分到類別（狀態）</th><th>經費編號</th><th>付款</th><th>備註</th></tr></thead>' + (invRows || '<tr><td colspan="9">這個月沒有發票</td></tr>') + '</table>' +
+      '<h2>三、付款方式彙總</h2><table><tr><th>付款方式</th><th>付款對象</th><th>張數</th><th>金額</th></tr>' + (payRows || '<tr><td colspan="4">沒有資料</td></tr>') +
+      '<tr><td colspan="3"><b>合計</b></td><td class="n"><b>$' + money(r2(pt)) + '</b></td></tr></table>' +
+      '<h2>四、未核銷清單</h2>' + (pend.length ? '<table><tr><th>日期</th><th>發票號碼</th><th>廠商</th><th>未核銷的類別與金額</th></tr>' + pendRows + '</table>' : '<div>這個月的發票全部都已核銷。</div>') +
+      '</body></html>';
+    var w = window.open('', '_blank', 'width=1000,height=800');
+    if (!w) { alert('列印視窗被瀏覽器擋住了：請按網址列右邊的「已封鎖彈出式視窗」圖示 → 選「一律允許」，再按一次。'); return; }
+    w.document.open(); w.document.write(html); w.document.close(); w.focus();
   }
   var hxSt = null, hxStTab = 'sum', hxStQ = { cat: '', vendor: '', st: '', q: '' };
   var HX_ST_TABS = [['sum', '📊 總覽'], ['code', '🔢 經費編號'], ['bud', '🎯 預算執行率'], ['inv', '🧾 發票清單'], ['pay', '💳 付款方式']];
@@ -4920,6 +5000,13 @@
       var from = $('hxSf').value, to = $('hxSt').value;
       loadBar($('hxSbox'), '讀取中…');
       call('hxStats', from, to).then(function (r) { hxStatsRender(r, from, to); }).catch(function (err) { $('hxSbox').textContent = err.message; });
+      return;
+    }
+    if (t.id === 'hxBook') {
+      var bm = $('hxBm').value; if (!bm) { $('hxBm').focus(); return; }
+      t.disabled = true; t.textContent = '讀取中…';
+      call('hxStats', bm, bm).then(function (r) { t.disabled = false; t.textContent = '📒 印月帳冊'; hxBookPrint(r, bm); })
+        .catch(function (err) { t.disabled = false; t.textContent = '📒 印月帳冊'; alert(err.message); });
       return;
     }
     if (t.id === 'hxSprint') { hxStPrint(); return; }

@@ -1739,6 +1739,8 @@ function getMyOrders(token, days) {
   shown.forEach(function (o) { o.place = places[o.orderNo] || null; });
   try { attachSlipPrices_(shown); } catch (e) { console.error('attachSlipPrices_ ' + e.message); }
   try { attachCourse_(shown, account); } catch (e) { console.error('attachCourse_ ' + e.message); }
+  try { attachDeducted_(shown); } catch (e) { console.error('attachDeducted_ ' + e.message); }
+  try { attachShort_(shown); } catch (e) { console.error('attachShort_ ' + e.message); }
   return shown;
 }
 
@@ -2472,6 +2474,8 @@ function adminGetOrders(token, from, to, lite) {
   try { matchLessons_(list, start, end); } catch (e) { console.error('matchLessons_ ' + e.message); }
   try { attachSlipPrices_(list); } catch (e) { console.error('attachSlipPrices_ ' + e.message); }
   try { attachCourse_(list, null); } catch (e) { console.error('attachCourse_ ' + e.message); }
+  try { attachDeducted_(list); } catch (e) { console.error('attachDeducted_ ' + e.message); }
+  try { attachShort_(list); } catch (e) { console.error('attachShort_ ' + e.message); }
   return list;
 }
 
@@ -9293,6 +9297,51 @@ function deductNotes_(orders) {
   return out;
 }
 
+
+/** 老師料單：扣貨單扣掉（全部或一部分）的品項，item.ded = true，畫面在品名旁標「（已扣貨）」 */
+function attachDeducted_(list) {
+  const ded = deductNotes_(list);
+  if (!Object.keys(ded).length) return;
+  (list || []).forEach(function (o) {
+    (o.items || []).forEach(function (it) { if (ded[o.orderNo + '|' + String(it.name || '').trim()]) it.ded = true; });
+  });
+}
+
+/**
+ * 廠商少送／沒送／缺貨：驗收網記在「驗收扣除」分頁。這裡照「叫貨紀錄」找到每張訂單每項食材的送貨日期、廠商，
+ * 對到的品項標 it.cut（扣除比例 0～1，空白＝比例算不出來）、it.cutSt（少送／沒送／缺貨）。畫面標示、成本照實到的量算。
+ * A／B／D 照班級點貨，要班級一樣才算；其他廠商是點品項總量，整段期間同一樣食材都照同比例扣。補送不加回。
+ */
+function attachShort_(list) {
+  if (!list || !list.length || !ss_().getSheetByName('驗收扣除')) return;
+  const cuts = readTable_('驗收扣除', ['驗收編號']).rows.filter(function (r) { return String(r['食材名稱'] || '').trim(); });
+  if (!cuts.length) return;
+  const fd = function (v) { const d = toDate_(v); return d ? dateStr_(d) : ''; };
+  const want = {}; list.forEach(function (o) { want[o.orderNo] = true; });
+  const pur = {};
+  readTable_(SHEET.purchase, ['訂單編號', '食材名稱']).rows.forEach(function (r) {
+    const no = String(r['訂單編號'] || '').trim();
+    if (!want[no] || String(r['類型'] || '訂單').trim() !== '訂單') return;
+    pur[no + '|' + String(r['食材名稱'] || '').trim()] = { date: fd(r['送貨日期']), vendor: String(r['廠商'] || '').trim() };
+  });
+  list.forEach(function (o) {
+    (o.items || []).forEach(function (it) {
+      const p = pur[o.orderNo + '|' + String(it.name || '').trim()];
+      if (!p || !p.date) return;
+      const code = p.vendor.charAt(0), perClass = /^[ABD]/.test(code);
+      for (let i = 0; i < cuts.length; i++) {
+        const c = cuts[i];
+        if (String(c['食材名稱']).trim() !== String(it.name).trim() || String(c['廠商'] || '').trim().charAt(0) !== code) continue;
+        if (p.date < fd(c['送貨日期（起）']) || p.date > (fd(c['送貨日期（迄）']) || fd(c['送貨日期（起）']))) continue;
+        if (perClass && String(c['班級'] || '').trim() !== String(o.className || '').trim()) continue;
+        const ratio = c['扣除比例'] === '' ? null : Number(c['扣除比例']);
+        it.cutSt = String(c['狀態'] || '少送').trim();
+        it.cut = ratio !== null && isFinite(ratio) ? ratio : null;
+        return;
+      }
+    });
+  });
+}
 
 // ---- ⚡ 少讀試算表：很少改的分頁（課表、單位換算…）讀過就放在 Google 暫存 5 分鐘，下一次直接拿（快 0.2～1 秒／分頁） ----
 // 系統自己寫這些分頁時馬上丟掉暫存（bootDirty_）；這次執行有拿鎖（要存東西）就一律直接讀試算表，免得照舊的列號寫錯列。

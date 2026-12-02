@@ -5566,6 +5566,8 @@
     if (it.id === TOOL || it.noOrder || it.vendor === data.selfVendor || it.status === '已取消') return null;
     var q = toNum(it.qty);
     if (!(q > 0)) return null;
+    // 廠商少送、沒送、缺貨：成本照實到的量算（驗收網記的扣除比例）
+    if (it.cut > 0) { if (it.cut >= 1) return { amt: 0, p: 0, u: it.unit || '', real: true, cut: true }; q = q * (1 - it.cut); }
     if (it.sp) {
       var x = { u: it.sp.u, p: it.sp.p, c: it.sp.c || convFor(it.name, it.sp.u) }, n = qtyInPriceN(q, it.unit, x, it.name, true), share = '', conv = null;   // it.sp.c：銷貨單填的規格（1 罐＝100 g）
       // 單位換不過去（老師訂條、菜商用台斤）：用那週銷貨單分攤出來的「1 條 ≈ 幾斤」（那週分不出來就用別週平均）
@@ -6201,7 +6203,7 @@
       return head + '<tr' + (it.status === '已取消' && o.status !== '已取消' ? ' style="text-decoration:line-through;color:var(--muted)"' : fl ? ' style="background:#fef3f2"' : qw ? ' style="background:#fffaeb"' : '') + '><td>' +
         (opts.admin && !o.archived ? '<label class="noprint iflag' + (fl ? ' on' : '') + '" title="' + (fl ? esc('⚠ 異常（' + fl.by + ' ' + fl.time + '）' + (fl.note ? '：' + fl.note : '')) : '勾選＝這一項有異常，只有管理者看得到') +
           '" style="display:inline-flex;align-items:center;gap:2px;margin-right:6px;color:' + (fl ? 'var(--bad)' : 'var(--muted)') + ';font-size:13px;cursor:pointer"><input type="checkbox" data-iflag="' + esc(it.name) + '" data-no="' + esc(o.orderNo) + '"' + (fl ? ' checked' : '') + ' style="width:auto;margin:0">⚠</label>' : '') +
-        esc(it.name) + (fl ? ' <span class="badge unprinted noprint">異常</span>' : '') +
+        esc(it.name) + (it.ded ? ' <span class="small" style="color:#1d4ed8;font-weight:700">（已扣貨）</span>' : '') + (it.cutSt ? ' <span class="small" style="color:#b45309;font-weight:700">（廠商' + esc(it.cutSt) + (it.cut >= 1 ? '，已扣除' : it.cut > 0 ? '，已扣 ' + esc(fmtQty(Math.round(toNum(it.qty) * it.cut * 100) / 100)) + ' ' + esc(it.unit || '') : '') + '）</span>' : '') + (fl ? ' <span class="badge unprinted noprint">異常</span>' : '') +
         (it.id === '待審核' ? ' <span class="badge warn">待審核</span>' : '') + (it.noOrder ? ' <span class="badge">' + (it.vendor === data.selfVendor ? '自備' : '有貨') + '</span>' : '') +
         (it.note ? (/【特殊需求】/.test(it.note) ? '<div class="small" style="background:#fff4c2;color:#93370d;font-weight:700;padding:1px 4px;border-radius:4px;display:inline-block">' : '<div class="muted small">') + esc(it.note) + '</div>' : '') + '</td>' +
         '<td class="num">' + esc(fmtQty(it.qty)) + ' ' + esc(it.unit) + (jinOf(it.qty, it.unit, it.vendor, it.name) ? '<div class="muted" style="font-size:13px">≈ ' + esc(jinOf(it.qty, it.unit, it.vendor, it.name)) + '</div>' : '') + (qw ? '<div class="noprint" style="color:var(--warn);font-size:13px;font-weight:600;white-space:normal">⚠ ' + esc(it.qtyWarn) + '</div>' : '') + '</td>' +
@@ -8416,7 +8418,18 @@
     return cv.unit === '兩' ? fmtTotal(cv.qty, '兩') : '';
   }
   // 合計的顯示文字：兩無條件進位到整兩，滿 16 兩進成斤；雞蛋進位到整顆
-  function fmtTotal(qty, unit, name) {
+  // 給廠商看的單子（② 訂貨單合計、③ 叫貨單）：雞蛋 190 顆＝1 籃、蛋液 1 公斤＝1 罐，不足一籃／一罐也進位成整數；學生的扣貨單不換算
+  var EGG_BASKET = 190;
+  // 奶油（G桶清）：10 公斤＝1 箱，不足一箱進位
+  var BUTTER_BOX = 10;
+  function isButter(name) { name = String(name || '').trim(); return /奶油/.test(name) && !/鮮|乳酪|起司|球/.test(name); }
+  function isLiquidEgg(name) { return /^(蛋白液|蛋黃液|全蛋液|蛋液)$/.test(String(name || '').trim()); }
+  function fmtTotal(qty, unit, name, forVendor) {
+    if (forVendor && qty > 0) {
+      if (unit === '顆' && isEgg(name)) return Math.ceil(qty / EGG_BASKET - 1e-6) + ' 籃';
+      if (isButter(name) && (unit === '公斤' || unit === 'g' || unit === '公克')) return Math.ceil((unit === '公斤' ? qty : qty / 1000) / BUTTER_BOX - 1e-6) + ' 箱';
+      if (isLiquidEgg(name) && (unit === '公斤' || unit === 'kg' || unit === 'g' || unit === '公克')) return Math.ceil((unit === 'g' || unit === '公克' ? qty / 1000 : qty) - 1e-6) + ' 罐';
+    }
     if (unit === '兩') {
       var n = Math.ceil(qty - 1e-6), jin = Math.floor(n / 16), liang = n % 16;
       return jin ? jin + ' 斤' + (liang ? ' ' + liang + ' 兩' : '') : n + ' 兩';
@@ -10859,7 +10872,7 @@
               var key = esc(real.v + '|' + real.dk + '|' + t.name);
               return '<tr' + (t.deleted ? ' class="noprint" style="color:var(--muted);text-decoration:line-through"' : '') + '><td>' + esc(t.name) + unitBadges(t, mixed) +
                 (t.ovr ? ' <span class="badge warn noprint" title="在叫貨單直接改過">已改（原本 ' + esc(t.orig) + '）</span>' : '') + '</td>' +
-                '<td class="vq" style="text-align:right">' + (t.deleted ? '不叫' : esc(fmtTotal(t.qty, t.unit, t.name))) + '</td>' +
+                '<td class="vq" style="text-align:right">' + (t.deleted ? '不叫' : esc(fmtTotal(t.qty, t.unit, t.name, true))) + '</td>' +
                 '<td style="font-size:13px">' + (t.deleted ? '' : esc(purchaseNotes(rows, real.v, real.dk, t.name))) + '</td>' +
                 '<td class="noprint" style="white-space:nowrap">' + (t.deleted ? '' : '<button type="button" class="btn ghost small" data-tedit="' + key + '">改量</button><button type="button" class="btn ghost small" data-tdel="' + key + '">刪除</button>') +
                 (t.ovr ? '<button type="button" class="btn ghost small" data-treset="' + key + '">恢復</button>' : '') + '</td></tr>';
@@ -10889,7 +10902,7 @@
       });
     });
     return '<h3>合計（' + dks.map(function (d) { return d.replace(/^送/, ''); }).join('＋') + '）</h3><table><thead><tr><th>食材</th><th style="width:20%">叫貨合計</th><th class="noprint" style="width:150px"></th></tr></thead><tbody>' +
-      keys.sort(byItemKey).map(function (k) { var t = m[k]; return '<tr><td><b>' + esc(t.name) + '</b></td><td class="vq" style="text-align:right">' + esc(fmtTotal(t.qty, t.unit, t.name)) + '</td><td class="noprint"></td></tr>'; }).join('') + '</tbody></table>';
+      keys.sort(byItemKey).map(function (k) { var t = m[k]; return '<tr><td><b>' + esc(t.name) + '</b></td><td class="vq" style="text-align:right">' + esc(fmtTotal(t.qty, t.unit, t.name, true)) + '</td><td class="noprint"></td></tr>'; }).join('') + '</tbody></table>';
   }
   // 「列印內容」：① ③ 換了直接重畫（不用重新載入）；② 畫面全部顯示方便修改，只影響列印
   var lastSheet = null;   // { kind, fn, args }
@@ -10941,7 +10954,7 @@
     return Object.keys(by[v] || {}).sort().map(function (dk) {
       var real = fromPage(v, dk);
       return '【' + v + '】' + batchLabel(dk) + '\n' + purchaseTotals(purchaseCache, real.v, real.dk).filter(function (t) { return !t.deleted; })
-        .map(function (t) { var nt = purchaseNotes(purchaseCache, real.v, real.dk, t.name); return t.name + ' ' + fmtTotal(t.qty, t.unit, t.name) + (nt ? '（' + nt + '）' : ''); }).join('\n');
+        .map(function (t) { var nt = purchaseNotes(purchaseCache, real.v, real.dk, t.name); return t.name + ' ' + fmtTotal(t.qty, t.unit, t.name, true) + (nt ? '（' + nt + '）' : ''); }).join('\n');
     }).join('\n\n');
   }
   // ③ 叫貨單的合計：各班加總，再套用在叫貨單直接改的合計（類型「合計」：這家廠商這個送貨組別這個食材的總量，0 ＝ 不叫）
@@ -11160,12 +11173,13 @@
         var t = m[k], cls = t.qty === t.need ? '' : t.qty === 0 ? ' class="p-zero"' : ' class="p-diff"';
         var move = '<td class="noprint">' + (t.need ? '<button type="button" class="btn ghost small" data-pmoveall="' + esc(t.name) + '" title="這家沒有賣，這段期間所有班的「' + esc(t.name) + '」都改跟別家叫">全部換廠商</button>' : '') + '</td>';
         var ov = list[0] && (pState.overrides || []).filter(function (o) { return o.vendor === list[0].vendor && (o.group || '') === (list[0].group || '') && o.name === t.name; })[0];
-        var shown = !ov ? esc(fmtTotal(t.qty, t.unit, t.name))
-          : Number(ov.qty) > 0 ? (function (cv) { return esc(fmtTotal(cv.qty, cv.unit, t.name)); })(convertUnit(Number(ov.qty), ov.unit, ov.vendor, t.name, true)) : '不叫';
+        var shown = !ov ? esc(fmtTotal(t.qty, t.unit, t.name, true))
+          : Number(ov.qty) > 0 ? (function (cv) { return esc(fmtTotal(cv.qty, cv.unit, t.name, true)); })(convertUnit(Number(ov.qty), ov.unit, ov.vendor, t.name, true)) : '不叫';
         // 直接在格子裡改（Enter 跳下一項）；列印時印文字
         var iv = ov ? { q: ov.qty, u: ov.unit } : totInput(t.qty, t.unit);
         shown = '<span class="print-only">' + shown + '</span><span class="tin noprint"><input type="text" class="tq" data-tq="' + esc(t.name) + '" autocomplete="off" value="' + esc(String(iv.q)) + '" aria-label="' + esc(t.name) + ' 實際叫貨合計">' +
-          '<input type="text" class="tu unit-input" data-free="1" maxlength="10" autocomplete="off" value="' + esc(iv.u) + '" aria-label="' + esc(t.name) + ' 單位"></span>';
+          '<input type="text" class="tu unit-input" data-free="1" maxlength="10" autocomplete="off" value="' + esc(iv.u) + '" aria-label="' + esc(t.name) + ' 單位"></span>' +
+          (function (cv) { return (isEgg(t.name) || isLiquidEgg(t.name) || isButter(t.name)) && /籃|罐|箱/.test(cv) ? '<span class="small noprint" style="color:#b45309;margin-left:6px;white-space:nowrap">＝ ' + esc(cv) + '</span>' : ''; })(fmtTotal(Number(iv.q) || 0, iv.u, t.name, true));
         var edit = ov ? '<button type="button" class="btn ghost small noprint" data-povrreset="' + esc(t.name) + '">恢復</button>' : '';
         var seenK = list[0] ? list[0].vendor + '|' + (list[0].group || '') + '|' + t.name : '';
         var rc = (ov ? 'p-diff' : cls.replace(/^ class="|"$/g, '')) + (pState.seen && pState.seen[seenK] ? ' seen' : '');
@@ -11173,7 +11187,7 @@
         var er = est.by[k], estTd = '<td class="num noprint" style="color:#475467;white-space:nowrap">' + (er === undefined || (er && er.zero) ? '' : er === null ? '<span class="muted small" title="單價表沒有這樣，或單位換不過去">沒單價</span>' : '約 $' + money0(er.amt)) + '</td>';
         return '<tr' + (rc.trim() ? ' class="' + rc.trim() + '"' : '') + ' data-pname="' + esc(t.name) + '"><td>' + esc(t.name) + unitBadges(t, mixed) +
           (dryMoved ? ' <span class="badge noprint" style="background:#ecfeff;color:#0e7490" title="食材總表是 ' + esc(catVendorOf(t.name)) + '，飲調課自動改跟五洲叫。五洲沒賣的話按右邊「全部換廠商」換回旺來興，系統會記住，以後這樣就不再改五洲">🧋 飲調乾貨改五洲・五洲沒賣請按「全部換廠商」換回</span>' : '') +
-          (ov ? ' <span class="badge warn noprint" title="直接改過合計，給廠商的是這個數字">已改（各班加總 ' + esc(fmtTotal(t.qty, t.unit, t.name)) + '）</span>' : '') + '</td><td class="num">' + (t.need ? esc(fmtTotal(t.need, t.unit, t.name)) : '—') + '</td><td class="num vq">' + shown + '</td>' + estTd +
+          (ov ? ' <span class="badge warn noprint" title="直接改過合計，給廠商的是這個數字">已改（各班加總 ' + esc(fmtTotal(t.qty, t.unit, t.name, true)) + '）</span>' : '') + '</td><td class="num">' + (t.need ? esc(fmtTotal(t.need, t.unit, t.name, true)) : '—') + '</td><td class="num vq">' + shown + '</td>' + estTd +
           move.replace('<td class="noprint">', '<td class="noprint" style="white-space:nowrap">' + edit) + '</tr>';
       }).join('') + (list[0] ? '<tr class="noprint pa-row" data-pav="' + esc(list[0].vendor) + '" data-pag="' + esc(list[0].group || '') + '" data-pad="' + esc(list[0].date) + '">' +
         '<td><input type="text" class="pa-name" list="pItems-' + esc(list[0].vendor) + '" autocomplete="off" maxlength="40" placeholder="＋ 補庫存：打食材名稱" title="食材總表沒有的會自動新增" aria-label="補庫存食材名稱"></td>' +

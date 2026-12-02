@@ -20,6 +20,19 @@ const CHECK_HEADERS = ['驗收編號', '送貨日期（起）', '送貨日期（
 const SLIP_HEADERS = ['驗收編號', '送貨日期（起）', '廠商', '食材名稱', '銷貨單品名', '數量', '單位', '單價', '金額', '貨品編號', '第幾張', '銷貨單日期', '類型', '件數', '件數單位', '每單位重量', '重量單位', '上課班級', '老師', '單子合計'];   // 上課班級／老師／單子合計：菜商一班一張單，每張記是哪一班、單子底下寫的合計   // 每單位重量：1 罐／1 包幾 g（規格）。單價照重量算的（海鮮、肉）：數量／單位存總重量、件數另外記；照罐算的：數量／單位照罐   // 類型：食材／器材（每張銷貨單選一類）   // 第幾張：照紙本一張一張打的
 const PRICE_HEADERS = ['廠商', '食材名稱', '單位', '單價', '銷貨單品名', '更新日期', '驗收編號', '貨品編號', '換算'];   // 換算：1 個「單位」等於多少，例如「190 顆」「1000 g」
 const LINE_HEADERS = ['驗收編號', '廠商', '送貨組別', '班級', '食材名稱', '應到', '實到', '狀態', '備註', '處理狀態', '處理時間', '處理備註', '照片'];
+// 驗收扣除：少送、沒送、缺貨的品項記一筆「扣除比例」（0～1），訂貨系統的老師料單據此標示、成本也照實到的量算；同一張驗收重存會蓋掉
+const CUT_SHEET = '驗收扣除', CUT_HEADERS = ['驗收編號', '送貨日期（起）', '送貨日期（迄）', '廠商', '班級', '食材名稱', '應到', '實到', '狀態', '扣除比例', '更新時間'];
+/** 少送算比例＝1 − 實到／應到（單位要一樣或都是重量）；沒送、缺貨＝1；算不出來回傳空字串 */
+function cutRatio_(x) {
+  if (x.status === '沒送' || x.status === '缺貨') return 1;
+  const e = parseQty_(x.expect), g = parseQty_(x.got);
+  if (!e || !g || !(e.qty > 0)) return '';
+  let ge = e.qty, gg = g.qty;
+  if (e.unit !== g.unit) {
+    if (GRAMS[e.unit] && GRAMS[g.unit]) { ge = e.qty * GRAMS[e.unit]; gg = g.qty * GRAMS[g.unit]; } else return '';
+  }
+  return Math.max(0, Math.min(1, Math.round((1 - gg / ge) * 10000) / 10000));
+}
 // 照班級點貨的廠商（其他廠商點品項總量）
 const PER_CLASS = /^[ABD]/;
 const ISSUE_STATES = ['待處理', '已補送', '換貨', '退貨', '扣款', '不用補'];
@@ -759,6 +772,15 @@ function saveCheck_(p) {
         '實到': x.got, '狀態': x.status, '備註': x.note, '照片': x.photos.join('\n'),
         '處理狀態': issue ? (k && k.st && k.st !== '' ? k.st : '待處理') : '', '處理時間': issue && k ? k.t || '' : '', '處理備註': issue && k ? k.n || '' : '' };
     }));
+    // 少送、沒送、缺貨：另記一筆扣除比例，老師料單與成本跟著扣（補送不加回；重存這張驗收會蓋掉）
+    ensureSheet_(CUT_SHEET, CUT_HEADERS);
+    const cutT = readTable_(CUT_SHEET, ['驗收編號']);
+    const oldCut = cutT.rows.filter(function (r) { return String(r['驗收編號']).trim() === id; });
+    if (oldCut.length) deleteRows_(cutT.sheet, oldCut.map(function (r) { return r._row; }));
+    const cutRows = items.filter(function (x) { return x.status === '少送' || x.status === '沒送' || x.status === '缺貨'; }).map(function (x) {
+      return { '驗收編號': id, '送貨日期（起）': from, '送貨日期（迄）': to, '廠商': vendor, '班級': x.cls, '食材名稱': x.name, '應到': x.expect, '實到': x.got, '狀態': x.status, '扣除比例': cutRatio_(x), '更新時間': new Date() };
+    });
+    if (cutRows.length) appendRows_(CUT_SHEET, cutRows);
   } finally {
     lock.releaseLock();
   }
