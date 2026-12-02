@@ -13,15 +13,15 @@ header{padding:24px 16px 8px;max-width:1000px;margin:auto}
 h1{margin:0 0 12px;font-size:1.6rem}
 #q{width:100%;padding:12px 14px;font-size:1rem;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--text)}
 #cats{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-#cats button{padding:6px 14px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--text);cursor:pointer;font-size:.9rem}
-#cats button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+#vers{display:none;gap:8px;margin-top:8px;flex-wrap:wrap}#vers button,#cats button{padding:6px 14px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--text);cursor:pointer;font-size:.9rem}
+#vers button.on,#cats button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
 main{max-width:1000px;margin:auto;padding:8px 16px 40px;display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 10px;text-align:center;cursor:pointer;transition:transform .1s}
 .card:hover{transform:translateY(-2px)}
 .icon{font-size:3rem;line-height:1.2}
 .icon img{width:96px;height:96px;object-fit:contain;background:#fff;border-radius:8px}
 .w{font-weight:600;margin-top:6px}
-.c{font-size:.75rem;color:var(--sub)}
+.c{font-size:.75rem;color:var(--sub)}.tag{display:inline-block;margin-left:4px;padding:0 6px;border-radius:999px;background:var(--accent);color:#fff;font-size:.7rem}
 #empty{grid-column:1/-1;text-align:center;color:var(--sub);padding:40px}
 footer{max-width:1000px;margin:auto;padding:0 16px 32px;font-size:.8rem;color:var(--sub)}
 dialog{border:none;border-radius:16px;background:var(--card);color:var(--text);max-width:420px;width:90%;padding:24px;text-align:center}
@@ -37,6 +37,7 @@ dialog button{margin-top:12px;padding:8px 20px;border:none;border-radius:8px;bac
   <h1>🤟 手語圖示字典</h1>
   <input id="q" type="search" placeholder="搜尋詞彙…（例如：謝謝）" autofocus>
   <div id="cats"></div>
+  <div id="vers"></div>
 </header>
 <main id="grid"></main>
 <footer>圖片出處：慈濟手語圖示（網路公開頁面），僅供課堂內部教學使用，請勿外傳。</footer>
@@ -46,23 +47,26 @@ dialog button{margin-top:12px;padding:8px 20px;border:none;border-radius:8px;bac
 <script>
 
 const $=id=>document.getElementById(id);
-let cat="全部";
+let cat="全部",ver="全部版本";
 const cats=["全部",...new Set(DATA.map(d=>d.c))];
 $("cats").innerHTML=cats.map(c=>`<button data-c="${c}" class="${c==cat?"on":""}">${c}</button>`).join("");
 $("cats").onclick=e=>{if(e.target.dataset.c){cat=e.target.dataset.c;[...$("cats").children].forEach(b=>b.classList.toggle("on",b.dataset.c==cat));render()}};
+const vers=["全部版本",...new Set(DATA.map(d=>d.v).filter(Boolean))];
+if(vers.length>2){$("vers").style.display="flex";$("vers").innerHTML=vers.map(v=>`<button data-v="${v}" class="${v==ver?"on":""}">${v}</button>`).join("");
+$("vers").onclick=e=>{if(e.target.dataset.v){ver=e.target.dataset.v;[...$("vers").children].forEach(b=>b.classList.toggle("on",b.dataset.v==ver));render()}}}
 $("q").oninput=render;
 
 const icon=d=>d.img?`<img src="${d.img}" alt="${d.w}">`:d.e;
 
 function render(){
   const q=$("q").value.trim();
-  const list=DATA.filter(d=>(cat=="全部"||d.c==cat)&&(!q||d.w.includes(q)));
-  $("grid").innerHTML=list.length?list.map(d=>`<div class="card" data-w="${d.w}"><div class="icon">${icon(d)}</div><div class="w">${d.w}</div><div class="c">${d.c}</div></div>`).join(""):`<div id="empty">找不到結果</div>`;
+  const list=DATA.filter(d=>(cat=="全部"||d.c==cat)&&(ver=="全部版本"||d.v==ver)&&(!q||d.w.includes(q)));
+  $("grid").innerHTML=list.length?list.map(d=>`<div class="card" data-w="${d.w}" data-k="${d.img}"><div class="icon">${icon(d)}</div><div class="w">${d.w}</div><div class="c">${d.c}${d.v?`<span class="tag">${d.v}</span>`:""}</div></div>`).join(""):`<div id="empty">找不到結果</div>`;
 }
 $("grid").onclick=e=>{
   const card=e.target.closest(".card");if(!card)return;
-  const d=DATA.find(x=>x.w==card.dataset.w);
-  $("dlg").innerHTML=`<div class="icon">${icon(d)}</div><h2>${d.w}</h2><p><b>分類：</b>${d.c}</p><p><b>出處：</b>${d.src||''}</p><button onclick="dlg.close()">關閉</button>`;
+  const d=DATA.find(x=>x.img==card.dataset.k);
+  $("dlg").innerHTML=`<div class="icon">${icon(d)}</div><h2>${d.w}</h2><p><b>分類：</b>${d.c}</p><p><b>出處：</b>${d.src||''}${d.v?`（${d.v}版）`:''}</p><button onclick="dlg.close()">關閉</button>`;
   $("dlg").showModal();
 };
 $("dlg").onclick=e=>{if(e.target==$("dlg"))$("dlg").close()};
