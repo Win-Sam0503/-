@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>手語圖示字典</title>
+<style>
+:root{--bg:#f7f7fb;--card:#fff;--text:#222;--sub:#667;--accent:#4f46e5;--line:#e3e3ee}
+@media(prefers-color-scheme:dark){:root{--bg:#14141c;--card:#1d1d28;--text:#eee;--sub:#9a9ab0;--accent:#8b85ff;--line:#2e2e3e}}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Noto Sans TC",sans-serif;background:var(--bg);color:var(--text)}
+header{padding:24px 16px 8px;max-width:1000px;margin:auto}
+h1{margin:0 0 12px;font-size:1.6rem}
+#q{width:100%;padding:12px 14px;font-size:1rem;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--text)}
+#cats{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+#cats button{padding:6px 14px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--text);cursor:pointer;font-size:.9rem}
+#cats button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+main{max-width:1000px;margin:auto;padding:8px 16px 40px;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 10px;text-align:center;cursor:pointer;transition:transform .1s}
+.card:hover{transform:translateY(-2px)}
+.icon{font-size:3rem;line-height:1.2}
+.icon img{width:64px;height:64px;object-fit:contain}
+.w{font-weight:600;margin-top:6px}
+.c{font-size:.75rem;color:var(--sub)}
+#empty{grid-column:1/-1;text-align:center;color:var(--sub);padding:40px}
+dialog{border:none;border-radius:16px;background:var(--card);color:var(--text);max-width:420px;width:90%;padding:24px;text-align:center}
+dialog::backdrop{background:rgba(0,0,0,.5)}
+dialog .icon{font-size:6rem}
+dialog .icon img{width:160px;height:160px}
+dialog p{text-align:left;margin:8px 0;line-height:1.6}
+dialog button{margin-top:12px;padding:8px 20px;border:none;border-radius:8px;background:var(--accent);color:#fff;cursor:pointer}
+</style>
+</head>
+<body>
+<header>
+  <h1>🤟 手語圖示字典</h1>
+  <input id="q" type="search" placeholder="搜尋詞彙…（例如：謝謝）" autofocus>
+  <div id="cats"></div>
+</header>
+<main id="grid"></main>
+<dialog id="dlg"></dialog>
+
+<script>
+/* 新增詞彙：複製一行加進 DATA 即可。
+   img 填圖片路徑（例如 "img/thanks.svg"）會取代 emoji。
+   desc 為手勢動作說明。 */
+const DATA = [
+  {w:"你好",c:"問候",e:"👋",desc:"單手舉至額側，向外輕揮。"},
+  {w:"謝謝",c:"問候",e:"🙏",desc:"單手立掌置於下巴，向前下方移出。"},
+  {w:"對不起",c:"問候",e:"🙇",desc:"手掌貼額頭，向前敬禮式移出。"},
+  {w:"再見",c:"問候",e:"🖐️",desc:"手掌張開，左右揮動。"},
+  {w:"請",c:"問候",e:"🤲",desc:"雙手掌心向上，向前微送。"},
+  {w:"是",c:"回應",e:"👍",desc:"握拳，拇指向上，上下點動。"},
+  {w:"不是",c:"回應",e:"👎",desc:"握拳，拇指向下。"},
+  {w:"好",c:"回應",e:"👌",desc:"拇指與食指圈成圓，其餘三指張開。"},
+  {w:"愛",c:"情感",e:"🤟",desc:"拇指、食指、小指伸出，其餘收起。"},
+  {w:"喜歡",c:"情感",e:"❤️",desc:"手在胸前，自然向外攤開。"},
+  {w:"開心",c:"情感",e:"😊",desc:"雙手在胸前交替向上輕拍。"},
+  {w:"難過",c:"情感",e:"😢",desc:"五指張開，由臉部向下滑動。"},
+  {w:"我",c:"人稱",e:"👈",desc:"食指指向自己的胸口。"},
+  {w:"你",c:"人稱",e:"👉",desc:"食指指向對方。"},
+  {w:"他",c:"人稱",e:"☝️",desc:"食指指向旁側第三者。"},
+  {w:"媽媽",c:"家人",e:"👩",desc:"食指輕觸臉頰，再比女性手勢。"},
+  {w:"爸爸",c:"家人",e:"👨",desc:"食指輕觸臉頰，再比男性手勢。"},
+  {w:"朋友",c:"家人",e:"🤝",desc:"雙手食指互相勾握。"},
+  {w:"吃",c:"日常",e:"🍚",desc:"手指併攏，向嘴巴點動。"},
+  {w:"喝",c:"日常",e:"🥤",desc:"手呈杯狀，向嘴巴傾斜。"},
+  {w:"睡覺",c:"日常",e:"😴",desc:"手掌貼臉頰側，頭微傾。"},
+  {w:"水",c:"日常",e:"💧",desc:"食指在下巴旁點動，或比 W 字形。"},
+  {w:"家",c:"日常",e:"🏠",desc:"雙手指尖相抵，比出屋頂形狀。"},
+  {w:"學校",c:"地點",e:"🏫",desc:"雙手拍兩下，再比屋頂形。"},
+  {w:"醫院",c:"地點",e:"🏥",desc:"手指在手臂上比十字。"},
+  {w:"幫忙",c:"動作",e:"🤝",desc:"一手托另一手拳，向前推。"},
+  {w:"學習",c:"動作",e:"📖",desc:"手掌如翻書，再移向頭部。"},
+  {w:"走",c:"動作",e:"🚶",desc:"食指、中指向下，交替前進。"},
+  {w:"一",c:"數字",e:"☝️",desc:"伸出食指。"},
+  {w:"二",c:"數字",e:"✌️",desc:"伸出食指、中指。"},
+  {w:"三",c:"數字",e:"🤟",desc:"伸出食指、中指、無名指。"},
+  {w:"五",c:"數字",e:"🖐️",desc:"五指張開。"},
+  {w:"十",c:"數字",e:"🤞",desc:"食指與中指交叉。"}
+];
+
+const $=id=>document.getElementById(id);
+let cat="全部";
+const cats=["全部",...new Set(DATA.map(d=>d.c))];
+$("cats").innerHTML=cats.map(c=>`<button data-c="${c}" class="${c==cat?"on":""}">${c}</button>`).join("");
+$("cats").onclick=e=>{if(e.target.dataset.c){cat=e.target.dataset.c;[...$("cats").children].forEach(b=>b.classList.toggle("on",b.dataset.c==cat));render()}};
+$("q").oninput=render;
+
+const icon=d=>d.img?`<img src="${d.img}" alt="${d.w}">`:d.e;
+
+function render(){
+  const q=$("q").value.trim();
+  const list=DATA.filter(d=>(cat=="全部"||d.c==cat)&&(!q||d.w.includes(q)||d.desc.includes(q)));
+  $("grid").innerHTML=list.length?list.map(d=>`<div class="card" data-w="${d.w}"><div class="icon">${icon(d)}</div><div class="w">${d.w}</div><div class="c">${d.c}</div></div>`).join(""):`<div id="empty">找不到結果</div>`;
+}
+$("grid").onclick=e=>{
+  const card=e.target.closest(".card");if(!card)return;
+  const d=DATA.find(x=>x.w==card.dataset.w);
+  $("dlg").innerHTML=`<div class="icon">${icon(d)}</div><h2>${d.w}</h2><p><b>分類：</b>${d.c}</p><p><b>手勢：</b>${d.desc}</p><button onclick="dlg.close()">關閉</button>`;
+  $("dlg").showModal();
+};
+$("dlg").onclick=e=>{if(e.target==$("dlg"))$("dlg").close()};
+render();
+</script>
+</body>
+</html>
