@@ -6,7 +6,8 @@
 <title>手語圖示字典</title>
 <style>
 :root{--bg:#f7f7fb;--card:#fff;--text:#222;--sub:#667;--accent:#4f46e5;--line:#e3e3ee}
-@media(prefers-color-scheme:dark){:root{--bg:#14141c;--card:#1d1d28;--text:#eee;--sub:#9a9ab0;--accent:#8b85ff;--line:#2e2e3e}}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14141c;--card:#1d1d28;--text:#eee;--sub:#9a9ab0;--accent:#8b85ff;--line:#2e2e3e;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#14141c;--card:#1d1d28;--text:#eee;--sub:#9a9ab0;--accent:#8b85ff;--line:#2e2e3e;color-scheme:dark}
 *{box-sizing:border-box}
 body{margin:0;font-family:system-ui,-apple-system,"Noto Sans TC",sans-serif;background:var(--bg);color:var(--text)}
 header{padding:24px 16px 8px;max-width:1000px;margin:auto}
@@ -38,7 +39,7 @@ body{padding-bottom:150px}
 .card.added{outline:3px solid var(--accent)}
 .card .info{position:absolute;top:6px;right:6px;width:24px;height:24px;padding:0;border:1px solid var(--line);border-radius:50%;background:var(--card);color:var(--sub);cursor:pointer;font-size:.8rem;line-height:1}
 #hint{max-width:1000px;margin:0 auto;padding:0 16px 8px;font-size:.85rem;color:var(--sub)}
-#tray{position:fixed;left:0;right:0;bottom:0;z-index:10;background:var(--card);border-top:2px solid var(--accent);padding:8px 12px;box-shadow:0 -4px 16px rgba(0,0,0,.15)}
+#tray{position:fixed;left:0;right:0;bottom:0;z-index:10;background:var(--card);border-top:2px solid var(--accent);padding:8px 12px calc(8px + env(safe-area-inset-bottom,0px));box-shadow:0 -4px 16px rgba(0,0,0,.15)}
 #trayHead{display:flex;gap:6px;align-items:center;flex-wrap:wrap;max-width:1000px;margin:auto}
 #sentence{flex:1 1 200px;font-weight:700;font-size:1.05rem;min-height:1.4em;word-break:break-all}
 #sentence.empty{font-weight:400;color:var(--sub);font-size:.9rem}
@@ -183,10 +184,18 @@ $("items").onclick=e=>{
   saveSent();drawTray();
 };
 $("bBack").onclick=()=>{sent.pop();saveSent();drawTray()};
-$("bClear").onclick=()=>{if(sent.length&&confirm("清空整個句子？")){sent=[];saveSent();drawTray()}};
+let clearT;
+$("bClear").onclick=()=>{ // 不用 confirm()（嵌入式檢視器會直接擋掉），改成再按一次確認
+  if(!sent.length)return;
+  const b=$("bClear");
+  if(b.dataset.arm){clearTimeout(clearT);delete b.dataset.arm;b.textContent="清空";sent=[];saveSent();drawTray();return}
+  b.dataset.arm=1;b.textContent="再按一次清空";
+  clearT=setTimeout(()=>{delete b.dataset.arm;b.textContent="清空"},2500);
+};
+function selectSentence(){const r=document.createRange();r.selectNodeContents($("sentence"));const s=getSelection();s.removeAllRanges();s.addRange(r)}
 $("bCopy").onclick=async()=>{
   const t=sentText();if(!t)return;
-  try{await navigator.clipboard.writeText(t);flash("bCopy","已複製 ✓")}catch(_){prompt("請手動複製：",t)}
+  try{await navigator.clipboard.writeText(t);flash("bCopy","已複製 ✓")}catch(_){selectSentence();flash("bCopy","已選取，請長按複製")}
 };
 function flash(id,txt){const b=$(id),o=b.textContent;b.textContent=txt;setTimeout(()=>b.textContent=o,1200)}
 const loadImg=src=>new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=rej;im.src=src});
@@ -205,11 +214,14 @@ $("bPng").onclick=async()=>{
     const c=document.createElement("canvas");c.width=W;c.height=total;
     const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,W,total);g.fillStyle="#222";g.font="16px sans-serif";g.textAlign="center";
     items.forEach((it,i)=>{const[px,py]=pos[i];g.drawImage(it.im,px,py,it.w,it.h);if(it.lab)g.fillText(it.t,px+it.w/2,py+it.h+16)});
-    c.toBlob(b=>{
-      if(!b){alert("存圖失敗（瀏覽器限制），請改用截圖。");return}
-      const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="手語句子.png";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
-    });
-  }catch(err){alert("存圖失敗：若是直接開檔案（file://）請改用網頁版，或用截圖。")}
+    // 嵌入式檢視器不允許腳本下載，所以改成跳出圖片：手機長按圖片即可「儲存／分享」，電腦可用下載連結
+    let url;try{url=c.toDataURL("image/png")}catch(_){url=null}
+    if(!url){$("dlg").innerHTML=`<p>無法產生圖片，請改用螢幕截圖。</p><button onclick="dlg.close()">關閉</button>`;$("dlg").showModal();return}
+    $("dlg").innerHTML=`<h2>你的句子</h2><p>${sentText()}</p><img src="${url}" alt="手語句子" style="width:100%;background:#fff;border-radius:8px"><p>手機：長按圖片 → 儲存／分享。電腦：在圖片上按右鍵 → 另存圖片。</p><button onclick="dlg.close()">關閉</button>`;
+    $("dlg").showModal();
+  }catch(err){
+    $("dlg").innerHTML=`<p>存圖失敗，請改用螢幕截圖。</p><button onclick="dlg.close()">關閉</button>`;$("dlg").showModal();
+  }
 };
 render();drawTray();
 </script>

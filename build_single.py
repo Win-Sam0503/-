@@ -1,10 +1,12 @@
-"""把 index.html + data.js + img/ 打包成單一檔案（手語字典_手機版.html）。
-用法：python build_single.py
-產生的檔案可直接傳到手機，用 Chrome / Safari 開（不要用 LINE 或檔案預覽）。
+"""把 index.html + data.js + img/ 打包成單一檔案。
+用法：
+  python build_single.py            → 手語字典_手機版.html（PNG 內嵌，可離線用手機瀏覽器開）
+  python build_single.py --artifact → artifact_page.html（WebP 內嵌、拿掉 html/head/body 外框，給 Claude artifact 發佈用）
 """
-import base64, json, os, re, sys
+import base64, io, json, os, re, sys
 
 here = os.path.dirname(os.path.abspath(__file__))
+art = "--artifact" in sys.argv
 html = open(os.path.join(here, "index.html"), encoding="utf-8").read()
 data = open(os.path.join(here, "data.js"), encoding="utf-8").read()
 
@@ -15,8 +17,15 @@ for p in paths:
     if not os.path.exists(f):
         print("缺圖：", p, file=sys.stderr)
         continue
-    mime = "image/png" if p.lower().endswith(".png") else "image/jpeg"
-    imgs[p] = "data:%s;base64,%s" % (mime, base64.b64encode(open(f, "rb").read()).decode())
+    raw = open(f, "rb").read()
+    if art and not p.lower().endswith(".svg"):
+        from PIL import Image
+        buf = io.BytesIO()
+        Image.open(io.BytesIO(raw)).convert("L").save(buf, "WEBP", lossless=True, method=6)
+        raw, mime = buf.getvalue(), "image/webp"
+    else:
+        mime = "image/svg+xml" if p.lower().endswith(".svg") else ("image/png" if p.lower().endswith(".png") else "image/jpeg")
+    imgs[p] = "data:%s;base64,%s" % (mime, base64.b64encode(raw).decode())
 
 inline = (
     "<script>\n" + data + "\n</script>\n"
@@ -24,6 +33,11 @@ inline = (
 )
 assert '<script src="data.js"></script>' in html
 out = html.replace('<script src="data.js"></script>', inline)
-dst = os.path.join(here, "手語字典_手機版.html")
+
+if art:  # artifact 會自己包外框：只留 <title>、<style>、內容
+    out = re.sub(r"<!doctype html>\s*", "", out, flags=re.I)
+    out = re.sub(r"</?html[^>]*>|</?head>|</?body>|<meta[^>]*>", "", out, flags=re.I)
+
+dst = os.path.join(here, "artifact_page.html" if art else "手語字典_手機版.html")
 open(dst, "w", encoding="utf-8", newline="\n").write(out)
 print("完成：%s（%d 張圖，%.1f MB）" % (dst, len(imgs), os.path.getsize(dst) / 1048576))
