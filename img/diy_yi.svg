@@ -1,12 +1,20 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" fill="none" stroke="#222" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" fill="none" stroke="#1e1a1a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
 <rect width="200" height="200" fill="#fff" stroke="none"/>
-<circle cx="72" cy="40" r="25"/>
-<path d="M62 36v4M82 36v4M63 50q9 8 18 0" stroke-width="4"/>
-<path d="M18 186v-50q0 -38 54 -38q54 0 54 38v50"/>
-<path d="M72 98v10" stroke-width="4"/>
-<path d="M82 118l36 -3M82 146l36 -3"/>
-<path d="M118 108h32q8 0 8 8v22q0 8 -8 8h-32z"/>
-<path d="M130 112v30M142 112v30" stroke-width="3.5"/>
-<path d="M158 118h30q6 0 6 5t-6 5h-30"/>
-<path d="M120 142q10 8 26 6" stroke-width="3.5"/>
+<!-- head -->
+<path d="M46 40q0 -30 26 -30q26 0 26 30q0 28 -26 28q-26 0 -26 -28z" stroke-width="5.5"/>
+<path d="M48 34q24 -2 34 -18M58 24q10 4 22 2M92 30q-8 -4 -14 -8" stroke-width="4"/>
+<path d="M58 42q5 -6 11 0M76 42q5 -6 11 0" stroke-width="4"/>
+<path d="M63 52q9 10 18 0z" stroke-width="4" fill="#1e1a1a"/>
+<!-- neck + collar -->
+<path d="M64 67v8M80 67v8M50 80q22 14 44 0" stroke-width="5"/>
+<!-- body -->
+<path d="M16 192q-2 -64 34 -112M128 192q2 -64 -34 -112" stroke-width="5.5"/>
+<!-- forearm -->
+<path d="M92 104q26 0 46 8M96 150q22 -8 42 -10" stroke-width="5.5"/>
+<!-- fist -->
+<path d="M138 112q20 -6 26 4q4 12 -2 24q-12 8 -24 0z" stroke-width="5.5"/>
+<path d="M150 118v18M158 118v16" stroke-width="3.5"/>
+<path d="M142 140q8 8 20 4" stroke-width="3.5"/>
+<!-- index finger -->
+<path d="M164 118h24q7 0 7 6t-7 6h-24" stroke-width="5"/>
 </svg>
