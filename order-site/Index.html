@@ -9256,7 +9256,9 @@
     if (j) return esc(j) + '<span class="note">（' + esc(fmtQty(it.qty) + ' ' + it.unit) + '）</span>' + (it.noOrder && it.vendor !== data.selfVendor ? '<span class="note">（有貨）</span>' : '');
     return esc(fmtQty(it.qty)) + (it.unit ? ' ' + esc(it.unit) : '') + (it.noOrder && it.vendor !== data.selfVendor ? '<span class="note">（有貨）</span>' : '');
   }
-  function nameText(it) { return esc(it.name) + (it.note ? ' <span class="note">（' + esc(it.note) + '）</span>' : ''); }
+  // 扣貨單扣掉的、廠商少送的：印在請料單品名旁
+  function dedTag(it) { return (it.ded ? '已扣貨' : '') + (it.cutSt ? (it.ded ? '，' : '') + '廠商' + it.cutSt + (it.cut >= 1 ? '，已扣除' : it.cut > 0 ? '，已扣 ' + fmtQty(Math.round(toNum(it.qty) * it.cut * 100) / 100) + ' ' + (it.unit || '') : '') : ''); }
+  function nameText(it) { var d = dedTag(it); return esc(it.name) + (d ? ' <span class="note">（' + esc(d) + '）</span>' : '') + (it.note ? ' <span class="note">（' + esc(it.note) + '）</span>' : ''); }
   function codeOf(it) { return itemById[it.id] && itemById[it.id].code ? itemById[it.id].code : ''; }
   // 一組的量＝全班 ÷ 組數（有填組數才算），最多兩位小數
   function perGroup(o, it) {
@@ -9375,7 +9377,7 @@
     for (var i = 0; i < N; i++) {
       var it = foods[i], t = tools[i];
       var jin = it ? jinOf(it.qty, it.unit, it.vendor, it.name) : '';
-      var note = it ? [jin ? '＝' + jin : '', it.section ? '【' + it.section + '】' : '', it.noOrder && it.vendor !== data.selfVendor ? '有貨' : '', it.note].filter(Boolean).join(' ') : '';
+      var note = it ? [jin ? '＝' + jin : '', it.section ? '【' + it.section + '】' : '', it.noOrder && it.vendor !== data.selfVendor ? '有貨' : '', dedTag(it) ? '（' + dedTag(it) + '）' : '', it.note].filter(Boolean).join(' ') : '';
       html += '<tr>';
       if (groupAt[i]) html += '<td rowspan="' + groupAt[i].n + '" class="vtext">' + esc(groupAt[i].v) + '</td>';
       else if (i >= foods.length) html += cell('');
