@@ -21,7 +21,7 @@ main{max-width:1000px;margin:auto;padding:8px 16px 40px;display:grid;grid-templa
 .icon{font-size:3rem;line-height:1.2}
 .icon img{width:96px;height:96px;object-fit:contain;background:#fff;border-radius:8px}
 .w{font-weight:600;margin-top:6px}
-.c{font-size:.75rem;color:var(--sub)}.tag{display:inline-block;margin-left:4px;padding:0 6px;border-radius:999px;background:var(--accent);color:#fff;font-size:.7rem}
+.card.wide{grid-column:1/-1}.card.wide .icon img{width:100%;max-width:640px;height:auto;object-fit:contain}.c{font-size:.75rem;color:var(--sub)}.tag{display:inline-block;margin-left:4px;padding:0 6px;border-radius:999px;background:var(--accent);color:#fff;font-size:.7rem}
 #empty{grid-column:1/-1;text-align:center;color:var(--sub);padding:40px}
 footer{max-width:1000px;margin:auto;padding:0 16px 32px;font-size:.8rem;color:var(--sub)}
 dialog{border:none;border-radius:16px;background:var(--card);color:var(--text);max-width:420px;width:90%;padding:24px;text-align:center}
@@ -60,8 +60,8 @@ const icon=d=>d.img?`<img src="${d.img}" alt="${d.w}">`:d.e;
 
 function render(){
   const q=$("q").value.trim();
-  const list=DATA.filter(d=>(cat=="全部"||d.c==cat)&&(ver=="全部版本"||d.v==ver)&&(!q||d.w.includes(q)));
-  $("grid").innerHTML=list.length?list.map(d=>`<div class="card" data-w="${d.w}" data-k="${d.img}"><div class="icon">${icon(d)}</div><div class="w">${d.w}</div><div class="c">${d.c}${d.v?`<span class="tag">${d.v}</span>`:""}</div></div>`).join(""):`<div id="empty">找不到結果</div>`;
+  const list=DATA.filter(d=>(cat=="全部"||d.c==cat)&&(ver=="全部版本"||d.v==ver)&&(!q||d.w.includes(q)||(d.c||'').includes(q)||(d.src||'').includes(q)));
+  $("grid").innerHTML=list.length?list.map(d=>`<div class="card${d.wide?" wide":""}" data-w="${d.w}" data-k="${d.img}"><div class="icon">${icon(d)}</div><div class="w">${d.w}</div><div class="c">${d.c}${d.v?`<span class="tag">${d.v}</span>`:""}</div></div>`).join(""):`<div id="empty">找不到結果</div>`;
 }
 $("grid").onclick=e=>{
   const card=e.target.closest(".card");if(!card)return;
