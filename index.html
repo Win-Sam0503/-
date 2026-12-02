@@ -25,6 +25,7 @@ main{max-width:1000px;margin:auto;padding:8px 16px 40px;display:grid;grid-templa
 .icon{font-size:3rem;line-height:1.2}
 .icon img{width:96px;height:96px;object-fit:contain;background:#fff;border-radius:8px}
 .w{font-weight:600;margin-top:6px}
+.no{position:absolute;top:6px;left:8px;font-size:.68rem;font-weight:700;color:#fff;background:var(--accent);border-radius:999px;padding:1px 7px;line-height:1.4}
 .card.wide{grid-column:1/-1}.card.wide .icon img{width:100%;max-width:640px;height:auto;object-fit:contain}.c{font-size:.75rem;color:var(--sub)}.tag{display:inline-block;margin-left:4px;padding:0 6px;border-radius:999px;background:var(--accent);color:#fff;font-size:.7rem}
 #empty{grid-column:1/-1;text-align:center;color:var(--sub);padding:40px}
 footer{max-width:1000px;margin:auto;padding:0 16px 32px;font-size:.8rem;color:var(--sub)}
@@ -71,7 +72,7 @@ body{padding-bottom:150px}
 <body>
 <header>
   <h1>🤟 手語圖示字典</h1>
-  <input id="q" type="search" placeholder="搜尋詞彙…（例如：謝謝）" autofocus>
+  <input id="q" type="search" placeholder="搜尋詞彙，或輸入編號（例如：謝謝、#12、#5-20）" autofocus>
   <div id="sug"></div>
   <div id="cats"></div>
   <div id="vers"></div>
@@ -139,13 +140,19 @@ const icon=d=>d.img?`<img src="${SRC(d.img)}" alt="${d.w}">`:d.e;
 
 function render(){
   const q=$("q").value.trim();
-  const list=DATA.filter(d=>(cat=="全部"||d.c==cat)&&(ver=="全部版本"||d.v==ver)&&(!q||d.w.includes(q)||(d.c||'').includes(q)||(d.src||'').includes(q)));
-  $("grid").innerHTML=list.length?list.map(d=>`<div class="card${d.wide?" wide":""}" data-w="${d.w}" data-k="${d.img}"><button class="info" data-k="${d.img}" title="詳細資料" aria-label="詳細資料">ⓘ</button><div class="icon">${icon(d)}</div><div class="w">${d.w}</div><div class="c">${d.c}${d.v?`<span class="tag">${d.v}</span>`:""}</div></div>`).join(""):`<div id="empty">找不到結果</div>`;
+  // 只比對「詞」本身（不比對分類、出處，否則打「佛」會把整個「佛法與祈願」都帶出來）
+  const rank=w=>{const b=w.replace(/[①②③④⑤⑥]/g,"");return b==q?0:b.startsWith(q)?1:2};
+  // 輸入編號：#12　#5,9,20　#10-30（也可以不加 #，純數字就當編號）
+  let idset=null;const nm=q.replace(/^#/,"");
+  if(/^[\d,，\-~－\s]+$/.test(nm)&&/\d/.test(nm)){idset=new Set();nm.split(/[,，\s]+/).filter(Boolean).forEach(p=>{const r=p.split(/[-~－]/).map(Number);if(r.length==2&&r[0]<=r[1]){for(let i=r[0];i<=r[1]&&i<5000;i++)idset.add(i)}else if(!isNaN(r[0]))idset.add(r[0])})}
+  let list=DATA.filter(d=>(cat=="全部"||d.c==cat)&&(ver=="全部版本"||d.v==ver)&&(idset?idset.has(d.id):(!q||d.w.includes(q))));
+  if(q&&!idset)list=list.map((d,i)=>[d,i]).sort((a,b)=>rank(a[0].w)-rank(b[0].w)||a[0].w.length-b[0].w.length||a[1]-b[1]).map(x=>x[0]);
+  $("grid").innerHTML=list.length?list.map(d=>`<div class="card${d.wide?" wide":""}" data-w="${d.w}" data-k="${d.img}"><span class="no">${d.id}</span><button class="info" data-k="${d.img}" title="詳細資料" aria-label="詳細資料">ⓘ</button><div class="icon">${icon(d)}</div><div class="w">${d.w}</div><div class="c">${d.c}${d.v?`<span class="tag">${d.v}</span>`:""}</div></div>`).join(""):`<div id="empty">找不到結果</div>`;
 }
 const byKey=k=>DATA.find(x=>x.img==k);
 function showInfo(k){
   const d=byKey(k);if(!d)return;
-  $("dlg").innerHTML=`<div class="icon">${icon(d)}</div><h2>${d.w}</h2><p><b>分類：</b>${d.c}</p><p><b>出處：</b>${d.src||''}${d.v?`（${d.v}版）`:''}</p><button onclick="dlg.close()">關閉</button>`;
+  $("dlg").innerHTML=`<div class="icon">${icon(d)}</div><h2>${d.w}</h2><p><b>編號：</b>${d.id}</p><p><b>分類：</b>${d.c}</p><p><b>出處：</b>${d.src||''}${d.v?`（${d.v}版）`:''}</p><button onclick="dlg.close()">關閉</button>`;
   $("dlg").showModal();
 }
 $("grid").onclick=e=>{
