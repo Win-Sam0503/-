@@ -51,6 +51,20 @@ body{padding-bottom:150px}
 .chip .ctl{display:flex;justify-content:space-between;gap:2px;margin-top:2px}
 .chip .ctl button{border:none;background:none;color:var(--sub);cursor:pointer;font-size:.9rem;padding:2px 6px}
 .chip .ctl button.x{color:#d33}
+#toast{position:fixed;left:50%;transform:translateX(-50%);z-index:20;background:var(--accent);color:#fff;padding:8px 16px;border-radius:999px;font-size:.9rem;box-shadow:0 2px 10px rgba(0,0,0,.3);opacity:0;pointer-events:none;transition:opacity .15s;max-width:90vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#toast.on{opacity:1}
+@media(max-width:600px){
+  #tray{padding:6px 8px}
+  #trayHead{gap:4px}
+  #sentence{flex:1 1 100%;font-size:.95rem}
+  #tray button.act{padding:5px 9px;font-size:.78rem}
+  #items{max-height:20vh;margin-top:4px;gap:4px}
+  .chip img{height:38px;max-width:150px}
+  .chip .cw{font-size:.68rem;max-width:150px}
+  .chip .ctl button{padding:2px 7px}
+  main{grid-template-columns:repeat(2,1fr);gap:8px;padding:8px 10px}
+  .icon img{width:84px;height:84px}
+}
 </style>
 </head>
 <body>
@@ -65,6 +79,7 @@ body{padding-bottom:150px}
 <main id="grid"></main>
 <footer>圖片出處：慈濟手語圖示（網路公開頁面），僅供課堂內部教學使用，請勿外傳。</footer>
 <dialog id="dlg"></dialog>
+<div id="toast"></div>
 <div id="tray">
   <div id="trayHead">
     <div id="sentence" class="empty">組句區：點上面的卡片，依序加入</div>
@@ -138,7 +153,11 @@ $("grid").onclick=e=>{
   sent.push(card.dataset.k);saveSent();drawTray();
   card.classList.add("added");setTimeout(()=>card.classList.remove("added"),250);
   const it=$("items");it.scrollTop=it.scrollHeight;
+  toast(`已加入「${byKey(card.dataset.k).w}」（第 ${sent.length} 個）`);
+  if(navigator.vibrate)navigator.vibrate(15);
 };
+let toastT;
+function toast(t){const e=$("toast");e.textContent=t;e.style.bottom=($("tray").offsetHeight+10)+"px";e.classList.add("on");clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove("on"),1200)}
 $("dlg").onclick=e=>{if(e.target==$("dlg"))$("dlg").close()};
 
 /* ---- 組句區 ---- */
