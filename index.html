@@ -138,6 +138,7 @@ dialog #cands button.cur{border-color:#f59e0b}
     <button class="act" data-m="before">⇤ 前面插入</button>
     <button class="act" data-m="after">後面插入 ⇥</button>
     <button class="act" data-m="pick">🔍 挑圖</button>
+    <button class="act" data-m="merge">🔗 合併下一張</button>
     <button class="act" data-m="replace">🔁 換一張</button>
     <button class="act" data-m="del">✕ 刪除</button>
     <button class="act" data-m="done">完成</button>
@@ -298,6 +299,7 @@ $("selbar").onclick=e=>{
   const b=e.target.closest("button");if(!b||sel<0)return;
   const m=b.dataset.m;
   if(m=="pick"){pick(sel);return}
+  if(m=="merge"){if(merge(sel)){mode=null;saveSent();drawTray();showSel()}return}
   if(m=="del")removeAt(sel);else if(m=="done"){sel=-1;mode=null}else mode=m;
   saveSent();drawTray();showSel();
 };
@@ -425,9 +427,17 @@ function candidates(q){
   const rank=d=>(base(d.w)==q?0:base(d.w).startsWith(q)?2:4)+(d.c=="待確認"?1:0);
   return DATA.filter(d=>base(d.w).includes(q)).sort((a,b)=>rank(a)-rank(b)||a.id-b.id).slice(0,60);
 }
+function merge(i){ // 第 i 張和下一張併成一個詞；字典有這個詞就用它的圖，沒有就沿用前一張的圖
+  const x=sent[i],y=sent[i+1];
+  if(!y){toast("後面沒有可以合併的圖");return false}
+  const t=x.t+y.t,c=candidates(t).filter(d=>base(d.w)==t)[0];
+  sent.splice(i,2,{k:c?c.img:(x.k=="?"?y.k:x.k),t,b:y.b});
+  toast(c?`已合併成「${t}」`:`已合併成「${t}」，字典沒有這個詞，請確認圖`);
+  return true;
+}
 function pick(i){
   const x=sent[i];if(!x)return;
-  openDlg(`<div class="line">${sent.map((y,j)=>`<button data-j="${j}" class="${j==i?"cur":""}${y.k=="?"?" none":""}">${esc(y.t||"　")}</button>${y.b?'<div class="nl"></div>':""}`).join("")}</div><div class="row"><b>第 ${i+1}／${sent.length} 個</b><input type="text" id="pq" class="grow" aria-label="改用別的字找圖" value="${esc(x.t)}">${[...x.t].length>1?'<button id="split">拆成單字</button>':""}</div><div id="cands"></div><div class="row"><button id="prev">◀ 上一個</button><button id="next">下一個 ▶</button><button onclick="dlg.close()">完成</button></div>`,true);
+  openDlg(`<div class="line">${sent.map((y,j)=>`<button data-j="${j}" class="${j==i?"cur":""}${y.k=="?"?" none":""}">${esc(y.t||"　")}</button>${y.b?'<div class="nl"></div>':""}`).join("")}</div><div class="row"><b>第 ${i+1}／${sent.length} 個</b><input type="text" id="pq" class="grow" aria-label="改用別的字找圖" value="${esc(x.t)}">${[...x.t].length>1?'<button id="split">拆成單字</button>':""}${i<sent.length-1?'<button id="join">和下一個合併</button>':""}</div><div id="cands"></div><div class="row"><button id="prev">◀ 上一個</button><button id="next">下一個 ▶</button><button onclick="dlg.close()">完成</button></div>`,true);
   const list=q=>{const c=candidates(q);$("cands").innerHTML=c.length?c.map(d=>`<button data-k="${d.img}" class="${d.img==x.k?"cur":""}"><img src="${SRC(d.img)}" alt="${d.w}" loading="lazy">${d.w}${d.c=="待確認"?"（待確認）":""}</button>`).join(""):"<p>字典找不到，請在上面改用別的字找圖，或按「下一個」略過。</p>"};
   list(x.t);
   document.querySelector(".line .cur").scrollIntoView({block:"nearest"});
@@ -436,6 +446,7 @@ function pick(i){
   $("prev").onclick=()=>go(i-1);$("next").onclick=()=>go(i+1);
   document.querySelector(".line").onclick=e=>{const b=e.target.closest("button");if(b)pick(+b.dataset.j)};
   $("cands").onclick=e=>{const b=e.target.closest("button");if(!b)return;x.k=b.dataset.k;saveSent();drawTray();go(i+1)};
+  if($("join"))$("join").onclick=()=>{if(merge(i)){saveSent();drawTray();pick(i)}};
   if($("split"))$("split").onclick=()=>{
     const parts=[...x.t].map(ch=>{const c=candidates(ch)[0];return{k:c&&base(c.w)==ch?c.img:"?",t:ch}});
     parts[parts.length-1].b=x.b;sent.splice(i,1,...parts);saveSent();drawTray();pick(i);
