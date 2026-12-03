@@ -10767,6 +10767,21 @@
     labelItems(orders, only).forEach(function (x) { if (vs.indexOf(x.vendor) < 0) vs.push(x.vendor); });
     return vs.sort();
   }
+  // 貼標選食材：只印勾選的幾樣（例如只印雞蛋）；只記在這次畫面，換日期重新產生還是記得，重新整理網頁就回到全部
+  var lblItemSel = [];
+  function labelVenItems(orders, only) {
+    var pick = labelPick(orders, only);
+    return labelItems(orders, only).filter(function (x) { return !pick.length || pick.indexOf(x.vendor) >= 0; });
+  }
+  function labelNamesOf(orders, only) {
+    var cnt = {}, names = [];
+    labelVenItems(orders, only).forEach(function (x) { if (!cnt[x.name]) { cnt[x.name] = 0; names.push(x.name); } cnt[x.name]++; });
+    return names.map(function (n) { return { name: n, n: cnt[n] }; });
+  }
+  function labelItemPick(orders, only) {
+    var all = labelNamesOf(orders, only).map(function (x) { return x.name; });
+    return lblItemSel.filter(function (n) { return all.indexOf(n) >= 0; });
+  }
   function labelPick(orders, only) {
     var all = labelVendorsOf(orders, only);
     return labelPrefs().vendors.filter(function (v) { return all.indexOf(v) >= 0; });
@@ -10794,8 +10809,8 @@
   }
   var SESSIONS_ = ['上午', '下午', '晚上'];
   function labelSheets(orders, only) {
-    var pick = labelPick(orders, only);
-    var items = labelItems(orders, only).filter(function (x) { return !pick.length || pick.indexOf(x.vendor) >= 0; });
+    var ipick = labelItemPick(orders, only);
+    var items = labelVenItems(orders, only).filter(function (x) { return !ipick.length || ipick.indexOf(x.name) >= 0; });
     if (!items.length) return '';
     var pf = labelPrefs(), L = LABEL_LAYOUTS[pf.layout], per = L.c * L.r, skip = pf.skip % per;
     var cells = [];
@@ -10848,10 +10863,17 @@
     var html0 = lastSheet && lastSheet.fn === labelSheets ? labelSheets.apply(null, lastSheet.args) : '';
     var n = (html0.match(/<div class="lbl( multi)?[^"]*"><div/g) || []).length;   // 有內容的標籤（不算跳過、空白格）
     var vs = lastSheet && lastSheet.fn === labelSheets ? labelVendorsOf.apply(null, lastSheet.args) : [], pick = vs.length ? labelPick.apply(null, lastSheet.args) : [];
+    var nms = lastSheet && lastSheet.fn === labelSheets ? labelNamesOf.apply(null, lastSheet.args) : [], ipick = nms.length ? labelItemPick.apply(null, lastSheet.args) : [];
     return '<div class="noprint panel" style="padding:10px 14px;margin-bottom:10px">' +
       (vs.length > 1 ? '<div class="status-chips" style="margin:0 0 6px;align-items:center"><span class="muted small">廠商（可以選好幾家）：</span>' +
         '<button type="button" data-lbven="" class="' + (pick.length ? '' : 'on') + '">全部</button>' +
         vs.map(function (v) { return '<button type="button" data-lbven="' + esc(v) + '" class="' + (pick.indexOf(v) >= 0 ? 'on' : '') + '">' + esc(v) + '</button>'; }).join('') + '</div>' : '') +
+      (nms.length > 1 ? '<details class="lbl-items" style="margin:0 0 6px"' + (ipick.length || lblItemOpen ? ' open' : '') + '><summary class="small" style="cursor:pointer"><b>食材</b>（只印某幾樣就點開來選）：' +
+        (ipick.length ? '<b style="color:var(--brand)">已選 ' + ipick.length + ' 樣：' + esc(ipick.join('、')) + '</b>' : '<span class="muted">全部 ' + nms.length + ' 樣</span>') + '</summary>' +
+        '<div class="status-chips" style="margin:6px 0 0;align-items:center">' +
+        (nms.length > 15 ? '<input type="search" data-lbq placeholder="🔍 找食材" style="width:140px;padding:4px 8px;font-size:13px">' : '') +
+        '<button type="button" data-lbitem="" class="' + (ipick.length ? '' : 'on') + '">全部</button>' +
+        nms.map(function (x) { return '<button type="button" data-lbitem="' + esc(x.name) + '" class="' + (ipick.indexOf(x.name) >= 0 ? 'on' : '') + '">' + esc(x.name) + ' <span class="muted">' + x.n + '</span></button>'; }).join('') + '</div></details>' : '') +
       '<div class="status-chips" style="margin:0 0 6px;align-items:center"><span class="muted small">印法：</span>' +
       '<button type="button" data-lbmode="item" class="' + (pf.mode === 'item' ? 'on' : '') + '">每樣一張（分開裝袋）</button>' +
       '<button type="button" data-lbmode="class" class="' + (pf.mode === 'class' ? 'on' : '') + '">每班一張清單（同一籃）</button></div>' +
@@ -10864,6 +10886,7 @@
       '<span class="muted">共 ' + n + ' 張標籤、' + Math.ceil((n + pf.skip % per) / per) + ' 頁</span></div>' +
       '<div class="muted small" style="margin-top:4px">列印時「邊界」選「無」、「縮放」選「100%／實際大小」，標籤才會對準。先用一般紙印一張疊在標籤紙上對對看。</div></div>';
   }
+  var lblItemOpen = false;
   function redrawLabels() {
     if (lastSheet && lastSheet.fn === labelSheets) $('vendorSheets').innerHTML = labelBar() + labelSheets.apply(null, lastSheet.args);
   }
@@ -10878,6 +10901,20 @@
       if (!v) cur = []; else if (cur.indexOf(v) >= 0) cur.splice(cur.indexOf(v), 1); else cur.push(v);
       setLabelPrefs({ vendors: cur }); redrawLabels();
     }
+    var li = e.target.closest('[data-lbitem]');
+    if (li && lastSheet && lastSheet.fn === labelSheets) {
+      var nm = li.getAttribute('data-lbitem'), sel = labelItemPick.apply(null, lastSheet.args);
+      if (!nm) sel = []; else if (sel.indexOf(nm) >= 0) sel.splice(sel.indexOf(nm), 1); else sel.push(nm);
+      lblItemSel = sel; lblItemOpen = true; redrawLabels();
+    }
+  });
+  $('vendorSheets').addEventListener('input', function (e) {
+    if (!e.target.matches('[data-lbq]')) return;
+    var q = e.target.value.trim();
+    Array.prototype.forEach.call(e.target.parentNode.querySelectorAll('[data-lbitem]'), function (b) {
+      var n = b.getAttribute('data-lbitem');
+      b.style.display = !q || !n || n.indexOf(q) >= 0 || b.classList.contains('on') ? '' : 'none';
+    });
   });
   $('vendorSheets').addEventListener('change', function (e) {
     if (e.target.matches('[data-lblines]')) { setLabelPrefs({ lines: e.target.checked }); redrawLabels(); }
