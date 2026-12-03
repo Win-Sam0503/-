@@ -174,7 +174,7 @@
   .order { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; margin-bottom: 12px; }
   .order .head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
   .order .head b { font-size: 16px; }
-  #autoMsg .msg { white-space: pre-line; }
+  #autoMsg .msg, #sumMsg .msg { white-space: pre-line; }
   .lesson-table td { vertical-align: middle; }
   .ordbtns { display: flex; gap: 6px; align-items: center; justify-content: flex-end; flex-wrap: nowrap; width: 100%; }
   .ordbtns + .ordbtns { margin-top: 6px; }
@@ -261,8 +261,10 @@
   #mmGrid .mm-in { position: relative; width: 100%; height: 100%; transition: transform .35s; transform-style: preserve-3d; }
   #mmGrid .mm-card.up .mm-in, #mmGrid .mm-card.ok .mm-in { transform: rotateY(180deg); }
   #mmGrid .mm-f, #mmGrid .mm-b { position: absolute; inset: 0; border-radius: 12px; display: flex; align-items: center; justify-content: center; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
-  #mmGrid .mm-f { background: linear-gradient(135deg, var(--brand, #8a2b1a), #b45309); color: #fff; font-size: 26px; box-shadow: 0 2px 6px rgba(0,0,0,.15); }
-  #mmGrid .mm-b { background: #fff; border: 2px solid #fcd34d; transform: rotateY(180deg); font-size: clamp(28px, 8vw, 44px); }
+  #mmGrid .mm-f { background: linear-gradient(135deg, var(--brand, #8a2b1a), #b45309); color: #fff; font-size: calc(var(--mmfs, 44px) * .6); box-shadow: 0 2px 6px rgba(0,0,0,.15); }
+  #mmGrid .mm-b { background: #fff; border: 2px solid #fcd34d; transform: rotateY(180deg); font-size: var(--mmfs, clamp(28px, 8vw, 44px)); }
+  #mmGrid.mm-n7 .mm-f, #mmGrid.mm-n7 .mm-b, #mmGrid.mm-n8 .mm-f, #mmGrid.mm-n8 .mm-b { border-radius: 8px; border-width: 1px; }
+  #mmGrid .mm-star { cursor: default; } #mmGrid .mm-star .mm-b { background: #fffbeb; border-color: #f59e0b; animation: none; }
   #mmGrid .mm-card.ok .mm-b { background: #ecfdf3; border-color: #22c55e; animation: mmPop .4s ease-out; }
   #mmGrid .mm-card.bad .mm-b { border-color: #ef4444; }
   #mmGrid .mm-empty { grid-column: 1 / -1; text-align: center; padding: 30px 0; color: var(--muted); }
@@ -277,6 +279,63 @@
   @keyframes gmPop { from { transform: translateY(0); opacity: 1; } to { transform: translateY(-40px); opacity: 0; } }
   #gmMsg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 22px; font-weight: 800; color: #7c2d12; background: rgba(255,255,255,.55); white-space: pre-line; }
   #gmMsg.hidden { display: none; }
+  /* 🏆 老師成就 */
+  .ac-sum { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; margin: 6px 0; }
+  .ac-sum div { background: var(--bg); border-radius: 10px; padding: 8px 10px; } .ac-sum b { display: block; font-size: 22px; } .ac-sum span { font-size: 13px; color: var(--muted); }
+  .ac-table td { vertical-align: top; padding: 6px; border-top: 1px solid var(--line); } .ac-table th { text-align: left; padding: 6px; }
+  .ac-bar { height: 6px; border-radius: 3px; background: #eee; overflow: hidden; margin: 3px 0; min-width: 120px; } .ac-bar i { display: block; height: 100%; background: #d4a72c; }
+  .ac-games { display: flex; flex-wrap: wrap; gap: 3px; max-width: 260px; } .ac-games span { font-size: 12px; padding: 1px 6px; border-radius: 999px; background: #f1f5f9; color: #64748b; white-space: nowrap; }
+  .ac-games span.some { background: #fef3c7; color: #92400e; } .ac-games span.all { background: #dcfce7; color: #166534; font-weight: 700; }
+  .ac-fam { margin: 6px 0; padding: 6px 10px; border-left: 4px solid var(--line); font-size: 14px; } .ac-fam > b { display: block; margin-bottom: 2px; }
+  /* 🎲 開店大冒險 */
+  #shWrap { position: relative; max-width: 640px; margin: 0 auto; }
+  #shBoard { display: grid; grid-template-columns: repeat(7, 1fr); grid-template-rows: repeat(7, minmax(58px, auto)); gap: 3px; background: #f3ead8; padding: 4px; border-radius: 14px; border: 2px solid var(--line); }
+  .sh-cell { position: relative; background: #fff; border-radius: 8px; padding: 2px; text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 11px; line-height: 1.15; overflow: hidden; min-width: 0; }
+  .sh-cell .ico { font-size: 20px; line-height: 1.1; } .sh-cell .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; } .sh-cell .pr { color: var(--muted); font-size: 10px; }
+  .sh-cell .tk { position: absolute; top: 1px; right: 1px; display: flex; gap: 1px; } .sh-cell .tk b { font-size: 13px; border-radius: 50%; width: 18px; height: 18px; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 0 0 2px #fff; }
+  .sh-cell.here { outline: 3px solid #f59e0b; z-index: 1; }
+  .sh-start, .sh-deadline, .sh-check, .sh-rest { background: #fef3c7; font-weight: 700; } .sh-quiz { background: #eff6ff; } .sh-chance { background: #fdf2f8; } .sh-fee { background: #f1f5f9; }
+  .sh-gA { border-top: 4px solid #65a30d; } .sh-gB { border-top: 4px solid #b91c1c; } .sh-gC { border-top: 4px solid #d97706; } .sh-gD { border-top: 4px solid #0284c7; } .sh-gE { border-top: 4px solid #92400e; } .sh-gF { border-top: 4px solid #7c3aed; }
+  .sh-mid { grid-row: 2 / 7; grid-column: 2 / 7; background: #fffdf8; border-radius: 10px; padding: 8px; overflow: auto; font-size: 14px; }
+  .sh-round { font-weight: 800; text-align: center; }
+  .sh-ps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin: 6px 0; } .sh-ps div { border: 2px solid; border-radius: 8px; padding: 3px 5px; font-size: 12px; }
+  .sh-die { text-align: center; font-size: 34px; line-height: 1; }
+  .sh-act { text-align: center; margin: 4px 0; } .sh-act .btn { margin: 4px 2px; }
+  .sh-log { font-size: 12px; border-top: 1px dashed var(--line); padding-top: 4px; } .sh-log div { margin: 2px 0; }
+  #shMsg { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; font-size: 20px; font-weight: 800; color: #7c2d12; background: rgba(255,250,242,.94); border-radius: 14px; padding: 12px; }
+  #shMsg.hidden { display: none; }
+  @media (max-width: 480px) { #shBoard { grid-template-rows: repeat(7, minmax(48px, auto)); gap: 2px; } .sh-cell .nm { font-size: 9px; } .sh-cell .pr { display: none; } .sh-cell .ico { font-size: 17px; } .sh-mid { font-size: 12px; } .sh-ps div { font-size: 11px; } }
+  /* 🍳 餐廳出餐 */
+  #svArea { position: relative; border-radius: 14px; border: 2px solid var(--line); background: #fffaf2; padding: 10px; min-height: 330px; user-select: none; -webkit-user-select: none; }
+  #svTickets { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; min-height: 92px; }
+  .sv-ticket { text-align: left; background: #fff; border: 2px solid var(--line); border-radius: 12px; padding: 6px 8px; cursor: pointer; font: inherit; color: inherit; }
+  .sv-ticket.on { border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); }
+  .sv-guest { font-size: 15px; } .sv-guest b { font-size: 16px; }
+  .sv-steps { font-size: 22px; line-height: 1.3; margin: 2px 0; } .sv-steps i { font-style: normal; color: var(--muted); font-size: 14px; margin: 0 2px; }
+  .sv-steps span.done { opacity: .3; } .sv-steps span.next { display: inline-block; animation: svPulse 1s ease-in-out infinite; }
+  .sv-bar { height: 6px; border-radius: 3px; background: #eee; overflow: hidden; } .sv-bar i { display: block; height: 100%; transition: width .1s linear; }
+  .sv-wait { grid-column: 1 / -1; text-align: center; color: var(--muted); padding: 30px 0; }
+  #svPlate { margin: 10px 0; padding: 8px 12px; border-radius: 999px; background: #fff; border: 1px dashed #d6c3b8; font-size: 24px; min-height: 46px; display: flex; align-items: center; gap: 6px; }
+  #svPantry { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 6px; }
+  .sv-ing { display: flex; flex-direction: column; align-items: center; padding: 6px 2px; border-radius: 12px; border: 1px solid var(--line); background: #fff; cursor: pointer; font: inherit; color: inherit; touch-action: manipulation; }
+  .sv-ing span { font-size: 30px; line-height: 1.1; } .sv-ing small { font-size: 12px; color: var(--muted); }
+  .sv-ing:active { transform: scale(.94); } .sv-ing.bad { border-color: #ef4444; background: #fef2f2; }
+  #svMsg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 21px; font-weight: 800; color: #7c2d12; background: rgba(255,250,242,.9); white-space: pre-line; border-radius: 12px; padding: 10px; }
+  #svMsg.hidden { display: none; }
+  .sv-pop { position: absolute; left: 50%; top: 42%; transform: translateX(-50%); font-weight: 800; font-size: 18px; pointer-events: none; animation: gmPop .9s ease-out forwards; white-space: nowrap; text-shadow: 0 0 3px #fff; }
+  @keyframes svPulse { 50% { transform: scale(1.25); } }
+  @media (prefers-reduced-motion: reduce) { .sv-steps span.next { animation: none; } }
+  /* 🍪 薑餅屋備料（12 月限定） */
+  #gbArea { position: relative; height: 360px; border-radius: 14px; overflow: hidden; background: linear-gradient(180deg, #14324a 0%, #2f5d50 70%, #f8f4ec 100%); border: 2px solid var(--line); touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+  #gbArea.playing { touch-action: none; cursor: none; }
+  #gbBasket { position: absolute; bottom: 6px; left: 50%; font-size: 46px; line-height: 1; transform: translateX(-50%); will-change: left; }
+  #gbArea .gm-it { position: absolute; top: 0; font-size: 32px; line-height: 1; will-change: transform; pointer-events: none; }
+  #gbArea .gm-pop { position: absolute; font-weight: 800; font-size: 20px; pointer-events: none; animation: gmPop .7s ease-out forwards; text-shadow: 0 0 3px #fff; }
+  #gbMsg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 22px; font-weight: 800; color: #fff; background: rgba(20,50,74,.45); white-space: pre-line; padding: 10px; }
+  #gbMsg.hidden { display: none; }
+  .gb-recipe { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+  .gb-recipe span { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 999px; background: #fff; border: 1px solid var(--line); font-size: 15px; }
+  .gb-recipe span.done { background: #ecfdf3; border-color: #22c55e; color: #15803d; }
   /* 🏅 準時達人、徽章收藏冊 */
   .st-row { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
   .st-pill { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; background: #f9fafb; border: 1px solid var(--line); font-weight: 700; }
@@ -674,8 +733,9 @@
   .vpage h3 { font-size: calc(var(--vfs, 14px) + 1px); margin: 14px 0 6px; }
   .vpage table { border-collapse: collapse; width: 100%; font-size: var(--vfs, 14px); }
   .vpage td.vq { font-weight: 700; }
-  .vpage th, .vpage td { border: 1px solid #999; padding: 4px 6px; }
-  .vpage th { background: #f2f2f2; color: #000; font-size: inherit; }
+  .vpage th, .vpage td { border: 1.2px solid #000; padding: 4px 6px; }   /* 黑色、粗一點：傳真過去才看得清楚 */
+  .vpage th { background: #e4e4e4; color: #000; font-size: inherit; }
+  .vpage td.vq { white-space: nowrap; }
   .vpage td.vm { vertical-align: middle; }
   .vpage .dtag { white-space: nowrap; }
   .vpage.deduct td { height: 10mm; }
@@ -799,13 +859,16 @@
   .padd-form { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
   .padd-form select, .padd-form input { width: auto; }
   .vpage .dsum { margin-bottom: 8px; }
-  .vpage tr.vfirst td { border-top: 2.5px solid #000; }
+  .vpage tr.vfirst td { border-top: 3px solid #000; }
   .vpage table.btbl { table-layout: fixed; }
   .vpage table.btbl td, .vpage table.btbl th { overflow-wrap: anywhere; word-break: break-word; overflow: hidden; }
   .vpage table.pkt { table-layout: fixed; width: 100%; }
   .vpage table.pkt td { overflow-wrap: anywhere; }
   .vpage .bblk { break-inside: avoid; page-break-inside: avoid; }
-  .vpage .bblk table.btbl { margin-top: -1px; }
+  .vpage table.btbl tr.vfirst > td.vm:nth-child(1), .vpage table.btbl tr.vfirst > td.vm:nth-child(3) { white-space: nowrap; word-break: keep-all; overflow-wrap: normal; }
+  .vpage table.btbl tr.vfirst > td.vm:nth-child(1) { font-size: .9em; padding-left: 4px; padding-right: 3px; }
+  .vpage table.btbl tr.vfirst > td.vm:nth-child(2) { word-break: keep-all; overflow-wrap: normal; }
+  .vpage .bblk table.btbl { margin-top: -3px; border-bottom: 3px solid #000; }   /* 每一班底下也是粗線：換頁時表格最下面不會沒有線 */
   .vpage tr { page-break-inside: avoid; }
   .unit-input.invalid, .num-input.invalid { border-color: var(--bad); background: var(--bad-soft); }
   .unit-pop {
@@ -907,6 +970,85 @@
     .grid2 { grid-template-columns: 1fr; }
     .results { grid-template-columns: 1fr; }
   }
+
+    /* ---- 季節主題：12 月聖誕（燈串＋飄雪）、1 月新年（煙火），其他月份不套用；程式在 applySeasonTheme ---- */
+  /* 🎄 聖誕節主題（12 月自動套用） */
+  body.theme-xmas {
+    --brand: #b3261e; --brand-dark: #8c1d17; --brand-soft: #fdecea;
+    --bg: #f8f4ec; --line: #e9e1d3; --radius: 16px;
+    background-color: var(--bg);
+    background-image: radial-gradient(circle at 20px 20px, rgba(31,77,54,.06) 2px, transparent 2.5px);
+    background-size: 48px 48px;
+  }
+  body.theme-xmas header {
+    background: #1f4d36; border-bottom: 0; padding-bottom: 22px;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='60'><g fill='none' stroke='%23ffffff' stroke-opacity='.10' stroke-width='1.2'><path d='M20 10v20M10 20h20M13 13l14 14M27 13L13 27'/><path d='M80 35v14M73 42h14M75 37l10 10M85 37L75 47'/></g></svg>");
+  }
+  body.theme-xmas header h1 { font-family: "Noto Serif TC", "PMingLiU", serif; letter-spacing: .04em; }
+  body.theme-xmas header h1::before { content: ""; display: inline-block; width: 22px; height: 22px; margin-right: 6px; vertical-align: -3px;
+    background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M12 2l3 5h-2l3 5h-2l4 6H6l4-6H8l3-5H9z' fill='%2378b38a'/><rect x='11' y='18' width='2' height='4' fill='%23c9a46a'/><circle cx='12' cy='2.5' r='1.6' fill='%23f2c94c'/><circle cx='10' cy='11' r='1' fill='%23e5534b'/><circle cx='14' cy='15' r='1' fill='%23e5534b'/></svg>") no-repeat center/contain; }
+  body.theme-xmas nav button { border-color: rgba(255,255,255,.35); }
+  body.theme-xmas nav button.active { background: #fff; color: #1f4d36; }
+  body.theme-xmas .panel { border-color: var(--line); box-shadow: 0 1px 2px rgba(60,40,20,.05), 0 6px 18px rgba(60,40,20,.05); }
+  body.theme-xmas .panel h2 { font-family: "Noto Serif TC", "PMingLiU", serif; color: #1f4d36; }
+  body.theme-xmas .btn { border-radius: 999px; }
+  body.theme-xmas .chip.active { background: #1f4d36; border-color: #1f4d36; }
+  body.theme-xmas .item { border-radius: 12px; }
+  body.theme-xmas .item:hover { border-color: #b3261e; }
+  body.theme-xmas #watermark { opacity: .45; }
+  body.theme-xmas .xmas-banner { display: flex; align-items: center; gap: 10px; background: #fff; border: 1px solid var(--line); border-left: 6px solid #b3261e;
+    border-radius: 0; padding: 10px 14px; margin-bottom: 14px; color: #1f4d36; font-family: "Noto Serif TC", "PMingLiU", serif; }
+  
+  /* 飄雪（像 LINE）：雪花形狀、大小速度不一、左右搖晃；點不到、列印不出現、減少動態時不播 */
+  #snow { position: fixed; inset: 0; pointer-events: none; z-index: 45; overflow: hidden; }
+  #snow .fall { position: absolute; top: -30px; animation: snowFall linear infinite; will-change: transform; }
+  #snow .flake { display: block; animation: snowSway ease-in-out infinite alternate; opacity: .85;
+    background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='-12 -12 24 24'><g stroke='%23ffffff' stroke-width='1.6' stroke-linecap='round' fill='none'><g id='a'><path d='M0 -10V10M0 -6l-3 -3M0 -6l3 -3M0 6l-3 3M0 6l3 3'/></g><use href='%23a' transform='rotate(60)'/><use href='%23a' transform='rotate(120)'/></g></svg>") center/contain no-repeat;
+    filter: drop-shadow(0 0 1.5px rgba(90,130,170,.55)); }
+  #snow .flake.dot { background: radial-gradient(circle, #fff 45%, rgba(255,255,255,0) 70%); filter: drop-shadow(0 0 1px rgba(90,130,170,.5)); }
+  @keyframes snowFall { to { transform: translateY(calc(100vh + 60px)); } }
+  @keyframes snowSway { from { transform: translateX(-18px) rotate(0deg); } to { transform: translateX(18px) rotate(160deg); } }
+  @media print { #snow { display: none; } }
+  
+  /* 聖誕燈串：掛在標題列下緣，彩色燈泡輪流閃 */
+  body.theme-xmas header { position: sticky; }
+  .xmas-lights { position: absolute; left: 0; right: 0; bottom: -10px; height: 30px; pointer-events: none; display: flex; justify-content: space-around; align-items: flex-start;
+    background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='64' height='30' preserveAspectRatio='none'><path d='M0 6 Q16 16 32 6 T64 6' fill='none' stroke='%23163a28' stroke-width='2'/></svg>") repeat-x 0 0 / 64px 30px; }
+  .xmas-lights i { position: relative; display: block; width: 9px; height: 14px; margin-top: 10px; border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+    background: var(--c); box-shadow: 0 0 6px 2px var(--c); animation: xmasBlink 1.6s ease-in-out infinite; }
+  .xmas-lights i::before { content: ""; position: absolute; top: -4px; left: 2px; width: 5px; height: 5px; border-radius: 1px; background: #2b2b2b; }
+  .xmas-lights i:nth-child(4n+1) { --c: #ff4d4d; }
+  .xmas-lights i:nth-child(4n+2) { --c: #ffd23f; animation-delay: .4s; }
+  .xmas-lights i:nth-child(4n+3) { --c: #4cd27a; animation-delay: .8s; }
+  .xmas-lights i:nth-child(4n)   { --c: #4fb3ff; animation-delay: 1.2s; }
+  .xmas-lights i:nth-child(odd) { margin-top: 13px; }
+  @keyframes xmasBlink { 0%, 100% { opacity: 1; box-shadow: 0 0 8px 3px var(--c); } 50% { opacity: .45; box-shadow: 0 0 2px 0 var(--c); } }
+  @media (prefers-reduced-motion: reduce) { .xmas-lights i { animation: none; } }
+  @media print { .xmas-lights { display: none; } }
+  
+  /* 🎆 新年主題（1 月自動套用） */
+  body.theme-newyear {
+    --brand: #b8860b; --brand-dark: #8a6508; --brand-soft: #fbf3df;
+    --bg: #f6f5f1; --line: #e6e1d4; --radius: 16px;
+    background-color: var(--bg);
+  }
+  body.theme-newyear header { background: #14213d; border-bottom: 3px solid #d4a72c; }
+  body.theme-newyear header h1 { font-family: "Noto Serif TC", "PMingLiU", serif; letter-spacing: .04em; }
+  body.theme-newyear nav button { border-color: rgba(255,255,255,.3); }
+  body.theme-newyear nav button.active { background: #d4a72c; color: #14213d; border-color: #d4a72c; }
+  body.theme-newyear .panel { border-color: var(--line); box-shadow: 0 1px 2px rgba(20,33,61,.05), 0 6px 18px rgba(20,33,61,.05); }
+  body.theme-newyear .panel h2 { font-family: "Noto Serif TC", "PMingLiU", serif; color: #14213d; }
+  body.theme-newyear .btn { border-radius: 999px; }
+  body.theme-newyear .btn:not(.secondary):not(.ghost) { background: #14213d; border-color: #14213d; color: #fff; }
+  body.theme-newyear .chip.active { background: #14213d; border-color: #14213d; }
+  body.theme-newyear .item { border-radius: 12px; }
+  body.theme-newyear .item:hover { border-color: #d4a72c; }
+  body.theme-newyear #watermark { opacity: .45; }
+  body.theme-newyear .ny-banner { display: flex; align-items: center; gap: 10px; background: #fff; border: 1px solid var(--line); border-left: 6px solid #d4a72c;
+    padding: 10px 14px; margin-bottom: 14px; color: #14213d; font-family: "Noto Serif TC", "PMingLiU", serif; }
+  #fireworks { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 45; }
+  @media print { #fireworks { display: none; } }
+
 </style>
 </head>
 <body>
@@ -939,6 +1081,7 @@
         <button type="button" data-view="viewMine">📋 我的訂單</button>
         <button type="button" data-view="viewWish" id="wishNav">🙋 許願箱<span id="wishCount" class="badge-count hidden"></span></button>
         <button type="button" data-view="viewBadges" id="badgeNav">🏅 我的徽章<span id="badgeCount" class="badge-count hidden"></span></button>
+        <button type="button" data-view="viewGames" id="gameNav">🎮 遊戲</button>
         <button type="button" data-view="viewLessons">📅 我的課<span id="lessonCount" class="badge-count hidden"></span></button>
         <button type="button" data-view="viewSummary" class="admin-only hidden">📊 訂單彙整</button>
         <button type="button" data-view="viewCost" class="admin-only hidden">💰 成本</button>
@@ -947,6 +1090,9 @@
         <button type="button" data-view="viewCrew" class="admin-only hidden">🧊 放置登記</button>
         <button type="button" data-view="viewCrewLook" class="crew-only hidden">🏅 課表料單</button>
         <button type="button" data-view="viewSchedule" class="admin-only hidden">🗓️ 總課表</button>
+        <button type="button" id="todayNav" class="admin-only hidden">📌 今天<span id="todayCount" class="badge-count hidden"></span></button>
+        <button type="button" data-view="viewReport" class="admin-only hidden">📑 週報表</button>
+        <button type="button" data-view="viewAchieve" class="admin-only hidden">🏆 老師成就</button>
         <button type="button" data-view="viewPending" class="admin-only hidden">✅ 審核食材<span id="pendingCount" class="badge-count hidden"></span></button>
         <button type="button" data-view="viewItems" class="admin-only hidden">🥕 食材管理</button>
         <button type="button" data-view="viewTrail" class="admin-only hidden">📜 紀錄</button>
@@ -1150,6 +1296,61 @@
 
     <section id="viewBadges" class="hidden">
       <div class="panel" id="myStats" style="padding:12px 16px"><span class="muted">讀取中…</span></div>
+    </section>
+    <!-- 📑 週報表（管理者） -->
+    <section id="viewReport" class="hidden">
+      <div class="panel noprint">
+        <h2 style="margin:0">📑 週報表</h2>
+        <div class="muted small">一週一疊，列印後當紙本歷史資料（交接用）：本週金額、訂單總覽、各老師小計、每一堂課的叫料狀況、對帳待辦、經費支出、異動紀錄，封面有製表／核對／科主任簽核欄。依上課日期週一～週五。<br>
+          已經結束的週，打開時雲端硬碟「三信家商餐飲科週報表」資料夾還沒有這週的 PDF，就會自動存一份。</div>
+        <div class="status-chips" id="wrWeeks" style="margin:8px 0"><button type="button" data-wrw="-2">上上週</button><button type="button" data-wrw="-1">上週</button><button type="button" data-wrw="0">本週</button></div>
+        <div class="grid-tools">
+          <div><label for="wrFrom">週一</label><input id="wrFrom" type="date"></div>
+          <div><label for="wrTo">週五</label><input id="wrTo" type="date"></div>
+          <button type="button" class="btn small" id="wrGo" style="margin-bottom:8px">產生</button>
+          <button type="button" class="btn secondary small" id="wrPrint" style="margin-bottom:8px" disabled>🖨 列印</button>
+          <button type="button" class="btn ghost small" id="wrSave" style="margin-bottom:8px" disabled>💾 存 PDF 到雲端硬碟</button>
+        </div>
+        <div class="small" id="wrSemBox" style="margin:4px 0"></div>
+        <div id="wrMsg"></div><div id="wrSaved" class="small"></div>
+      </div>
+      <div id="wrPages"></div>
+    </section>
+    <!-- 🏆 老師成就（管理者） -->
+    <section id="viewAchieve" class="hidden">
+      <div class="panel">
+        <h2 style="margin:0">🏆 老師成就 <button type="button" class="btn ghost small" id="acReload">重新整理</button></h2>
+        <div class="muted small">每位老師的等級、經驗值從哪裡來、小遊戲過到第幾關、拿到哪些徽章（只有管理者看得到）。點老師名字看完整的徽章收藏冊。</div>
+        <div class="row" style="margin:8px 0"><input id="acSearch" placeholder="找老師" style="width:160px"></div>
+        <div id="acMsg"></div><div id="acBox"></div>
+      </div>
+      <details class="panel">
+        <summary style="cursor:pointer"><h2 style="display:inline">📖 升等條件、徽章怎麼拿</h2> <span class="muted small">經驗值算法、等級門檻、全部徽章的取得條件（含隱藏徽章）</span></summary>
+        <div id="acRules"></div>
+      </details>
+    </section>
+    <!-- 🎮 遊戲（從徽章頁獨立出來） -->
+    <section id="viewGames" class="hidden">
+      <div class="panel" style="padding:12px 16px"><h2 style="margin:0 0 4px">🎮 遊戲</h2><div class="small muted">休息一下玩一關！點遊戲名稱打開，第一次過關會拿經驗值（⭐ 等級在「🏅 我的徽章」看）。</div></div>
+      <details class="panel game-fold" id="shPanel" style="padding:12px 16px">
+        <summary><h2 style="margin:0;font-size:17px;display:inline">🎮 小遊戲：🎲 餐飲科開店大冒險</h2> <span class="small muted" id="shFoldInfo">點開來玩</span></summary>
+        <div class="small muted">你 😊 對菜商阿伯 👴、烘焙學姊 👩！擲骰子繞校園美食街一圈又一圈：停到沒人買的攤位可以買下，別人經過要付過路費（同一家廠商全買齊加倍）；📋 料單題答對 +$100；⏰ 週一截止答錯要休息一回合；🎁 機會卡有好有壞；經過起點領 $150 學期經費。回合結束總資產（現金＋攤位）第一名就過關，一局大約 5～8 分鐘。</div>
+        <div class="stage-row" id="shStages"></div><div class="small" id="shGoal" style="font-weight:700"></div>
+        <div class="row" style="margin:8px 0;gap:12px;align-items:center"><button type="button" class="btn" id="shStart">▶ 開始</button><span style="flex:1"></span><span id="shBest" class="small"></span></div>
+        <div id="shWrap"><div id="shBoard" aria-label="開店大冒險棋盤"></div><div id="shMsg" class="hidden"></div></div>
+      </details>
+      <details class="panel game-fold" id="svPanel" style="padding:12px 16px">
+        <summary><h2 style="margin:0;font-size:17px;display:inline">🎮 小遊戲：🍳 餐廳出餐</h2> <span class="small muted" id="svFoldInfo">點開來玩</span></summary>
+        <div class="small muted">客人點菜了！照單子上的順序點下面的食材放進盤子，放齊就自動出餐。越快出餐小費越多；放錯扣 2 秒，客人等太久會走掉。好幾位客人時，點單子切換要做哪一道。時間內營業額達標就過關！</div>
+        <div class="stage-row" id="svStages"></div><div class="small" id="svGoal" style="font-weight:700"></div>
+        <div class="row" style="margin:8px 0;gap:12px;align-items:center"><button type="button" class="btn" id="svStart">▶ 開始</button><b id="svMoney" style="margin-left:12px;font-size:18px">$0</b><span id="svTime" class="muted" style="margin-left:12px">⏱ 45 秒</span><span style="flex:1"></span><span id="svBest" class="small"></span></div>
+        <div id="svArea" aria-label="餐廳出餐遊戲區">
+          <div id="svTickets"><div class="sv-wait">按「▶ 開始」營業</div></div>
+          <div id="svPlate">🍽️</div>
+          <div id="svPantry"></div>
+          <div id="svMsg">按「▶ 開始」營業 🍳</div>
+        </div>
+      </details>
       <details class="panel game-fold" id="memoPanel" style="padding:12px 16px">
         <summary><h2 style="margin:0;font-size:17px;display:inline">🎮 小遊戲：🃏 食材翻牌配對</h2> <span class="small muted" id="mmFoldInfo">點開來玩</span></summary>
         <div class="small muted">一次翻兩張，一樣的食材就配對成功。全部配完、達成那一關的條件就過關，第一次過關拿經驗值（⭐ 等級會升）！</div>
@@ -1163,6 +1364,14 @@
         <div class="stage-row" id="gmStages"></div><div class="small" id="gmGoal" style="font-weight:700"></div>
         <div class="row" style="margin:8px 0;gap:12px;align-items:center"><button type="button" class="btn" id="gmStart">▶ 開始</button><b id="gmScore" style="margin-left:12px;font-size:18px">分數 0</b><span id="gmTime" class="muted" style="margin-left:12px">⏱ 30 秒</span><span style="flex:1"></span><span id="gmBest" class="small"></span></div>
         <div id="gmArea" aria-label="接食材遊戲區"><div id="gmBasket">🧺</div><div id="gmMsg">按「▶ 開始」</div></div>
+      </details>
+      <details class="panel game-fold hidden" id="gbPanel" style="padding:12px 16px">
+        <summary><h2 style="margin:0;font-size:17px;display:inline">🎄 12 月限定：🍪 薑餅屋備料</h2> <span class="small muted" id="gbFoldInfo">點開來玩</span></summary>
+        <div class="small muted">照配方卡接齊薑餅屋的材料！左右移動籃子：配方上的材料接到就打勾，<b>接到配方以外的（🧅🐟🌶️…）扣 3 秒</b>，接到 🎁 加 3 秒。時間內把配方卡全部集滿就過關，5 關都過拿限定徽章「🍪 薑餅屋師傅」。<br>電腦用滑鼠或 ← → 鍵，手機用手指左右滑。</div>
+        <div class="stage-row" id="gbStages"></div><div class="small" id="gbGoal" style="font-weight:700"></div>
+        <div id="gbRecipe" class="gb-recipe"></div>
+        <div class="row" style="margin:8px 0;gap:12px;align-items:center"><button type="button" class="btn" id="gbStart">▶ 開始</button><span id="gbTime" class="muted" style="margin-left:12px;font-size:18px;font-weight:700">⏱ 40 秒</span><span style="flex:1"></span><span id="gbBest" class="small"></span></div>
+        <div id="gbArea" aria-label="薑餅屋備料遊戲區"><div id="gbBasket">🧺</div><div id="gbMsg">按「▶ 開始」</div></div>
       </details>
       <details class="panel game-fold" id="soPanel" style="padding:12px 16px">
         <summary><h2 style="margin:0;font-size:17px;display:inline">🎮 小遊戲：🗂️ 食材分類快手</h2> <span class="small muted" id="soFoldInfo">點開來玩</span></summary>
@@ -1450,6 +1659,30 @@
         <div id="holPreview" class="small"></div>
         <div id="holList" class="hol-list small"></div>
       </details>
+      <details class="panel noprint" id="noOrdBox" style="padding:10px 16px">
+        <summary style="cursor:pointer;font-weight:700">🚫 不用叫料的課程（<span id="noOrdSum">餐服、烘焙概論…</span>）</summary>
+        <div class="muted small" style="margin-top:6px">課程名稱或教室<b>含有</b>這些字的課，自動算「不用訂貨」：不算未叫料、不會 LINE 提醒、不會出現在未叫料名單。老師真的要訂時，在「我的課」按「這次要訂」照樣可以訂。</div>
+        <div id="noOrdList" class="status-chips" style="margin:8px 0"></div>
+        <div class="grid-tools">
+          <div><label for="noOrdNew">新增關鍵字</label><input id="noOrdNew" type="text" maxlength="20" placeholder="例：餐服、烘焙概論"></div>
+          <button type="button" class="btn secondary small" id="noOrdAdd" style="margin-bottom:8px">新增</button>
+        </div>
+      </details>
+      <details class="panel noprint" id="brBox" style="padding:10px 16px">
+        <summary style="cursor:pointer;font-weight:700">📦 批次退單（月考、停課、露營…可以挑班別）</summary>
+        <div class="muted small" style="margin-top:6px">選日期和原因，再勾這次要停的<b>班別</b>（例如月考只勾正規班，輪調班照常上實作）。系統列出符合的訂單，每張還可以個別勾掉，確認後一次退完。<br>
+          退掉的課自動標「不用訂貨」、不會再提醒；<b>不傳 LINE</b>，老師在「我的訂單」看得到退單原因。已叫貨的訂單請記得打電話跟廠商取消。班別判斷錯了，在班級旁邊的選單改一次，之後都會記得。</div>
+        <div class="grid-tools">
+          <div><label for="brFrom">開始日期</label><input id="brFrom" type="date"></div>
+          <div><label for="brTo">結束日期（一天就不用填）</label><input id="brTo" type="date"></div>
+          <div><label for="brReason">原因</label><input id="brReason" type="text" maxlength="50" placeholder="例：月考" list="brReasons"></div>
+          <button type="button" class="btn secondary small" id="brLoad" style="margin-bottom:8px">列出訂單</button>
+        </div>
+        <datalist id="brReasons"><option>月考</option><option>停課</option><option>露營</option><option>校外教學</option><option>颱風假</option><option>戶外教學</option></datalist>
+        <div id="brMsg"></div>
+        <div id="brTypes" class="status-chips" style="margin:6px 0"></div>
+        <div id="brList" class="small"></div>
+      </details>
       <div class="status-chips noprint" id="gridKinds" style="margin:0 0 8px"></div>
       <div class="status-chips noprint" id="gridSize" style="margin:0 0 8px;align-items:center"><span class="muted small">大小：</span><button type="button" data-gsize="fit">整張放進畫面</button><button type="button" data-gsize="s">小</button><button type="button" data-gsize="m">中</button><button type="button" data-gsize="l">大</button></div>
       <div id="gridMsg" class="noprint"></div>
@@ -1523,6 +1756,13 @@
       </div>
     </section>
     <section id="viewVendor" class="hidden">
+      <details class="panel noprint" id="odBox" style="padding:10px 16px">
+        <summary style="cursor:pointer;font-weight:700">📅 每家廠商哪天叫貨 <span class="muted small" style="font-weight:normal">設定後，登入就會提醒「今天要叫哪幾家」</span></summary>
+        <div class="muted small" style="margin:6px 0">每家廠商可以有好幾個叫貨日，例如菜商「星期四 叫 下週 星期一～星期二 的貨」＋「星期一 叫 本週 星期三～星期五 的貨」；乾貨「星期四 叫 下週 星期一～星期五」。沒設定的廠商不會提醒。</div>
+        <div id="odList"></div>
+        <div class="row" style="margin-top:8px"><span style="flex:1"></span><button type="button" class="btn small" id="odSave">💾 儲存叫貨日</button></div>
+        <div id="odMsg"></div>
+      </details>
       <div class="panel noprint">
         <h2>廠商訂貨單 <details class="vhelp"><summary>？說明</summary><div class="muted small">流程：① 產生「扣貨單」給學生扣庫存 → ② 學生交回後產生「訂貨單」，改實際叫貨量（可以改各班，也可以直接「改合計」），每家廠商可以先儲存（草稿）或確定叫貨 → ③ 產生「叫貨單」列印或複製文字給廠商；④ 跨教室領料單：只有另一科廠商有賣的，貼在那間教室讓學生去拿。⑤ 分班標籤：每班每一樣東西印一張貼紙（班級、科別、品名、數量、老師），分貨時貼上，避免拿錯。<br>每家廠商分成「食材合計」（重量換算成同一種單位）和「各班明細」，用「列印設定」選只印合計、只印明細，或分開兩頁都印。不含已取消、勾選「有貨」的品項，也不含器具。<br>產生後，下面的廠商按鈕（A菜商、B肉商…）可以只看某一家（列印也只印那一家）；每家右上角「收合」可以先收起來。</div></details></h2>
         <div class="vweek status-chips" id="vWeeks"><button type="button" data-vw="0">本週</button><button type="button" data-vw="1">下週</button><button type="button" data-vw="2">下下週</button>
@@ -1870,8 +2110,23 @@
       var tm = setTimeout(function () { if (done) return; n++; call1.apply(null, args).then(ok, bad); }, HEDGE_MS);
     });
   }
+  // ⚡ 訂單彙整、廠商訂貨單的讀取結果在這台裝置暫存 90 秒：換頁回來、再按一次「產生」不用再等伺服器。
+  // 任何寫入（審核、修改、叫貨、儲存…）都會清掉暫存，所以不會看到改之前的舊資料。
+  var RCACHE = {}, RCACHE_FN = /^(adminGetOrders|adminGetPurchase|adminGetPickups)$/, RCACHE_MS = 90000;
+  function rcacheClear() { RCACHE = {}; }
   function call(fn) {
     var args = arguments, tries = 0;
+    if (RCACHE_FN.test(fn)) {
+      var key = JSON.stringify(Array.prototype.slice.call(args)), hit = RCACHE[key];
+      var copy = function (v) { return v == null ? v : JSON.parse(JSON.stringify(v)); };   // 每次給一份新的（畫面會在資料上加標記，不能共用同一份）
+      // 訂單彙整（完整版）留 10 分鐘，畫面會在背景再拿最新的對一次；廠商訂貨單用的（精簡版、叫貨紀錄）只留 90 秒
+      var ttl = fn === 'adminGetOrders' && !args[4] ? 600000 : RCACHE_MS;
+      if (hit && Date.now() - hit.t < ttl) { speedLog(fn + '（暫存）', 0, true); return hit.p.then(copy); }
+      var p0 = callRead(args).catch(function (e) { delete RCACHE[key]; throw e; });
+      RCACHE[key] = { t: Date.now(), p: p0 };
+      return p0.then(copy);
+    }
+    if (!READ_FN.test(fn) && !/^(logClientError|speed|ping|checkOrderQty|checkDuplicateOrders|foundEgg|gameClear|adminAchievements|adminBadgeFeed|adminScheduleTeachers|adminItemsAll|adminPrice|adminQtyCheckTrial|adminMissingPrices|adminHolidayOrders|adminBatchReturnPreview|adminSlipItems|adminCrewRoster$|adminReceiveSite)/.test(fn)) rcacheClear();   // 寫入：清掉暫存（只讀不寫的不用清）
     var go = function () {
       return (READ_FN.test(fn) ? callRead(args) : call1.apply(null, args)).catch(function (e) {
         if (/RESOURCE_EXHAUSTED|儲存空間時發生伺服器錯誤|INTERNAL/i.test(e.message) && tries++ < 1) return new Promise(function (r) { setTimeout(r, 2000); }).then(go);
@@ -2349,6 +2604,7 @@
     syncAuditNav();
     var pwb = document.querySelector('#nav button[data-view="viewPassword"]'); if (pwb) pwb.classList.toggle('hidden', !!data.student);
     $('badgeNav').classList.toggle('hidden', !!(data.student || data.crewOrder));
+    $('gameNav').classList.toggle('hidden', !!(data.student || data.crewOrder));
     $('wishNav').classList.toggle('hidden', !!(data.student || data.crewOrder));   // 學生組別、校隊代訂帳號沒有徽章   // 學生用 LINE 登入組別帳號：不能改密碼
 
     $('fDept').innerHTML = '<option value="">請選擇</option>' + data.departments.map(function (d) {
@@ -2406,6 +2662,9 @@
     loadMyStats(false);
     wishLoad(false);
     if (data.isAdmin) badgeFeedLogin();
+    if (data.isAdmin) setTimeout(adminPrefetch, 1500);
+    if (data.isAdmin) setTimeout(function () { tdShow(true); }, 2500);   // 📌 今天要做的事
+    if (data.isAdmin) setTimeout(wrAutoSaveLastWeek, 20000);   // 等常用的載入完再做
   }
   // 管理者登入：有老師拿到新的稀有徽章就提醒一次
   function badgeFeedLogin() {
@@ -2696,7 +2955,7 @@
   function stageRow(game, cur, onPick) {
     var max = stageMax(game), n = (myStats && myStats.game && myStats.game.stages) || 5, h = '';
     for (var i = 1; i <= n; i++) h += '<button type="button" data-stage="' + i + '" class="' + (i === cur ? 'cur ' : '') + (i <= max ? 'done' : '') + '"' + (i > max + 1 ? ' disabled title="先過前一關"' : '') + '>' + (i <= max ? '✅ ' : i > max + 1 ? '🔒 ' : '') + i + '</button>';
-    var PX = { catch: 'gm', memo: 'mm', sort: 'so', unit: 'un', recipe: 'rc' }[game];
+    var PX = { catch: 'gm', memo: 'mm', sort: 'so', unit: 'un', recipe: 'rc', ginger: 'gb', serve: 'sv', shop: 'sh' }[game];
     var el = $(PX + 'Stages'); el.innerHTML = '<span class="small muted">闖關：</span>' + h;
     var fi = $(PX + 'FoldInfo'); if (fi) fi.textContent = (max ? '已過 ' + max + '／' + n + ' 關' + (max >= n ? ' 🏆' : '') : '還沒闖關') + '・點開來玩';
     el.onclick = function (e) { var b = e.target.closest('[data-stage]'); if (b && !b.disabled) onPick(Number(b.getAttribute('data-stage'))); };
@@ -2712,11 +2971,15 @@
     }).catch(function (e) { notice(e.message); });
   }
   (function memoGame() {
-    var POOL = ['🥕', '🥚', '🧅', '🍅', '🥦', '🍖', '🐟', '🧈', '🍋', '🥬', '🍄', '🌶️', '🧄', '🍤', '🥔', '🍓', '🥛', '🧁'];
+    // 8×8 要 32 種：只用大部分手機都顯示得出來的食物 emoji
+    var POOL = ['🥕', '🥚', '🧅', '🍅', '🥦', '🍖', '🐟', '🧈', '🍋', '🥬', '🍄', '🌶️', '🧄', '🍤', '🥔', '🍓', '🥛', '🧁',
+      '🍇', '🍉', '🍌', '🍍', '🥥', '🥑', '🍆', '🌽', '🥒', '🍠', '🍗', '🥩', '🦐', '🦀', '🦑', '🍚', '🍞', '🧀', '🍯', '🥜', '🌰', '🍒'];
     var st = null, iv = null, stage = 1;
-    // 各關：幾對牌、限制（翻牌次數上限 moves、秒數上限 sec）
-    var MM = [null, { pairs: 6 }, { pairs: 8 }, { pairs: 8, moves: 16 }, { pairs: 10 }, { pairs: 10, sec: 75 }];
-    var goalText = function (k) { var c = MM[k]; return STAGE_NAMES[k] + '：' + c.pairs * 2 + ' 張牌' + (c.moves ? '，翻 ' + c.moves + ' 次以內' : '') + (c.sec ? '，' + c.sec + ' 秒以內' : '') + '配完'; };
+    // 各關：每過一關多一圈牌（4×4 → 5×5 → 6×6 → 7×7 → 8×8）；單數格的正中間放一張不用翻的 ⭐ 幸運星
+    var MM = [null, { n: 4 }, { n: 5 }, { n: 6 }, { n: 7 }, { n: 8 }];
+    MM.forEach(function (c) { if (c) c.pairs = Math.floor(c.n * c.n / 2); });
+    var MM_FS = { 4: 'clamp(28px, 8vw, 44px)', 5: 'clamp(22px, 6.4vw, 36px)', 6: 'clamp(18px, 5.2vw, 30px)', 7: 'clamp(15px, 4.4vw, 26px)', 8: 'clamp(13px, 3.8vw, 22px)' };
+    var goalText = function (k) { var c = MM[k]; return STAGE_NAMES[k] + '：' + c.n + '×' + c.n + '，' + c.pairs * 2 + ' 張牌' + (c.n % 2 ? '（正中間是 ⭐ 幸運星）' : '') + '全部配完'; };
     var pickStage = function (k) { if (st && !st.done && st.moves) return; stage = k; stageRow('memo', stage, pickStage); $('mmGoal').textContent = '🎯 ' + goalText(stage); };
     var bestKey = function () { return 'ckOrder.memoBest.' + (data ? data.account : ''); };
     var best = function () { try { return JSON.parse(localStorage.getItem(bestKey()) || 'null'); } catch (e) { return null; } };
@@ -2726,14 +2989,20 @@
     function sec() { return st ? Math.floor((Date.now() - st.t0) / 1000) : 0; }
     function tick() {
       if (!st || st.done) return;
-      if ($('viewBadges').classList.contains('hidden') || !$('memoPanel').open) { clearInterval(iv); iv = null; return; }   // 換頁、收起來就停表
+      if ($('viewGames').classList.contains('hidden') || !$('memoPanel').open) { clearInterval(iv); iv = null; return; }   // 換頁、收起來就停表
       $('mmTime').textContent = '⏱ ' + sec() + ' 秒';
     }
     function start() {
       var c = MM[stage], picks = shuffle(POOL.slice()).slice(0, c.pairs), deck = shuffle(picks.concat(picks));
-      $('mmGrid').style.gridTemplateColumns = 'repeat(' + (c.pairs === 10 ? 5 : 4) + ', 1fr)'; $('mmGrid').style.maxWidth = c.pairs === 10 ? '500px' : '';
+      if (c.n % 2) deck.splice((c.n * c.n - 1) / 2, 0, '⭐');   // 單數格：正中間放幸運星
+      var g = $('mmGrid');
+      g.style.gridTemplateColumns = 'repeat(' + c.n + ', 1fr)'; g.style.maxWidth = (300 + c.n * 30) + 'px';
+      g.style.gap = c.n >= 7 ? '4px' : c.n >= 5 ? '6px' : ''; g.style.setProperty('--mmfs', MM_FS[c.n]); g.className = 'mm-n' + c.n;
       st = { deck: deck, open: [], ok: 0, moves: 0, t0: Date.now(), lock: false, done: false, stage: stage, pairs: c.pairs };
-      $('mmGrid').innerHTML = deck.map(function (f, i) { return '<button type="button" class="mm-card" data-mi="' + i + '" aria-label="第 ' + (i + 1) + ' 張牌"><div class="mm-in"><div class="mm-f">？</div><div class="mm-b">' + f + '</div></div></button>'; }).join('');
+      g.innerHTML = deck.map(function (f, i) {
+        if (f === '⭐' && c.n % 2 && i === (c.n * c.n - 1) / 2) return '<div class="mm-card ok mm-star" aria-label="幸運星，不用翻"><div class="mm-in"><div class="mm-f"></div><div class="mm-b">⭐</div></div></div>';
+        return '<button type="button" class="mm-card" data-mi="' + i + '" aria-label="第 ' + (i + 1) + ' 張牌"><div class="mm-in"><div class="mm-f">？</div><div class="mm-b">' + f + '</div></div></button>';
+      }).join('');
       $('mmMoves').textContent = '翻了 0 次'; $('mmTime').textContent = '⏱ 0 秒'; $('mmStart').textContent = '↻ 重新洗牌';
       clearInterval(iv); iv = setInterval(tick, 500);
       showBest();
@@ -2745,13 +3014,13 @@
       var b = st.pairs === 8 ? best() : null, rec = st.pairs === 8 && (!b || st.moves < b.moves || (st.moves === b.moves && s0 < b.sec));
       if (rec) try { localStorage.setItem(bestKey(), JSON.stringify({ moves: st.moves, sec: s0 })); } catch (e) {}
       showBest();
-      eggRain(st.deck.slice(0, 8).concat(['🎉', '✨']), 26, 6000);
+      eggRain(st.deck.filter(function (f) { return f !== '⭐'; }).slice(0, 8).concat(['🎉', '✨']), 26, 6000);
       setTimeout(function () {
         ask('', '再玩一次', { noText: '休息一下', html: '<div style="text-align:center"><div style="font-size:54px">🃏</div><div style="font-size:20px;font-weight:800;color:var(--brand);margin-top:4px">' + (rec ? '🎉 新紀錄！' : '過關！') + '</div>' +
           '<div style="margin-top:6px;font-size:17px">翻了 <b>' + st.moves + '</b> 次・用了 <b>' + s0 + '</b> 秒</div>' +
           '<div style="margin-top:4px;font-weight:700;color:' + (pass ? '#15803d' : '#b45309') + '">' + (pass ? '✅ 通過' + STAGE_NAMES[st.stage] : '差一點！' + goalText(st.stage) + '才算過關') + '</div>' +
           (b && !rec ? '<div class="small muted" style="margin-top:4px">你的最佳（16 張）：' + b.moves + ' 次・' + b.sec + ' 秒</div>' : '') +
-          '<div class="small muted" style="margin-top:6px">' + (st.moves <= 10 ? '記憶力超好 🧠✨' : st.moves <= 14 ? '很厲害喔 👍' : '多玩幾次會越來越快 💪') + '</div></div>' })
+          '<div class="small muted" style="margin-top:6px">' + (st.moves <= st.pairs * 1.3 ? '記憶力超好 🧠✨' : st.moves <= st.pairs * 1.8 ? '很厲害喔 👍' : '多玩幾次會越來越快 💪') + '</div></div>' })
           .then(function (again) { if (again) start(); });
       }, 600);
     }
@@ -2772,7 +3041,7 @@
         setTimeout(function () { a.classList.remove('up', 'bad'); b.classList.remove('up', 'bad'); st.open = []; st.lock = false; }, 800);
       }
     });
-    document.querySelector('#nav button[data-view="viewBadges"]').addEventListener('click', function () { setTimeout(function () { showBest(); pickStage(Math.min(5, stageMax('memo') + 1)); }, 0); });
+    document.querySelector('#nav button[data-view="viewGames"]').addEventListener('click', function () { setTimeout(function () { showBest(); pickStage(Math.min(5, stageMax('memo') + 1)); }, 0); });
     window.memoStageRefresh = function () { if (!st || st.done || !st.moves) pickStage(Math.min(stage, stageMax('memo') + 1)); else stageRow('memo', stage, pickStage); };
   })();
 
@@ -2825,7 +3094,7 @@
       var W = area.clientWidth, H = area.clientHeight;
       var tick = function (now) {
         if (!run) return;
-        if ($('viewBadges').classList.contains('hidden') || document.hidden || !$('gamePanel').open) { end('stop'); return; }   // 換頁、切走、收起來就停
+        if ($('viewGames').classList.contains('hidden') || document.hidden || !$('gamePanel').open) { end('stop'); return; }   // 換頁、切走、收起來就停
         var dt = Math.min(50, now - run.last) / 1000, el = (now - run.t0) / 1000, left = Math.max(0, 30 - el);
         run.last = now;
         $('gmTime').textContent = '⏱ ' + Math.ceil(left) + ' 秒';
@@ -2858,8 +3127,490 @@
       run.raf = requestAnimationFrame(tick);
     }
     $('gmStart').addEventListener('click', start);
-    document.querySelector('#nav button[data-view="viewBadges"]').addEventListener('click', function () { setTimeout(function () { showBest(); pickStage(Math.min(5, stageMax('catch') + 1)); }, 0); });
+    document.querySelector('#nav button[data-view="viewGames"]').addEventListener('click', function () { setTimeout(function () { showBest(); pickStage(Math.min(5, stageMax('catch') + 1)); }, 0); });
     window.catchStageRefresh = function () { if (!run) pickStage(Math.min(stage, stageMax('catch') + 1)); };
+  })();
+
+  // =================== 🍪 12 月限定小遊戲：薑餅屋備料（在「🏅 我的徽章」頁） ===================
+  // 照配方卡接齊材料：配方上的接到打勾；配方以外的扣 3 秒；🎁 加 3 秒；時間內集滿就過關
+  (function gingerGame() {
+    var area = $('gbArea'), basket = $('gbBasket'), msgEl = $('gbMsg');
+    var NAME = { '🌾': '麵粉', '🧈': '奶油', '🥚': '雞蛋', '🍯': '蜂蜜', '🍬': '糖果', '🍭': '棒棒糖', '🍫': '巧克力' };
+    var WRONG = ['🧅', '🐟', '🌶️', '🥦', '🍖', '🧄', '🦐', '🥬'];
+    // 各關：配方（材料：要幾個）、秒數、速度倍率、配方以外的比例
+    var GB = [null,
+      { need: { '🌾': 3, '🧈': 2, '🥚': 2, '🍯': 2 }, sec: 40, sp: 1, bad: 0.22 },
+      { need: { '🌾': 4, '🧈': 3, '🥚': 3, '🍯': 2, '🍬': 2 }, sec: 40, sp: 1.1, bad: 0.26 },
+      { need: { '🌾': 5, '🧈': 3, '🥚': 3, '🍯': 3, '🍬': 3 }, sec: 40, sp: 1.2, bad: 0.28 },
+      { need: { '🌾': 6, '🧈': 4, '🥚': 4, '🍯': 3, '🍬': 3, '🍭': 2 }, sec: 45, sp: 1.3, bad: 0.3 },
+      { need: { '🌾': 7, '🧈': 5, '🥚': 4, '🍯': 4, '🍬': 4, '🍭': 3, '🍫': 2 }, sec: 50, sp: 1.45, bad: 0.32 }];
+    var run = null, bx = 0.5, stage = 1;
+    var total = function (c) { return Object.keys(c.need).reduce(function (a, k) { return a + c.need[k]; }, 0); };
+    function recipeHtml(c, got) {
+      return '<span class="small muted" style="border:0;background:none;padding:0">📜 配方卡：</span>' + Object.keys(c.need).map(function (k) {
+        var g = got ? Math.min(got[k] || 0, c.need[k]) : 0, ok = g >= c.need[k];
+        return '<span class="' + (ok ? 'done' : '') + '">' + k + ' ' + NAME[k] + ' ' + (got ? g + '／' : '×') + c.need[k] + (ok ? ' ✓' : '') + '</span>';
+      }).join('');
+    }
+    var pickStage = function (k) {
+      if (run) return; stage = k; stageRow('ginger', stage, pickStage);
+      var c = GB[k]; $('gbGoal').textContent = '🎯 ' + STAGE_NAMES[k] + '：' + c.sec + ' 秒內集滿配方卡（共 ' + total(c) + ' 樣）' + (k > 1 ? '，掉落速度 ×' + c.sp : '');
+      $('gbRecipe').innerHTML = recipeHtml(c, null); $('gbTime').textContent = '⏱ ' + c.sec + ' 秒';
+    };
+    var bestKey = function () { return 'ckOrder.gingerBest.' + (data ? data.account : ''); };
+    var best = function () { try { return JSON.parse(localStorage.getItem(bestKey()) || 'null'); } catch (e) { return null; } };
+    var showBest = function () { var b = best(); $('gbBest').textContent = b ? '🏆 最快：第 ' + b.stage + ' 關 ' + b.sec + ' 秒' : ''; };
+    var setX = function (fx) { bx = Math.max(0.05, Math.min(0.95, fx)); basket.style.left = (bx * 100) + '%'; };
+    var fromEvent = function (e) { var r = area.getBoundingClientRect(), x = (e.touches ? e.touches[0].clientX : e.clientX) - r.left; setX(x / r.width); };
+    area.addEventListener('mousemove', function (e) { if (run) fromEvent(e); });
+    area.addEventListener('touchstart', function (e) { if (run) fromEvent(e); }, { passive: true });
+    area.addEventListener('touchmove', function (e) { if (run) fromEvent(e); }, { passive: true });
+    var keys = {};
+    document.addEventListener('keydown', function (e) { if (!run || !/^Arrow(Left|Right)$/.test(e.key)) return; keys[e.key] = 1; e.preventDefault(); });
+    document.addEventListener('keyup', function (e) { delete keys[e.key]; });
+    function pop(x, y, txt, color) {
+      var p = document.createElement('div'); p.className = 'gm-pop'; p.textContent = txt; p.style.left = x + 'px'; p.style.top = y + 'px'; p.style.color = color; area.appendChild(p);
+      setTimeout(function () { p.remove(); }, 750);
+    }
+    function missing() { var c = GB[run.stage]; return Object.keys(c.need).filter(function (k) { return (run.got[k] || 0) < c.need[k]; }); }
+    function end(why) {
+      if (!run) return;
+      cancelAnimationFrame(run.raf); area.classList.remove('playing');
+      var stg = run.stage, used = Math.round((performance.now() - run.t0) / 1000), left = missing().length;
+      run.items.forEach(function (it) { it.el.remove(); }); run = null;
+      var pass = why === 'win';
+      if (pass) {
+        stageClear('ginger', stg, function (r) { if (stg < 5 && r.max >= stg) pickStage(stg + 1); else pickStage(stg); });
+        var b = best();
+        if (!b || stg > b.stage || (stg === b.stage && used < b.sec)) try { localStorage.setItem(bestKey(), JSON.stringify({ stage: stg, sec: used })); } catch (e) {}
+        if (typeof eggRain === 'function') eggRain(['🍪', '🏠', '🎄', '❄️', '⭐'], 26, 6000);
+      } else stageRow('ginger', stage, pickStage);
+      showBest();
+      msgEl.textContent = why === 'stop' ? '暫停了，再按「▶ 開始」重新玩'
+        : pass ? '🍪 薑餅屋材料備齊了！\n✅ 通過' + STAGE_NAMES[stg] + '（' + used + ' 秒）' + (stg < 5 ? '\n按「▶ 開始」挑戰下一關' : '\n🏆 5 關全破！')
+        : '時間到！\n還差 ' + left + ' 種材料\n按「▶ 再玩一次」';
+      msgEl.classList.remove('hidden');
+      $('gbStart').textContent = pass ? '▶ 開始' : '▶ 再玩一次';
+    }
+    function start() {
+      if (run) end('stop');
+      msgEl.classList.add('hidden'); setX(0.5);
+      var c = GB[stage];
+      run = { got: {}, t0: performance.now(), last: performance.now(), spawn: 0, items: [], raf: 0, stage: stage, bonus: 0 };
+      area.classList.add('playing');
+      $('gbStages').querySelectorAll('button').forEach(function (b) { b.disabled = true; });
+      $('gbRecipe').innerHTML = recipeHtml(c, run.got); $('gbStart').textContent = '↻ 重來';
+      var W = area.clientWidth, H = area.clientHeight;
+      var tick = function (now) {
+        if (!run) return;
+        if ($('viewGames').classList.contains('hidden') || document.hidden || !$('gbPanel').open) { end('stop'); return; }
+        var dt = Math.min(50, now - run.last) / 1000, el = (now - run.t0) / 1000, left = Math.max(0, c.sec + run.bonus - el);
+        run.last = now;
+        $('gbTime').textContent = '⏱ ' + Math.ceil(left) + ' 秒';
+        if (left <= 0) { end('time'); return; }
+        if (keys.ArrowLeft) setX(bx - dt * 1.1);
+        if (keys.ArrowRight) setX(bx + dt * 1.1);
+        var speed = (130 + el * 6) * c.sp;
+        run.spawn -= dt;
+        if (run.spawn <= 0) {
+          run.spawn = Math.max(0.36, 0.78 - el * 0.01);
+          var r = Math.random(), miss = missing(), kind, ico;
+          if (r < c.bad) { kind = 'bad'; ico = WRONG[Math.floor(Math.random() * WRONG.length)]; }
+          else if (r < c.bad + 0.06) { kind = 'gift'; ico = '🎁'; }
+          else { kind = 'good'; var pool = miss.length && Math.random() < 0.7 ? miss : Object.keys(c.need); ico = pool[Math.floor(Math.random() * pool.length)]; }
+          var e = document.createElement('div'); e.className = 'gm-it'; e.textContent = ico;
+          var x = 16 + Math.random() * (W - 48); e.style.left = x + 'px'; area.appendChild(e);
+          run.items.push({ el: e, x: x, y: -36, v: speed * (0.85 + Math.random() * 0.35), kind: kind, ico: ico });
+        }
+        var bxPx = bx * W, won = false;
+        run.items = run.items.filter(function (it) {
+          if (won) return true;
+          it.y += it.v * dt; it.el.style.transform = 'translateY(' + it.y + 'px)';
+          if (it.y > H - 70 && it.y < H - 20 && Math.abs(it.x + 16 - bxPx) < 40) {   // 接到了
+            if (it.kind === 'bad') { run.bonus -= 3; pop(it.x, H - 90, '-3 秒', '#b91c1c'); }
+            else if (it.kind === 'gift') { run.bonus += 3; pop(it.x, H - 90, '+3 秒', '#15803d'); }
+            else {
+              var need = c.need[it.ico] || 0, had = run.got[it.ico] || 0;
+              run.got[it.ico] = had + 1;
+              pop(it.x, H - 90, had < need ? '✓ ' + NAME[it.ico] : '夠了', had < need ? '#15803d' : '#64748b');
+              $('gbRecipe').innerHTML = recipeHtml(c, run.got);
+              if (!missing().length) won = true;
+            }
+            it.el.remove(); return false;
+          }
+          if (it.y > H) { it.el.remove(); return false; }
+          return true;
+        });
+        if (won) { end('win'); return; }
+        run.raf = requestAnimationFrame(tick);
+      };
+      run.raf = requestAnimationFrame(tick);
+    }
+    $('gbStart').addEventListener('click', start);
+    // 12 月才出現（跟聖誕主題一樣看日期）；過了 12 月，已經拿到的徽章照樣留著
+    window.gingerRefresh = function () {
+      var on = seasonNow() === 'xmas';
+      $('gbPanel').classList.toggle('hidden', !on);
+      if (on && !run) { showBest(); pickStage(Math.min(5, stageMax('ginger') + 1)); }
+    };
+    document.querySelector('#nav button[data-view="viewGames"]').addEventListener('click', function () { setTimeout(window.gingerRefresh, 0); });
+  })();
+
+  // =================== 🎲 小遊戲：餐飲科開店大冒險（在「🎮 遊戲」頁） ===================
+  // 你對 2 位電腦角色：擲骰子繞校園美食街，買攤位收過路費、答料單題、抽機會卡；回合結束比總資產（現金＋攤位），第一名就過關
+  (function shopGame() {
+    // 棋盤 24 格：t＝類型（start 起點、stall 攤位、quiz 料單題、chance 機會、deadline 截止、check 驗收日、fee 水電費、rest 放假）
+    var CELLS = [
+      { t: 'start', ico: '🏫', n: '起點' },
+      { t: 'stall', ico: '🥕', n: '紅蘿蔔攤', g: 'A', p: 100 }, { t: 'quiz', ico: '📋', n: '料單題' },
+      { t: 'stall', ico: '🥬', n: '青菜攤', g: 'A', p: 110 }, { t: 'stall', ico: '🧅', n: '洋蔥攤', g: 'A', p: 120 }, { t: 'chance', ico: '🎁', n: '機會' },
+      { t: 'deadline', ico: '⏰', n: '週一截止' },
+      { t: 'stall', ico: '🥚', n: '雞蛋攤', g: 'C', p: 140 }, { t: 'stall', ico: '🍳', n: '煎蛋攤', g: 'C', p: 150 }, { t: 'quiz', ico: '📋', n: '料單題' },
+      { t: 'stall', ico: '🍚', n: '米行', g: 'E', p: 160 }, { t: 'stall', ico: '🍯', n: '蜂蜜行', g: 'E', p: 170 },
+      { t: 'check', ico: '🚚', n: '驗收日' },
+      { t: 'stall', ico: '🍖', n: '豬肉攤', g: 'B', p: 190 }, { t: 'chance', ico: '🎁', n: '機會' }, { t: 'stall', ico: '🍗', n: '雞肉攤', g: 'B', p: 200 },
+      { t: 'fee', ico: '💸', n: '水電費' }, { t: 'stall', ico: '🐟', n: '魚攤', g: 'D', p: 220 },
+      { t: 'rest', ico: '🏖️', n: '放假' },
+      { t: 'stall', ico: '🦐', n: '蝦攤', g: 'D', p: 230 }, { t: 'quiz', ico: '📋', n: '料單題' },
+      { t: 'stall', ico: '🍹', n: '果汁吧', g: 'F', p: 260 }, { t: 'chance', ico: '🎁', n: '機會' }, { t: 'stall', ico: '☕', n: '咖啡吧', g: 'F', p: 280 }];
+    var GNAME = { A: 'A 菜商', B: 'B 肉商', C: 'C 蛋商', D: 'D 海鮮', E: 'E 乾貨', F: 'F 飲調' };
+    // 第 i 格在 7×7 格子的位置（從右下角起點往左繞一圈）
+    function rc(i) { return i <= 6 ? [7, 7 - i] : i <= 12 ? [7 - (i - 6), 1] : i <= 18 ? [1, i - 11] : [i - 17, 7]; }
+    var QUIZ = [
+      { q: '番茄炒蛋 8 組：雞蛋 24 顆', ok: true, why: '一組 3 顆，合理' },
+      { q: '檸檬汁 8 組：檸檬 36 斤', ok: false, why: '檸檬用「顆」，36 斤太多了' },
+      { q: '炒青菜 8 組：青菜 480 斤', ok: false, why: '多打了一個 0，大約 4.8 斤' },
+      { q: '雞蛋的單位選「公斤」', ok: false, why: '雞蛋用「顆」叫貨比較準' },
+      { q: '全班 8 組：洋蔥 0.25 顆', ok: false, why: '可能只填了一組的量，全班要乘組數' },
+      { q: '肉商叫「牛臂肉」', ok: false, why: '肉商沒有賣牛肉' },
+      { q: '蒜頭 8 兩（8 組）', ok: true, why: '一組 1 兩，合理' },
+      { q: '蛋糕 6 組：低筋麵粉 1500 g', ok: true, why: '一組 250 g，合理' },
+      { q: '小黃瓜 7 g', ok: false, why: '小黃瓜用「條」，7 g 不到半條' },
+      { q: '2 組飲調課：鮮奶 40 瓶', ok: false, why: '2 組用不到 40 瓶，多半多打了 0' },
+      { q: '奶油 250 g（5 組做餅乾）', ok: true, why: '一組 50 g，合理' },
+      { q: '教室有庫存的鹽，勾「有貨」不叫貨', ok: true, why: '有貨的勾起來，省錢又不浪費' },
+      { q: '截止後，老師可以自己改已送出的料單', ok: false, why: '截止後要請管理者改' },
+      { q: '黑豆乾 2.5 塊', ok: false, why: '廠商不會賣半塊，要進位成 3 塊（系統現在會自動進位）' },
+      { q: '白米 3200 g（8 組炒飯）', ok: true, why: '一組 400 g，合理' }];
+    // 機會卡：fx(p, all) 回傳說明文字
+    var CHANCE = [
+      { t: '🚚 驗收全部到齊，獎金 +150', fx: function (p) { p.money += 150; } },
+      { t: '📦 廠商缺貨，下一回合休息', fx: function (p) { p.skip = true; } },
+      { t: '🧊 惜料達人：用庫存省下 +100', fx: function (p) { p.money += 100; } },
+      { t: '🔥 爐子壞了，修理費 -120', fx: function (p) { p.money -= 120; } },
+      { t: '⭐ 準時叫料獎金 +200', fx: function (p) { p.money += 200; } },
+      { t: '🧾 單位填錯被退單，-80', fx: function (p) { p.money -= 80; } },
+      { t: '🤝 全科團隊準時週！每個人 +50', fx: function (p, all) { all.forEach(function (x) { if (!x.out) x.money += 50; }); } },
+      { t: '🏃 直接走回起點，領學期經費', fx: function (p) { p.pos = 0; p.money += PASS; } },
+      { t: '📝 月考週，這回合沒事', fx: function () {} }];
+    var PASS = 150;
+    // 各關：回合數、電腦買攤位的積極度、電腦答對率、電腦起始資金
+    var SH = [null,
+      { rounds: 10, buy: 0.45, iq: 0.55, aiMoney: 900 },
+      { rounds: 10, buy: 0.6, iq: 0.65, aiMoney: 1000 },
+      { rounds: 12, buy: 0.75, iq: 0.75, aiMoney: 1000 },
+      { rounds: 12, buy: 0.9, iq: 0.85, aiMoney: 1100 },
+      { rounds: 14, buy: 1, iq: 0.9, aiMoney: 1200 }];
+    var g = null, stage = 1, timer = null;
+    var pickStage = function (k) {
+      if (g && !g.over) return; stage = k; stageRow('shop', stage, pickStage);
+      var c = SH[k]; $('shGoal').textContent = '🎯 ' + STAGE_NAMES[k] + '：' + c.rounds + ' 回合後總資產第一名就過關（電腦起始資金 $' + c.aiMoney + '，越後面越會買攤位、越會答題）';
+    };
+    var bestKey = function () { return 'ckOrder.shopBest.' + (data ? data.account : ''); };
+    var best = function () { try { return Number(localStorage.getItem(bestKey()) || 0); } catch (e) { return 0; } };
+    var showBest = function () { var b = best(); $('shBest').textContent = b ? '🏆 最高總資產 $' + b : ''; };
+    function owned(i) { return g.owner[i] === undefined ? -1 : g.owner[i]; }
+    function rent(i) {
+      var c = CELLS[i], o = owned(i); if (o < 0) return 0;
+      var all = CELLS.every(function (x, j) { return x.g !== c.g || owned(j) === o; });   // 同一家廠商全部買齊：過路費加倍
+      return Math.round(c.p * 0.25) * (all ? 2 : 1);
+    }
+    function assets(p) { return p.money + CELLS.reduce(function (a, c, i) { return a + (owned(i) === p.id ? c.p : 0); }, 0); }
+    function log(t) { g.log.unshift(t); g.log = g.log.slice(0, 5); }
+    function buildBoard() {
+      var h = '';
+      CELLS.forEach(function (c, i) {
+        var p = rc(i);
+        h += '<div class="sh-cell sh-' + c.t + (c.g ? ' sh-g' + c.g : '') + '" id="shC' + i + '" style="grid-row:' + p[0] + ';grid-column:' + p[1] + '" title="' + esc(c.n + (c.p ? '　$' + c.p : '')) + '">' +
+          '<span class="ico">' + c.ico + '</span><span class="nm">' + esc(c.n) + '</span>' + (c.p ? '<span class="pr">$' + c.p + '</span>' : '') + '<span class="tk"></span></div>';
+      });
+      h += '<div class="sh-mid" id="shMid"></div>';
+      $('shBoard').innerHTML = h;
+    }
+    function render() {
+      CELLS.forEach(function (c, i) {
+        var el = $('shC' + i), o = owned(i);
+        el.style.boxShadow = o >= 0 ? 'inset 0 -5px 0 ' + g.ps[o].color : '';
+        el.querySelector('.tk').innerHTML = g.ps.filter(function (p) { return !p.out && p.pos === i; }).map(function (p) { return '<b style="background:' + p.color + '">' + p.ico + '</b>'; }).join('');
+        el.classList.toggle('here', g.ps[g.turn] && g.ps[g.turn].pos === i && !g.over);
+      });
+      var cur = g.ps[g.turn];
+      $('shMid').innerHTML =
+        '<div class="sh-round">第 ' + Math.min(g.round, g.rounds) + '／' + g.rounds + ' 回合' + (g.over ? '・結束' : '・輪到 ' + cur.ico + ' ' + esc(cur.n)) + '</div>' +
+        '<div class="sh-ps">' + g.ps.map(function (p, i) {
+          return '<div style="border-color:' + p.color + (i === g.turn && !g.over ? ';background:#fffbeb' : '') + '">' + p.ico + ' ' + esc(p.n) + (p.out ? '（破產）' : '') +
+            '<br><b>$' + p.money + '</b> <span class="small muted">資產 $' + assets(p) + '</span>' + (p.skip ? '<br><span class="small" style="color:#b45309">下回合休息</span>' : '') + '</div>';
+        }).join('') + '</div>' +
+        '<div class="sh-die">' + (g.die ? ['', '⚀', '⚁', '⚂', '⚃', '⚄', '⚅'][g.die] : '🎲') + '</div>' +
+        '<div class="sh-act" id="shAct">' + (g.act || '') + '</div>' +
+        '<div class="sh-log">' + g.log.map(function (t, i) { return '<div' + (i ? ' class="muted"' : '') + '>' + t + '</div>'; }).join('') + '</div>';
+    }
+    function later(fn, ms) { clearTimeout(timer); timer = setTimeout(function wait() {
+      if (!g) return;
+      if ($('viewGames').classList.contains('hidden') || !$('shPanel').open || document.hidden) { timer = setTimeout(wait, 800); return; }   // 換頁、收起來就暫停
+      fn();
+    }, ms); }
+    function start() {
+      var c = SH[stage];
+      g = { stage: stage, rounds: c.rounds, round: 1, turn: 0, owner: {}, die: 0, log: [], act: '', over: false, cfg: c,
+        ps: [{ id: 0, n: '你', ico: '😊', color: '#dc2626', money: 1000, pos: 0 },
+          { id: 1, n: '菜商阿伯', ico: '👴', color: '#2563eb', money: c.aiMoney, pos: 0, ai: true },
+          { id: 2, n: '烘焙學姊', ico: '👩', color: '#16a34a', money: c.aiMoney, pos: 0, ai: true }] };
+      buildBoard(); log('🏫 開店大冒險開始！每個人從起點出發，經過起點領 $' + PASS + ' 學期經費');
+      $('shStart').textContent = '↻ 重新開始';
+      $('shStages').querySelectorAll('button').forEach(function (b) { b.disabled = true; });
+      $('shMsg').classList.add('hidden');
+      beginTurn();
+    }
+    function beginTurn() {
+      if (!g || g.over) return;
+      var p = g.ps[g.turn];
+      if (p.out) { nextTurn(); return; }
+      if (p.skip) { p.skip = false; log(p.ico + ' ' + p.n + ' 休息一回合'); g.act = ''; render(); later(nextTurn, 700); return; }
+      if (p.ai) { g.act = '<span class="muted">' + p.n + ' 擲骰子中…</span>'; render(); later(roll, 800); }
+      else { g.act = '<button type="button" class="btn" data-sh="roll">🎲 擲骰子</button>'; render(); }
+    }
+    function roll() {
+      var p = g.ps[g.turn], d = 1 + Math.floor(Math.random() * 6), n = 0;
+      g.die = d; g.act = ''; log(p.ico + ' ' + p.n + ' 擲出 ' + d + ' 點');
+      (function step() {
+        p.pos = (p.pos + 1) % CELLS.length; n++;
+        if (p.pos === 0) { p.money += PASS; log(p.ico + ' 經過起點，領學期經費 +$' + PASS); }
+        render();
+        if (n < d) later(step, 180); else later(function () { land(p); }, 250);
+      })();
+    }
+    function land(p) {
+      var i = p.pos, c = CELLS[i], o = owned(i);
+      if (c.t === 'stall') {
+        if (o < 0) {
+          if (p.money < c.p) { log(p.ico + ' 錢不夠，買不起' + c.ico + c.n); return done(); }
+          if (p.ai) {
+            var want = Math.random() < g.cfg.buy && p.money - c.p >= 120;
+            if (want) buy(p, i); else log(p.ico + ' ' + p.n + ' 沒有買' + c.ico + c.n);
+            return done();
+          }
+          g.act = '<div>要買下 <b>' + c.ico + ' ' + c.n + '</b>（' + GNAME[c.g] + '）嗎？</div><div class="small muted">$' + c.p + '，別人經過付 $' + Math.round(c.p * 0.25) + '；同一家廠商全部買齊加倍</div>' +
+            '<button type="button" class="btn" data-sh="buy">買下 $' + c.p + '</button> <button type="button" class="btn ghost" data-sh="skipbuy">不買</button>';
+          render(); return;
+        }
+        if (o === p.id) { log(p.ico + ' 回到自己的' + c.ico + c.n); return done(); }
+        var r = rent(i), to = g.ps[o];
+        p.money -= r; to.money += r; log(p.ico + ' ' + p.n + ' 經過 ' + to.ico + to.n + ' 的' + c.ico + c.n + '，付過路費 $' + r);
+        return done();
+      }
+      if (c.t === 'quiz' || c.t === 'deadline') return quiz(p, c.t === 'deadline');
+      if (c.t === 'chance') {
+        var k = CHANCE[Math.floor(Math.random() * CHANCE.length)];
+        k.fx(p, g.ps); log(p.ico + ' 抽到機會卡：' + k.t); render();
+        return done();
+      }
+      if (c.t === 'check') { p.money += 100; log(p.ico + ' 驗收日，東西都到齊 +$100'); return done(); }
+      if (c.t === 'fee') { p.money -= 100; log(p.ico + ' 繳水電瓦斯費 -$100'); return done(); }
+      if (c.t === 'rest') { log(p.ico + ' 放假，休息一下 🏖️'); return done(); }
+      done();
+    }
+    function buy(p, i) { var c = CELLS[i]; p.money -= c.p; g.owner[i] = p.id; log(p.ico + ' ' + p.n + ' 買下' + c.ico + c.n + '（$' + c.p + '）'); }
+    function quiz(p, isDeadline) {
+      var q = QUIZ[Math.floor(Math.random() * QUIZ.length)];
+      var head = isDeadline ? '⏰ 週一中午截止！答對準時送單；答錯下回合休息' : '📋 料單題：答對 +$100，答錯 -$50';
+      var settle = function (ans) {
+        var right = ans === q.ok;
+        if (isDeadline) { if (!right) p.skip = true; log(p.ico + ' ' + (right ? '準時送出料單 ✅' : '答錯了，下回合休息 ⏳') + '（「' + q.q + '」' + (q.ok ? '沒問題' : '有錯') + '：' + q.why + '）'); }
+        else { p.money += right ? 100 : -50; log(p.ico + ' 料單題' + (right ? '答對 +$100 ✅' : '答錯 -$50 ❌') + '（「' + q.q + '」' + (q.ok ? '沒問題' : '有錯') + '：' + q.why + '）'); }
+        done();
+      };
+      if (p.ai) { var smart = Math.random() < g.cfg.iq; settle(smart ? q.ok : !q.ok); return; }
+      g.act = '<div class="small">' + head + '</div><div style="font-size:17px;margin:4px 0">這張料單對嗎？<br><b>「' + esc(q.q) + '」</b></div>' +
+        '<button type="button" class="btn" data-sh="ans" data-v="1">✅ 沒問題</button> <button type="button" class="btn secondary" data-sh="ans" data-v="0">❌ 有錯</button>';
+      g.pendingQuiz = settle; render();
+    }
+    function done() {
+      g.ps.forEach(function (p) {
+        if (!p.out && p.money < 0) {
+          p.out = true; log('💥 ' + p.ico + ' ' + p.n + ' 破產了，攤位收回');
+          Object.keys(g.owner).forEach(function (k) { if (g.owner[k] === p.id) delete g.owner[k]; });
+        }
+      });
+      g.act = ''; render();
+      if (g.ps[0].out || g.ps.filter(function (p) { return !p.out; }).length <= 1) return end();
+      later(nextTurn, g.ps[g.turn].ai ? 900 : 600);
+    }
+    function nextTurn() {
+      if (!g || g.over) return;
+      g.turn = (g.turn + 1) % g.ps.length;
+      if (g.turn === 0) { g.round++; if (g.round > g.rounds) return end(); }
+      beginTurn();
+    }
+    function end() {
+      g.over = true; clearTimeout(timer);
+      var rank = g.ps.slice().sort(function (a, b) { return (a.out - b.out) || assets(b) - assets(a); });
+      var me = g.ps[0], first = rank[0] === me, my = assets(me);
+      g.act = ''; render();
+      if (first) stageClear('shop', g.stage, function (r) { if (g.stage < 5 && r.max >= g.stage) pickStage(g.stage + 1); else pickStage(g.stage); });
+      else stageRow('shop', stage, pickStage);
+      if (my > best()) try { localStorage.setItem(bestKey(), String(my)); } catch (e) {}
+      showBest();
+      $('shMsg').innerHTML = '<div>' + (first ? '🎉 你是美食街第一名！<br>✅ 通過' + STAGE_NAMES[g.stage] : me.out ? '💥 破產了，下次再來！' : '差一點！你是第 ' + (rank.indexOf(me) + 1) + ' 名') + '</div>' +
+        '<div class="small" style="margin-top:8px;font-weight:400">' + rank.map(function (p, i) { return (i + 1) + '. ' + p.ico + ' ' + esc(p.n) + '　總資產 $' + assets(p) + (p.out ? '（破產）' : ''); }).join('<br>') + '</div>';
+      $('shMsg').classList.remove('hidden');
+      $('shStart').textContent = first && g.stage < 5 ? '▶ 開始' : '▶ 再玩一次';
+      if (first && typeof eggRain === 'function') eggRain(['🎲', '💰', '🏪', '🎉', '⭐'], 26, 6000);
+    }
+    $('shStart').addEventListener('click', function () { if (g && !g.over && !safeConfirm('重新開始這一局？')) return; clearTimeout(timer); start(); });
+    $('shBoard').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-sh]'); if (!b || !g || g.over) return;
+      var a = b.getAttribute('data-sh'), p = g.ps[g.turn];
+      if (p.ai) return;
+      if (a === 'roll') { g.act = ''; render(); roll(); }
+      else if (a === 'buy') { buy(p, p.pos); done(); }
+      else if (a === 'skipbuy') { log(p.ico + ' 你沒有買' + CELLS[p.pos].ico + CELLS[p.pos].n); done(); }
+      else if (a === 'ans' && g.pendingQuiz) { var f = g.pendingQuiz; g.pendingQuiz = null; f(b.getAttribute('data-v') === '1'); }
+    });
+    buildBoard();
+    $('shMid').innerHTML = '<div class="sh-round">按「▶ 開始」開店 🎲</div><div class="small muted" style="margin-top:6px">你 😊 對 菜商阿伯 👴、烘焙學姊 👩</div>';
+    document.querySelector('#nav button[data-view="viewGames"]').addEventListener('click', function () { setTimeout(function () { showBest(); if (!g || g.over) pickStage(Math.min(5, stageMax('shop') + 1)); }, 0); });
+    window.shopStageRefresh = function () { if (!g || g.over) pickStage(Math.min(stage, stageMax('shop') + 1)); };
+  })();
+
+  // =================== 🍳 小遊戲：餐廳出餐（在「🎮 遊戲」頁） ===================
+  // 客人點菜 → 照單子上的順序點食材放進盤子，放完自動出餐；越快出餐小費越多，客人等太久會走掉
+  (function serveGame() {
+    var ING = { '🍚': '白飯', '🥚': '雞蛋', '🍅': '番茄', '🧅': '洋蔥', '🥕': '紅蘿蔔', '🍖': '豬肉', '🐟': '魚排', '🦐': '蝦仁', '🥦': '花椰菜', '🍄': '香菇',
+      '🧀': '起司', '🍞': '吐司', '🥬': '青菜', '🧄': '蒜頭', '🥛': '牛奶', '🍓': '草莓', '🧈': '奶油', '🍗': '雞腿', '🌶️': '辣椒', '🍋': '檸檬' };
+    var DISHES = [
+      { n: '番茄炒蛋', r: ['🍅', '🥚'], lv: 1 }, { n: '蒜炒青菜', r: ['🧄', '🥬'], lv: 1 }, { n: '奶油煎魚', r: ['🧈', '🐟'], lv: 1 }, { n: '草莓牛奶', r: ['🍓', '🥛'], lv: 1 },
+      { n: '蝦仁炒蛋', r: ['🦐', '🥚', '🧅'], lv: 2 }, { n: '奶油香菇', r: ['🧈', '🍄', '🧄'], lv: 2 }, { n: '起司吐司', r: ['🍞', '🧈', '🧀'], lv: 2 }, { n: '檸檬魚', r: ['🐟', '🧄', '🍋'], lv: 2 },
+      { n: '蛋炒飯', r: ['🥚', '🍚', '🧅', '🥬'], lv: 3 }, { n: '宮保雞丁', r: ['🍗', '🌶️', '🧄', '🧅'], lv: 3 }, { n: '鮮蔬濃湯', r: ['🧈', '🧅', '🥕', '🥛'], lv: 3 },
+      { n: '海鮮炒飯', r: ['🥚', '🍚', '🦐', '🥕', '🧅'], lv: 4 }, { n: '焗烤花椰', r: ['🥦', '🍄', '🥛', '🧀'], lv: 4 }, { n: '番茄燉肉', r: ['🍖', '🧅', '🥕', '🍅'], lv: 4 },
+      { n: '總匯三明治', r: ['🍞', '🥚', '🍖', '🍅', '🧀'], lv: 5 }, { n: '雞腿便當', r: ['🍚', '🍗', '🥬', '🥚', '🥕'], lv: 5 }];
+    // 各關：目標營業額、同時幾位客人、客人能等幾秒、菜單難度、秒數
+    var SV = [null,
+      { target: 350, max: 1, pat: 15, lv: 1, sec: 45 },   // 大約每 2.6 秒點對一次就過
+      { target: 380, max: 2, pat: 18, lv: 2, sec: 45 },
+      { target: 400, max: 2, pat: 20, lv: 3, sec: 45 },
+      { target: 420, max: 3, pat: 26, lv: 4, sec: 45 },
+      { target: 440, max: 3, pat: 30, lv: 5, sec: 45 }];  // 菜越長、食材越多越難找，大約每 1.5 秒點對一次
+    var GUESTS = ['👩', '👨', '👵', '👴', '🧑‍🎓', '👩‍🏫', '🧒', '👨‍💼'];
+    var run = null, iv = null, stage = 1;
+    var poolOf = function (k) { var c = SV[k]; return DISHES.filter(function (d) { return d.lv <= c.lv && d.lv >= Math.max(1, c.lv - 2); }); };
+    var pantryOf = function (k) {
+      var need = {}; poolOf(k).forEach(function (d) { d.r.forEach(function (x) { need[x] = 1; }); });
+      return Object.keys(ING).filter(function (x) { return need[x]; });
+    };
+    var pickStage = function (k) {
+      if (run) return; stage = k; stageRow('serve', stage, pickStage);
+      var c = SV[k]; $('svGoal').textContent = '🎯 ' + STAGE_NAMES[k] + '：' + c.sec + ' 秒內營業額達到 $' + c.target + (c.max > 1 ? '（同時最多 ' + c.max + ' 位客人）' : '');
+    };
+    var bestKey = function () { return 'ckOrder.serveBest.' + (data ? data.account : ''); };
+    var best = function () { try { return Number(localStorage.getItem(bestKey()) || 0); } catch (e) { return 0; } };
+    var showBest = function () { var b = best(); $('svBest').textContent = b ? '🏆 最高營業額 $' + b : ''; };
+    function pop(txt, color) {
+      var p = document.createElement('div'); p.className = 'sv-pop'; p.textContent = txt; p.style.color = color; $('svArea').appendChild(p);
+      setTimeout(function () { p.remove(); }, 900);
+    }
+    function render() {
+      if (!run) return;
+      var c = SV[run.stage];
+      $('svTickets').innerHTML = run.tickets.map(function (t, i) {
+        var pct = Math.max(0, t.left / c.pat * 100);
+        return '<button type="button" class="sv-ticket' + (i === run.active ? ' on' : '') + '" data-svt="' + i + '">' +
+          '<div class="sv-guest">' + t.guest + ' <b>' + esc(t.d.n) + '</b></div>' +
+          '<div class="sv-steps">' + t.d.r.map(function (x, j) { return '<span class="' + (j < t.prog ? 'done' : j === t.prog && i === run.active ? 'next' : '') + '">' + x + '</span>'; }).join('<i>›</i>') + '</div>' +
+          '<div class="sv-bar"><i style="width:' + pct + '%;background:' + (pct > 50 ? '#22c55e' : pct > 25 ? '#f59e0b' : '#ef4444') + '"></i></div></button>';
+      }).join('') || '<div class="sv-wait">客人快來了…</div>';
+      var t = run.tickets[run.active];
+      $('svPlate').innerHTML = '🍽️ ' + (t && t.prog ? t.d.r.slice(0, t.prog).join(' ') : '<span class="muted small">點下面的食材放進盤子</span>');
+      $('svMoney').textContent = '$' + run.money + '／' + c.target;
+    }
+    function spawn() {
+      var pool = poolOf(run.stage), d = pool[Math.floor(Math.random() * pool.length)];
+      run.tickets.push({ d: d, prog: 0, left: SV[run.stage].pat, guest: GUESTS[Math.floor(Math.random() * GUESTS.length)] });
+      if (run.active >= run.tickets.length || run.active < 0) run.active = 0;
+    }
+    function end(why) {
+      if (!run) return;
+      clearInterval(iv); iv = null;
+      var r = run, pass = why === 'win'; run = null;
+      $('svArea').classList.remove('playing');
+      if (pass) stageClear('serve', r.stage, function (x) { if (r.stage < 5 && x.max >= r.stage) pickStage(r.stage + 1); else pickStage(r.stage); });
+      else stageRow('serve', stage, pickStage);
+      var b = best(); if (r.money > b) try { localStorage.setItem(bestKey(), String(r.money)); } catch (e) {}
+      showBest();
+      $('svMsg').textContent = why === 'stop' ? '暫停了，再按「▶ 開始」重新營業'
+        : pass ? '🎉 今天生意興隆！\n✅ 通過' + STAGE_NAMES[r.stage] + '\n出了 ' + r.served + ' 道菜・營業額 $' + r.money
+        : '打烊了！\n營業額 $' + r.money + '／' + SV[r.stage].target + (r.lost ? '\n有 ' + r.lost + ' 位客人等太久走掉了 😢' : '') + '\n按「▶ 再玩一次」';
+      $('svMsg').classList.remove('hidden');
+      $('svStart').textContent = pass ? '▶ 開始' : '▶ 再玩一次';
+      if (pass && typeof eggRain === 'function') eggRain(['🍳', '💰', '🎉', '⭐', '🍽️'], 24, 5000);
+    }
+    function start() {
+      if (run) end('stop');
+      var c = SV[stage];
+      run = { stage: stage, tickets: [], active: 0, money: 0, served: 0, lost: 0, t0: Date.now(), last: Date.now(), cool: 0.3 };
+      $('svPantry').innerHTML = pantryOf(stage).map(function (x) { return '<button type="button" class="sv-ing" data-svi="' + x + '"><span>' + x + '</span><small>' + ING[x] + '</small></button>'; }).join('');
+      $('svMsg').classList.add('hidden'); $('svArea').classList.add('playing');
+      $('svStages').querySelectorAll('button').forEach(function (b) { b.disabled = true; });
+      $('svStart').textContent = '↻ 重來';
+      render();
+      clearInterval(iv);
+      iv = setInterval(function () {
+        if (!run) return;
+        if ($('viewGames').classList.contains('hidden') || document.hidden || !$('svPanel').open) { end('stop'); return; }
+        var now = Date.now(), dt = Math.min(0.5, (now - run.last) / 1000), left = c.sec - (now - run.t0) / 1000;
+        run.last = now;
+        $('svTime').textContent = '⏱ ' + Math.max(0, Math.ceil(left)) + ' 秒';
+        if (left <= 0) { end('time'); return; }
+        run.tickets.forEach(function (t) { t.left -= dt; });
+        var gone = run.tickets.filter(function (t) { return t.left <= 0; }).length;
+        if (gone) {
+          var act = run.tickets[run.active];
+          run.tickets = run.tickets.filter(function (t) { return t.left > 0; });
+          run.active = Math.max(0, run.tickets.indexOf(act)); run.lost += gone;
+          pop('客人走了 😢', '#b91c1c');
+        }
+        run.cool -= dt;
+        if (run.tickets.length < c.max && run.cool <= 0) { spawn(); run.cool = 1.5 + Math.random() * 2; }
+        render();
+      }, 100);
+    }
+    $('svStart').addEventListener('click', start);
+    $('svTickets').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-svt]'); if (!b || !run) return;
+      run.active = Number(b.getAttribute('data-svt')); render();
+    });
+    $('svPantry').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-svi]'); if (!b || !run) return;
+      var t = run.tickets[run.active]; if (!t) { pop('還沒有客人', '#64748b'); return; }
+      var x = b.getAttribute('data-svi');
+      if (t.d.r[t.prog] === x) {
+        t.prog++;
+        if (t.prog >= t.d.r.length) {   // 出餐！
+          var c = SV[run.stage], price = t.d.r.length * 15, tip = Math.round(price * 0.6 * Math.max(0, t.left) / c.pat);
+          run.money += price + tip; run.served++;
+          pop('出餐 +$' + price + (tip ? '（小費 $' + tip + '）' : ''), '#15803d');
+          run.tickets.splice(run.active, 1); run.active = 0;
+          if (run.money >= c.target) { render(); end('win'); return; }
+          if (!run.tickets.length) run.cool = Math.min(run.cool, 0.6);
+        }
+      } else {
+        t.left -= 2; b.classList.add('bad'); setTimeout(function () { b.classList.remove('bad'); }, 300);
+        pop('放錯了！要 ' + t.d.r[t.prog] + ' ' + ING[t.d.r[t.prog]] + '（-2 秒）', '#b91c1c');
+      }
+      render();
+    });
+    document.querySelector('#nav button[data-view="viewGames"]').addEventListener('click', function () { setTimeout(function () { showBest(); if (!run) pickStage(Math.min(5, stageMax('serve') + 1)); }, 0); });
+    window.serveStageRefresh = function () { if (!run) pickStage(Math.min(stage, stageMax('serve') + 1)); };
   })();
 
   // =================== 🗂️ ⚖️ 問答小遊戲（每關 10 題、限時、四選一或點廠商） ===================
@@ -2878,7 +3629,7 @@
       clearInterval(run.iv);
       run.iv = setInterval(function () {
         if (!run) return;
-        if ($('viewBadges').classList.contains('hidden') || !panel.open || document.hidden) { stop('暫停了，再按「▶ 開始」重新玩'); return; }
+        if ($('viewGames').classList.contains('hidden') || !panel.open || document.hidden) { stop('暫停了，再按「▶ 開始」重新玩'); return; }
         var left = c.sec - (Date.now() - run.t0) / 1000, bar = box.querySelector('.qz-bar i');
         $(px + 'Time').textContent = '⏱ ' + Math.max(0, Math.ceil(left)) + ' 秒';
         if (bar) bar.style.width = Math.max(0, left / c.sec * 100) + '%';
@@ -2918,7 +3669,7 @@
     });
     box.addEventListener('click', function (e) { var b = e.target.closest('[data-qo]'); if (b && run && !run.lock) answer(Number(b.getAttribute('data-qo'))); });
     window.gameRefreshers.push(function () { if (!run) pickStage(Math.min(stage, stageMax(game) + 1)); });
-    document.querySelector('#nav button[data-view="viewBadges"]').addEventListener('click', function () { setTimeout(function () { if (!run) pickStage(Math.min(5, stageMax(game) + 1)); }, 0); });
+    document.querySelector('#nav button[data-view="viewGames"]').addEventListener('click', function () { setTimeout(function () { if (!run) pickStage(Math.min(5, stageMax(game) + 1)); }, 0); });
   }
   function shuf(a) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
   function fmtN(n) { return String(Math.round(n * 100) / 100); }
@@ -3019,7 +3770,7 @@
       } else if (t.hasAttribute('data-rcretry')) { run.ans = run.ans.filter(function (si, i) { return R.steps[si] === R.steps[i] && run.ans.slice(0, i).every(function (x, j) { return R.steps[x] === R.steps[j]; }); }); draw(false); }
     });
     window.gameRefreshers.push(function () { if (!run) pickStage(Math.min(stage, stageMax('recipe') + 1)); });
-    document.querySelector('#nav button[data-view="viewBadges"]').addEventListener('click', function () { setTimeout(function () { if (!run) pickStage(Math.min(5, stageMax('recipe') + 1)); }, 0); });
+    document.querySelector('#nav button[data-view="viewGames"]').addEventListener('click', function () { setTimeout(function () { if (!run) pickStage(Math.min(5, stageMax('recipe') + 1)); }, 0); });
   })();
 
   // =================== 📋 未叫料名單：整理成文字，複製貼到 LINE 群組 ===================
@@ -3125,6 +3876,9 @@
     if (window.memoStageRefresh) window.memoStageRefresh();
     (window.gameRefreshers || []).forEach(function (f) { f(); });
     if (window.catchStageRefresh) window.catchStageRefresh();
+    if (window.gingerRefresh) window.gingerRefresh();
+    if (window.serveStageRefresh) window.serveStageRefresh();
+    if (window.shopStageRefresh) window.shopStageRefresh();
   }
   function setWhoTitle() {
     if (!data || !$('who')) return;
@@ -3217,6 +3971,389 @@
     ntDraftSave();
     np.scrollIntoView({ behavior: 'smooth', block: 'start' }); $('ntText').focus();
     msg('ntMsg', 'info', '已幫你寫好給 ' + who + ' 的感謝卡，改一改按「💌 發佈留言」。');
+  });
+
+  // =================== 📌 今天要做的事（管理者）＋📅 每家廠商哪天叫貨 ===================
+  var WDN = ['', '一', '二', '三', '四', '五'], odMap = null;
+  function odVendors() { return (data.vendors || []).filter(function (v) { return v && v !== data.selfVendor; }); }
+  function odSel(cls, v, opts) { return '<select class="' + cls + '" style="width:auto;padding:2px 4px">' + opts.map(function (o) { return '<option value="' + o[0] + '"' + (String(o[0]) === String(v) ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>'; }
+  function odRuleHtml(r) {
+    var days = [1, 2, 3, 4, 5].map(function (d) { return [d, '星期' + WDN[d]]; });
+    return '<div class="od-rule" style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;margin:3px 0">' + odSel('od-wd', r.wd, days) + ' 叫 ' +
+      odSel('od-w', r.w, [[0, '本週'], [1, '下週'], [2, '下下週']]) + odSel('od-from', r.from, days) + '～' + odSel('od-to', r.to, days) + ' 的貨' +
+      '<button type="button" class="btn ghost small" data-oddel title="刪掉這一條">✕</button></div>';
+  }
+  function odRender() {
+    $('odList').innerHTML = '<table class="small" style="width:100%"><tr><th style="width:110px">廠商</th><th>叫貨日（星期幾叫、叫哪幾天上課的貨）</th></tr>' + odVendors().map(function (v) {
+      var rules = (odMap || {})[v] || [];
+      return '<tr data-odv="' + esc(v) + '"><td><b>' + esc(v) + '</b></td><td><div class="od-rules">' + rules.map(odRuleHtml).join('') + '</div>' +
+        '<button type="button" class="btn ghost small" data-odadd>＋ 加一個叫貨日</button>' + (rules.length ? '' : ' <span class="muted">（沒設定＝不會提醒）</span>') + '</td></tr>';
+    }).join('') + '</table>';
+  }
+  function odCollect() {
+    var out = {};
+    Array.prototype.forEach.call($('odList').querySelectorAll('tr[data-odv]'), function (tr) {
+      var rules = Array.prototype.map.call(tr.querySelectorAll('.od-rule'), function (d) {
+        return { wd: +d.querySelector('.od-wd').value, w: +d.querySelector('.od-w').value, from: +d.querySelector('.od-from').value, to: +d.querySelector('.od-to').value };
+      });
+      if (rules.length) out[tr.getAttribute('data-odv')] = rules;
+    });
+    return out;
+  }
+  $('odBox').addEventListener('toggle', function () {
+    if (!this.open || odMap) return;
+    $('odList').innerHTML = '<span class="muted">讀取中…</span>';
+    call('adminGetOrderDays', token).then(function (m) { odMap = m || {}; odRender(); }).catch(function (e) { msg('odMsg', 'error', e.message); });
+  });
+  $('odList').addEventListener('click', function (e) {
+    var add = e.target.closest('[data-odadd]');
+    if (add) { add.parentNode.querySelector('.od-rules').insertAdjacentHTML('beforeend', odRuleHtml({ wd: 4, w: 1, from: 1, to: 5 })); return; }
+    var del = e.target.closest('[data-oddel]'); if (del) del.parentNode.remove();
+  });
+  $('odSave').addEventListener('click', function () {
+    var m = odCollect(), bad = [];
+    Object.keys(m).forEach(function (v) { m[v].forEach(function (r) { if (r.from > r.to) bad.push(v); }); });
+    if (bad.length) { msg('odMsg', 'error', bad.join('、') + '：「～」前面的星期不能比後面晚。'); return; }
+    var b = this; setBusy(b, true, '儲存中…');
+    call('adminSetOrderDays', token, m).then(function (r) { odMap = r; odRender(); msg('odMsg', 'ok', '已儲存。之後每天登入會提醒今天要叫哪幾家。'); })
+      .catch(function (e) { msg('odMsg', 'error', e.message); }).then(function () { setBusy(b, false); });
+  });
+
+  // 📌 今天要做的事：管理者登入就跳出來（還有沒做完的才跳；選單「📌 今天」隨時可以再看）
+  var tdTasks = null;
+  var TD_ST = { done: ['✅', '已確定叫貨', '#15803d'], part: ['🟡', '有一部分還沒確定', '#b45309'], draft: ['📝', '還是草稿，沒按「確定叫貨」', '#b45309'], none: ['⏳', '還沒叫', '#b91c1c'] };
+  function tdPending(r) { return r.toOrder.filter(function (x) { return x.status !== 'done' && x.lines; }).length + r.deliveries.filter(function (x) { return !x.checked; }).length; }
+  function tdBadge(r) { var n = r ? tdPending(r) : 0, el = $('todayCount'); if (el) { el.textContent = n; el.classList.toggle('hidden', !n); } }
+  function tdHtml(r) {
+    var d = parseDate(r.today), head = '<h3 style="margin:0 0 8px">📌 今天要做的事　' + (d.getMonth() + 1) + '/' + d.getDate() + '（' + '日一二三四五六'.charAt(d.getDay()) + '）</h3>';
+    var rng = function (x) { return shortDate(x.from) + (x.to !== x.from ? '～' + shortDate(x.to) : ''); };
+    var o = !r.configured ? '<div class="msg warn">還沒設定每家廠商哪天叫貨。<button type="button" class="btn small" data-tdset>去設定</button></div>'
+      : r.toOrder.length ? r.toOrder.map(function (x) {
+        var st = x.lines ? TD_ST[x.status] : ['➖', '這段期間沒有老師訂這家，不用叫', '#667085'];
+        return '<div style="display:flex;gap:8px;align-items:center;padding:6px 0;border-top:1px dashed var(--line)"><span style="font-size:20px">' + st[0] + '</span>' +
+          '<div style="flex:1"><b>' + esc(x.vendor) + '</b>　叫 ' + rng(x) + ' 的貨' + (x.lines ? '<span class="muted small">（' + x.lines + ' 項）</span>' : '') + '<div class="small" style="color:' + st[2] + '">' + st[1] + '</div></div>' +
+          (x.lines ? '<button type="button" class="btn small' + (x.status === 'done' ? ' ghost' : '') + '" data-tdo="' + esc(x.vendor) + '" data-f="' + x.from + '" data-t="' + x.to + '">' + (x.status === 'done' ? '看訂貨單' : '打開 ② 訂貨單') + '</button>' : '') + '</div>';
+      }).join('') : '<div class="muted small">今天沒有要叫貨的廠商。</div>';
+    var a = r.deliveries.length ? r.deliveries.map(function (x) {
+      return '<div style="display:flex;gap:8px;align-items:center;padding:6px 0;border-top:1px dashed var(--line)"><span style="font-size:20px">' + (x.checked ? '✅' : '📦') + '</span>' +
+        '<div style="flex:1"><b>' + esc(x.vendor) + '</b>' + (x.group ? '（' + esc(x.group) + '）' : '') + '<span class="muted small">　' + x.lines + ' 項</span><div class="small" style="color:' + (x.checked ? '#15803d' : '#b91c1c') + '">' + (x.checked ? '已驗收' : '今天送到，還沒驗收') + '</div></div></div>';
+    }).join('') + (r.receiveUrl && r.deliveries.some(function (x) { return !x.checked; }) ? '<a class="btn secondary small" style="margin-top:6px" href="' + esc(r.receiveUrl) + '" target="_blank">📦 打開驗收網站</a>' : '')
+      : '<div class="muted small">今天沒有確定要送到的貨。</div>';
+    return '<div style="text-align:left">' + head + '<div style="font-weight:700;margin-top:4px">🚚 今天要叫貨</div>' + o + '<div style="font-weight:700;margin-top:12px">📦 今天會送到（要驗收）</div>' + a +
+      '<div class="small muted" style="margin-top:10px">叫貨日在「🚚 廠商訂貨單 → 📅 每家廠商哪天叫貨」設定。<button type="button" class="btn ghost small" data-tdset>改設定</button></div></div>';
+  }
+  function tdShow(auto) {
+    if (!data || !data.isAdmin) return;
+    call('adminTodayTasks', token).then(function (r) {
+      tdTasks = r; tdBadge(r);
+      if (auto && r.configured && !tdPending(r)) return;   // 自動跳的：都做完了就不吵
+      if (auto) { try { var k = 'ckOrder.todaySeen.' + r.today; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); } catch (e) {} }
+      ask('', '知道了', { okOnly: true, html: tdHtml(r) });
+    }).catch(function (e) { if (!auto) notice('讀取今天的事失敗：' + e.message); });
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-tdo],[data-tdset]'); if (!b || !$('askText').contains(b)) return;
+    var y = $('askYes'); if (y) y.click();   // 關掉視窗
+    show('viewVendor');
+    if (b.hasAttribute('data-tdset')) { var od = $('odBox'); od.open = true; od.dispatchEvent(new Event('toggle')); od.scrollIntoView({ behavior: 'smooth' }); return; }
+    $('vFrom').value = b.getAttribute('data-f'); $('vTo').value = b.getAttribute('data-t');
+    $('vKind').value = 'order'; $('vKind').dispatchEvent(new Event('change'));
+    vTabSel = b.getAttribute('data-tdo');
+    $('vLoad').click();
+  });
+  $('todayNav').addEventListener('click', function (e) { e.stopImmediatePropagation(); tdShow(false); });
+
+  // =================== 📑 週報表（管理者）：一週一疊，列印、存 PDF 到雲端硬碟當紙本歷史資料 ===================
+  // 金額用跟「💰 成本」一樣的 orderCost／itemCost（有銷貨單用銷貨單，沒有就估算、標「估」）
+  var WR_CSS = '.wr{font-family:"Noto Sans TC","Microsoft JhengHei",sans-serif;color:#111;font-size:11px;line-height:1.3}' +
+    '.wr-page{background:#fff;padding:24px 30px;margin:0 auto 18px;max-width:calc(186mm + 60px);box-sizing:border-box;box-shadow:0 1px 6px rgba(0,0,0,.15)}' +
+    '.wr h1{font-size:22px;margin:0 0 4px}.wr h2{font-size:15px;margin:0 0 3px;border-bottom:2px solid #111;padding-bottom:2px}.wr h3{font-size:12.5px;margin:8px 0 3px}.wr .wr-sec+.wr-sec{margin-top:16px}' +
+    '.wr .sub{color:#555;margin-bottom:6px}.wr .sub .dt{font-size:14px;font-weight:700;color:#111}.wr table{width:100%;border-collapse:collapse;margin:4px 0 8px}' +
+    '.wr th,.wr td{border:1px solid #333;padding:2px 4px;text-align:left;vertical-align:top}.wr th{background:#e4e4e4;white-space:nowrap}' +
+    '.wr td.r,.wr th.r{text-align:right}.wr tr.sum td{background:#f4f4f4;font-weight:700}.wr .est{color:#92400e;font-size:10.5px}' +
+    '.wr .bad{color:#b91c1c;font-weight:700}.wr span.bad,.wr b.bad{border:1.5px solid #000;padding:0 3px;border-radius:3px}.wr td.bad{outline:2.5px solid #000;outline-offset:-3px}.wr .muted{color:#666}.wr .none{color:#888;padding:6px 0}' +
+    '.wr .cards{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.wr .cards div{flex:1 1 150px;border:1px solid #999;border-radius:6px;padding:6px 8px}.wr .cards b{display:block;font-size:16px}'+
+    '.wr.t1{font-size:10px;line-height:1.22}.wr.t1 th,.wr.t1 td{padding:1px 3px}.wr.t2{font-size:9px;line-height:1.15}.wr.t2 th,.wr.t2 td{padding:0 3px}.wr.t2 h3{margin:5px 0 2px}.wr.t2 .wr-sec+.wr-sec{margin-top:10px}.wr.t3 .opt{display:none}.wr-measure .wr-page{padding:0;margin:0;max-width:none;box-shadow:none}' +
+    '.wr .sign{display:flex;gap:0;margin-top:18px}.wr .sign div{flex:1;border:1px solid #111;height:80px;padding:4px 6px;font-weight:700;display:flex;flex-direction:column;justify-content:space-between}.wr .sign small{font-weight:400;font-size:11.5px}' +
+    '.wr .wr-cover{text-align:center;padding-top:150px;min-height:1000px}.wr .wr-cover svg{display:block;margin:0 auto 30px}' +
+    '.wr .cv-school{font-size:40px;font-weight:700;letter-spacing:12px}.wr .cv-dept{font-size:30px;font-weight:700;letter-spacing:10px;margin-top:6px}' +
+    '.wr .cv-title{font-size:46px;font-weight:800;letter-spacing:8px;margin:44px 0 30px;padding:14px 0;border-top:3px solid #111;border-bottom:3px solid #111}' +
+    '.wr .cv-week{font-size:24px;font-weight:700}.wr .cv-range{font-size:32px;font-weight:800;margin-top:14px;color:#111;letter-spacing:1px}.wr .cv-code{margin-top:120px;font-size:14px;color:#555}' +
+    '@media print{.wr .wr-cover{min-height:0;height:185mm;padding-top:12mm;box-sizing:border-box;overflow:hidden}.wr .wr-cover svg{width:110px;height:117px;margin-bottom:16px}.wr .cv-title{margin:24px 0 18px}.wr .cv-code{margin-top:14mm}}' +
+    '.wr .cv-top{display:flex;align-items:center;gap:14px;margin-bottom:6px}.wr .cv-top svg{flex:none}.wr .cv-t{flex:1}.wr .cv-sem{font-size:16px;font-weight:700;margin-top:2px}' +
+    '.wr .cv-no{border:2px solid #111;padding:4px 10px;text-align:center;font-size:11px;line-height:1.3}.wr .cv-no b{display:block;font-size:16px;letter-spacing:.5px}' +
+    '.wr .ft{margin-top:12px;font-size:10.5px;color:#666;border-top:1px solid #ccc;padding-top:3px;display:flex;justify-content:space-between}' +
+    '@media print{.wr-page{box-shadow:none;margin:0;padding:0;max-width:none;page-break-after:always;break-after:page}.wr-page:last-child{page-break-after:auto;break-after:auto}.wr thead{display:table-header-group}.wr tr{page-break-inside:avoid;break-inside:avoid}.wr h2,.wr h3{page-break-after:avoid;break-after:avoid}}';   // 每一部分從新的一頁開始；表格太長自動接下一頁、每頁重印表頭
+  var wrData = null;
+  function wrLogo(w) {
+    w = w || 62;
+    return LOGO_SVG.replace(/<path class="ln"[^>]*><\/path>|<path class="ln"[^>]*\/>/g, '').replace('class="fl"', 'fill="#8c2d19"').replace('class="sx"', 'width="' + w + '" height="' + Math.round(w * 231 / 218) + '"');
+  }
+  function wrMonday(d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate() - (d.getDay() + 6) % 7); }
+  function wrSetWeek(n) {
+    var m = wrMonday(new Date()); m.setDate(m.getDate() + 7 * n);
+    $('wrFrom').value = isoDate(m); $('wrTo').value = isoDate(new Date(m.getFullYear(), m.getMonth(), m.getDate() + 4));
+  }
+  function wrMoney(n) { return Math.round(n || 0).toLocaleString('en-US'); }
+  function wrD(ds) { var d = parseDate(ds); return d ? (d.getMonth() + 1) + '/' + d.getDate() + '（' + '日一二三四五六'.charAt(d.getDay()) + '）' : esc(ds || ''); }
+  function wrTeacher(o) { return o.onBehalfOf || o.teacher || ''; }
+  // 一張訂單的金額：{ sum, est }（est＝有幾項是估的）
+  function wrCost(o) { var c = orderCost(o); return { sum: c.sum, est: c.est + c.none, real: c.real }; }
+  function wrBuild(orders, r) {
+    var range = r.from.replace(/-/g, '/') + '（一）～' + r.to.slice(5).replace('-', '/') + '（五）';
+    var head = function (t, s) { return '<h2>' + t + '</h2><div class="sub"><span class="dt">' + range + '</span>　依上課日期' + (s ? '　' + s : '') + '</div>'; };
+    var foot = '<div class="ft"><span>三信家商餐飲科　訂貨週報表　' + range + (r.sem && r.sem.code ? '　歸檔編號 ' + esc(r.sem.code) : '') + '</span><span>製表 ' + esc(r.generated) + '（' + esc(r.by) + '）</span></div>';
+    var page = function (h) { return '<div class="wr-sec">' + h + '</div>'; };   // 封面以外不再每一部分換新頁，接著印（雙面約 20 面內）
+    var act = orders.filter(function (o) { return o.status !== '已取消'; });
+    var cost = {}; orders.forEach(function (o) { cost[o.orderNo] = wrCost(o); });
+    var total = act.reduce(function (a, o) { return a + cost[o.orderNo].sum; }, 0), estN = act.filter(function (o) { return cost[o.orderNo].est; }).length;
+    var teachers = {}; act.forEach(function (o) { teachers[wrTeacher(o)] = 1; });
+    // 材料費預算：用課表找這張單是哪一門課（同一天、同時段、同班），找不到就用老師
+    var LC = {}; (r.lessons || []).forEach(function (x) { LC[x.date + '|' + sessionLabel(x.session) + '|' + x.className] = x.course; });
+    var BG = {}, overN = 0; act.forEach(function (o) {
+      var b = budgetFor(o.className, LC[o.useDate + '|' + sessionLabel(o.classTime) + '|' + o.className] || '', wrTeacher(o), o.useDate);
+      if (b) { BG[o.orderNo] = b; if (cost[o.orderNo].sum > b.amt) overN++; }
+    });
+    var L = r.lessons, cnt = { ordered: 0, skipped: 0, holiday: 0, todo: 0 }; L.forEach(function (x) { cnt[x.status] = (cnt[x.status] || 0) + 1; });
+    var slipSum = r.deliveries.reduce(function (a, d) { return a + (d.amount > 0 ? d.amount : 0); }, 0);
+    // 廠商：料單估算 vs 銷貨單
+    var V = {};
+    act.forEach(function (o) { (o.items || []).forEach(function (it) {
+      if (it.id === TOOL || it.noOrder || it.vendor === data.selfVendor || it.status === '已取消') return;
+      var c = itemCost(it), v = V[it.vendor] = V[it.vendor] || { vendor: it.vendor, est: 0, n: 0, miss: 0, slip: 0, slipN: 0, groups: 0, pend: 0 };
+      v.n++; if (c) v.est += c.amt; else v.miss++;
+    }); });
+    r.deliveries.forEach(function (d) { var v = V[d.vendor] = V[d.vendor] || { vendor: d.vendor, est: 0, n: 0, miss: 0, slip: 0, slipN: 0, groups: 0, pend: 0 }; v.groups++; if (d.amount > 0) { v.slip += d.amount; v.slipN++; } else if (d.ordered && !d.noSlip) v.pend++; });
+    var VL = Object.keys(V).map(function (k) { return V[k]; }).sort(function (a, b) { return a.vendor.localeCompare(b.vendor); });
+    var bigDiff = VL.filter(function (v) { return v.slip > 0 && v.est > 0 && !v.pend && Math.abs(v.slip - v.est) / v.est > 0.2; });   // 還有銷貨單沒輸入的廠商先不比（差額不準）
+    var notChecked = r.deliveries.filter(function (d) { return d.ordered && !d.checked; });
+    var noSlip = r.deliveries.filter(function (d) { return d.checked && (d.amount === '' || d.amount === null) && !d.noSlip; });
+    var todoN = notChecked.length + noSlip.length + bigDiff.length + r.issues.length;
+    var pages = [];
+    // 封面
+    var sem = r.sem || {}, semText = sem.roc ? sem.roc + ' 學年度第 ' + sem.term + ' 學期' + (sem.week ? '　第 ' + sem.week + ' 週' : '') : '';
+    // 封面：簡單就好（校徽、三信家商、餐飲科、訂貨週報表、週次）
+    pages.push('<div class="wr-page wr-cover">' + wrLogo(150) + '<div class="cv-school">三信家商</div><div class="cv-dept">餐飲科</div><div class="cv-title">訂貨週報表</div>' +
+      (semText ? '<div class="cv-week">' + semText + '</div>' : '') + '<div class="cv-range">' + range + '</div>' +
+      (sem.code ? '<div class="cv-code">歸檔編號　' + esc(sem.code) + '</div>' : '') + '</div>');
+    // 內文第一頁：摘要（料單、金額…）＋簽核
+    pages.push(page('<h2>本週摘要</h2><div class="sub"><span class="dt">' + range + '</span>　依上課日期' + (semText ? '　' + semText : '') + '</div>' +
+      '<div class="cards"><div>料單<b>' + act.length + ' 張</b>' + Object.keys(teachers).length + ' 位老師' + (orders.length - act.length ? '，另有 ' + (orders.length - act.length) + ' 張已取消' : '') + '</div>' +
+      '<div>料單金額<b>$' + wrMoney(total) + '</b>' + (estN ? estN + ' 張含估算' : '全部依銷貨單') + (overN ? '・<span class="bad">' + overN + ' 張超過可用食材</span>' : '') + '</div>' +
+      '<div>銷貨單金額合計<b>$' + wrMoney(slipSum) + '</b>' + r.deliveries.filter(function (d) { return d.amount > 0; }).length + ' 張銷貨單</div></div>' +
+      '<div class="cards"><div>課表上的課<b>' + L.length + ' 堂</b>已叫料 ' + cnt.ordered + '・不用叫料 ' + cnt.skipped + '・放假 ' + cnt.holiday + '</div>' +
+      '<div>沒叫料<b class="' + (cnt.todo ? 'bad' : '') + '">' + cnt.todo + ' 堂</b>見第三部分</div>' +
+      '<div>對帳待辦<b class="' + (todoN ? 'bad' : '') + '">' + todoN + ' 件</b>未驗收 ' + notChecked.length + '・缺銷貨單 ' + noSlip.length + '・金額差 ' + bigDiff.length + '・問題品項 ' + r.issues.length + '</div></div>' +
+      '<h3>目錄</h3><div>一、本週金額（依廠商、依科別）<br>二、訂單總覽（一張一列）、各老師小計<br>三、課表叫料狀況（每一堂課）<br>四、對帳待辦<br>五、經費支出<br>六、異動紀錄（退單、修改、取消）</div>' +
+      '<div class="sign">' + ['製表', '核對', '科主任'].map(function (t) { return '<div><span>' + t + '</span><small>日期：　　　年　　月　　日</small></div>'; }).join('') + '</div>'));
+    // 一、金額
+    var D = {}; act.forEach(function (o) { var k = o.dept || '（未填科別）'; D[k] = D[k] || { n: 0, sum: 0 }; D[k].n++; D[k].sum += cost[o.orderNo].sum; });
+    pages.push(page(head('一、本週金額') +
+      '<h3>依廠商</h3><table><thead><tr><th>廠商</th><th class="r">料單品項</th><th class="r">料單估算</th><th class="r">銷貨單金額</th><th class="r">差額</th><th>備註</th></tr></thead><tbody>' +
+      (VL.length ? VL.map(function (v) {
+        var diff = v.slip > 0 ? v.slip - v.est : null, big = bigDiff.indexOf(v) >= 0;
+        return '<tr><td>' + esc(v.vendor) + '</td><td class="r">' + v.n + '</td><td class="r">' + wrMoney(v.est) + (v.miss ? ' <span class="est">' + v.miss + ' 項算不出</span>' : '') + '</td>' +
+          '<td class="r">' + (v.slip > 0 ? wrMoney(v.slip) : '—') + '</td><td class="r' + (big ? ' bad' : '') + '">' + (diff === null ? '—' : (diff > 0 ? '+' : '') + wrMoney(diff)) + '</td>' +
+          '<td>' + (v.pend ? '<span class="bad">' + v.pend + ' 張銷貨單待補</span>' : '') + (big ? ' 差 20% 以上' : '') + '</td></tr>';
+      }).join('') : '<tr><td colspan="6" class="none">這週沒有資料</td></tr>') +
+      '<tr class="sum"><td>合計</td><td class="r">' + VL.reduce(function (a, v) { return a + v.n; }, 0) + '</td><td class="r">' + wrMoney(VL.reduce(function (a, v) { return a + v.est; }, 0)) + '</td><td class="r">' + wrMoney(slipSum) + '</td><td></td><td></td></tr></tbody></table>' +
+      '<div class="muted">料單估算：每一項有那週銷貨單單價就用銷貨單，沒有就用最近一次單價或單價表估。銷貨單金額：驗收網站輸入的銷貨單合計。</div>' +
+      '<h3>依科別</h3><table><thead><tr><th>科別</th><th class="r">料單張數</th><th class="r">料單金額</th></tr></thead><tbody>' +
+      Object.keys(D).sort().map(function (k) { return '<tr><td>' + esc(k) + '</td><td class="r">' + D[k].n + '</td><td class="r">' + wrMoney(D[k].sum) + '</td></tr>'; }).join('') +
+      '<tr class="sum"><td>合計</td><td class="r">' + act.length + '</td><td class="r">' + wrMoney(total) + '</td></tr></tbody></table>'));
+    // 二、訂單總覽 A
+    var sorted = orders.slice().sort(function (a, b) { return a.useDate < b.useDate ? -1 : a.useDate > b.useDate ? 1 : String(a.classTime).localeCompare(String(b.classTime)) || String(a.className).localeCompare(String(b.className)); });
+    pages.push(page(head('二、訂單總覽', '共 ' + act.length + ' 張' + (orders.length - act.length ? '（另有 ' + (orders.length - act.length) + ' 張已取消）' : '') + '、' + Object.keys(teachers).length + ' 位老師') +
+      '<table><thead><tr><th>上課日</th><th>時段</th><th>班級</th><th>老師</th><th>實作項目</th><th class="r">品項</th><th class="r">金額</th><th class="r">可用</th><th>狀態</th><th class="opt">訂單編號</th></tr></thead><tbody>' +
+      (sorted.length ? sorted.map(function (o) {
+        var c = cost[o.orderNo], n = (o.items || []).filter(function (it) { return it.id !== TOOL && it.status !== '已取消'; }).length, x = o.status === '已取消';
+        return '<tr' + (x ? ' style="color:#888"' : '') + '><td>' + wrD(o.useDate) + '</td><td>' + esc(sessionLabel(o.classTime)) + '</td><td>' + esc(o.className) + '</td><td>' + esc(wrTeacher(o)) + (o.onBehalfOf ? '<span class="muted">（' + esc(o.teacher) + '代）</span>' : '') + '</td>' +
+          '<td>' + esc(o.project || '') + '</td><td class="r">' + n + '</td><td class="r' + (!x && BG[o.orderNo] && c.sum > BG[o.orderNo].amt ? ' bad' : '') + '">' + (x ? '—' : (BG[o.orderNo] && c.sum > BG[o.orderNo].amt ? '▲' : '') + wrMoney(c.sum) + (c.est ? ' <span class="est">估</span>' : '')) + '</td><td class="r">' + (BG[o.orderNo] ? wrMoney(BG[o.orderNo].amt) : '—') + '</td><td>' + esc(o.status) + '</td><td class="opt">' + esc(o.orderNo) + '</td></tr>';
+      }).join('') : '<tr><td colspan="10" class="none">這週沒有訂單</td></tr>') +
+      '<tr class="sum"><td colspan="5">合計（不含已取消）</td><td class="r">' + act.reduce(function (a, o) { return a + (o.items || []).filter(function (it) { return it.id !== TOOL && it.status !== '已取消'; }).length; }, 0) + '</td><td class="r">' + wrMoney(total) + '</td><td></td><td>' + (estN ? '含估算 ' + estN + ' 張' : '') + '</td><td class="opt"></td></tr></tbody></table>' +
+      '<div class="muted">可用：材料費預算的「每次可用食材」（人數×每人每次食材）；金額加框、前面有 ▲＝超過可用（' + overN + ' 張）。—＝對不到預算（課表找不到這門課）。</div>'));
+    // 二之二、各老師小計 B
+    var T = {};
+    orders.forEach(function (o) {
+      var k = wrTeacher(o), t = T[k] = T[k] || { n: 0, items: 0, sum: 0, cancel: 0, ret: 0, edit: 0 };
+      if (o.status === '已取消') t.cancel++; else { t.n++; t.items += (o.items || []).filter(function (it) { return it.id !== TOOL && it.status !== '已取消'; }).length; t.sum += cost[o.orderNo].sum; }
+      (o.edits || []).forEach(function (e) { if (/退單/.test(e.text)) t.ret++; else t.edit++; });
+    });
+    var TK = Object.keys(T).sort(function (a, b) { return T[b].sum - T[a].sum || a.localeCompare(b, 'zh-Hant'); });
+    pages.push(page(head('二之二、各老師小計') +
+      '<table><thead><tr><th>老師</th><th class="r">訂單張數</th><th class="r">品項數</th><th class="r">金額</th><th class="r">已取消</th><th class="r">被退單</th><th class="r">修改次數</th></tr></thead><tbody>' +
+      TK.map(function (k) { var t = T[k]; return '<tr><td>' + esc(k) + '</td><td class="r">' + t.n + '</td><td class="r">' + t.items + '</td><td class="r">' + wrMoney(t.sum) + '</td><td class="r">' + t.cancel + '</td><td class="r">' + t.ret + '</td><td class="r">' + t.edit + '</td></tr>'; }).join('') +
+      '<tr class="sum"><td>合計</td><td class="r">' + act.length + '</td><td class="r">' + TK.reduce(function (a, k) { return a + T[k].items; }, 0) + '</td><td class="r">' + wrMoney(total) + '</td><td class="r">' + TK.reduce(function (a, k) { return a + T[k].cancel; }, 0) + '</td><td class="r">' + TK.reduce(function (a, k) { return a + T[k].ret; }, 0) + '</td><td class="r">' + TK.reduce(function (a, k) { return a + T[k].edit; }, 0) + '</td></tr></tbody></table>'));
+    // 三、叫料狀況（全部的課）
+    var ST = { ordered: '已叫料', skipped: '不用叫料', holiday: '放假', todo: '<span class="bad">沒叫料</span>' };
+    pages.push(page(head('三、課表叫料狀況', '共 ' + L.length + ' 堂：已叫料 ' + cnt.ordered + '、不用叫料 ' + cnt.skipped + '、放假 ' + cnt.holiday + '、<b>沒叫料 ' + cnt.todo + '</b>') +
+      '<table><thead><tr><th>日期</th><th>時段</th><th class="opt">教室</th><th>班級</th><th>課程</th><th>老師</th><th>狀態</th><th>實作項目／原因</th></tr></thead><tbody>' +
+      (L.length ? L.map(function (x) {
+        return '<tr><td>' + wrD(x.date) + '</td><td>' + esc(x.session) + '</td><td class="opt">' + esc(x.room) + '</td><td>' + esc(x.className) + '</td><td>' + esc(x.course) + '</td><td>' + esc(x.teacher) + '</td><td>' + (ST[x.status] || esc(x.status)) + '</td><td>' + esc(x.projects || x.note || '') + '</td></tr>';
+      }).join('') : '<tr><td colspan="8" class="none">這週課表上沒有課</td></tr>') + '</tbody></table>'));
+    // 四、對帳待辦
+    var dRow = function (d, extra) { return '<tr><td>' + esc(d.vendor) + '</td><td>' + esc(d.group || '') + '</td><td>' + (d.dates.length ? d.dates.map(wrD).join('、') : '—') + '</td><td class="r">' + (d.lines || '—') + '</td><td>' + extra + '</td></tr>'; };
+    pages.push(page(head('四、對帳待辦', '共 ' + todoN + ' 件') +
+      '<h3>4-1 叫貨了但還沒驗收（' + notChecked.length + '）</h3><table><thead><tr><th>廠商</th><th>送貨組別</th><th>送貨日</th><th class="r">叫貨品項</th><th>說明</th></tr></thead><tbody>' +
+      (notChecked.length ? notChecked.map(function (d) { return dRow(d, d.due ? '<span class="bad">已過送貨日，還沒驗收</span>' : '還沒到送貨日'); }).join('') : '<tr><td colspan="5" class="none">沒有</td></tr>') + '</tbody></table>' +
+      '<h3>4-2 驗收了但沒輸入銷貨單金額（' + noSlip.length + '）</h3><table><thead><tr><th>廠商</th><th>送貨組別</th><th>送貨日</th><th class="r">叫貨品項</th><th>驗收</th></tr></thead><tbody>' +
+      (noSlip.length ? noSlip.map(function (d) { return dRow(d, esc(d.checkTime + (d.checker ? '（' + d.checker + '）' : ''))); }).join('') : '<tr><td colspan="5" class="none">沒有</td></tr>') + '</tbody></table>' +
+      '<h3>4-3 銷貨單金額跟料單估算差 20% 以上（' + bigDiff.length + '）</h3><table><thead><tr><th>廠商</th><th class="r">料單估算</th><th class="r">銷貨單金額</th><th class="r">差額</th><th class="r">差幾 %</th></tr></thead><tbody>' +
+      (bigDiff.length ? bigDiff.map(function (v) { return '<tr><td>' + esc(v.vendor) + '</td><td class="r">' + wrMoney(v.est) + '</td><td class="r">' + wrMoney(v.slip) + '</td><td class="r">' + (v.slip > v.est ? '+' : '') + wrMoney(v.slip - v.est) + '</td><td class="r">' + Math.round((v.slip - v.est) / v.est * 100) + '%</td></tr>'; }).join('') : '<tr><td colspan="5" class="none">沒有</td></tr>') + '</tbody></table>' +
+      '<div class="muted">差很多常見原因：② 訂貨單改過叫貨量、補庫存、運費、銷貨單還有別週的貨，或料單單位換算不準。</div>' +
+      '<h3>4-4 少送、沒送、品質不好等問題品項（' + r.issues.length + '）</h3><table><thead><tr><th>廠商</th><th>班級</th><th>食材</th><th>應到</th><th>實到</th><th>狀況</th><th>備註／處理</th></tr></thead><tbody>' +
+      (r.issues.length ? r.issues.map(function (x) { return '<tr><td>' + esc(x.vendor) + '</td><td>' + esc(x.className) + '</td><td>' + esc(x.name) + '</td><td>' + esc(x.expect) + '</td><td>' + esc(x.got) + '</td><td class="bad">' + esc(x.status) + '</td><td>' + esc([x.note, x.handle, x.handleNote].filter(Boolean).join('；')) + '</td></tr>'; }).join('') : '<tr><td colspan="7" class="none">沒有</td></tr>') + '</tbody></table>'));
+    // 五、經費支出（不寫剩多少預算）
+    var fSum = r.funds.reduce(function (a, f) { return a + f.amount; }, 0);
+    pages.push(page(head('五、經費支出', '依銷貨單金額、銷貨單上填的經費編號') +
+      '<table><thead><tr><th>經費編號</th><th>實習課程名稱</th><th>廠商</th><th class="r">金額</th></tr></thead><tbody>' +
+      (r.funds.length ? r.funds.map(function (f) { return '<tr><td>' + esc(f.code) + '</td><td>' + esc(f.name) + '</td><td>' + esc(f.vendors.join('、')) + '</td><td class="r">' + wrMoney(f.amount) + '</td></tr>'; }).join('') : '<tr><td colspan="4" class="none">這週還沒有輸入金額的銷貨單</td></tr>') +
+      '<tr class="sum"><td colspan="3">合計</td><td class="r">' + wrMoney(fSum) + '</td></tr></tbody></table>' +
+      (r.deliveries.some(function (d) { return d.amount > 0 && !d.code; }) ? '<div class="muted">「沒填經費編號」的請到驗收網站的銷貨單補上經費編號。</div>' : '')));
+    // 六、異動紀錄
+    var E = [];
+    orders.forEach(function (o) { (o.edits || []).forEach(function (e) { E.push({ time: e.time, who: e.who, text: e.text, o: o }); }); });
+    E.sort(function (a, b) { return a.time < b.time ? -1 : 1; });
+    pages.push(page(head('六、異動紀錄', '這週的訂單被退單、修改、取消的紀錄（共 ' + E.length + ' 筆）') +
+      '<table><thead><tr><th>時間</th><th>訂單</th><th>修改人</th><th>內容</th></tr></thead><tbody>' +
+      (E.length ? E.map(function (e) { return '<tr><td style="white-space:nowrap">' + esc(String(e.time).replace(/^\d{4}\//, '')) + '</td><td style="white-space:nowrap">' + wrD(e.o.useDate).replace(/（.）/, '') + ' ' + esc(e.o.className) + ' ' + esc(wrTeacher(e.o)) + '</td><td>' + esc(e.who) + '</td><td>' + esc(e.text) + '</td></tr>'; }).join('') : '<tr><td colspan="4" class="none">沒有</td></tr>') + '</tbody></table>'));
+    return wrFit('<div class="wr">' + pages[0] + '<div class="wr-page wr-body">' + pages.slice(1).join('') + foot + '</div></div>');
+  }
+  // 估計印出來幾面（A4 可印約 186×270 mm）：雙面印，超過 20 面就字縮小一級、再超過再縮一級
+  var wrPagesEst = 0;
+  function wrFit(html) {
+    var box = document.createElement('div'), PH = 270 / 25.4 * 96, lv = ['', 't1', 't2', 't2 t3'], out = html;
+    box.className = 'wr-measure'; box.style.cssText = 'position:absolute;left:-10000px;top:0;width:186mm;visibility:hidden';
+    document.body.appendChild(box);
+    for (var i = 0; i < lv.length; i++) {
+      out = lv[i] ? html.replace('<div class="wr">', '<div class="wr ' + lv[i] + '">') : html;
+      box.innerHTML = out;
+      var b = box.querySelector('.wr-body');
+      wrPagesEst = 1 + Math.ceil((b ? b.offsetHeight : 0) * 1.12 / PH);
+      if (wrPagesEst <= 21) break;   // 雙面列印約 20 面（10 張），多 2 面沒關係
+    }
+    box.remove();
+    return out;
+  }
+  function sessionLabel(t) { t = String(t || ''); return t.indexOf('晚上') === 0 ? '晚上' : t.indexOf('下午') === 0 ? '下午' : t.indexOf('上午') === 0 ? '上午' : t; }
+  function wrName(f, t) { return '週報表 ' + (f || $('wrFrom').value) + '～' + (t || $('wrTo').value); }
+  function wrPdfDoc(inner) { return '<!DOCTYPE html><html><head><meta charset="utf-8"><style>@page{size:A4;margin:12mm}body{margin:0}' + WR_CSS + '.wr-page{box-shadow:none;margin:0;padding:0;max-width:none;page-break-after:always}</style></head><body>' + (inner || $('wrPages').innerHTML) + '</body></html>'; }
+  // 每週自動存：管理者登入後背景檢查「上週」的 PDF 存了沒，沒有就產生一份存到雲端硬碟（不用打開週報表頁）
+  function wrAutoSaveLastWeek() {
+    if (!data || !data.isAdmin) return;
+    var m = wrMonday(new Date()); m.setDate(m.getDate() - 7);
+    var f = isoDate(m), t = isoDate(new Date(m.getFullYear(), m.getMonth(), m.getDate() + 4)), key = 'ckOrder.wrAuto.' + f;
+    try { if (localStorage.getItem(key)) return; } catch (e) {}
+    call('adminWeekReportSaved', token, wrName(f, t)).then(function (s) {
+      if (s) { try { localStorage.setItem(key, '1'); } catch (e) {} return; }
+      return Promise.all([call('adminGetOrders', token, f, t), call('adminWeekReport', token, f, t)]).then(function (res) {
+        return call('adminSaveWeekReport', token, wrPdfDoc(wrBuild(res[0], res[1])), wrName(f, t));
+      }).then(function () { try { localStorage.setItem(key, '1'); } catch (e) {} toast('📑 上週週報表已自動存到雲端硬碟'); });
+    }).catch(function () {});
+  }
+  function wrSave(auto) {
+    if (!wrData) return;
+    var b = $('wrSave'); setBusy(b, true, '存檔中…');
+    call('adminSaveWeekReport', token, wrPdfDoc(), wrName()).then(function (r) {
+      $('wrSaved').innerHTML = '✅ ' + (auto ? '已自動存一份 PDF 到雲端硬碟' : '已存到雲端硬碟') + '：<a href="' + esc(r.url) + '" target="_blank">' + esc(r.name) + '</a>（資料夾「' + esc(WEEK_FOLDER_NAME) + '」）';
+    }).catch(function (e) { $('wrSaved').textContent = '存 PDF 失敗：' + e.message; }).then(function () { setBusy(b, false); });
+  }
+  var WEEK_FOLDER_NAME = '三信家商餐飲科週報表';
+  function wrLoad() {
+    var from = $('wrFrom').value, to = $('wrTo').value || from;
+    if (!from) { msg('wrMsg', 'error', '請選擇週次。'); return; }
+    var btn = $('wrGo'); setBusy(btn, true, '產生中…'); msg('wrMsg', 'info', '產生中…（要讀訂單、課表、驗收、銷貨單，大約 5～15 秒）');
+    $('wrPrint').disabled = $('wrSave').disabled = true; $('wrSaved').textContent = '';
+    Promise.all([call('adminGetOrders', token, from, to), call('adminWeekReport', token, from, to)]).then(function (res) {
+      wrData = res[1];
+      $('wrPages').innerHTML = wrBuild(res[0], res[1]);
+      var sm = res[1].sem || {};
+      $('wrSemBox').innerHTML = '📅 ' + sm.roc + ' 學年度第 ' + sm.term + ' 學期開學日（封面算第幾週用）：<input type="date" id="wrSemStart" value="' + esc(sm.start || '') + '" style="width:auto;padding:2px 6px"> <button type="button" class="btn ghost small" id="wrSemSave" data-key="' + esc(sm.key) + '">儲存</button>' +
+        (sm.start ? '' : ' <span style="color:var(--bad)">還沒設定，封面只寫學年度學期，不寫第幾週</span>');
+      msg('wrMsg', wrPagesEst > 22 ? 'warn' : 'info', '印出來大約 ' + wrPagesEst + ' 面（含封面），雙面列印約 ' + Math.ceil(wrPagesEst / 2) + ' 張' + (wrPagesEst > 22 ? '：這週資料太多，字已經縮到最小，還是超過 20 面' : ''));
+      $('wrPrint').disabled = $('wrSave').disabled = false;
+      // 已經結束的週：雲端硬碟還沒有這週的 PDF 就自動存一份（當電子備份）
+      if (to < isoDate(new Date())) call('adminWeekReportSaved', token, wrName()).then(function (s) {
+        if (s) $('wrSaved').innerHTML = '📁 雲端硬碟已有這週的 PDF（' + esc(s.time) + '）：<a href="' + esc(s.url) + '" target="_blank">打開</a>；內容有更新的話按「💾 存 PDF」換新版。';
+        else wrSave(true);
+      }).catch(function () {});
+    }).catch(function (e) { msg('wrMsg', 'error', '產生失敗：' + e.message); }).then(function () { setBusy(btn, false); });
+  }
+  (function () { var st = document.createElement('style'); st.textContent = WR_CSS; document.head.appendChild(st); })();
+  $('wrWeeks').addEventListener('click', function (e) { var b = e.target.closest('[data-wrw]'); if (!b) return; wrSetWeek(Number(b.getAttribute('data-wrw'))); wrLoad(); });
+  $('wrGo').addEventListener('click', wrLoad);
+  $('wrSemBox').addEventListener('click', function (e) {
+    var b = e.target.closest('#wrSemSave'); if (!b) return;
+    setBusy(b, true, '儲存中…');
+    call('adminSetSemStart', token, b.getAttribute('data-key'), $('wrSemStart').value).then(function () { toast('開學日已儲存'); wrLoad(); })
+      .catch(function (err) { msg('wrMsg', 'error', err.message); setBusy(b, false); });
+  });
+  $('wrPrint').addEventListener('click', function () { doPrint(); });
+  $('wrSave').addEventListener('click', function () { wrSave(false); });
+  $('wrFrom').addEventListener('change', function () { var d = parseDate(this.value); if (!d) return; var m = wrMonday(d); this.value = isoDate(m); $('wrTo').value = isoDate(new Date(m.getFullYear(), m.getMonth(), m.getDate() + 4)); });
+
+  // =================== 🏆 老師成就（管理者）：等級、經驗值來源、遊戲闖關、徽章＋規則 ===================
+  var acData = null, acSort = 'xp', acQ = '';
+  function acLoad() {
+    msg('acMsg', 'info', '計算中…');
+    call('adminAchievements', token).then(function (r) { acData = r; msg('acMsg', '', ''); acRender(); }).catch(function (e) { msg('acMsg', 'error', e.message); });
+  }
+  function acRender() {
+    if (!acData) return;
+    var r = acData, G = r.games, S = r.stages;
+    var gsum = function (x) { return G.reduce(function (a, g) { return a + (x.game[g.k] || 0); }, 0); };
+    var key = { xp: function (x) { return x.level.xp; }, badges: function (x) { return x.nBadges; }, games: gsum, name: null };
+    var L = r.list.filter(function (x) { return !acQ || x.who.indexOf(acQ) >= 0; });
+    L.sort(acSort === 'name' ? function (a, b) { return a.who.localeCompare(b.who, 'zh-Hant'); } : function (a, b) { return key[acSort](b) - key[acSort](a) || a.who.localeCompare(b.who, 'zh-Hant'); });
+    var played = r.list.filter(function (x) { return gsum(x) > 0; }).length;
+    var head = '<div class="ac-sum">' +
+      '<div><b>' + r.list.length + '</b><span>位老師</span></div>' +
+      '<div><b>' + played + '</b><span>位玩過遊戲</span></div>' +
+      '<div><b>' + r.list.filter(function (x) { return x.level.lv >= 5; }).length + '</b><span>位 Lv.5 以上</span></div>' +
+      '<div><b>' + r.list.reduce(function (a, x) { return a + x.nBadges; }, 0) + '</b><span>個徽章</span></div></div>';
+    var th = function (k, t) { return '<th' + (k ? ' data-acsort="' + k + '" style="cursor:pointer;white-space:nowrap"' : '') + '>' + t + (acSort === k ? ' ▼' : '') + '</th>'; };
+    var rows = L.map(function (x) {
+      var lv = x.level, to = lv.to, pct = to ? Math.round((lv.xp - lv.from) / (to - lv.from) * 100) : 100;
+      var lvHtml = '<div style="white-space:nowrap"><b>' + lv.ico + ' Lv.' + lv.lv + '</b> ' + esc(lv.name) + '</div>' +
+        '<div class="ac-bar"><i style="width:' + pct + '%"></i></div>' +
+        '<div class="small muted" style="white-space:nowrap">' + lv.xp + ' 點' + (to ? '・再 ' + (to - lv.xp) + ' 點升「' + esc(lv.nextName) + '」' : '・最高級了 👑') + '</div>';
+      var X = x.xp, xpHtml = '<div class="small" style="white-space:nowrap">準時 ' + X.onTime + '・遲交 ' + X.late + '<br>徽章 ' + X.badges + '・彩蛋 ' + X.eggs + '<br>遊戲 ' + X.games + '</div>';
+      var gHtml = '<div class="ac-games">' + G.map(function (g) {
+        var n = x.game[g.k] || 0;
+        return '<span class="' + (n >= S ? 'all' : n ? 'some' : '') + '" title="' + esc(g.name) + '">' + esc(g.name.split(' ')[0]) + ' ' + n + '/' + S + '</span>';
+      }).join('') + '</div>';
+      var bHtml = '<div style="font-size:18px;line-height:1.4">' + (x.badges.length ? x.badges.map(function (b) { return '<span title="' + esc(b.name) + '">' + b.ico + '</span>'; }).join('') : '<span class="small muted">還沒有</span>') + '</div>' +
+        (x.near.length ? '<div class="small muted">快拿到：' + x.near.map(function (b) { return b.ico + esc(b.name) + '（' + b.cur + '/' + b.goal + '）'; }).join('、') + '</div>' : '');
+      return '<tr><td><button type="button" class="btn ghost small" data-acwho="' + esc(x.who) + '" style="font-weight:700;padding:1px 8px">' + esc(x.who) + '</button>' +
+        (x.title ? '<div class="small muted">' + esc(x.title) + '</div>' : '') + '<div class="small muted">' + x.total + ' 張' + (x.rate !== null && x.rate !== undefined ? '・準時 ' + x.rate + '%' : '') + '</div></td>' +
+        '<td>' + lvHtml + '</td><td>' + xpHtml + '</td><td>' + gHtml + '</td><td><b>' + x.nBadges + '</b> 個' + bHtml + '</td></tr>';
+    }).join('');
+    $('acBox').innerHTML = head + '<div class="small muted" style="margin:6px 0">本學期 ' + esc(r.sem) + '・更新 ' + esc(r.at) + '・點標題排序、點老師名字看完整徽章收藏冊</div>' +
+      '<div style="overflow:auto"><table class="small ac-table"><tr>' + th('name', '老師') + th('xp', '等級') + th('', '經驗值來源') + th('games', '遊戲闖關') + th('badges', '徽章') + '</tr>' + rows + '</table></div>';
+    // 規則
+    var lvRows = r.levels.map(function (l, i) { var nx = r.levels[i + 1]; return '<tr><td>' + l.ico + ' Lv.' + l.lv + '</td><td>' + esc(l.name) + '</td><td>' + l.xp + (nx ? '～' + (nx.xp - 1) : ' 以上') + ' 點</td></tr>'; }).join('');
+    var fams = {}, order = [];
+    r.rules.forEach(function (b) { var f = b.limited ? '期間限定' : b.hidden || b.name === '夜貓子' || b.name === '晨型人' ? '隱藏徽章（老師看不到條件）' : b.fam || '其他'; if (!fams[f]) { fams[f] = []; order.push(f); } fams[f].push(b); });
+    var bRules = order.map(function (f) {
+      return '<div class="ac-fam"><b>' + esc(f) + '</b>' + fams[f].map(function (b) { return '<div>' + b.ico + ' <b>' + esc(b.name) + '</b>：' + esc(b.how) + '</div>'; }).join('') + '</div>';
+    }).join('');
+    $('acRules').innerHTML =
+      '<h3 style="margin:8px 0 4px">⭐ 經驗值怎麼算</h3><ul class="small" style="margin:0;padding-left:20px">' +
+      '<li>準時送出的料單：一張 <b>10</b> 點；遲交的一張 <b>3</b> 點</li><li>每拿到一個徽章：<b>20</b> 點</li><li>每找到一個網站小彩蛋：<b>5</b> 點</li>' +
+      '<li>小遊戲第一次過關：第 N 關拿 <b>N×10</b> 點（第 1 關 10、第 5 關 50）；重玩過關每次 2 點，一天最多 ' + r.dailyCap + ' 點</li></ul>' +
+      '<h3 style="margin:12px 0 4px">📈 等級門檻</h3><table class="small"><tr><th>等級</th><th>稱號</th><th>經驗值</th></tr>' + lvRows + '</table>' +
+      '<h3 style="margin:12px 0 4px">🎮 遊戲</h3><div class="small">' + G.map(function (g) { return esc(g.name); }).join('、') + '：每個 ' + S + ' 關。「闖關」徽章只算原本 5 個（接食材、翻牌、分類、換算、食譜）。</div>' +
+      '<h3 style="margin:12px 0 4px">🏅 全部徽章怎麼拿</h3>' + bRules;
+  }
+  $('acReload').addEventListener('click', acLoad);
+  $('acSearch').addEventListener('input', function () { acQ = this.value.trim(); acRender(); });
+  $('acBox').addEventListener('click', function (e) {
+    var s0 = e.target.closest('[data-acsort]'); if (s0) { acSort = s0.getAttribute('data-acsort'); acRender(); return; }
+    var w = e.target.closest('[data-acwho]'); if (!w) return;
+    var who = w.getAttribute('data-acwho'); setBusy(w, true, '讀取中…');
+    call('adminGetTeacherBadges', token, who).then(function (st) {
+      ask('', '關閉', { okOnly: true, html: '<div style="text-align:left;max-height:70vh;overflow:auto"><h3 style="margin:0 0 8px">🏅 ' + esc(who) + ' 老師</h3>' + levelHtml(st, false) + statsPills(st) + badgesHtml(st, []).replace('我的徽章收藏冊', '徽章收藏冊') + '</div>' });
+    }).catch(function (err) { msg('acMsg', 'error', err.message); }).then(function () { setBusy(w, false); });
   });
 
   // =================== 🙋 許願箱＋💐 謝謝卡 ===================
@@ -3629,7 +4766,7 @@
     if (navPeek && e.target.closest('#nav button')) { navPeek = false; setTimeout(navFoldSync, 0); }
   });
   function show(view, note) {
-    ['viewOrder', 'viewDone', 'viewMine', 'viewWish', 'viewBadges', 'viewLessons', 'viewSummary', 'viewCost', 'viewVendor', 'viewSchedule', 'viewPending', 'viewSettings', 'viewAudit', 'viewCrew', 'viewCrewLook', 'viewTrail', 'viewItems', 'viewPrint', 'viewEditReport', 'viewPassword', 'viewQuick'].forEach(function (v) {
+    ['viewOrder', 'viewDone', 'viewMine', 'viewWish', 'viewBadges', 'viewGames', 'viewAchieve', 'viewReport', 'viewLessons', 'viewSummary', 'viewCost', 'viewVendor', 'viewSchedule', 'viewPending', 'viewSettings', 'viewAudit', 'viewCrew', 'viewCrewLook', 'viewTrail', 'viewItems', 'viewPrint', 'viewEditReport', 'viewPassword', 'viewQuick'].forEach(function (v) {
       $(v).classList.toggle('hidden', v !== view);
     });
     Array.prototype.forEach.call(document.querySelectorAll('#nav button[data-view]'), function (b) {
@@ -3642,6 +4779,9 @@
     if (view === 'viewMine' && !keepMine) loadMine();
     if (view === 'viewLessons') loadLessons();
     if (view === 'viewBadges') { if (myStats) renderMyStats(); loadMyStats(false); }
+    if (view === 'viewGames') loadMyStats(false);   // 闖關進度在 myStats.game
+    if (view === 'viewAchieve') acLoad();
+    if (view === 'viewReport' && !$('wrFrom').value) { wrSetWeek(-1); wrLoad(); }   // 預設上週（已經結束的週）
     if (view === 'viewWish') wishLoad(true);
     huntMaybe(view);
     if (view === 'viewSchedule') loadGrid();
@@ -3746,6 +4886,7 @@
     $('fClassSize').textContent = z ? '👥 ' + z.n + ' 人' + (z.course ? '（' + z.course + '）' : z.detail ? '（' + z.detail + '）' : '') : '';
   }
   $('fClass').addEventListener('input', updateClassHint);
+  ['fClass', 'fDate', 'fFor'].forEach(function (id) { var e = $(id); if (e) e.addEventListener('change', function () { try { renderCost(); } catch (x) {} }); });   // 換班級、日期：可用食材跟著換
   function writeInfo() {
     Object.keys(INFO_FIELDS).forEach(function (k) { $(INFO_FIELDS[k]).value = draft.info[k] || ''; });
     if (draft.info.useDate && (draft.info.useDate < data.minDate || draft.info.useDate > data.maxDate)) $('fDate').value = '';
@@ -3809,7 +4950,7 @@
   }
   function matches(it, q) {
     if (!q) return true;
-    return (it.name + ',' + it.alias + ',' + it.id + ',' + (it.code || '')).toLowerCase().indexOf(q) >= 0;
+    return foldName(it.name + ',' + it.alias + ',' + it.id + ',' + (it.code || '')).toLowerCase().indexOf(foldName(q).toLowerCase()) >= 0;
   }
   function renderResults() {
     var q = $('search').value.trim().toLowerCase();
@@ -3945,7 +5086,14 @@
   var SYNONYMS = { '全蛋': '雞蛋', '蛋': '雞蛋', '雞蛋液': '雞蛋', '高粉': '高筋麵粉', '中粉': '中筋麵粉', '低粉': '低筋麵粉',
     '細糖': '細砂糖', '砂糖': '細砂糖', '白糖': '細砂糖', '糖粉': '糖粉', '鮮奶': '鮮奶', '牛奶': '鮮奶', '鹽巴': '鹽', '食鹽': '鹽',
     '沙拉油': '沙拉油', '芝士': '起司', '乳酪': '起司', '牛油': '奶油', '蛋白液': '蛋白', '蛋黃液': '蛋黃' };
-  function normName(t) { return String(t || '').replace(/[\s()（）\[\]【】]/g, '').toLowerCase(); }
+  // 異體字、全形半形當成一樣（蕃茄＝番茄、臺＝台）；只換寫法，番茄和番茄醬還是兩樣
+  var NAME_VARIANTS = { '蕃': '番', '臺': '台', '麪': '麵', '麫': '麵', '鷄': '雞', '荳': '豆', '菓': '果', '葱': '蔥', '酱': '醬' };
+  function foldName(t) {
+    var s = String(t || '');
+    try { s = s.normalize('NFKC'); } catch (e) {}
+    return s.replace(/[蕃臺麪麫鷄荳菓葱酱]/g, function (c) { return NAME_VARIANTS[c]; });
+  }
+  function normName(t) { return foldName(t).replace(/[\s()（）\[\]【】]/g, '').toLowerCase(); }
   // 管理者對應過的叫法（別名完全一樣、而且只屬於一種食材；跟正式食材同名的不算，那個直接用正式食材）
   function learnedItem(text) {
     var q = normName(text);
@@ -3995,7 +5143,21 @@
     toast($('fDept').value + '課的「' + it.name + '」用「' + t.name + '」');
     return t;
   }
+  // 廠商不賣的東西（跟伺服器 NO_SELL_RULES 一樣）：肉商沒有賣牛肉。只提醒，老師一樣要訂就讓他訂，管理者再審
+  var NO_SELL_RULES = [{ vendor: /肉商/, name: /牛(?!奶|油|番茄|蒡|乳|軋)/, text: '肉商沒有賣牛肉' }];
+  function noSellText(name, vendor) {
+    var r = NO_SELL_RULES.filter(function (x) { return x.vendor.test(String(vendor || '')) && x.name.test(String(name || '')); })[0];
+    return r ? r.text : '';
+  }
+  function noSellAsk(name, vendor) {
+    return ask('', '仍要加入', { noText: '不加了', html: '<div class="info-check"><h3>⚠ ' + esc(noSellText(name, vendor)) + '</h3>' +
+      '<div class="muted small">「' + esc(name) + '」選的是' + esc(vName(vendor)) + '，可能叫不到貨。要用的話請先跟管理者確認；一樣要訂就按「仍要加入」，管理者會再審核。</div></div>' });
+  }
   function addExisting(it, qty, unit) {
+    if (it && !addExisting._vw && noSellText(it.name, it.vendor)) {
+      noSellAsk(it.name, it.vendor).then(function (ok) { if (!ok) return; addExisting._vw = true; try { addExisting(it, qty, unit); } finally { addExisting._vw = false; } });
+      return;
+    }
     if (it && it.prefer && itemById[it.prefer] && !addExisting._ok) {
       preferCheck(it).then(function (pc) { if (!pc) return; addExisting._ok = true; try { addExisting(pc.item, qty, unit); } finally { addExisting._ok = false; } var r = draft.cart[draft.cart.length - 1]; if (pc.note && r) { r.note = pc.note; saveDraft(); renderCart(); } });
       return;
@@ -4053,9 +5215,14 @@
     if (!vendor) { notice('請選擇廠商。'); return; }
     if (qty === null) { notice('數量請輸入數字，例如 2、0.5、半。'); $('nQty').focus(); return; }
     if ($('nUnit').value.trim() && !unit) { notice('單位要從清單選擇，可以打字搜尋，例如打「斤」「包」「克」。'); $('nUnit').focus(); return; }
-    draft.cart.push({ key: 'n' + Date.now(), id: '', name: name, vendor: vendor, qty: qty, unit: unit, note: '', isNew: true, noOrder: false, section: draft.activeSection, keepNew: newConfirmed });
-    $('nName').value = ''; $('nQty').value = ''; $('nUnit').value = '';
-    saveDraft(); renderCart();
+    var keepNew = newConfirmed;
+    var pushNew = function () {
+      draft.cart.push({ key: 'n' + Date.now(), id: '', name: name, vendor: vendor, qty: qty, unit: unit, note: '', isNew: true, noOrder: false, section: draft.activeSection, keepNew: keepNew });
+      $('nName').value = ''; $('nQty').value = ''; $('nUnit').value = '';
+      saveDraft(); renderCart();
+    };
+    if (noSellText(name, vendor)) { noSellAsk(name, vendor).then(function (ok) { if (ok) pushNew(); }); return; }
+    pushNew();
   });
 
   // ------------------------------------------------------------------
@@ -4272,9 +5439,14 @@
 
   // 數量欄：填全班的量，或填一組的量（下面顯示全班）
   function round2(n) { return Math.round(n * 100) / 100; }
+  // 一個一個算的單位（顆、條、包、盒…）送出時無條件進位（跟伺服器 CEIL_UNITS 一樣）；器具也是；勾「有貨」的不進位
+  var CEIL_UNITS = ['顆', '條', '把', '朵', '片', '塊', '隻', '尾', '付', '包', '袋', '盒', '罐', '瓶', '桶', '箱', '張', '串', '捆', '卷', '捲', '球'];
+  function ceilsUp(c) { return !c.noOrder && (!('unit' in c) || CEIL_UNITS.indexOf(normUnit(c.unit)) >= 0); }
   function totText(c) {
     var g = currentGroups(), p = toNum(c.per);
-    return g && p > 0 ? '全班 ' + round2(p * g) : (g ? '' : '請先填組數');
+    if (!(g && p > 0)) return g ? '' : '請先填組數';
+    var t = round2(p * g), up = Math.ceil(t - 1e-9);
+    return '全班 ' + t + (ceilsUp(c) && up !== t ? '，送出時進位成 ' + up : '');
   }
   function qtyCell(c, label) {
     var attrs = 'type="text" class="num-input" autocomplete="off" maxlength="10"';
@@ -4440,6 +5612,8 @@
     if (it.id === TOOL || it.noOrder || it.vendor === data.selfVendor || it.status === '已取消') return null;
     var q = toNum(it.qty);
     if (!(q > 0)) return null;
+    // 廠商少送、沒送、缺貨：成本照實到的量算（驗收網記的扣除比例）
+    if (it.cut > 0) { if (it.cut >= 1) return { amt: 0, p: 0, u: it.unit || '', real: true, cut: true }; q = q * (1 - it.cut); }
     if (it.sp) {
       var x = { u: it.sp.u, p: it.sp.p, c: it.sp.c || convFor(it.name, it.sp.u) }, n = qtyInPriceN(q, it.unit, x, it.name, true), share = '', conv = null;   // it.sp.c：銷貨單填的規格（1 罐＝100 g）
       // 單位換不過去（老師訂條、菜商用台斤）：用那週銷貨單分攤出來的「1 條 ≈ 幾斤」（那週分不出來就用別週平均）
@@ -4492,6 +5666,39 @@
     return '單價 $' + money0(x.p) + '／' + esc(x.u) + (x.c ? '<span class="muted">（' + esc(x.c.q + ' ' + x.c.u) + '）</span>' : '') +
       (a !== null ? '・約 <b>$' + money0(a) + '</b>' + (c.noOrder ? '<span class="muted">（有貨，不算）</span>' : '') : '');
   }
+  // ---- 材料費預算（試算表「材料費預算」）：這堂課每次可用的食材錢 ----
+  function bgNorm(x) { return String(x || '').replace(/[\s()（）]/g, '').replace(/烹飪/g, '烹調'); }
+  // 上課期間：「整學期」都算；「9/1–11/27 在校」看日期；「只上：9/9、9/16…」看是不是那幾天
+  function bgInPeriod(p, ds) {
+    var d = ds ? parseDate(ds) : null; if (!d) return true;
+    var md = function (m, dd) { m = Number(m); return (m < 8 ? m + 12 : m) * 100 + Number(dd); }, x = md(d.getMonth() + 1, d.getDate());
+    var r = String(p || '').match(/(\d{1,2})\/(\d{1,2})\s*[–\-~～]\s*(\d{1,2})\/(\d{1,2})/);
+    if (r) return x >= md(r[1], r[2]) && x <= md(r[3], r[4]);
+    if (/只上/.test(p)) return String(p).split(/[：:、,，\s]+/).some(function (t) { var m = t.match(/^(\d{1,2})\/(\d{1,2})$/); return m && md(m[1], m[2]) === x; });
+    return true;
+  }
+  // 班級（合班「309/310」照日期挑在校的那班；真的一起上就加總）＋課程（沒有就用老師）→ { amt, n, per, label }
+  function budgetFor(cls, course, teacher, ds) {
+    var B = (data && data.budget) || [], parts = String(cls || '').split(/[\/、,，\s]+/).filter(Boolean);
+    if (!B.length || !parts.length) return null;
+    var c = bgNorm(course), hits = B.filter(function (r) { return parts.indexOf(r[0]) >= 0; });
+    if (c) { var h2 = hits.filter(function (r) { return bgNorm(r[1]) === c; }); if (!h2.length) h2 = hits.filter(function (r) { var b = bgNorm(r[1]); return b.indexOf(c) >= 0 || c.indexOf(b) >= 0; }); hits = h2; }
+    else if (teacher) hits = hits.filter(function (r) { return r[2] === teacher; });
+    else return null;
+    var inP = hits.filter(function (r) { return bgInPeriod(r[6], ds); }); if (inP.length) hits = inP;
+    var seen = {}; hits = hits.filter(function (r) { if (seen[r[0]]) return false; seen[r[0]] = 1; return true; });   // 同一班同一門課一週好幾堂：算一堂
+    if (!hits.length || (!c && hits.length > 1)) return null;   // 沒選課、這位老師在這班有好幾門課：不知道是哪一門
+    var amt = hits.reduce(function (a, r) { return a + r[5]; }, 0), n = hits.reduce(function (a, r) { return a + r[3]; }, 0);
+    return { amt: amt, n: n, per: hits.length === 1 ? hits[0][4] : Math.round(amt / n), label: hits.map(function (r) { return r[0]; }).join('/') + ' ' + hits[0][1] };
+  }
+  function formBudget() {
+    var g = function (id) { var e = $(id); return e ? e.value.trim() : ''; };
+    return budgetFor(g('fClass'), draft.lessonCourse || '', g('fFor') || data.account, g('fDate'));
+  }
+  function cartEst() {
+    var sum = 0; draft.cart.forEach(function (c) { if (c.noOrder || c.vendor === data.selfVendor) return; var a = estCost(c); if (a !== null) sum += a; });
+    return sum;
+  }
   function renderCost() {
     var sum = 0, none = 0, any = false;
     draft.cart.forEach(function (c) {
@@ -4500,7 +5707,9 @@
       var a = estCost(c);
       if (a === null) none++; else sum += a;
     });
-    $('cartCost').innerHTML = any ? '預估約 $' + money0(sum) + (none ? '<span class="muted" style="font-weight:400">（' + none + ' 項沒有單價，沒算進去）</span>' : '') : '';
+    var bg = formBudget(), over = bg && sum > bg.amt;
+    $('cartCost').innerHTML = (any ? '預估約 $' + money0(sum) + (none ? '<span class="muted" style="font-weight:400">（' + none + ' 項沒有單價，沒算進去）</span>' : '') : '') +
+      (bg ? ' <span style="font-weight:400;color:' + (over ? 'var(--bad)' : '#475467') + '">／這堂課可用食材 $' + money0(bg.amt) + '（' + esc(bg.label) + '，' + bg.n + ' 人×$' + bg.per + '）' + (over ? '<b> 超過 $' + money0(sum - bg.amt) + '</b>' : '') + '</span>' : '');
   }
   function jinCart(c) { var j = jinOf(c.qty, c.unit, c.vendor, c.name); return j ? '＝ 約 ' + esc(j) + '（菜商、肉商用斤兩送）' : ''; }
   // 單位跟平常不一樣（小黃瓜 3 片，平常是條）：提醒，一鍵改
@@ -4686,7 +5895,13 @@
     var q = normName(name); if (!q) return null;
     var hit = data.items.filter(function (it) { return normName(it.name) === q || String(it.alias || '').split(/[,，、]+/).some(function (a) { return a && normName(a) === q; }); })[0];
     if (hit) return hit;
-    var part = data.items.filter(function (it) { var n = normName(it.name); return n.length >= 2 && q.indexOf(n) >= 0; }).sort(function (a, b) { return b.name.length - a.name.length; });
+    // 名稱只有「食材名稱＋數量單位」才算（雞蛋10顆 → 雞蛋）；多出別的字（番茄醬、小番茄）不算番茄，避免認錯
+    var part = data.items.filter(function (it) {
+      var n = normName(it.name);
+      if (n.length < 2 || q.indexOf(n) !== 0) return false;
+      var rest = q.slice(n.length);
+      return !rest || /^[\d.]+[^\d.]{0,3}$/.test(rest);
+    }).sort(function (a, b) { return b.name.length - a.name.length; });
     return part[0] || null;
   }
   document.addEventListener('click', function (e) {
@@ -4798,23 +6013,41 @@
       newUnits: draft.newUnits.filter(function (u) { return draft.cart.some(function (c) { return normUnit(c.unit) === u; }); })
     };
     var who = i.onBehalfOf ? '（代 ' + i.onBehalfOf + ' 老師訂）' : '';
+    // 數量檢查：跟以前的料單比，差很多、單位怪的在確認視窗提醒（不擋送出；檢查失敗就照常）
+    var qtyCheck = function () {
+      // 廠商不賣的（肉商的牛肉）：從範本、照上次訂、檔案帶入的也要提醒
+      var ns = draft.cart.filter(function (c) { return !c.noOrder && noSellText(c.name, c.vendor); });
+      var nsText = ns.length ? '\n\n⚠ ' + ns.map(function (c) { return noSellText(c.name, c.vendor) + '：' + c.name; }).join('、') + '（可能叫不到貨，管理者會再審核）' : '';
+      var bg = formBudget(), est = cartEst();   // 超過這堂課可用的食材錢：只提醒，一樣可以送
+      if (bg && est > bg.amt) nsText += '\n\n⚠ 預估 $' + money0(est) + '，超過這堂課可用食材 $' + money0(bg.amt) + '（' + bg.label + '，' + bg.n + ' 人×$' + bg.per + '），多 $' + money0(est - bg.amt) + '。確定需要再送出。';
+      var qi = draft.cart.filter(function (c) { return !c.isNew && c.id; }).map(function (c) { return { id: c.id, name: c.name, qty: toNum(c.qty), unit: c.unit, noOrder: !!c.noOrder }; });
+      if (!qi.length) return Promise.resolve(nsText);
+      return call('checkOrderQty', token, { groups: payload.groups, items: qi }).catch(function () { return []; }).then(function (w) {
+        return nsText + (w && w.length ? '\n\n⚠ 請再確認數量（跟以前的料單差很多）：\n' + w.map(function (x) { return '・' + x.text; }).join('\n') + '\n有錯請按「取消」回去改；確定沒錯再送出。' : '');
+      });
+    };
     if (draft.editing) {
       var no = draft.editing.orderNo;
-      ask('確定儲存訂單 ' + no + ' 的修改？\n' + shortDate(i.useDate) + ' ' + i.className + '「' + i.project + '」，共 ' + draft.cart.length + ' 項食材' + (tools.length ? '、' + tools.length + ' 項器具' : ''), '儲存修改').then(function (ok) {
+      var sbtnE = $('submitBtn');
+      setBusy(sbtnE, true, '檢查中…');
+      qtyCheck().then(function (qtxt) {
+      setBusy(sbtnE, false);
+      ask('確定儲存訂單 ' + no + ' 的修改？\n' + shortDate(i.useDate) + ' ' + i.className + '「' + i.project + '」，共 ' + draft.cart.length + ' 項食材' + (tools.length ? '、' + tools.length + ' 項器具' : '') + qtxt, qtxt ? '確定沒錯，儲存' : '儲存修改').then(function (ok) {
       if (!ok) return;
       var ubtn = $('submitBtn');
       setBusy(ubtn, true, '儲存中…');
       msg('orderMsg', '', '');
       var uprog = sendProgress('儲存訂單修改中');
-      call('updateOrder', token, no, payload).then(function () {
+      call('updateOrder', token, no, payload).then(function (ures) {
         uprog.stop();
+        var rnd = ures && ures.rounded && ures.rounded.length ? '小數已自動進位：' + ures.rounded.join('、') + '。' : '';
         payload.newUnits.forEach(function (u) { if (data.pendingUnits.indexOf(u) < 0) data.pendingUnits.push(u); });
         var keep = { dept: draft.info.dept, classTime: draft.info.classTime, room: draft.info.room, groups: draft.info.groups };
         draft = emptyDraft(); draft.info = keep; saveDraft();
         writeInfo(); renderCart(); renderResults(); updateDateHint();
         keepMine = true;   // 下一行自己載入，才能顯示「已修改」
         show('viewMine');
-        loadMine('訂單 ' + no + ' 已修改。');
+        loadMine('訂單 ' + no + ' 已修改。' + rnd);
         refreshLessonCount();
       }).catch(function (e) {
         uprog.stop();
@@ -4827,6 +6060,7 @@
         }
         msg('orderMsg', 'error', '儲存失敗：' + e.message);
       }).then(function () { uprog.stop(); setBusy(ubtn, false); renderEditBanner(); });
+      });
       });
       return;
     }
@@ -4841,7 +6075,8 @@
     }));
     var sbtn0 = $('submitBtn');
     setBusy(sbtn0, true, '檢查中…');
-    call('checkDuplicateOrders', token, chk).catch(function () { return []; }).then(function (dups) {
+    Promise.all([call('checkDuplicateOrders', token, chk).catch(function () { return []; }), qtyCheck()]).then(function (rr) {
+    var dups = rr[0], qtxt = rr[1];
     setBusy(sbtn0, false);
     var dupText = dups && dups.length ? '\n\n⚠ 可能重複：你已經訂過\n' + dups.map(function (x) {
       return '・' + shortDate(x.useDate) + ' ' + x.session + ' ' + x.className + '「' + x.project + '」（' + x.orderNo + '，' + x.submitted + ' 送出）';
@@ -4849,7 +6084,7 @@
     ask('確定送出 ' + shortDate(i.useDate) + ' ' + i.className + '「' + i.project + '」' + who + '，共 ' + draft.cart.length + ' 項食材' + (tools.length ? '、' + tools.length + ' 項器具' : '') + '？' +
       (multi.length ? '\n\n同一份材料也會送給：' + multi.map(function (y) { return shortDate(y.date) + ' ' + y.session + ' ' + (y.className || ''); }).join('、') + '（共 ' + (multi.length + 1) + ' 張訂單）' : '') +
       (selfLike ? '\n\n⚠ 代訂對象「' + forWho + '」跟你登入的帳號「' + me + '」很像。如果是幫自己訂，請按「取消」，把代訂改回「自己」；也可能是登錯帳號，請用「' + forWho + '」登入。' : '') +
-      (nNew ? '\n\n清單裡有 ' + nNew + ' 項新食材，要等管理者審核。' : '') + dupText, dupText ? '仍要送出' : '送出訂單').then(function (ok) {
+      (nNew ? '\n\n清單裡有 ' + nNew + ' 項新食材，要等管理者審核。' : '') + qtxt + dupText, dupText ? '仍要送出' : qtxt ? '確定沒錯，送出' : '送出訂單').then(function (ok) {
     if (!ok) return;
     var btn = $('submitBtn');
     setBusy(btn, true, '送出中…');
@@ -4879,6 +6114,7 @@
         (res.pending ? '（其中 ' + res.pending + ' 項新食材待管理者審核）' : '') +
         (res.tools ? '、' + res.tools + ' 項器具' : '') +
         (res.learned && res.learned.length ? '。已自動換成：' + res.learned.map(function (x) { return x.from + '→' + x.to + (x.dept ? '（' + x.dept + '課）' : ''); }).join('、') : '') +
+        (res.rounded && res.rounded.length ? '。小數已自動進位：' + res.rounded.join('、') : '') +
         (all.extra.length ? '。同一份材料也送出：' + all.extra.join('、') : '') +
         (all.fail.length ? '。⚠ 沒有送出：' + all.fail.join('；') + '（請到「我的課」再訂一次）' : '');
       lastSubmitted = res.orderNo;
@@ -5013,7 +6249,7 @@
       return head + '<tr' + (it.status === '已取消' && o.status !== '已取消' ? ' style="text-decoration:line-through;color:var(--muted)"' : fl ? ' style="background:#fef3f2"' : qw ? ' style="background:#fffaeb"' : '') + '><td>' +
         (opts.admin && !o.archived ? '<label class="noprint iflag' + (fl ? ' on' : '') + '" title="' + (fl ? esc('⚠ 異常（' + fl.by + ' ' + fl.time + '）' + (fl.note ? '：' + fl.note : '')) : '勾選＝這一項有異常，只有管理者看得到') +
           '" style="display:inline-flex;align-items:center;gap:2px;margin-right:6px;color:' + (fl ? 'var(--bad)' : 'var(--muted)') + ';font-size:13px;cursor:pointer"><input type="checkbox" data-iflag="' + esc(it.name) + '" data-no="' + esc(o.orderNo) + '"' + (fl ? ' checked' : '') + ' style="width:auto;margin:0">⚠</label>' : '') +
-        esc(it.name) + (fl ? ' <span class="badge unprinted noprint">異常</span>' : '') +
+        esc(it.name) + (it.ded ? ' <span class="small" style="color:#1d4ed8;font-weight:700">（已扣貨）</span>' : '') + (it.cutSt ? ' <span class="small" style="color:#b45309;font-weight:700">（廠商' + esc(it.cutSt) + (it.cut >= 1 ? '，已扣除' : it.cut > 0 ? '，已扣 ' + esc(fmtQty(Math.round(toNum(it.qty) * it.cut * 100) / 100)) + ' ' + esc(it.unit || '') : '') + '）</span>' : '') + (fl ? ' <span class="badge unprinted noprint">異常</span>' : '') +
         (it.id === '待審核' ? ' <span class="badge warn">待審核</span>' : '') + (it.noOrder ? ' <span class="badge">' + (it.vendor === data.selfVendor ? '自備' : '有貨') + '</span>' : '') +
         (it.note ? (/【特殊需求】/.test(it.note) ? '<div class="small" style="background:#fff4c2;color:#93370d;font-weight:700;padding:1px 4px;border-radius:4px;display:inline-block">' : '<div class="muted small">') + esc(it.note) + '</div>' : '') + '</td>' +
         '<td class="num">' + esc(fmtQty(it.qty)) + ' ' + esc(it.unit) + (jinOf(it.qty, it.unit, it.vendor, it.name) ? '<div class="muted" style="font-size:13px">≈ ' + esc(jinOf(it.qty, it.unit, it.vendor, it.name)) + '</div>' : '') + (qw ? '<div class="noprint" style="color:var(--warn);font-size:13px;font-weight:600;white-space:normal">⚠ ' + esc(it.qtyWarn) + '</div>' : '') + '</td>' +
@@ -5279,9 +6515,19 @@
     $('sumVendors').innerHTML = ''; $('sumOrders').innerHTML = skeleton(4);
     var btn = $('sLoad');
     setBusy(btn, true, '查詢中…');
+    var ck = JSON.stringify(['adminGetOrders', token, from, to]), hit = RCACHE[ck], age = hit ? Date.now() - hit.t : 0;
     call('adminGetOrders', token, from, to).then(function (list) {
       sumCache = list; markDups(sumCache);
       renderSummary();
+      // 用的是暫存（超過 15 秒）：背景再拿一次最新的，有變才重畫（老師剛送出、別的管理者剛改）
+      if (age > 15000) {
+        delete RCACHE[ck];
+        var sig = function (L) { return JSON.stringify(L.map(function (o) { return [o.orderNo, o.status, o.items.length, (o.edits || []).length]; })); }, before = sig(list);
+        call('adminGetOrders', token, from, to).then(function (fresh) {
+          if ($('sFrom').value !== from || ($('sTo').value || $('sFrom').value) !== to || sig(fresh) === before) return;
+          sumCache = fresh; markDups(sumCache); renderSummary(); toast('訂單彙整已更新到最新');
+        }).catch(function () {});
+      }
     }).catch(function (e) { $('sumOrders').innerHTML = ''; msg('sumMsg', 'error', '載入失敗：' + e.message); })
       .then(function () { setBusy(btn, false); });
   }
@@ -6518,7 +7764,7 @@
     var nOdd = waits.length - sumWaitNos.length;
     Object.keys(sumPick).forEach(function (no) { if (!waits.some(function (o) { return o.orderNo === no; })) delete sumPick[no]; });
     var pickBar = waits.length ? '<div class="pick-bar noprint"><label><input type="checkbox" id="pickAll"' + (sumWaitNos.length ? '' : ' disabled') + '> 全選待處理（' + sumWaitNos.length + ' 張' + (nOdd ? '，不含數量要確認或可能重複的 ' + nOdd + ' 張' : '') + '）</label>' +
-      '<button type="button" class="btn approve small" id="pickGo" disabled>✓ 審核勾選的</button><button type="button" class="btn ghost small" id="autoAppr" title="有新食材待審、異常標記、食材 5 樣以下、同一堂課重複的會留下來">⚡ 自動審核沒問題的</button><span class="muted small">也可以直接按每張的「✓ 審核」</span></div>' : '';
+      '<button type="button" class="btn approve small" id="pickGo" disabled>✓ 審核勾選的</button><button type="button" class="btn ghost small" id="autoAppr" title="有新食材待審、異常標記、數量或單位跟以前差很多、同一堂課重複的會留下來">⚡ 自動審核沒問題的</button><button type="button" class="btn ghost small" id="qtyTrial" title="用最近 4 週的訂單試算：數量檢查會提醒幾張、提醒什麼（不會改任何東西）">🔍 試算數量檢查</button><span class="muted small">也可以直接按每張的「✓ 審核」</span></div>' : '';
     $('sumOrders').innerHTML = '<div class="panel" style="padding:12px 16px"><h2 style="margin:0">' + (who ? esc(who) + ' 老師的' : '各張') + (st ? '「' + esc(stLabel(st)) + '」' : '') + '訂單（' + list.length + ' 張）</h2>' + chips +
       '<div class="sum-bar">' + pmenu + sortBar + '</div>' + pickBar + warnUnp + '</div>' + costStatsHtml(list) +
       sortOrders(list, sby).map(function (o) { return orderCard(o, { admin: true }); }).join('');
@@ -6742,6 +7988,17 @@
         renderSummary();
         msg('sumMsg', 'ok', '⚡ 自動審核 ' + r.done.length + ' 張。' + (r.held.length ? '\n留給你看的 ' + r.held.length + ' 張：\n' + r.held.map(function (x) { return '・' + x.text + '（' + x.why + '）'; }).join('\n') : '其他都沒有要看的。'));
       }).catch(function (err) { msg('sumMsg', 'error', '自動審核失敗：' + err.message); setBusy(ab, false); });
+      return;
+    }
+    if (e.target.closest('#qtyTrial')) {
+      var qb = e.target.closest('#qtyTrial');
+      setBusy(qb, true, '試算中…');
+      call('adminQtyCheckTrial', token, 28).then(function (r) {
+        setBusy(qb, false);
+        msg('sumMsg', 'info', '🔍 最近 ' + r.days + ' 天（含接下來 30 天）共 ' + r.orders + ' 張訂單，數量檢查會提醒 ' + r.flagged + ' 張、' + r.items + ' 項' +
+          (r.list.length ? '：\n' + r.list.slice(0, 40).map(function (x) { return '・' + shortDate(x.date) + ' ' + x.teacher + ' ' + x.className + '「' + x.project + '」\n　' + x.warnings.join('\n　'); }).join('\n') +
+            (r.list.length > 40 ? '\n…還有 ' + (r.list.length - 40) + ' 張' : '') : '。'));
+      }).catch(function (err) { msg('sumMsg', 'error', '試算失敗：' + err.message); setBusy(qb, false); });
       return;
     }
     if (e.target.closest('#pickGo')) {
@@ -7207,7 +8464,18 @@
     return cv.unit === '兩' ? fmtTotal(cv.qty, '兩') : '';
   }
   // 合計的顯示文字：兩無條件進位到整兩，滿 16 兩進成斤；雞蛋進位到整顆
-  function fmtTotal(qty, unit, name) {
+  // 給廠商看的單子（② 訂貨單合計、③ 叫貨單）：雞蛋 190 顆＝1 籃、蛋液 1 公斤＝1 罐，不足一籃／一罐也進位成整數；學生的扣貨單不換算
+  var EGG_BASKET = 190;
+  // 奶油（G桶清）：10 公斤＝1 箱，不足一箱進位
+  var BUTTER_BOX = 10;
+  function isButter(name) { name = String(name || '').trim(); return /奶油/.test(name) && !/鮮|乳酪|起司|球/.test(name); }
+  function isLiquidEgg(name) { return /^(蛋白液|蛋黃液|全蛋液|蛋液)$/.test(String(name || '').trim()); }
+  function fmtTotal(qty, unit, name, forVendor) {
+    if (forVendor && qty > 0) {
+      if (unit === '顆' && isEgg(name)) return Math.ceil(qty / EGG_BASKET - 1e-6) + ' 籃';
+      if (isButter(name) && (unit === '公斤' || unit === 'g' || unit === '公克')) return Math.ceil((unit === '公斤' ? qty : qty / 1000) / BUTTER_BOX - 1e-6) + ' 箱';
+      if (isLiquidEgg(name) && (unit === '公斤' || unit === 'kg' || unit === 'g' || unit === '公克')) return Math.ceil((unit === 'g' || unit === '公克' ? qty / 1000 : qty) - 1e-6) + ' 罐';
+    }
     if (unit === '兩') {
       var n = Math.ceil(qty - 1e-6), jin = Math.floor(n / 16), liang = n % 16;
       return jin ? jin + ' 斤' + (liang ? ' ' + liang + ' 兩' : '') : n + ' 兩';
@@ -8034,7 +9302,9 @@
     if (j) return esc(j) + '<span class="note">（' + esc(fmtQty(it.qty) + ' ' + it.unit) + '）</span>' + (it.noOrder && it.vendor !== data.selfVendor ? '<span class="note">（有貨）</span>' : '');
     return esc(fmtQty(it.qty)) + (it.unit ? ' ' + esc(it.unit) : '') + (it.noOrder && it.vendor !== data.selfVendor ? '<span class="note">（有貨）</span>' : '');
   }
-  function nameText(it) { return esc(it.name) + (it.note ? ' <span class="note">（' + esc(it.note) + '）</span>' : ''); }
+  // 扣貨單扣掉的、廠商少送的：印在請料單品名旁
+  function dedTag(it) { return (it.ded ? '已扣貨' : '') + (it.cutSt ? (it.ded ? '，' : '') + '廠商' + it.cutSt + (it.cut >= 1 ? '，已扣除' : it.cut > 0 ? '，已扣 ' + fmtQty(Math.round(toNum(it.qty) * it.cut * 100) / 100) + ' ' + (it.unit || '') : '') : ''); }
+  function nameText(it) { var d = dedTag(it); return esc(it.name) + (d ? ' <span class="note">（' + esc(d) + '）</span>' : '') + (it.note ? ' <span class="note">（' + esc(it.note) + '）</span>' : ''); }
   function codeOf(it) { return itemById[it.id] && itemById[it.id].code ? itemById[it.id].code : ''; }
   // 一組的量＝全班 ÷ 組數（有填組數才算），最多兩位小數
   function perGroup(o, it) {
@@ -8153,7 +9423,7 @@
     for (var i = 0; i < N; i++) {
       var it = foods[i], t = tools[i];
       var jin = it ? jinOf(it.qty, it.unit, it.vendor, it.name) : '';
-      var note = it ? [jin ? '＝' + jin : '', it.section ? '【' + it.section + '】' : '', it.noOrder && it.vendor !== data.selfVendor ? '有貨' : '', it.note].filter(Boolean).join(' ') : '';
+      var note = it ? [jin ? '＝' + jin : '', it.section ? '【' + it.section + '】' : '', it.noOrder && it.vendor !== data.selfVendor ? '有貨' : '', dedTag(it) ? '（' + dedTag(it) + '）' : '', it.note].filter(Boolean).join(' ') : '';
       html += '<tr>';
       if (groupAt[i]) html += '<td rowspan="' + groupAt[i].n + '" class="vtext">' + esc(groupAt[i].v) + '</td>';
       else if (i >= foods.length) html += cell('');
@@ -8332,6 +9602,19 @@
   // 日期快速鍵：本週／下週／下下週（星期一到星期五）
   // 星期一、二／星期三、四、五：跟送貨組別一樣分兩批；「全部」＝星期一到五
   var vDays = '';
+  // ⚡ 管理者登入後，背景先載入「訂單彙整」（預設日期）和「廠商訂貨單」（下週一～五）的資料，點進去就不用等
+  function adminPrefetch() {
+    if (!data || !data.isAdmin || document.hidden) return;
+    var quiet = function () {};
+    if (data.minDate && !$('sFrom').value) call('adminGetOrders', token, data.minDate, data.minDate).catch(quiet);
+    var t = new Date(), mon = new Date(t.getFullYear(), t.getMonth(), t.getDate() - (t.getDay() + 6) % 7 + 7);
+    var f = isoDate(mon), to = isoDate(new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + 4));
+    call('adminGetOrders', token, f, to, true).catch(quiet);
+    call('adminGetPurchase', token, f, to).catch(quiet);
+    // 訂單彙整的「下週」（週一～週日）
+    var nw = rangeOf('nextWeek');
+    setTimeout(function () { call('adminGetOrders', token, isoDate(nw[0]), isoDate(nw[1])).catch(quiet); }, 2500);
+  }
   function setVendorWeek(n) {
     var t = new Date(), mon = new Date(t.getFullYear(), t.getMonth(), t.getDate() - (t.getDay() + 6) % 7 + 7 * n);
     var a = vDays === '345' ? 2 : 0, z = vDays === '12' ? 1 : 4;
@@ -8541,7 +9824,7 @@
     var ths = head.match(/<th\b[^>]*>/g) || [];
     // 日期、班級（含【科別】）、老師：班級最長（207/208【西餐】），給寬一點，才不會擠到老師那一格
     var hw = ths.reduce(function (a, t) { var w = t.match(/width:\s*([\d.]+)%/); return a + (w ? +w[1] : 0); }, 0);
-    var fix = hw > 60 ? ['8%', '13%', '10%'] : ['9%', '15%', '11%'];   // 後面欄位比較多（② 訂貨單）時，日期、班級、老師窄一點，食材才不會被擠成一字一行
+    var fix = hw > 60 ? ['11%', '13%', '10%'] : ['13%', '15%', '11%'];   // 日期「12/22（四）」、老師「中餐校隊」要放得下一行   // 後面欄位比較多（② 訂貨單）時，日期、班級、老師窄一點，食材才不會被擠成一字一行
     var cols = '<colgroup><col style="width:' + fix[0] + '"><col style="width:' + fix[1] + '"><col style="width:' + fix[2] + '">' + ths.map(function (t) {
       var w = t.match(/width:\s*([\d.]+%)/), np = /noprint/.test(t);
       return '<col' + (w ? ' style="width:' + w[1] + '"' : '') + (np ? ' class="noprint-col"' : '') + '>';
@@ -9637,7 +10920,7 @@
               var key = esc(real.v + '|' + real.dk + '|' + t.name);
               return '<tr' + (t.deleted ? ' class="noprint" style="color:var(--muted);text-decoration:line-through"' : '') + '><td>' + esc(t.name) + unitBadges(t, mixed) +
                 (t.ovr ? ' <span class="badge warn noprint" title="在叫貨單直接改過">已改（原本 ' + esc(t.orig) + '）</span>' : '') + '</td>' +
-                '<td class="vq" style="text-align:right">' + (t.deleted ? '不叫' : esc(fmtTotal(t.qty, t.unit, t.name))) + '</td>' +
+                '<td class="vq" style="text-align:right">' + (t.deleted ? '不叫' : esc(fmtTotal(t.qty, t.unit, t.name, true))) + '</td>' +
                 '<td style="font-size:13px">' + (t.deleted ? '' : esc(purchaseNotes(rows, real.v, real.dk, t.name))) + '</td>' +
                 '<td class="noprint" style="white-space:nowrap">' + (t.deleted ? '' : '<button type="button" class="btn ghost small" data-tedit="' + key + '">改量</button><button type="button" class="btn ghost small" data-tdel="' + key + '">刪除</button>') +
                 (t.ovr ? '<button type="button" class="btn ghost small" data-treset="' + key + '">恢復</button>' : '') + '</td></tr>';
@@ -9667,7 +10950,7 @@
       });
     });
     return '<h3>合計（' + dks.map(function (d) { return d.replace(/^送/, ''); }).join('＋') + '）</h3><table><thead><tr><th>食材</th><th style="width:20%">叫貨合計</th><th class="noprint" style="width:150px"></th></tr></thead><tbody>' +
-      keys.sort(byItemKey).map(function (k) { var t = m[k]; return '<tr><td><b>' + esc(t.name) + '</b></td><td class="vq" style="text-align:right">' + esc(fmtTotal(t.qty, t.unit, t.name)) + '</td><td class="noprint"></td></tr>'; }).join('') + '</tbody></table>';
+      keys.sort(byItemKey).map(function (k) { var t = m[k]; return '<tr><td><b>' + esc(t.name) + '</b></td><td class="vq" style="text-align:right">' + esc(fmtTotal(t.qty, t.unit, t.name, true)) + '</td><td class="noprint"></td></tr>'; }).join('') + '</tbody></table>';
   }
   // 「列印內容」：① ③ 換了直接重畫（不用重新載入）；② 畫面全部顯示方便修改，只影響列印
   var lastSheet = null;   // { kind, fn, args }
@@ -9719,7 +11002,7 @@
     return Object.keys(by[v] || {}).sort().map(function (dk) {
       var real = fromPage(v, dk);
       return '【' + v + '】' + batchLabel(dk) + '\n' + purchaseTotals(purchaseCache, real.v, real.dk).filter(function (t) { return !t.deleted; })
-        .map(function (t) { var nt = purchaseNotes(purchaseCache, real.v, real.dk, t.name); return t.name + ' ' + fmtTotal(t.qty, t.unit, t.name) + (nt ? '（' + nt + '）' : ''); }).join('\n');
+        .map(function (t) { var nt = purchaseNotes(purchaseCache, real.v, real.dk, t.name); return t.name + ' ' + fmtTotal(t.qty, t.unit, t.name, true) + (nt ? '（' + nt + '）' : ''); }).join('\n');
     }).join('\n\n');
   }
   // ③ 叫貨單的合計：各班加總，再套用在叫貨單直接改的合計（類型「合計」：這家廠商這個送貨組別這個食材的總量，0 ＝ 不叫）
@@ -9938,12 +11221,13 @@
         var t = m[k], cls = t.qty === t.need ? '' : t.qty === 0 ? ' class="p-zero"' : ' class="p-diff"';
         var move = '<td class="noprint">' + (t.need ? '<button type="button" class="btn ghost small" data-pmoveall="' + esc(t.name) + '" title="這家沒有賣，這段期間所有班的「' + esc(t.name) + '」都改跟別家叫">全部換廠商</button>' : '') + '</td>';
         var ov = list[0] && (pState.overrides || []).filter(function (o) { return o.vendor === list[0].vendor && (o.group || '') === (list[0].group || '') && o.name === t.name; })[0];
-        var shown = !ov ? esc(fmtTotal(t.qty, t.unit, t.name))
-          : Number(ov.qty) > 0 ? (function (cv) { return esc(fmtTotal(cv.qty, cv.unit, t.name)); })(convertUnit(Number(ov.qty), ov.unit, ov.vendor, t.name, true)) : '不叫';
+        var shown = !ov ? esc(fmtTotal(t.qty, t.unit, t.name, true))
+          : Number(ov.qty) > 0 ? (function (cv) { return esc(fmtTotal(cv.qty, cv.unit, t.name, true)); })(convertUnit(Number(ov.qty), ov.unit, ov.vendor, t.name, true)) : '不叫';
         // 直接在格子裡改（Enter 跳下一項）；列印時印文字
         var iv = ov ? { q: ov.qty, u: ov.unit } : totInput(t.qty, t.unit);
         shown = '<span class="print-only">' + shown + '</span><span class="tin noprint"><input type="text" class="tq" data-tq="' + esc(t.name) + '" autocomplete="off" value="' + esc(String(iv.q)) + '" aria-label="' + esc(t.name) + ' 實際叫貨合計">' +
-          '<input type="text" class="tu unit-input" data-free="1" maxlength="10" autocomplete="off" value="' + esc(iv.u) + '" aria-label="' + esc(t.name) + ' 單位"></span>';
+          '<input type="text" class="tu unit-input" data-free="1" maxlength="10" autocomplete="off" value="' + esc(iv.u) + '" aria-label="' + esc(t.name) + ' 單位"></span>' +
+          (function (cv) { return (isEgg(t.name) || isLiquidEgg(t.name) || isButter(t.name)) && /籃|罐|箱/.test(cv) ? '<span class="small noprint" style="color:#b45309;margin-left:6px;white-space:nowrap">＝ ' + esc(cv) + '</span>' : ''; })(fmtTotal(Number(iv.q) || 0, iv.u, t.name, true));
         var edit = ov ? '<button type="button" class="btn ghost small noprint" data-povrreset="' + esc(t.name) + '">恢復</button>' : '';
         var seenK = list[0] ? list[0].vendor + '|' + (list[0].group || '') + '|' + t.name : '';
         var rc = (ov ? 'p-diff' : cls.replace(/^ class="|"$/g, '')) + (pState.seen && pState.seen[seenK] ? ' seen' : '');
@@ -9951,7 +11235,7 @@
         var er = est.by[k], estTd = '<td class="num noprint" style="color:#475467;white-space:nowrap">' + (er === undefined || (er && er.zero) ? '' : er === null ? '<span class="muted small" title="單價表沒有這樣，或單位換不過去">沒單價</span>' : '約 $' + money0(er.amt)) + '</td>';
         return '<tr' + (rc.trim() ? ' class="' + rc.trim() + '"' : '') + ' data-pname="' + esc(t.name) + '"><td>' + esc(t.name) + unitBadges(t, mixed) +
           (dryMoved ? ' <span class="badge noprint" style="background:#ecfeff;color:#0e7490" title="食材總表是 ' + esc(catVendorOf(t.name)) + '，飲調課自動改跟五洲叫。五洲沒賣的話按右邊「全部換廠商」換回旺來興，系統會記住，以後這樣就不再改五洲">🧋 飲調乾貨改五洲・五洲沒賣請按「全部換廠商」換回</span>' : '') +
-          (ov ? ' <span class="badge warn noprint" title="直接改過合計，給廠商的是這個數字">已改（各班加總 ' + esc(fmtTotal(t.qty, t.unit, t.name)) + '）</span>' : '') + '</td><td class="num">' + (t.need ? esc(fmtTotal(t.need, t.unit, t.name)) : '—') + '</td><td class="num vq">' + shown + '</td>' + estTd +
+          (ov ? ' <span class="badge warn noprint" title="直接改過合計，給廠商的是這個數字">已改（各班加總 ' + esc(fmtTotal(t.qty, t.unit, t.name, true)) + '）</span>' : '') + '</td><td class="num">' + (t.need ? esc(fmtTotal(t.need, t.unit, t.name, true)) : '—') + '</td><td class="num vq">' + shown + '</td>' + estTd +
           move.replace('<td class="noprint">', '<td class="noprint" style="white-space:nowrap">' + edit) + '</tr>';
       }).join('') + (list[0] ? '<tr class="noprint pa-row" data-pav="' + esc(list[0].vendor) + '" data-pag="' + esc(list[0].group || '') + '" data-pad="' + esc(list[0].date) + '">' +
         '<td><input type="text" class="pa-name" list="pItems-' + esc(list[0].vendor) + '" autocomplete="off" maxlength="40" placeholder="＋ 補庫存：打食材名稱" title="食材總表沒有的會自動新增" aria-label="補庫存食材名稱"></td>' +
@@ -11078,7 +12362,47 @@
   // 校隊版 LINE 選單圖片（2×2）
   // LINE 選單圖片（2×3，七彩）：紅、橘、黃、綠、藍、紫，每格漸層＋圓角，在瀏覽器畫好傳上去
   var RAINBOW = [['#ff5f6d', '#e5233b'], ['#ff9a3c', '#f26a0f'], ['#ffd23f', '#f2a900'], ['#3ddc84', '#12a150'], ['#4facfe', '#1f6fe5'], ['#b26bff', '#7b2ff7']];
+  // 聖誕版（12 月按「設定官方帳號選單」就是這個；1 月再按一次換回七彩）：夜空綠底＋雪花，紅綠交錯、金邊、頂上積雪，角落小裝飾
+  function xmasMenuPng(items) {
+    var W = 2500, H = 1686, cw = Math.floor(W / 3), rh = H / 2, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    var g = cv.getContext('2d'), EMO = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif', TC = '"Noto Sans TC","Microsoft JhengHei","PingFang TC",sans-serif';
+    var bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#0b3326'); bg.addColorStop(1, '#06231a'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    var seed = 7, rnd = function () { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
+    for (var s = 0; s < 260; s++) { g.fillStyle = 'rgba(255,255,255,' + (0.25 + rnd() * 0.5) + ')'; g.beginPath(); g.arc(rnd() * W, rnd() * H, 3 + rnd() * 7, 0, Math.PI * 2); g.fill(); }
+    var rr = function (x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
+    var COL = [['#e8433f', '#a8121f'], ['#2fa463', '#0f6a3c']], DECO = ['🎄', '🎁', '🔔', '⭐', '❄️', '🎅'];
+    items.forEach(function (it, i) {
+      var c = i % 3, r = Math.floor(i / 3), x = c * cw, y = r * rh, w = c === 2 ? W - x : cw, col = COL[(c + r) % 2];
+      var bx = x + 26, by = y + 30, bw = w - 52, bh = rh - 56;
+      var gr = g.createLinearGradient(x, y, x + w, y + rh); gr.addColorStop(0, col[0]); gr.addColorStop(1, col[1]);
+      g.save(); g.shadowColor = 'rgba(0,0,0,.45)'; g.shadowBlur = 28; g.shadowOffsetY = 10; rr(bx, by, bw, bh, 56); g.fillStyle = gr; g.fill(); g.restore();
+      g.save(); rr(bx, by, bw, bh, 56); g.clip();
+      // 斜條紋（拐杖糖感，很淡）
+      g.strokeStyle = 'rgba(255,255,255,.07)'; g.lineWidth = 34; for (var k = -bh; k < bw; k += 110) { g.beginPath(); g.moveTo(bx + k, by + bh); g.lineTo(bx + k + bh, by); g.stroke(); }
+      // 頂上積雪
+      g.fillStyle = '#fbfdff'; g.beginPath(); g.moveTo(bx, by); g.lineTo(bx, by + 46);
+      for (var sx = 0; sx <= bw; sx += 70) g.quadraticCurveTo(bx + sx + 35, by + 46 + (sx / 70 % 2 ? 40 : 18), bx + sx + 70, by + 46);
+      g.lineTo(bx + bw, by); g.closePath(); g.fill();
+      g.restore();
+      // 金邊
+      g.lineWidth = 9; g.strokeStyle = '#f6c945'; rr(bx, by, bw, bh, 56); g.stroke();
+      // 圖示：白圓＋金圈
+      g.fillStyle = 'rgba(255,255,255,.95)'; g.beginPath(); g.arc(x + w / 2, y + 270, 140, 0, Math.PI * 2); g.fill();
+      g.lineWidth = 10; g.strokeStyle = '#f6c945'; g.stroke();
+      g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#000';
+      g.font = '160px ' + EMO; g.fillText(it[0], x + w / 2, y + 278);
+      g.font = '96px ' + EMO; g.fillText(DECO[i % DECO.length], bx + bw - 95, by + 150);   // 右上角，不會壓到字
+      g.save(); g.shadowColor = 'rgba(0,0,0,.4)'; g.shadowBlur = 12; g.shadowOffsetY = 4; g.fillStyle = '#fff';
+      var t = String(it[1]), fs = t.length > 5 ? 110 : 130;
+      g.font = 'bold ' + fs + 'px ' + TC; g.fillText(t, x + w / 2, y + 530);
+      g.font = '66px ' + TC; g.fillStyle = '#ffe9a8'; g.fillText(it[2], x + w / 2, y + 670);
+      g.restore();
+    });
+    for (var q = 0.9; q > 0.4; q -= 0.1) { var u = cv.toDataURL('image/jpeg', q); if (u.length < 1250000) return u; }
+    return cv.toDataURL('image/jpeg', 0.4);
+  }
   function rainbowMenuPng(items) {
+    if (new Date().getMonth() === 11) return xmasMenuPng(items);
     var W = 2500, H = 1686, cw = Math.floor(W / 3), rh = H / 2, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
     var g = cv.getContext('2d');
     g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, H);
@@ -11109,7 +12433,7 @@
   // 校隊版（2×3）
   function crewMenuPng() {
     return rainbowMenuPng([['📋', '今天料單', '每張料單的食材'], ['📋', '明天料單', '每張料單的食材'], ['🔍', '查老師', '這週下週有沒有課'],
-      ['👩‍🍳', '今天課表', '誰上課、哪一班'], ['🧑‍🍳', '明天課表', '誰上課、哪一班'], ['🗓', '總課表', '網頁：課表＋料單']]);
+      ['👩‍🍳', '今天課表', '誰上課、哪一班'], ['🍳', '明天課表', '誰上課、哪一班'], ['🗓', '總課表', '網頁：課表＋料單']]);
   }
   // 管理者版（2×3）
   function adminMenuPng() {
@@ -12263,10 +13587,10 @@
     setLessonCount(r.nextWeek.todo);
     var nw = r.nextWeek;
     var head = nw.todo
-      ? '下一個截止是 ' + nw.deadline + '：' + shortDate(nw.from) + '～' + shortDate(nw.to) + ' 還有 ' + nw.todo + ' 堂課未訂貨。'
+      ? '⚠ 下一個截止是 ' + nw.deadline + '：' + shortDate(nw.from) + '～' + shortDate(nw.to) + ' 還有 ' + nw.todo + ' 堂課未訂貨，請在截止前送出料單。'
       : shortDate(nw.from) + '～' + shortDate(nw.to) + ' 的課都處理好了（截止 ' + nw.deadline + '）。';
     if (viewingOther()) head = '正在查看「' + lessonAs + '」老師的課。' + head;
-    msg('lessonsMsg', nw.todo ? 'info' : 'ok', (note ? note + '　' : '') + head);
+    msg('lessonsMsg', nw.todo ? 'error' : 'ok', (note ? note + '　' : '') + head);
     renderLessonLine(r.line);
     if (!r.lessons.length && !unmList(r).length) {
       $('lessonsList').innerHTML = '<div class="panel muted">接下來 30 天沒有找到你的課。如果有夜間部或其他課，請在下面「我自己新增的課」加上去。</div>';
@@ -12296,6 +13620,7 @@
             var btns = x.status === 'todo'
               ? '<label class="check lpick"><input type="checkbox" data-lpick> 勾選</label><button type="button" class="btn small" data-lact="order">去訂貨</button>' +
                 '<button type="button" class="btn secondary small" data-lact="orderlast" title="帶入上次同一堂課的材料和實作項目">⚡ 照上次訂</button><button type="button" class="btn ghost small" data-lact="skip">不用訂貨</button>'
+              : x.status === 'skipped' && x.autoSkip ? '<button type="button" class="btn ghost small" data-lact="order" title="這種課平常不用叫料；這次需要的話照樣可以訂">這次要訂</button>'
               : x.status === 'skipped' ? '<button type="button" class="btn ghost small" data-lact="unskip">改回要訂貨</button>'
               : (x.orders || []).map(function (o) {
                 // 一張訂單一行：料單／修改／取消（好幾張時前面標實作項目），不跳行
@@ -12491,7 +13816,7 @@
   // 這一週這堂課的叫料狀態（管理者可以手動改：老師訂單日期／時段填錯，系統對不起來時）
   function gridStatusHtml(x) {
     if (!gridData.week || !x.status) return '';
-    var auto = x.orders && x.orders.length ? '已叫料' : '未叫料';
+    var auto = x.orders && x.orders.length ? '已叫料' : x.autoSkip ? '不用叫料的課（' + x.autoSkip + '）' : '未叫料';
     var cur = x.manual ? 'ordered' : x.marked && x.status === 'skipped' ? 'skipped' : 'auto';
     var mine = (gridData.weekOrders || []).filter(function (o) { return o.teacher === x.teacher; });
     var opt = function (v, t) { return '<label class="check" style="display:block;margin:2px 0"><input type="radio" name="gridMark" value="' + v + '"' + (v === cur ? ' checked' : '') + '> ' + t + '</label>'; };
@@ -12634,9 +13959,138 @@
   }
   gridSize();
   $('gridSize').addEventListener('click', function (e) { var b = e.target.closest('[data-gsize]'); if (b) gridSize(b.getAttribute('data-gsize')); });
+  // 不用叫料的課程（餐服、烘焙概論…）
+  var noOrdWords = [];
+  function renderNoOrder(list) {
+    noOrdWords = (list || []).slice();
+    $('noOrdSum').textContent = noOrdWords.length ? noOrdWords.join('、') : '沒有設定';
+    $('noOrdList').innerHTML = noOrdWords.length ? noOrdWords.map(function (w, i) {
+      return '<button type="button" data-noord="' + i + '" title="按一下移除">' + esc(w) + ' ✕</button>';
+    }).join('') : '<span class="muted small">沒有設定，所有課都要叫料。</span>';
+  }
+  function saveNoOrder(list, okText) {
+    call('adminSetNoOrderCourses', token, list).then(function (r) { renderNoOrder(r); loadGrid(okText); })
+      .catch(function (err) { msg('gridMsg', 'error', err.message); });
+  }
+  $('noOrdAdd').addEventListener('click', function () {
+    var w = $('noOrdNew').value.trim();
+    if (!w) return;
+    if (noOrdWords.indexOf(w) >= 0) { $('noOrdNew').value = ''; return; }
+    if (w.length < 2 && !safeConfirm('「' + w + '」只有一個字，課程名稱或教室含有這個字的課都會變成不用叫料，確定？')) return;
+    $('noOrdNew').value = '';
+    saveNoOrder(noOrdWords.concat([w]), '已新增不用叫料的課程：' + w);
+  });
+  $('noOrdList').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-noord]');
+    if (!b) return;
+    var w = noOrdWords[Number(b.getAttribute('data-noord'))];
+    if (!safeConfirm('移除「' + w + '」？之後這種課會算未叫料、也會提醒老師。')) return;
+    saveNoOrder(noOrdWords.filter(function (x) { return x !== w; }), '已移除：' + w);
+  });
+
+  // 📦 批次退單：照班別挑（月考只停正規班，輪調班照常上）
+  var brData = null, brPick = {}, brTypesOn = [];
+  linkRange('brFrom', 'brTo');
+  function brKey() { return 'brTypes:' + ($('brReason').value.trim() || '_'); }
+  function brLoadTypes() {   // 這個原因上次勾了哪些班別（記在這台裝置）；第一次只勾正規班
+    try { var v = JSON.parse(localStorage.getItem(brKey()) || 'null'); if (Array.isArray(v)) return v; } catch (e) {}
+    return ['正規班'];
+  }
+  function brSaveTypes() { try { localStorage.setItem(brKey(), JSON.stringify(brTypesOn)); } catch (e) {} }
+  function brApplyTypes() {   // 照勾的班別重新勾訂單
+    brPick = {};
+    (brData ? brData.list : []).forEach(function (o) { if (brTypesOn.indexOf(o.type) >= 0) brPick[o.orderNo] = true; });
+  }
+  function brRender() {
+    if (!brData) { $('brTypes').innerHTML = ''; $('brList').innerHTML = ''; return; }
+    var list = brData.list;
+    if (!list.length) { $('brTypes').innerHTML = ''; $('brList').innerHTML = '<div class="muted">這段期間沒有還沒取消的訂單。</div>'; return; }
+    var cnt = {};
+    list.forEach(function (o) { cnt[o.type] = (cnt[o.type] || 0) + 1; });
+    $('brTypes').innerHTML = '<span class="muted small">這次要停的班別：</span>' + brData.types.filter(function (t) { return cnt[t]; }).map(function (t) {
+      return '<label class="check" style="margin-right:10px"><input type="checkbox" data-brt="' + esc(t) + '"' + (brTypesOn.indexOf(t) >= 0 ? ' checked' : '') + '> ' + esc(t) + '（' + cnt[t] + '）</label>';
+    }).join('');
+    // 依班級分組
+    var groups = [], byCls = {};
+    list.forEach(function (o) {
+      var k = o.classKey || o.className || '（沒填班級）';
+      if (!byCls[k]) { byCls[k] = { key: k, name: o.className, type: o.type, manual: o.manual, orders: [] }; groups.push(byCls[k]); }
+      byCls[k].orders.push(o);
+    });
+    groups.sort(function (a, b) { return brData.types.indexOf(a.type) - brData.types.indexOf(b.type) || String(a.key).localeCompare(String(b.key)); });
+    var n = 0, nCalled = 0;
+    var html = groups.map(function (g) {
+      var sel = '<select data-brcls="' + esc(g.name) + '" style="width:auto;padding:2px 4px;font-size:13px">' + brData.types.map(function (t) {
+        return '<option' + (t === g.type ? ' selected' : '') + '>' + esc(t) + '</option>';
+      }).join('') + '</select>' + (g.manual ? ' <span class="muted">（手動）</span>' : '');
+      return '<div style="border:1px solid var(--line);border-radius:10px;padding:6px 10px;margin:6px 0">' +
+        '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>' + esc(g.key) + '</b>' + sel + '</div>' +
+        g.orders.map(function (o) {
+          var on = !!brPick[o.orderNo]; if (on) { n++; if (o.status === '已叫貨') nCalled++; }
+          return '<label class="check" style="display:block;margin:3px 0"><input type="checkbox" data-bro="' + esc(o.orderNo) + '"' + (on ? ' checked' : '') + '> ' +
+            esc(shortDate(o.date) + ' ' + o.session + '　' + o.teacher + '　「' + (o.project || '') + '」') +
+            (o.className !== g.key ? ' <span class="muted">（' + esc(o.className) + '）</span>' : '') +
+            (o.status === '已叫貨' ? ' <span style="color:var(--bad);font-weight:700">已叫貨</span>' : o.status !== '待處理' ? ' <span class="muted">' + esc(o.status) + '</span>' : '') + '</label>';
+        }).join('') + '</div>';
+    }).join('');
+    $('brList').innerHTML = html + '<div style="margin-top:8px"><button type="button" class="btn small" id="brGo"' + (n ? '' : ' disabled') + '>退單 ' + n + ' 張</button>' +
+      (nCalled ? ' <span style="color:var(--bad)">其中 ' + nCalled + ' 張已叫貨，退單後請打電話跟廠商取消。</span>' : '') + '</div>';
+  }
+  function brFetch(note) {
+    var f = $('brFrom').value, t = $('brTo').value || f;
+    if (!f) { msg('brMsg', 'error', '請選開始日期。'); return; }
+    msg('brMsg', 'info', '查詢中…');
+    setBusy($('brLoad'), true, '查詢中…');
+    call('adminBatchReturnPreview', token, f, t).then(function (r) {
+      brData = r; brTypesOn = brLoadTypes(); brApplyTypes(); brRender();
+      msg('brMsg', note ? 'ok' : '', note || '');
+    }).catch(function (err) { msg('brMsg', 'error', err.message); }).then(function () { setBusy($('brLoad'), false); });
+  }
+  $('brLoad').addEventListener('click', function () { brFetch(); });
+  $('brReason').addEventListener('change', function () { if (brData) { brTypesOn = brLoadTypes(); brApplyTypes(); brRender(); } });
+  $('brTypes').addEventListener('change', function (e) {
+    var cb = e.target.closest('[data-brt]'); if (!cb) return;
+    var t = cb.getAttribute('data-brt');
+    brTypesOn = brTypesOn.filter(function (x) { return x !== t; });
+    if (cb.checked) brTypesOn.push(t);
+    brSaveTypes();
+    brData.list.forEach(function (o) { if (o.type === t) { if (cb.checked) brPick[o.orderNo] = true; else delete brPick[o.orderNo]; } });
+    brRender();
+  });
+  $('brList').addEventListener('change', function (e) {
+    var cb = e.target.closest('[data-bro]');
+    if (cb) { var no = cb.getAttribute('data-bro'); if (cb.checked) brPick[no] = true; else delete brPick[no]; brRender(); return; }
+    var sel = e.target.closest('[data-brcls]');
+    if (!sel) return;
+    var cls = sel.getAttribute('data-brcls'), type = sel.value;
+    call('adminSetClassType', token, cls, type).then(function (r) {
+      brData.list.forEach(function (o) {
+        if ((o.classKey || o.className) !== r.className && o.className !== cls) return;
+        o.type = r.type; o.manual = r.manual;
+        if (brTypesOn.indexOf(o.type) >= 0) brPick[o.orderNo] = true; else delete brPick[o.orderNo];
+      });
+      brRender();
+      msg('brMsg', 'ok', '「' + r.className + '」改成' + r.type + '，之後都會記得。');
+    }).catch(function (err) { msg('brMsg', 'error', err.message); });
+  });
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest || !e.target.closest('#brGo')) return;
+    var nos = Object.keys(brPick), reason = $('brReason').value.trim();
+    if (!reason) { msg('brMsg', 'error', '請填退單原因（例如：月考），老師在「我的訂單」看得到。'); $('brReason').focus(); return; }
+    if (!nos.length) return;
+    if (!safeConfirm('退單 ' + nos.length + ' 張訂單，原因「' + reason + '」？\n這幾堂課會標成「不用訂貨」，不傳 LINE。')) return;
+    var b = $('brGo');
+    setBusy(b, true, '退單中…（' + nos.length + ' 張，大約 ' + Math.max(5, nos.length * 2) + ' 秒）');
+    call('adminBatchReturn', token, nos, reason).then(function (r) {
+      var note = '已退單 ' + r.done.length + ' 張（' + reason + '）。' + (r.fail.length ? '⚠ 沒退成：' + r.fail.join('；') : '');
+      brFetch(note);
+      loadGrid(note);
+    }).catch(function (err) { msg('brMsg', 'error', err.message); setBusy(b, false); });
+  });
   function renderGrid(r, note) {
     gridData = r;
     if (r.holidays) renderHolidays(r.holidays);
+    if (r.noOrder) renderNoOrder(r.noOrder);
     gridRows = r.rows || [];
     if (note) msg('gridMsg', 'ok', note);
     var names = [];
@@ -13260,6 +14714,107 @@
   // ------------------------------------------------------------------
   try { $('lAccount').value = localStorage.getItem('ckOrder.lastAccount') || ''; } catch (e) {}
   // LINE 管理者選單「補訂貨」「訂貨系統」的一次性登入連結（?lt=…）：直接登入，不用打密碼
+  // ------------------------------------------------------------------
+  // 季節主題（聖誕燈串、飄雪、新年煙火）
+  // ------------------------------------------------------------------
+  function xmasSnow(on) {
+    var box = document.getElementById('snow');
+    if (!on) { if (box) box.parentNode.removeChild(box); return; }
+    if (box) return;
+    try { if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return; } catch (e) {}
+    box = document.createElement('div'); box.id = 'snow'; box.setAttribute('aria-hidden', 'true');
+    var n = window.innerWidth < 700 ? 16 : 28, h = '';
+    for (var i = 0; i < n; i++) {
+      var dot = i % 3 === 0, size = dot ? 4 + Math.random() * 4 : 10 + Math.random() * 12;
+      var fall = 9 + Math.random() * 10, delay = -Math.random() * fall, sway = 2.5 + Math.random() * 3;
+      h += '<span class="fall" style="left:' + (Math.random() * 100).toFixed(1) + '%;animation-duration:' + fall.toFixed(1) + 's;animation-delay:' + delay.toFixed(1) + 's">' +
+        '<span class="flake' + (dot ? ' dot' : '') + '" style="width:' + size.toFixed(0) + 'px;height:' + size.toFixed(0) + 'px;animation-duration:' + sway.toFixed(1) + 's;opacity:' + (0.55 + Math.random() * 0.4).toFixed(2) + '"></span></span>';
+    }
+    box.innerHTML = h;
+    document.body.appendChild(box);
+  }
+  
+  function xmasLights(on) {
+    var hd = document.querySelector('#app > header') || document.querySelector('header');
+    var old = document.getElementById('xmasLights');
+    if (!on || !hd) { if (old) old.parentNode.removeChild(old); return; }
+    if (old) return;
+    var d = document.createElement('div'); d.id = 'xmasLights'; d.className = 'xmas-lights'; d.setAttribute('aria-hidden', 'true');
+    var n = Math.max(10, Math.round(window.innerWidth / 32)), h = '';
+    for (var i = 0; i < n; i++) h += '<i></i>';
+    d.innerHTML = h;
+    hd.appendChild(d);
+  }
+  // 煙火：每 1.5～3.5 秒在上半部炸開一朵，粒子拖著短尾巴慢慢落下淡掉；畫面切走就停，減少動態時不放
+  function newYearFireworks(on) {
+    var cv = document.getElementById('fireworks');
+    if (!on) { if (cv) { cv._stop = true; cv.parentNode.removeChild(cv); } return; }
+    if (cv) return;
+    try { if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return; } catch (e) {}
+    cv = document.createElement('canvas'); cv.id = 'fireworks'; cv.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(cv);
+    var ctx = cv.getContext('2d'), dpr = Math.min(window.devicePixelRatio || 1, 2), W = 0, H = 0, parts = [], next = 600, last = 0;
+    var COLORS = ['#e0a100', '#e63946', '#2a9d8f', '#2b7bd6', '#f3722c', '#9b5de5', '#d4a72c'];   // 淺色背景上也看得到的飽和色
+    function size() { W = window.innerWidth; H = window.innerHeight; cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); }
+    size(); window.addEventListener('resize', size);
+    function burst() {
+      var x = W * (0.15 + Math.random() * 0.7), y = H * (0.12 + Math.random() * 0.3);
+      var c = COLORS[Math.floor(Math.random() * COLORS.length)], c2 = COLORS[Math.floor(Math.random() * COLORS.length)];
+      var n = W < 700 ? 40 : 60, sp = W < 700 ? 3.2 : 4.2;
+      for (var i = 0; i < n; i++) {
+        var a = Math.PI * 2 * i / n + Math.random() * 0.12, v = sp * (0.55 + Math.random() * 0.55);
+        parts.push({ x: x, y: y, px: x, py: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1, decay: 0.011 + Math.random() * 0.008, c: i % 3 ? c : c2, r: 1.5 + Math.random() * 1.2 });
+      }
+    }
+    function tick() {   // 一格（約 1/60 秒）
+      ctx.clearRect(0, 0, W, H);
+      for (var i = parts.length - 1; i >= 0; i--) {
+        var p = parts[i];
+        p.px = p.x; p.py = p.y;
+        p.vx *= 0.975; p.vy = p.vy * 0.975 + 0.04; p.x += p.vx; p.y += p.vy; p.life -= p.decay;
+        if (p.life <= 0) { parts.splice(i, 1); continue; }
+        ctx.globalAlpha = Math.max(0, p.life) * 0.8;
+        ctx.strokeStyle = ctx.fillStyle = p.c; ctx.lineWidth = p.r;
+        ctx.beginPath(); ctx.moveTo(p.px - p.vx * 3, p.py - p.vy * 3); ctx.lineTo(p.x, p.y); ctx.stroke();
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+    function frame(t) {
+      if (cv._stop) return;
+      var dt = Math.min(50, t - (last || t)); last = t;
+      if (!document.hidden) {
+        next -= dt;
+        if (next <= 0) { burst(); next = 1500 + Math.random() * 2000; }
+        tick();
+      }
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  }
+  // 季節主題：依今天的月份自動換（12 月聖誕、1 月新年）。測試用：localStorage「ckOrder.theme」設 xmas／newyear／off
+  /** 現在是哪個季節主題：'xmas'（12 月）、'newyear'（1 月）、''；localStorage「ckOrder.theme」可以蓋掉（測試用） */
+  function seasonNow() {
+    var m = new Date().getMonth() + 1, t = m === 12 ? 'xmas' : m === 1 ? 'newyear' : '';
+    try { var o = localStorage.getItem('ckOrder.theme'); if (o) t = o === 'off' ? '' : o; } catch (e) {}
+    return t;
+  }
+  function applySeasonTheme() {
+    var t = seasonNow();
+    document.body.classList.toggle('theme-xmas', t === 'xmas');
+    document.body.classList.toggle('theme-newyear', t === 'newyear');
+    xmasSnow(t === 'xmas'); xmasLights(t === 'xmas'); newYearFireworks(t === 'newyear');
+    var v = document.getElementById('viewOrder'), b = document.getElementById('seasonBanner');
+    if (b) b.parentNode.removeChild(b);
+    if (v && t) {
+      b = document.createElement('div'); b.id = 'seasonBanner'; b.className = t === 'xmas' ? 'xmas-banner noprint' : 'ny-banner noprint';
+      b.innerHTML = t === 'xmas' ? '<span style="font-size:20px" aria-hidden="true">🎄</span> 聖誕快樂！這學期最後幾週的料單也麻煩老師們囉'
+        : '<span style="font-size:20px" aria-hidden="true">🎆</span> 新年快樂！新的一年也請老師們多多指教';
+      v.insertBefore(b, v.firstChild);
+    }
+  }
+  try { applySeasonTheme(); } catch (e) {}
+
   (function boot() {
     var go = function () { if (token) start(); else showLogin(''); };
     try {

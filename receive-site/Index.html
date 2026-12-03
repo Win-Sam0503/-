@@ -248,6 +248,9 @@
         <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap"><select id="psV" style="width:auto;max-width:200px"><option value="">全部廠商</option></select><input id="psQ" type="search" placeholder="例如：洋蔥、奶油、雞胸（選了廠商可以不打）" autocomplete="off" style="max-width:280px;flex:1"><button type="button" class="btn small" id="psGo">查詢</button>
         <select id="psSort" style="width:auto" title="排序"><option value="date">最近買的排前面</option><option value="name">照名稱</option><option value="up">漲最多的排前面</option><option value="down">跌最多的排前面</option></select></div>
         <div id="psOut"></div></details>
+    <details class="panel noprint hidden" id="auBox" style="padding:12px 16px"><summary style="cursor:pointer"><b>🔎 檢查以前打錯張的銷貨單</b> <span class="muted small">這週送、下週才用的貨，常存到別週的叫貨單：找出來一鍵搬回去</span></summary>
+        <div class="row" style="margin-top:8px"><label class="small">從 <input type="date" id="auF" style="width:auto"></label><label class="small">到 <input type="date" id="auT" style="width:auto"></label><button type="button" class="btn small" id="auGo">開始檢查</button></div>
+        <div id="auOut"></div></details>
     <div id="doneMsg"></div>
     <div id="listMsg"></div>
     <div id="cards" class="cards"></div>
@@ -263,6 +266,7 @@
       <div class="row" style="margin-top:10px">
         <button type="button" class="btn small" id="allOk">✓ 全部到齊</button>
         <button type="button" class="btn ghost small" id="allStop" title="颱風假、停課：廠商沒送也不用送">⛔ 整張停送</button>
+        <button type="button" class="btn ghost small" id="doSheet" title="印一張給校隊點貨用：要點的貨、扣貨已扣掉的品項、少送時怎麼處理">🖨 印點貨表</button>
         <span class="muted small" id="allOkHint">先按全部到齊，再改有問題的那幾項。</span>
       </div>
       <div class="row" style="margin-top:10px">
@@ -296,7 +300,7 @@
         <span><button type="button" class="btn ghost small" id="slNoSlip" title="颱風假、停課：廠商整張沒送，沒有銷貨單">⛔ 這次沒有銷貨單</button>
         <button type="button" class="btn ghost small" id="slBack">← 回列表</button></span>
       </div>
-      <div id="slDraftMsg"></div><div id="slStopMsg"></div>
+      <div id="slDraftMsg"></div><div id="slStopMsg"></div><div id="bFarMsg"></div>
         <div class="row">
           <label class="btn ghost small" for="photoIn" style="cursor:pointer">📷 拍銷貨單</label>
           <label class="btn ghost small" for="photoFile" style="cursor:pointer" title="選手機相簿、電腦裡已經有的照片（掃描的 JPG、PNG 也可以），可以一次選很多張">🖼 選照片檔</label>
@@ -559,7 +563,7 @@
     $('weekFor').textContent = listMode === 'slip' ? '💰 銷貨單的週：' : '✅ 驗收的週：';
     // 銷貨單常常要補前幾週的：多「上上週」「上上上週」
     Array.prototype.forEach.call(document.querySelectorAll('.slip-only[data-w]'), function (b) { b.classList.toggle('hidden', listMode !== 'slip'); });
-    $('psBox').classList.toggle('hidden', listMode !== 'slip');   // 🔎 查單價只在銷貨單頁
+    $('psBox').classList.toggle('hidden', listMode !== 'slip'); $('auBox').classList.toggle('hidden', listMode !== 'slip');   // 🔎 查單價只在銷貨單頁
   }
   var PS_CALL = function (q, v) { return call('priceSearch', q, v); };
   // ---- 🔎 查單價：銷貨單上的食材單價（最近一次、每週走勢）。訂貨系統、驗收系統各一份，改的時候兩邊一起改 ----
@@ -683,6 +687,40 @@
   document.addEventListener('click', function (e) { if (e.target && e.target.id === 'psPrint') psPrint(); });
   document.getElementById('psV').addEventListener('change', psSearch);
   document.getElementById('psSort').addEventListener('change', function () { if (psLast) document.getElementById('psOut').innerHTML = psRender(psLast); });
+  // 🔎 以前存過、可能打錯張的銷貨單
+  var auList = [];
+  document.getElementById('auBox').addEventListener('toggle', function () {
+    if (!this.open || $('auF').value) return;
+    var t = new Date(), f = new Date(t.getFullYear(), t.getMonth(), t.getDate() - 56);
+    $('auF').value = iso(f); $('auT').value = iso(t);
+  });
+  function auRender() {
+    $('auOut').innerHTML = !auList.length ? '<div class="msg ok">✓ 沒找到打錯張的銷貨單。</div>' :
+      '<div class="small muted" style="margin:6px 0">找到 ' + auList.length + ' 筆可能打錯張的。「單子」＝哪一張的品名對到幾樣；按「搬過去」會把那幾張的明細搬到正確的叫貨單（照片留在原本那張），兩邊金額自動重算。</div>' +
+      '<div class="slipwrap"><table class="small"><tr><th>存在</th><th>單子</th><th class="r">金額</th><th>比較像</th><th></th></tr>' + auList.map(function (x, i) {
+        return '<tr' + (x.done ? ' style="opacity:.5"' : '') + '><td>' + esc(vco(x.vendor)) + (x.group ? ' ' + esc(x.group) : '') + '<br>' + mdw(x.from) + ' 那週</td>' +
+          '<td>' + (x.cls ? esc(x.cls) + ' 班　' : '') + (x.sheets.length && x.sheets[0] ? '第 ' + x.sheets.join('、') + ' 張' : '整份') + '<br>這張叫貨單只對到 <b>' + x.own.hit + '</b>／' + x.n + ' 樣</td>' +
+          '<td class="r">$' + money(x.amount) + '</td>' +
+          '<td><b>' + x.best.dates.map(mdw).join('、') + (x.best.group ? ' ' + esc(x.best.group) : '') + '</b>' + (x.best.cls ? ' ' + esc(x.best.cls) + ' 班' : '') + '<br>對到 <b>' + x.best.hit + '</b>／' + x.n + ' 樣 <span class="muted">（' + esc(x.best.items.join('、')) + '）</span></td>' +
+          '<td style="white-space:nowrap">' + (x.done ? '✓ ' + esc(x.done) : x.used ? '<span class="muted">已核銷（' + esc(x.used) + '），要先取消勾選</span>' : '<button type="button" class="btn small" data-aumv="' + i + '">📦 搬過去</button>') +
+          ' <button type="button" class="btn ghost small" data-auop="' + esc(x.id) + '">打開</button></td></tr>';
+      }).join('') + '</table></div>';
+  }
+  $('auGo').addEventListener('click', function () {
+    var b = this; b.disabled = true; $('auOut').innerHTML = '<div class="msg info">檢查中…（要比對每一張銷貨單，大約 10～30 秒）</div>';
+    call('auditSlips', $('auF').value, $('auT').value).then(function (list) { auList = list || []; auRender(); })
+      .catch(function (e) { $('auOut').innerHTML = '<div class="msg error">' + esc(e.message) + '</div>'; }).then(function () { b.disabled = false; });
+  });
+  $('auOut').addEventListener('click', function (e) {
+    var mv = e.target.closest('[data-aumv]'), op = e.target.closest('[data-auop]');
+    if (op) { call('getSlipBatch', op.getAttribute('data-auop')).then(function (r) { if (r.lastUnits && week) week.lastUnits = r.lastUnits; openSlip(r.batch); window.scrollTo(0, 0); }).catch(function (err) { window.alert(err.message); }); return; }
+    if (!mv) return;
+    var x = auList[Number(mv.getAttribute('data-aumv'))];
+    if (!window.confirm('把 ' + vco(x.vendor) + ' ' + mdw(x.from) + ' 那週' + (x.cls ? ' ' + x.cls + ' 班' : '') + '（$' + money(x.amount) + '）\n搬到 ' + x.best.dates.map(mdw).join('、') + (x.best.group ? ' ' + x.best.group : '') + ' 的叫貨單？')) return;
+    mv.disabled = true;
+    call('movePaper', x.id, x.sheets, { id: x.best.id, from: x.best.from, group: x.best.group }).then(function (r) { x.done = '已搬 ' + r.moved + ' 行（$' + money(r.amount) + '）'; auRender(); })
+      .catch(function (err) { mv.disabled = false; window.alert(err.message); });
+  });
   document.getElementById('psBox').addEventListener('toggle', function () {   // 打開時先載入廠商清單
     if (!this.open || document.getElementById('psV').options.length > 1) return;
     PS_CALL('', '').then(function (r) { psVendors(r.vendors); }).catch(function () {});
@@ -953,7 +991,7 @@
     show('vMonth'); loadMonth().then(function () { if (t) msg('monMsg', 'ok', t); });
   }
   function openSlip(b) {
-    msg('doneMsg', '', ''); msg('slMsg', '', ''); clsMiss = {}; clsMissNo = {}; farSig = {};
+    msg('doneMsg', '', ''); msg('slMsg', '', ''); clsMiss = {}; clsMissNo = {}; farSig = {}; bfSig = ''; if ($('bFarMsg')) $('bFarMsg').innerHTML = '';
     var sl = b.slip;
     cur = { mode: 'slip', b: b, marks: {}, photos: sl ? sl.photos.slice() : [], slip: sl && (sl.rows.length || sl.total !== '') ? slipFromSaved({ rows: sl.rows, total: sl.total }) : null };
     var d = readSlipDraft(b);
@@ -1442,6 +1480,42 @@
     cur.b.lines.forEach(function (x) { if (x.date === d) cur.marks[x.key] = { status: '停送', note: why }; });
     renderDo(); saveDraft();
   });
+  // 🖨 點貨核對表：給校隊拿著點貨（① 要點的貨 ② 扣貨已扣掉：用庫存、不用點 ③ 少送／沒送時的處理方式）
+  $('doSheet').addEventListener('click', function () {
+    var b = cur && cur.b; if (!b) return;
+    var now = new Date(), today = now.getFullYear() + '/' + (now.getMonth() + 1) + '/' + now.getDate();
+    var title = '點貨核對表　' + vco(b.vendor) + (b.group ? '　送貨組別 ' + b.group : '');
+    var last = null, n = 0, rows = '';
+    b.lines.forEach(function (x) {
+      if (b.perClass || x.cls) {
+        var g = (x.date ? mdw(x.date) + '　' : '') + x.cls + (x.teacher ? '　' + x.teacher : '');
+        if (g !== last) { rows += '<tr class="grp"><td colspan="6">' + esc(g) + '</td></tr>'; last = g; }
+      }
+      n++;
+      rows += '<tr><td class="c">' + n + '</td><td><b>' + esc(x.name) + '</b>' + (x.note ? '<div class="s">' + esc(x.note) + '</div>' : '') + (x.ded ? '<div class="s blue">另有部分用庫存：' + esc(x.ded) + '</div>' : '') + '</td><td class="q">' + esc(x.expect) + '</td>' +
+        '<td class="k">□ 到齊</td><td class="k">□ 少送 ＿＿＿＿　□ 沒送</td><td></td></tr>';
+    });
+    var ded = b.deducted || [];
+    var dedRows = ded.map(function (d, i) {
+      return '<tr><td class="c">' + (i + 1) + '</td><td><b>' + esc(d.name) + '</b></td><td class="q">' + esc(d.need) + '</td><td colspan="2">' + esc((d.date ? mdw(d.date) + '　' : '') + d.cls + (d.teacher ? '　' + d.teacher : '')) + '</td><td class="k">庫存　□ 夠　□ 不夠</td></tr>';
+    }).join('');
+    var html = '<!doctype html><html><head><meta charset="utf-8"><title>' + esc(title) + '</title><style>' +
+      'body{font-family:"Microsoft JhengHei","Noto Sans TC",sans-serif;margin:16px;color:#111;font-size:13px;line-height:1.5}h1{font-size:20px;margin:0 0 2px}h2{font-size:15px;margin:14px 0 4px;border-left:5px solid #8a2b1a;padding-left:8px;page-break-after:avoid}.sub{font-size:12px;color:#555}' +
+      'table{width:100%;border-collapse:collapse;margin:4px 0}th,td{border:1px solid #999;padding:4px 6px;text-align:left;vertical-align:top}th{background:#eee;white-space:nowrap}tr{page-break-inside:avoid}thead{display:table-header-group}' +
+      'td.c{text-align:center;width:28px}td.q{white-space:nowrap}td.k{white-space:nowrap}tr.grp td{background:#f3f4f6;font-weight:700}.s{font-size:11px;color:#555}.blue{color:#1d4ed8}' +
+      '.how{border:1px solid #999;padding:6px 10px;margin:6px 0}.how span{margin-right:14px;white-space:nowrap}.sig{margin-top:16px;display:flex;gap:30px}.sig div{border-bottom:1px solid #333;min-width:160px;padding-top:20px}' +
+      '.bar{margin-bottom:10px}@media print{.bar{display:none}body{margin:0}}@page{size:A4;margin:12mm}</style></head><body>' +
+      '<div class="bar"><button onclick="window.print()" style="font-size:16px;padding:6px 14px">🖨 列印／存 PDF</button> <button onclick="window.close()" style="font-size:16px;padding:6px 14px">關閉</button></div>' +
+      '<h1>' + esc(title) + '</h1><div class="sub">送貨 ' + esc(mdw(bFrom(b)) + '～' + mdw(bTo(b))) + '　要點 ' + n + ' 項' + (ded.length ? '　扣貨已扣掉 ' + ded.length + ' 項' : '') + '　列印 ' + today + '</div>' +
+      '<h2>① 要點的貨（到了打勾，少送請寫實到多少）</h2><table><thead><tr><th>#</th><th>食材</th><th>應到</th><th>到齊</th><th>少送／沒送</th><th>備註</th></tr></thead>' + (rows || '<tr><td colspan="6">這次沒有要點的貨</td></tr>') + '</table>' +
+      (ded.length ? '<h2>② 扣貨已扣掉（用庫存，廠商不會送，不用點）</h2><div class="sub">請從庫存拿給該班老師，並確認庫存夠不夠，不夠請回報管理者補叫。</div><table><thead><tr><th>#</th><th>食材</th><th>老師訂</th><th colspan="2">日期・班級・老師</th><th>庫存</th></tr></thead>' + dedRows + '</table>' : '') +
+      '<h2>' + (ded.length ? '③' : '②') + ' 有少送、沒送時怎麼處理</h2><div class="how"><span>□ 請廠商補送</span><span>□ 換貨</span><span>□ 退貨</span><span>□ 扣款</span><span>□ 不用補</span></div>' +
+      '<div class="sub">處理方式請交給管理者，到驗收網的「驗收」頁登記少送、沒送，才會進問題追蹤。</div>' +
+      '<div class="sig"><div>點貨人簽名：</div><div>日期：</div></div></body></html>';
+    var w = window.open('', '_blank', 'width=900,height=900');
+    if (!w) { alert('列印視窗被瀏覽器擋住了：請按網址列右邊的「已封鎖彈出式視窗」圖示 → 選「一律允許」，再按一次。'); return; }
+    w.document.open(); w.document.write(html); w.document.close(); w.focus();
+  });
   $('allOk').addEventListener('click', function () {
     visibleLines().forEach(function (x) { var m = cur.marks[x.key] = cur.marks[x.key] || {}; if (!m.status) m.status = '到齊'; });
     renderDo();
@@ -1890,6 +1964,36 @@
   function itemUnit(n) { var r = (hxItemList || []).filter(function (x) { return x[0] === n; })[0]; return r && r[3] || ''; }
   // ---- 菜商（照班級點的廠商）：一班一張銷貨單，每張選是哪一班 ----
   // 銷貨單一班一張（每張選班級）：只有菜商（杰善一班開一張）；肉商、海鮮是全部班級混在一張收據，不用選班級
+  // 不分班的廠商：打的品名跟這張叫貨單叫的比；前後三週別張叫貨單明顯更像（這週送、下週才用）→ 提醒＋整份搬過去
+  var bfSig = '', bfT = null;
+  function nmLike(x, y) {
+    var p = String(x).replace(/[(（][^)）]*[)）]/g, '').trim(), q = String(y).replace(/[(（][^)）]*[)）]/g, '').trim();
+    if (!p || !q) return false;
+    if (p === q || p.indexOf(q) >= 0 || q.indexOf(p) >= 0) return true;
+    var c = 0; for (var i = 0; i < p.length; i++) if (q.indexOf(p[i]) >= 0 && p.indexOf(p[i]) === i) c++;
+    return c >= 2;
+  }
+  function batchFar() {
+    var box = $('bFarMsg'); if (!box) return;
+    if (!cur || !cur.b || cur.b.extra || clsSlip() || !cur.slip || !cur.slip.papers) { box.innerHTML = ''; bfSig = ''; return; }
+    var names = []; cur.slip.papers.forEach(function (pp) { if (pp.kind === '器材') return; pp.rows.forEach(function (r) { var n = String(r.name || '').trim(); if (n && names.indexOf(n) < 0) names.push(n); }); });
+    var sig = names.length >= 3 ? cur.b.id + '|' + names.join('|') : '';
+    if (sig === bfSig) return;
+    bfSig = sig; clearTimeout(bfT);
+    if (!sig) { box.innerHTML = ''; return; }
+    var own = slipNames(), hit = names.filter(function (n) { return own.some(function (w) { return nmLike(n, w); }); }).length;
+    var sc = hit / (names.length + own.length - hit), b = cur.b;
+    bfT = setTimeout(function () {
+      call('findPaperBatch', b.vendor, names, bFrom(b), b.id || '', true).then(function (list) {
+        if (!cur || cur.b !== b || bfSig !== sig) return;
+        list = list.filter(function (x) { return x.sc >= sc + 0.2 && x.hit >= Math.max(3, hit + 2); });
+        box.innerHTML = !list.length ? '' : '<div class="msg warn">🔎 <b>這份銷貨單比較像別張叫貨單</b>：這張只對到 ' + hit + '／' + names.length + ' 樣（可能是這週送、下週才用的貨）' + list.map(function (x) {
+          return '<div style="margin:6px 0 0 8px">👉 <b>' + x.dates.map(mdw).join('、') + (x.group ? ' 送貨組別' + esc(x.group) : '') + '</b> 的叫貨單：對到 <b>' + x.hit + '</b>／' + names.length + ' 樣 <span class="small">（' + esc(x.items.slice(0, 8).join('、') + (x.items.length > 8 ? '…' : '')) + '）</span>' +
+            ' <button type="button" class="btn small" data-pgo="' + esc(x.id) + '" data-pall>📦 整份搬過去</button></div>';
+        }).join('') + '<div class="small" style="margin-top:6px">打好的單子、照片會一起搬過去，這裡不留。確定是這張就不用理它。</div></div>';
+      }).catch(function () {});
+    }, 1200);
+  }
   function clsSlip() { return !!(cur && cur.b && cur.b.perClass && /^A/.test(cur.b.vendor || '')); }
   function clsGroups() {
     var by = {}, out = [];
@@ -2002,7 +2106,8 @@
     if (pp.cls || clsMissNo[i]) return;
     var names = pp.rows.map(function (r) { return String(r.name || '').trim(); }).filter(Boolean);
     var gu = names.length >= 2 ? clsGuess(pp, gs, clsUsed(i)) : [];
-    var sig = names.length >= 2 && !(gu.length && gu[0].sc >= 0.3) ? names.join('|') : '';
+    var best = gu.length ? gu[0].sc : 0;   // 這張叫貨單裡最像的班；別張的要明顯更像才提醒（這週送、下週才用的常打錯張）
+    var sig = names.length >= 2 && (best < 0.3 || names.length >= 3) ? names.join('|') : '';
     if (sig === (farSig[i] || '')) return;
     farSig[i] = sig; clearTimeout(farT[i]);
     if (!sig) { if (clsMiss[i] && /data-pfar/.test(clsMiss[i])) { clsMiss[i] = ''; var e0 = document.querySelector('[data-pmiss="' + i + '"]'); if (e0) e0.innerHTML = ''; } return; }
@@ -2010,11 +2115,12 @@
     farT[i] = setTimeout(function () {
       call('findPaperBatch', b.vendor, names, b.extra ? b.date : bFrom(b), b.id || '').then(function (list) {
         if (!cur || cur.b !== b || farSig[i] !== sig || pp.cls) return;
-        var h = !list.length ? '' : '<div class="msg warn" data-pfar>🔎 <b>這張叫貨單裡找不到像的班</b>，別張叫貨單比較像（可能是晚開單或提早送）：' + list.map(function (x) {
+        if (best >= 0.3) list = list.filter(function (x) { return x.sc >= best + 0.2 && x.hit >= 3; });
+        var h = !list.length ? '' : '<div class="msg warn" data-pfar>🔎 <b>' + (best >= 0.3 ? '別張叫貨單比這張更像' : '這張叫貨單裡找不到像的班') + '</b>（可能是這週送、下週才用，或晚開單）：' + list.map(function (x) {
           return '<div style="margin:6px 0 0 8px">👉 <b>' + x.dates.map(mdw).join('、') + (x.group ? ' 送貨組別' + esc(x.group) : '') + '</b> ' + esc(x.cls + ' ' + x.teacher) +
             ' <span class="small">（對到 ' + x.hit + '／' + x.all + ' 樣：' + esc(x.items.slice(0, 8).join('、') + (x.items.length > 8 ? '…' : '')) + '）</span>' +
-            ' <button type="button" class="btn small" data-pgo="' + esc(x.id) + '">打開那張</button></div>';
-        }).join('') + '<div class="small" style="margin-top:6px">確定是那張的話：這一張刪掉（或不要存），到那張叫貨單打。</div></div>';
+            ' <button type="button" class="btn small" data-pgo="' + esc(x.id) + '" data-pi="' + i + '">📦 把這張搬過去</button></div>';
+        }).join('') + '<div class="small" style="margin-top:6px">按「把這張搬過去」：這張單子打好的內容會整張搬到那張叫貨單，這裡不留。</div></div>';
         clsMiss[i] = h; var e = document.querySelector('[data-pmiss="' + i + '"]'); if (e) e.innerHTML = h;
       }).catch(function () {});
     }, 900);
@@ -2167,6 +2273,7 @@
   // 每張小計、品項合計（跟叫貨量對照）、總計
   function paperTotals() {
     try { clsRefresh(); } catch (e) {}
+    try { batchFar(); } catch (e) {}
     var sl = cur.slip, by = {}, order = [];
     sl.papers.forEach(function (pp, i) {
       var sub = 0;
@@ -2238,18 +2345,37 @@
         var ds = x.dates.sort();
         return '<div style="margin:6px 0 0 8px">👉 <b>' + ds.map(mdw).join('、') + (x.group ? ' 送貨組別' + esc(x.group) : '') + '</b>' + (x.group && x.group.charAt(0) === '一' ? ' <span class="small">（前一週四、五提早送到）</span>' : '') +
           ' 的叫貨單：' + esc(x.cls + ' ' + x.teacher) + ' 叫了 ' + esc(x.items.slice(0, 10).join('、') + (x.items.length > 10 ? '…' : '')) +
-          ' <button type="button" class="btn small" data-pgo="' + esc(x.id) + '">打開那張</button></div>';
-      }).join('') + '<div class="small" style="margin-top:6px">這一張打的內容不會跟著過去：請先把這一張刪掉（或不要存），再到那張叫貨單打。</div></div>');
+          ' <button type="button" class="btn small" data-pgo="' + esc(x.id) + '" data-pi="' + i + '">📦 把這張搬過去</button></div>';
+      }).join('') + '<div class="small" style="margin-top:6px">按「把這張搬過去」：這張單子打好的內容會一起搬過去，這裡不留。</div></div>');
     }).catch(function () { put(''); });
   }
   $('slipBox').addEventListener('click', function (e) {
     var go = e.target.closest('[data-pgo]'); if (!go) return;
-    if (!window.confirm('離開這張、打開另一張叫貨單的銷貨單？\n（這張還沒存的內容會留在這台的暫存，回來時會問要不要恢復）')) return;
+    // 帶著打好的單子過去（data-pi＝第幾張；data-pall＝整份）。這張已經存過的不能直接搬（會兩邊都算），請用「搬到別張」
+    var pi = go.getAttribute('data-pi'), all = go.hasAttribute('data-pall'), saved = !!(cur.b.slip && ((cur.b.slip.rows || []).length || cur.b.slip.amount > 0));
+    var take = !saved && cur.slip && cur.slip.papers && (all || (pi !== null && cur.slip.papers[Number(pi)]));
+    if (!window.confirm(take ? '把打好的' + (all ? '整份銷貨單（含照片）' : '這張單子') + '搬到那張叫貨單？（這裡不留）' : '離開這張、打開另一張叫貨單的銷貨單？\n（這張還沒存的內容會留在這台的暫存，回來時會問要不要恢復）' + (saved ? '\n這張已經存過：要整份搬，請用上面的「搬到別張」。' : ''))) return;
+    var carry = null, photos = [];
+    if (take) {
+      var src = all ? cur.slip.papers.splice(0) : cur.slip.papers.splice(Number(pi), 1);
+      carry = JSON.parse(JSON.stringify(src)).map(function (pp) { delete pp.cls; delete pp.auto; delete pp.multiNo; delete pp.edited; return pp; });
+      if (all) { photos = cur.photos.slice(); cur.photos = []; }
+      if (!cur.slip.papers.length) cur.slip.papers.push(newPaper());
+      saveDraft();
+    }
     var keep = slipRet; go.disabled = true;
     call('getSlipBatch', go.getAttribute('data-pgo')).then(function (r) {
       if (r.lastUnits && week) week.lastUnits = r.lastUnits;
       slipRet = keep; openSlip(r.extra ? extraBatch(r.extra) : r.batch); window.scrollTo(0, 0);
-      msg('slMsg', 'info', '已打開正確的叫貨單，在這裡打這張單子。');
+      if (carry) {
+        paperMode();
+        var ps = cur.slip.papers, empty = function (pp) { return !pp.rows.some(function (x) { return String(x.name || '').trim() || numv(x.amount) !== null; }); };
+        if (ps.length === 1 && empty(ps[0])) ps.splice(0, 1);
+        carry.forEach(function (pp) { ps.push(pp); });
+        photos.forEach(function (u) { if (cur.photos.indexOf(u) < 0) cur.photos.push(u); });
+        renderThumbs(); renderSlip(); saveDraft();
+        msg('slMsg', 'ok', '已把 ' + carry.length + ' 張單子搬到這張叫貨單，請核對後按「💾 儲存銷貨單」。');
+      } else msg('slMsg', 'info', '已打開正確的叫貨單，在這裡打這張單子。');
     }).catch(function (err) { go.disabled = false; window.alert(err.message); });
   });
   var clsNoBusy = false;
@@ -2513,6 +2639,10 @@
   function slipCheck() {
     var sl = cur.slip, out = [], rows = [];
     if (!sl || sl.totalOnly) return out;
+    if (sl.papers) { var td0 = new Date(), today0 = td0.getFullYear() + '-' + ('0' + (td0.getMonth() + 1)).slice(-2) + '-' + ('0' + td0.getDate()).slice(-2);
+      sl.papers.forEach(function (pp, i) {   // 日期還沒到（例如單上 11/27 打成 12/27）
+        if (pp.date && pp.date > today0) out.push({ text: '第' + (i + 1) + '張 日期 ' + pp.date.slice(5).replace('-', '/') + ' 還沒到，是不是月份選錯？請對一下銷貨單上的日期', sel: '[data-pd="' + i + '"]' });
+      }); }
     if (sl.papers) sl.papers.forEach(function (pp, i) {
       if (pp.kind === '器材') return;
       pp.rows.forEach(function (r, j) { var n = String(r.name || '').trim(); if (n || numv(r.amount) !== null) rows.push({ n: n, r: r, label: '第' + (i + 1) + '張「' + (n || '第 ' + (j + 1) + ' 行') + '」', sel: function (f) { return '[data-pi="' + i + '"][data-pj="' + j + '"][data-pf="' + f + '"]'; }, paper: true }); });
@@ -2888,6 +3018,25 @@
     t.value = String(amt0(v));
     t.dispatchEvent(new Event('input', { bubbles: true }));
   });
+  // 斤的數量照廠商寫法打小數（5.4＝5斤4兩、2.12＝2斤12兩）：離開那一格時，看哪個算法對得上單上的金額，對得上斤兩就自動換成「5斤4兩」
+  $('slipBox').addEventListener('change', function (e) {
+    var t0 = e.target, f = t0.getAttribute && (t0.getAttribute('data-pf') || t0.getAttribute('data-f'));
+    if (f !== 'qty' && f !== 'amount') return;   // 先打數量 5.4、後打金額 785 也要換
+    var t = f === 'qty' ? t0 : t0.closest('tr') && t0.closest('tr').querySelector(t0.hasAttribute('data-pf') ? '[data-pf="qty"]' : '[data-f="qty"]');
+    if (!t) return;
+    var m = String(t.value || '').replace(/\s/g, '').match(/^(\d+)\.(\d{1,2})$/);
+    if (!m || Number(m[2]) < 1 || Number(m[2]) > 15) return;
+    var o = t.hasAttribute('data-pi') ? paperRowOf(t) : t.hasAttribute('data-sn') ? cur.slip.rows[t.getAttribute('data-sn')] : t.hasAttribute('data-x') ? cur.slip.extras[Number(t.getAttribute('data-x'))] : null;
+    if (!o || !isJin(o.unit) || String(o.unit).trim() === '兩' || o.pu === '兩' || (t.hasAttribute('data-pi') && hasWt(o))) return;
+    var a = numv(o.amount); if (a === null || a <= 0) return;
+    var dec = Number(m[1] + '.' + m[2]), alt = Number(m[1]) + Number(m[2]) / 16, tol = Math.max(1, Math.min(5, a * 0.01));
+    var p = o.pAuto ? null : numv(o.price), fits = function (q) { return Math.abs(q * p - a) <= tol; };
+    var ok = function (q, st) { var x = a / q, pi = Math.round(x / st) * st; return pi > 0 && Math.abs(q * pi - a) <= tol; };   // 單價沒填：看哪個算得出整十（或整五）的單價
+    if (p) { if (!fits(alt) || fits(dec)) return; }
+    else if (!(ok(alt, 10) && !ok(dec, 10)) && !(ok(alt, 5) && !ok(dec, 5))) return;
+    t.value = jinText(alt);
+    t.dispatchEvent(new Event('input', { bubbles: true }));
+  });
   // 電腦打字快：Enter 往下一格（數量 → 單價 → 金額 → 下一行數量；單位已經帶好，跳過，要改用 Tab 或點它）
   $('slipBox').addEventListener('keydown', function (e) {
     var t = e.target, f = t.getAttribute && t.getAttribute('data-f');
@@ -2930,8 +3079,24 @@
       if (bd <= Math.max(1, a * 0.02)) { o.pb = best; pbRefresh(o, sib); return; }
     }
     var q = priceQty(o), pr = hasW ? numv(o.price) : slipPrice(o), mul = !hasW && jinRow(o) && o.pu === '兩' ? 16 : 1;
-    if ((f === 'qty' || f === 'price' || f === 'pu' || f === 'unit' || f === 'wt' || f === 'pb') && q !== null && pr !== null) { o.amount = amt0(q * pr); if (sib('amount')) sib('amount').value = o.amount; }
-    else if (f === 'amount' && q && a !== null) { o.price = r2(a / q / mul); if (sib('price')) sib('price').value = o.price; }
+    // 金額是照銷貨單打的（廠商常把 787.5 寫成 785）：差幾塊錢以內就留著，不要被「數量×單價」蓋掉
+    if (f === 'amount') o.amtHand = a !== null;
+    var tolA = function (x) { return Math.max(1, Math.min(5, x * 0.01)); }, keepA = o.amtHand && a !== null;
+    // 金額 ÷ 數量 算單價：差不多是整數就取整數（785 ÷ 5斤4兩 ＝ 149.52 → 150）
+    // 單價先試 10 的倍數、5 的倍數、整數（410 ÷ 2斤12兩 ＝ 149.09，廠商其實是 150 × 2.75 ＝ 412.5 寫 410）
+    var niceP = function (qq) { var p = a / qq / mul; for (var s = [10, 5, 1], k = 0; k < 3; k++) { var pi = Math.round(p / s[k]) * s[k]; if (pi > 0 && Math.abs(qq * pi * mul - a) <= tolA(a)) return pi; } return r2(p); };
+    if (f === 'price') o.pAuto = false;   // 自己打的單價
+    var setP = function () { o.price = niceP(q); o.pAuto = true; if (sib('price')) sib('price').value = o.price; };
+    if (f === 'qty' || f === 'price' || f === 'pu' || f === 'unit' || f === 'wt' || f === 'pb') {
+      // 金額是照單打的：金額不動；單價空白或是算出來的 → 跟著數量重算單價（對不上的話，存檔前的檢查會提醒）
+      if (keepA) { if (q && f !== 'price' && (pr === null || o.pAuto)) setP(); }
+      else if (q !== null && pr !== null) { o.amount = amt0(q * pr); if (sib('amount')) sib('amount').value = o.amount; }
+    }
+    else if (f === 'amount' && q && a !== null) setP();
+    else if (f === 'amount' && !hasW && pr && a !== null && !String(o.qty || '').trim()) {   // 只打品名＋金額、單價是上次的：倒算數量（斤的算到幾兩）
+      var jn = jinRow(o) || isJin(o.unit), q0 = a / pr, qs = jn ? Math.round(q0 * 16) / 16 : Math.round(q0);
+      if (qs > 0 && Math.abs(qs * pr - a) <= Math.min(tolA(a), jn ? pr / 16 * 0.49 : pr * 0.49)) { o.qty = jn ? jinShow(qs) : String(qs); if (sib('qty')) sib('qty').value = o.qty; }
+    }
   }
   $('slipBox').addEventListener('change', function (e) {
     var t = e.target;
@@ -4066,8 +4231,51 @@
   function hxStatsView() {
     var d = new Date(), to = hxYm(d), from = hxYm(new Date(d.getFullYear(), d.getMonth() - 5, 1));
     $('hxBox').innerHTML = '<div class="panel"><div class="row noprint"><input id="hxSf" type="month" style="width:auto" value="' + from + '"> ～ <input id="hxSt" type="month" style="width:auto" value="' + to + '">' +
-      '<button type="button" class="btn small" id="hxSgo">產生</button><button type="button" class="btn ghost small" id="hxSprint" title="開一個乾淨的視窗，列印或在「目的地」選「另存為 PDF」">🖨 列印／存 PDF</button><button type="button" class="btn ghost small" id="hxScsv">💾 存 Excel</button></div><div id="hxSbox" style="margin-top:8px"></div></div>';
+      '<button type="button" class="btn small" id="hxSgo">產生</button><button type="button" class="btn ghost small" id="hxSprint" title="開一個乾淨的視窗，列印或在「目的地」選「另存為 PDF」">🖨 列印／存 PDF</button><button type="button" class="btn ghost small" id="hxScsv">💾 存 Excel</button></div>' +
+      '<div class="row noprint" style="margin-top:6px"><span class="small"><b>月帳冊：</b></span><input id="hxBm" type="month" style="width:auto" value="' + to + '"><button type="button" class="btn small" id="hxBook" title="把這個月的核銷帳目印成一本（封面、各類別小計、發票逐張、付款方式、未核銷清單）">📒 印月帳冊</button></div>' +
+      '<div id="hxSbox" style="margin-top:8px"></div></div>';
     $('hxSgo').click();
+  }
+  // 📒 月帳冊：選一個月，印成 A4 一本（封面、各類別小計、發票逐張、付款方式、未核銷清單）
+  function hxBookPrint(r, ym) {
+    var hc = {}; Object.keys(hxHide.cats || {}).forEach(function (k) { hc[k] = 1; }); ((hx && hx.allCats) || []).forEach(function (c) { if (c.hidden) hc[c.name] = 1; });
+    var ok = function (c) { return !hc[c]; };
+    var rows = (r.rows || []).filter(function (x) { return ok(x.cat); });
+    var invs = (r.invoices || []).map(function (v) { var al = v.allocs.filter(function (a) { return ok(a.cat); }); if (!al.length) return null; var y = {}; Object.keys(v).forEach(function (k) { y[k] = v[k]; }); y.allocs = al; return y; }).filter(Boolean)
+      .sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
+    var tot = 0, done = 0, byCat = {};
+    rows.forEach(function (x) { tot = r2(tot + x.amount); done = r2(done + x.done); var c = byCat[x.cat] = byCat[x.cat] || { amount: 0, done: 0, n: 0 }; c.amount = r2(c.amount + x.amount); c.done = r2(c.done + x.done); c.n += x.n; });
+    var pend = invs.filter(function (v) { return v.allocs.some(function (a) { return a.status !== '已核銷'; }); });
+    var now = new Date(), today = now.getFullYear() + '/' + (now.getMonth() + 1) + '/' + now.getDate();
+    var title = '核銷月帳冊　' + ym.slice(0, 4) + ' 年 ' + Number(ym.slice(5)) + ' 月';
+    var st = function (a) { return a.status === '已核銷' ? '✓已核銷' + (a.doneDate ? ' ' + esc(a.doneDate) : '') : '待核銷'; };
+    var catRows = Object.keys(byCat).sort().map(function (c) { var x = byCat[c]; return '<tr><td>' + esc(c) + '</td><td class="n">' + x.n + '</td><td class="n">$' + money(x.amount) + '</td><td class="n">$' + money(x.done) + '</td><td class="n">' + (r2(x.amount - x.done) ? '$' + money(r2(x.amount - x.done)) : '$0') + '</td></tr>'; }).join('');
+    var invRows = invs.map(function (v, i) {
+      return '<tr><td>' + (i + 1) + '</td><td>' + esc(v.date.slice(5)) + '</td><td>' + esc(v.nos.join('、') || '—') + '</td><td>' + esc(v.vendor) + '</td><td class="n">$' + money(v.amount) + '</td><td>' +
+        v.allocs.map(function (a) { return esc(a.cat) + ' $' + money(a.amount) + ' ' + st(a); }).join('<br>') + '</td><td>' + esc(v.allocs.map(function (a) { return a.codes.join('、'); }).filter(Boolean).join('、')) + '</td><td>' + esc(v.pays.join('、')) + '</td><td>' + esc(v.note || '') + '</td></tr>';
+    }).join('');
+    var ps = (r.pays || []), pt = ps.reduce(function (n, p) { return n + p.amount; }, 0);
+    var payRows = ps.map(function (p) { return '<tr><td>' + esc(p.pay) + '</td><td>' + esc(p.payee || '—') + '</td><td class="n">' + p.n + '</td><td class="n">$' + money(p.amount) + '</td></tr>'; }).join('');
+    var pendRows = pend.map(function (v) { return '<tr><td>' + esc(v.date.slice(5)) + '</td><td>' + esc(v.nos.join('、') || '—') + '</td><td>' + esc(v.vendor) + '</td><td>' +
+      v.allocs.filter(function (a) { return a.status !== '已核銷'; }).map(function (a) { return esc(a.cat) + ' $' + money(a.amount); }).join('<br>') + '</td></tr>'; }).join('');
+    var html = '<!doctype html><html><head><meta charset="utf-8"><title>' + esc(title) + '</title><style>' +
+      'body{font-family:"Microsoft JhengHei","Noto Sans TC",sans-serif;margin:16px;color:#111;font-size:12px;line-height:1.6}h1{font-size:24px;margin:0 0 4px}h2{font-size:15px;margin:18px 0 4px;border-left:5px solid #8a2b1a;padding-left:8px;page-break-after:avoid}.sub{font-size:12px;color:#555}' +
+      'table{width:100%;border-collapse:collapse;margin:4px 0}th,td{border:1px solid #999;padding:3px 6px;text-align:left;vertical-align:top}th{background:#eee;white-space:nowrap}td.n{text-align:right;white-space:nowrap}tr{page-break-inside:avoid}thead{display:table-header-group}' +
+      '.cover{text-align:center;padding:60px 0 40px;page-break-after:always}.cover .big{font-size:32px;margin:6px 0}.kv{display:inline-block;text-align:left;margin-top:18px}.kv div{font-size:16px;line-height:2}.bar{margin-bottom:10px}@media print{.bar{display:none}body{margin:0}}@page{size:A4 landscape;margin:12mm}</style></head><body>' +
+      '<div class="bar"><button onclick="window.print()" style="font-size:16px;padding:6px 14px">🖨 列印／存 PDF</button> <button onclick="window.close()" style="font-size:16px;padding:6px 14px">關閉</button> <span class="sub">存 PDF：列印視窗的「目的地」選「另存為 PDF」</span></div>' +
+      '<div class="cover"><div class="sub">三信家商餐飲科　進貨驗收／核銷系統</div><h1 class="big">' + esc(title) + '</h1><div class="kv">' +
+      '<div>發票張數：<b>' + invs.length + '</b> 張</div><div>發票分到類別合計：<b>$' + money(tot) + '</b></div><div>已核銷：<b>$' + money(done) + '</b></div><div>待核銷：<b>$' + money(r2(tot - done)) + '</b>（' + pend.length + ' 張）</div></div>' +
+      '<div class="sub" style="margin-top:40px">列印日期 ' + today + (Object.keys(hc).length ? '　（不含隱藏的類別：' + esc(Object.keys(hc).join('、')) + '）' : '') + '</div></div>' +
+      '<h2>一、各類別小計</h2><table><tr><th>類別</th><th>筆數</th><th>金額</th><th>已核銷</th><th>待核銷</th></tr>' + (catRows || '<tr><td colspan="5">這個月沒有發票</td></tr>') +
+      '<tr><td><b>總計</b></td><td class="n"></td><td class="n"><b>$' + money(tot) + '</b></td><td class="n"><b>$' + money(done) + '</b></td><td class="n"><b>$' + money(r2(tot - done)) + '</b></td></tr></table>' +
+      '<h2>二、發票逐張清單（依發票日期）</h2><table><thead><tr><th>#</th><th>日期</th><th>發票號碼</th><th>廠商</th><th>發票金額</th><th>分到類別（狀態）</th><th>經費編號</th><th>付款</th><th>備註</th></tr></thead>' + (invRows || '<tr><td colspan="9">這個月沒有發票</td></tr>') + '</table>' +
+      '<h2>三、付款方式彙總</h2><table><tr><th>付款方式</th><th>付款對象</th><th>張數</th><th>金額</th></tr>' + (payRows || '<tr><td colspan="4">沒有資料</td></tr>') +
+      '<tr><td colspan="3"><b>合計</b></td><td class="n"><b>$' + money(r2(pt)) + '</b></td></tr></table>' +
+      '<h2>四、未核銷清單</h2>' + (pend.length ? '<table><tr><th>日期</th><th>發票號碼</th><th>廠商</th><th>未核銷的類別與金額</th></tr>' + pendRows + '</table>' : '<div>這個月的發票全部都已核銷。</div>') +
+      '</body></html>';
+    var w = window.open('', '_blank', 'width=1000,height=800');
+    if (!w) { alert('列印視窗被瀏覽器擋住了：請按網址列右邊的「已封鎖彈出式視窗」圖示 → 選「一律允許」，再按一次。'); return; }
+    w.document.open(); w.document.write(html); w.document.close(); w.focus();
   }
   var hxSt = null, hxStTab = 'sum', hxStQ = { cat: '', vendor: '', st: '', q: '' };
   var HX_ST_TABS = [['sum', '📊 總覽'], ['code', '🔢 經費編號'], ['bud', '🎯 預算執行率'], ['inv', '🧾 發票清單'], ['pay', '💳 付款方式']];
@@ -4792,6 +5000,13 @@
       var from = $('hxSf').value, to = $('hxSt').value;
       loadBar($('hxSbox'), '讀取中…');
       call('hxStats', from, to).then(function (r) { hxStatsRender(r, from, to); }).catch(function (err) { $('hxSbox').textContent = err.message; });
+      return;
+    }
+    if (t.id === 'hxBook') {
+      var bm = $('hxBm').value; if (!bm) { $('hxBm').focus(); return; }
+      t.disabled = true; t.textContent = '讀取中…';
+      call('hxStats', bm, bm).then(function (r) { t.disabled = false; t.textContent = '📒 印月帳冊'; hxBookPrint(r, bm); })
+        .catch(function (err) { t.disabled = false; t.textContent = '📒 印月帳冊'; alert(err.message); });
       return;
     }
     if (t.id === 'hxSprint') { hxStPrint(); return; }

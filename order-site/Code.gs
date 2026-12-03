@@ -460,6 +460,7 @@ function bootStatic_() {
     holidays: holidaysBetween_(addDays_(today_(), -7), addDays_(today_(), MAX_DAYS_AHEAD + 30)),
     prices: orderPrices_(),
     classSizes: readClassSizes_(),
+    budget: readBudget_(),
     unitConv: readUnitConv_(),
     unitHist: itemUnitHist_(),
   };
@@ -546,6 +547,7 @@ function getBootstrap(token) {
     placeEnabled: placeEnabled_(),
     auditEnabled: PropertiesService.getScriptProperties().getProperty('AUDIT_ENABLED') === '1',
     classSizes: st.classSizes || {},
+    budget: st.budget || [],
     unitConv: st.unitConv || {},
     unitHist: st.unitHist || {},
     notes: notesFor_(account),
@@ -659,6 +661,17 @@ const CLASS_SIZE_SHEET = '班級人數', CLASS_SIZE_HEADERS = ['班級', '人數
 function classSizeKey_(cls, course) { return String(cls || '').replace(/\s+/g, '') + '|' + String(course || '').trim(); }
 
 /** { 班級: 人數 }；選修課另外放在 courseSizes：{ 「314/316|創意饅頭製作」: 36 } */
+// ---- 材料費預算（材料費試算匯入）：每班每門課每次上課可用的食材錢；老師訂貨時顯示、超過提醒，週報表比對 ----
+const BUDGET_SHEET = '材料費預算';
+/** [[班級, 課程, 授課老師, 人數, 每人每次食材, 每次可用食材, 上課期間, 學期], …] */
+function readBudget_() {
+  if (!ss_().getSheetByName(BUDGET_SHEET)) return [];
+  return readTable_(BUDGET_SHEET, ['班級', '課程']).rows.map(function (r) {
+    return [String(r['班級']).trim(), String(r['課程']).trim(), String(r['授課老師'] || '').trim(), Number(r['人數']) || 0,
+      Number(r['每人每次食材(元)']) || 0, Number(r['每次可用食材(元)']) || 0, String(r['上課期間'] || '').trim(), String(r['學期'] || '').trim()];
+  }).filter(function (x) { return x[0] && x[5] > 0; });
+}
+
 function readClassSizes_() {
   const out = {}, course = {};
   if (ss_().getSheetByName(CLASS_SIZE_SHEET)) readTable_(CLASS_SIZE_SHEET, ['班級', '人數']).rows.forEach(function (r) {
@@ -1137,6 +1150,7 @@ function submitOrder(token, payload) {
   try {
     const orderNo = nextOrderNo_();
     const res = writeOrder_(o, orderNo, new Date(), account, account, {});
+    res.rounded = o.rounded;
     SpreadsheetApp.flush();
     res.line = lineSyncInfo_(account);   // 送出成功畫面：告訴老師可以在 LINE 查看這張料單
     return res;
@@ -1187,6 +1201,7 @@ function updateOrder(token, orderNo, payload) {
     deleteRows_(t.sheet, rows.map(function (r) { return r._row; }));
     const submitted = r0['送出時間'] instanceof Date ? r0['送出時間'] : new Date();
     res = writeOrder_(o, orderNo, submitted, operator || account, account, pendingNames);
+    res.rounded = o.rounded;
     SpreadsheetApp.flush();
   } finally {
     lock.releaseLock();
@@ -1368,12 +1383,31 @@ function validateOrder_(p, account, isAdmin) {
 
   if (!lines.length) throw new Error('請至少選擇一項食材或器具。');
   if (lines.length > MAX_ITEMS_PER_ORDER) throw new Error('一張訂單最多 ' + MAX_ITEMS_PER_ORDER + ' 項食材。');
+  const rounded = roundUpCountable_(lines);
 
   return {
     useDate: useDate, dept: dept, classTime: classTime, room: clean_(p.room, 30),
-    className: className, project: project, onBehalfOf: onBehalfOf, groups: groups, lines: lines, learned: learned,
+    className: className, project: project, onBehalfOf: onBehalfOf, groups: groups, lines: lines, learned: learned, rounded: rounded,
     newUnits: newUnits.filter(function (u) { return lines.some(function (l) { return l.unit === u; }); }),
   };
+}
+
+// 一個一個算的單位（顆、條、包、盒…）：廠商不會賣半個，小數無條件進位（2.5 塊 → 3 塊）。
+// 重量、容量（斤、g、公斤、ml、T…）和「打」不進位；勾「有貨」的（用庫存）也不進位。
+const CEIL_UNITS = ['顆', '條', '把', '朵', '片', '塊', '隻', '尾', '付', '包', '袋', '盒', '罐', '瓶', '桶', '箱', '張', '串', '捆', '卷', '捲', '球'];
+/** 直接改 lines 的 qty；回傳改了哪些：['黑豆乾 2.5塊→3塊', …] */
+function roundUpCountable_(lines) {
+  const out = [];
+  lines.forEach(function (l) {
+    if (l.noOrder) return;
+    const tool = l.id === TOOL_ID;
+    if (!tool && CEIL_UNITS.indexOf(normUnit_(l.unit)) < 0) return;
+    const c = Math.ceil(l.qty - 1e-9);
+    if (c === l.qty) return;
+    out.push((tool ? '器具「' + l.name + '」' : l.name + ' ') + l.qty + (l.unit || '') + '→' + c + (l.unit || ''));
+    l.qty = c;
+  });
+  return out;
 }
 
 function qty_(v, name) {
@@ -1705,6 +1739,8 @@ function getMyOrders(token, days) {
   shown.forEach(function (o) { o.place = places[o.orderNo] || null; });
   try { attachSlipPrices_(shown); } catch (e) { console.error('attachSlipPrices_ ' + e.message); }
   try { attachCourse_(shown, account); } catch (e) { console.error('attachCourse_ ' + e.message); }
+  try { attachDeducted_(shown); } catch (e) { console.error('attachDeducted_ ' + e.message); }
+  try { attachShort_(shown); } catch (e) { console.error('attachShort_ ' + e.message); }
   return shown;
 }
 
@@ -2438,6 +2474,8 @@ function adminGetOrders(token, from, to, lite) {
   try { matchLessons_(list, start, end); } catch (e) { console.error('matchLessons_ ' + e.message); }
   try { attachSlipPrices_(list); } catch (e) { console.error('attachSlipPrices_ ' + e.message); }
   try { attachCourse_(list, null); } catch (e) { console.error('attachCourse_ ' + e.message); }
+  try { attachDeducted_(list); } catch (e) { console.error('attachDeducted_ ' + e.message); }
+  try { attachShort_(list); } catch (e) { console.error('attachShort_ ' + e.message); }
   return list;
 }
 
@@ -2787,6 +2825,127 @@ function approveOrderNos_(orderNos, admin) {
   }
 }
 
+// ---- 廠商不賣的東西（跟網頁 NO_SELL_RULES 一樣）：老師加入時跳提醒，一樣要訂就讓他訂；自動審核會留給管理者看 ----
+const NO_SELL_RULES = [{ vendor: /肉商/, name: /牛(?!奶|油|番茄|蒡|乳|軋)/, text: '肉商沒有賣牛肉' }];
+function noSellText_(name, vendor) {
+  const r = NO_SELL_RULES.find(function (x) { return x.vendor.test(String(vendor || '')) && x.name.test(String(name || '')); });
+  return r ? r.text : '';
+}
+
+// ---- 數量檢查：跟同一樣食材以前的料單比（換成一組的量），差太多、單位怪、一組／全班搞混就提醒 ----
+const QTY_W_ = { 'g': 1, '兩': 37.5, '斤': 600, '公斤': 1000 };
+const QTY_V_ = { 'ml': 1, '公升': 1000, 'T': 15, 't': 5, '杯': 240 };
+const QTY_HI_GROUP = 4, QTY_HI_CLASS = 6;   // 一組的量差 4 倍、整班的量差 6 倍以上才提醒
+/** 單位分類：重量（換成 g）、容量（換成 ml），其他每個單位自己一類（顆、包…） */
+function qtyFam_(unit) {
+  const u = normUnit_(unit);
+  return QTY_W_[u] ? { fam: '重量', f: QTY_W_[u] } : QTY_V_[u] ? { fam: '容量', f: QTY_V_[u] } : { fam: u || '（沒有單位）', f: 1 };
+}
+function median_(a) {
+  const s = a.slice().sort(function (x, y) { return x - y; }), m = s.length >> 1;
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+}
+/**
+ * 每樣食材以前（約 13 個月）的常見量：{ 食材ID: { n, fams: { 單位分類: 次數 }, pg: { 分類: 一組的量中位數 }, raw: { 分類: 一張訂單的量中位數 } } }
+ * 只算有 4 筆以上的；結果存快取 1 小時。
+ */
+let QTY_STATS_ = null;   // 同一次執行只算一次（快取放不下時也不會重算）
+function qtyStats_() {
+  if (QTY_STATS_) return QTY_STATS_;
+  const cache = CacheService.getScriptCache();
+  try { const c = cache.get('qtyStats1'); if (c) return QTY_STATS_ = JSON.parse(c); } catch (e) {}
+  const since = addDays_(today_(), -400);
+  const acc = {};
+  withHistory_(readTable_(SHEET.orders, ['訂單編號', '使用日期']).rows, since).forEach(function (r) {
+    const d = toDate_(r['使用日期']);
+    if (!d || d < since || String(r['狀態']).trim() === '已取消' || isTrue_(r['不叫貨'])) return;
+    const id = String(r['食材ID'] || '').trim(), q = Number(r['數量']), g = Number(r['組數']);
+    if (!id || id === TOOL_ID || id === PENDING_ID || !(q > 0)) return;
+    const f = qtyFam_(r['單位']), v = q * f.f;
+    const a = acc[id] = acc[id] || { n: 0, fams: {}, pg: {}, raw: {} };
+    a.n++;
+    a.fams[f.fam] = (a.fams[f.fam] || 0) + 1;
+    (a.raw[f.fam] = a.raw[f.fam] || []).push(v);
+    if (g > 0) (a.pg[f.fam] = a.pg[f.fam] || []).push(v / g);
+  });
+  const out = {}, r4 = function (x) { return Math.round(x * 10000) / 10000; };
+  Object.keys(acc).forEach(function (id) {
+    const a = acc[id], o = { n: a.n, fams: a.fams, pg: {}, raw: {} };
+    Object.keys(a.raw).forEach(function (k) { if (a.raw[k].length >= 4) o.raw[k] = r4(median_(a.raw[k])); });
+    Object.keys(a.pg).forEach(function (k) { if (a.pg[k].length >= 4) o.pg[k] = r4(median_(a.pg[k])); });
+    out[id] = o;
+  });
+  try { cache.put('qtyStats1', JSON.stringify(out), 3600); } catch (e) {}   // 太大（超過 100KB）放不進快取就算了
+  return QTY_STATS_ = out;
+}
+/**
+ * 檢查一張訂單的數量。lines：[{ id, name, qty, unit, noOrder }]；groups：組數。
+ * 回傳 [{ name, kind: 'unit'｜'qty'｜'big', text }]（沒問題回傳 []）
+ */
+function qtyWarnings_(lines, groups, stats) {
+  const out = [];
+  groups = Number(groups) || 0;
+  const fmt = function (x) { return String(Math.round(x * 100) / 100); };
+  (lines || []).forEach(function (l) {
+    if (!l || !l.id || l.id === TOOL_ID || l.noOrder) return;
+    const q = Number(l.qty);
+    if (!(q > 0)) return;
+    const unit = String(l.unit || ''), f = qtyFam_(unit), v = q * f.f, s = l.id === PENDING_ID ? null : stats[l.id];
+    const head = l.name + ' ' + fmt(q) + unit + '：';
+    // 1. 單位：以前 8 成以上都用別種單位，這次的單位一次都沒出現過（檸檬 3g、小黃瓜 7g）
+    if (s && s.n >= 4 && !s.fams[f.fam]) {
+      const top = Object.keys(s.fams).sort(function (a, b) { return s.fams[b] - s.fams[a]; })[0];
+      if (s.fams[top] / s.n >= 0.8) {
+        out.push({ name: l.name, kind: 'unit', text: head + '以前都用「' + (top === '重量' ? '斤、兩、g' : top === '容量' ? 'ml、T' : top) + '」，單位是不是選錯了？' });
+        return;
+      }
+    }
+    // 2. 數量：跟以前一組（或一張訂單）的量比
+    let ratio = 0, usual = '', perGroup = false;
+    if (s && groups > 0 && s.pg[f.fam]) { ratio = v / groups / s.pg[f.fam]; usual = '平常一組約 ' + fmt(s.pg[f.fam] / f.f) + unit; perGroup = true; }
+    else if (s && s.raw[f.fam]) { ratio = v / s.raw[f.fam]; usual = '平常一張約 ' + fmt(s.raw[f.fam] / f.f) + unit; }
+    if (ratio) {
+      const hi = perGroup ? QTY_HI_GROUP : QTY_HI_CLASS;
+      if (ratio < hi && ratio > 1 / hi) return;
+      let hint = '';
+      if (perGroup && groups >= 3 && Math.abs(ratio - groups) / groups <= 0.35) hint = '是不是全班的量又乘了組數？';
+      else if (perGroup && groups >= 3 && Math.abs(1 / ratio - groups) / groups <= 0.35) hint = '是不是只填了一組的量？全班要再乘 ' + groups + ' 組。';
+      else if (ratio >= 8) hint = '是不是多打了 0，或單位選錯（g／公斤／斤）？';
+      out.push({ name: l.name, kind: 'qty', text: head + (ratio > 1 ? '比平常多約 ' + Math.round(ratio) + ' 倍' : '只有平常的約 1/' + Math.round(1 / ratio)) +
+        '（' + usual + (perGroup ? '，這次 ' + groups + ' 組' : '') + '）' + (hint ? '，' + hint : '') });
+      return;
+    }
+    // 3. 沒有以前的紀錄：只擋很誇張的（超過 30 公斤、30 公升、300 個）
+    if ((f.fam === '重量' && v > 30000) || (f.fam === '容量' && v > 30000) || (f.f === 1 && f.fam !== '重量' && f.fam !== '容量' && q > 300)) {
+      out.push({ name: l.name, kind: 'big', text: head + '數量很大' + (f.fam === '重量' ? '（約 ' + fmt(v / 1000) + ' 公斤）' : f.fam === '容量' ? '（約 ' + fmt(v / 1000) + ' 公升）' : '') + '，請確認沒有多打 0 或選錯單位。' });
+    }
+  });
+  return out;
+}
+/** 老師送出前檢查數量（不擋送出，只回傳提醒）。payload：{ groups, items: [{ id, name, qty, unit, noOrder }] } */
+function checkOrderQty(token, payload) {
+  auth_(token);
+  const p = payload || {};
+  const lines = (Array.isArray(p.items) ? p.items : []).slice(0, MAX_ITEMS_PER_ORDER).map(function (it) {
+    return { id: String(it && it.id || '').trim(), name: clean_(it && it.name, 40), qty: Number(it && it.qty), unit: clean_(it && it.unit, 10), noOrder: !!(it && it.noOrder) };
+  });
+  try { return qtyWarnings_(lines, p.groups, qtyStats_()); } catch (e) { console.error('數量檢查 ' + e.message); return []; }
+}
+/** 管理者：用最近 days 天的訂單試算，看數量檢查會提醒幾張（調整門檻用） */
+function adminQtyCheckTrial(token, days) {
+  auth_(token, true);
+  days = Math.min(Math.max(Number(days) || 28, 7), 120);
+  const stats = qtyStats_();
+  const from = addDays_(today_(), -days), to = addDays_(today_(), 30);
+  const orders = ordersBetween_(from, to).filter(function (o) { return o.status !== '已取消'; });
+  const hits = [];
+  orders.forEach(function (o) {
+    const w = qtyWarnings_(o.items.filter(function (i) { return i.status !== '已取消'; }), o.groups, stats);
+    if (w.length) hits.push({ orderNo: o.orderNo, date: o.useDate, teacher: o.onBehalfOf || o.teacher, className: o.className, project: o.project, warnings: w.map(function (x) { return x.text; }) });
+  });
+  return { days: days, orders: orders.length, flagged: hits.length, items: hits.reduce(function (s, h) { return s + h.warnings.length; }, 0), list: hits };
+}
+
 /** 自動審核：期間內「待處理」且沒有問題的訂單直接審核，有疑問的留給管理者看。
  *  留下來的：有待審核新食材、有異常標記、品項太少（5 樣以下）、同老師同天同班重複 */
 function autoApproveOrders_(from, to, who) {
@@ -2799,13 +2958,21 @@ function autoApproveOrders_(from, to, who) {
     seen[k] = (seen[k] || 0) + 1;
   });
   const ok = [], held = [];
+  let stats = null;
+  try { stats = qtyStats_(); } catch (e) { console.error('數量統計 ' + e.message); }
   orders.forEach(function (o) {
     const act = o.items.filter(function (i) { return i.status !== '已取消'; });
     const food = act.filter(function (i) { return i.id !== TOOL_ID; });
     const why = [];
     if (act.some(function (i) { return i.id === PENDING_ID; })) why.push('有新食材待審核');
     if (flags.orders[o.orderNo] || flags.items[o.orderNo]) why.push('有異常標記');
-    if (food.length <= 5) why.push('食材只有 ' + food.length + ' 樣');
+    if (!food.length) why.push('沒有食材');
+    // 數量、單位跟以前差很多（以前是「食材 5 樣以下」就留下來，太多單要人看）
+    const ns = act.filter(function (i) { return !i.noOrder && noSellText_(i.name, i.vendor); });
+    if (ns.length) why.push(ns.map(function (i) { return noSellText_(i.name, i.vendor) + '：' + i.name; }).join('、'));
+    const qw = stats ? qtyWarnings_(act, o.groups, stats) : [];
+    if (qw.length) why.push('數量要確認：' + qw.map(function (x) { return x.text; }).join('；'));
+    if (!stats && food.length <= 5) why.push('食材只有 ' + food.length + ' 樣');   // 數量統計失敗時照舊
     if (seen[(o.onBehalfOf || o.teacher) + '|' + o.useDate + '|' + o.classTime + '|' + o.className] > 1) why.push('同一堂課有重複訂單');
     const label = shortDateTw_(parseDate_(o.useDate)) + ' ' + (o.onBehalfOf || o.teacher) + ' ' + o.className + ' ' + o.project;
     if (why.length) held.push({ no: o.orderNo, text: label, why: why.join('、') });
@@ -3049,6 +3216,97 @@ function adminReturnOrder(token, orderNo, reason, notify, noClass) {
     } catch (e) { console.error('退單標不用訂貨 ' + e.message); }
   }
   return { ok: true, marked: marked, notify: notify === false ? '沒有通知老師。' : notifyTeacherOfEdit_(orderNo, admin, ['退單'], reason, noClass ? 'return-noclass' : 'return') };
+}
+
+// ---- 班別：正規班、輪調班、僑生班…（批次退單照班別挑：月考只停正規班，輪調班照常上實作） ----
+const CLASS_TYPES = ['正規班', '輪調班', '僑生班', '僑生輪調', '特教班', '國中技藝班', '國中生涯', '夜間部'];
+/** 班級寫法統一：全形數字轉半形、去空白、去括號內容和結尾的「班」（225(中品) → 225、國技3班 → 國技3） */
+function classNo_(c) {
+  return String(c || '').replace(/[０-９]/g, function (x) { return String.fromCharCode(x.charCodeAt(0) - 0xFEE0); })
+    .replace(/[(（][^)）]*[)）]/g, '').replace(/\s+/g, '').replace(/班$/, '').trim();
+}
+/** 從「班級人數」備註找班別：備註「109/110輪調班」→ 109、110 都是輪調班；備註寫僑生、特教也認 */
+function classTypeHints_() {
+  const out = {};
+  if (ss_().getSheetByName(CLASS_SIZE_SHEET)) readTable_(CLASS_SIZE_SHEET, ['班級']).rows.forEach(function (r) {
+    const note = String(r['備註'] || '');
+    const t = /僑生/.test(note) ? (/輪調/.test(note) ? '僑生輪調' : '僑生班') : /輪調/.test(note) ? '輪調班' : /特教/.test(note) ? '特教班' : '';
+    if (!t) return;
+    classKeys_(r['班級']).concat(note.match(/\d{3}/g) || []).forEach(function (k) { k = classNo_(k); if (k && !out[k]) out[k] = t; });
+  });
+  // 課表上課程寫「特教」（例如特教正規班）的班級＝特教班；寫「僑生」的＝僑生班（比備註優先）
+  const sh = ss_().getSheetByName(SHEET.schedule);
+  if (sh && sh.getLastRow() >= 2) readTable_(SHEET.schedule, ['課程', '班級']).rows.forEach(function (r) {
+    const co = String(r['課程'] || '');
+    const t = /特教/.test(co) ? '特教班' : /僑生/.test(co) ? (/輪調/.test(co) ? '僑生輪調' : '僑生班') : '';
+    if (t) classKeys_(r['班級']).forEach(function (k) { k = classNo_(k); if (k) out[k] = t; });
+  });
+  return out;
+}
+/** 管理者手動指定的班別：{ 班級: 班別 }，存在指令碼屬性 CLASS_TYPES */
+function classTypeOverrides_() {
+  try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('CLASS_TYPES') || '{}') || {}; } catch (e) { return {}; }
+}
+function classTypeOf_(className, project, hints, ov) {
+  const raw = String(className || '').trim(), all = raw + ' ' + String(project || '');
+  const keys = [classNo_(raw)].concat(classKeys_(raw).map(classNo_)).filter(Boolean);
+  for (let i = 0; i < keys.length; i++) if (ov[keys[i]]) return ov[keys[i]];
+  if (/生涯/.test(all)) return '國中生涯';
+  if (/^國技|國技班/.test(raw)) return '國中技藝班';
+  if (/特教/.test(all)) return '特教班';
+  if (/僑生/.test(all)) return /輪調/.test(all) ? '僑生輪調' : '僑生班';
+  for (let i = 0; i < keys.length; i++) if (hints[keys[i]]) return hints[keys[i]];
+  if (/輪調/.test(raw)) return '輪調班';
+  if (/夜/.test(raw)) return '夜間部';
+  return '正規班';
+}
+/** 管理者：改某個班級的班別（type 空白＝改回自動判斷） */
+function adminSetClassType(token, className, type) {
+  auth_(token, true);
+  const k = classNo_(className);
+  if (!k) throw new Error('班級是空白的。');
+  if (type && CLASS_TYPES.indexOf(type) < 0) throw new Error('班別不正確。');
+  const ov = classTypeOverrides_();
+  if (type) ov[k] = type; else delete ov[k];
+  PropertiesService.getScriptProperties().setProperty('CLASS_TYPES', JSON.stringify(ov));
+  return { className: k, type: type || classTypeOf_(className, '', classTypeHints_(), ov), manual: !!type };
+}
+
+/** 管理者：批次退單的預覽：from～to 上課、還沒取消的訂單，每張標班別 */
+function adminBatchReturnPreview(token, from, to) {
+  auth_(token, true);
+  const f = parseDate_(from), t = parseDate_(to || from);
+  if (!f || !t) throw new Error('請選擇日期。');
+  if (t < f) throw new Error('結束日期不能比開始日期早。');
+  if ((t - f) / 864e5 > 31) throw new Error('一次最多選 31 天。');
+  t.setHours(23, 59, 59);
+  const hints = classTypeHints_(), ov = classTypeOverrides_();
+  const list = ordersBetween_(f, t).filter(function (o) { return o.status !== '已取消' && !o.archived; }).map(function (o) {
+    const k = classNo_(o.className);
+    return { orderNo: o.orderNo, date: o.useDate, session: sessionOf_(o.classTime), className: o.className, classKey: k,
+      teacher: o.onBehalfOf || o.teacher, project: o.project, status: o.status,
+      type: classTypeOf_(o.className, o.project, hints, ov), manual: !!(k && ov[k]) };
+  }).sort(function (a, b) {
+    return a.date < b.date ? -1 : a.date > b.date ? 1 : SESSIONS.indexOf(a.session) - SESSIONS.indexOf(b.session) || String(a.className).localeCompare(String(b.className));
+  });
+  return { list: list, types: CLASS_TYPES };
+}
+
+/** 管理者：批次退單（月考、停課、露營…）。這堂課自動標「不用訂貨」；不傳 LINE（老師在「我的訂單」看得到原因） */
+function adminBatchReturn(token, orderNos, reason) {
+  auth_(token, true);
+  reason = clean_(reason, 100);
+  if (!reason) throw new Error('請填寫退單原因（例如：月考），老師在「我的訂單」看得到。');
+  const nos = [];
+  (orderNos || []).forEach(function (n) { n = String(n || '').trim(); if (n && nos.indexOf(n) < 0) nos.push(n); });
+  if (!nos.length) throw new Error('請至少勾一張訂單。');
+  if (nos.length > 120) throw new Error('一次最多退 120 張，請分兩次。');
+  const done = [], fail = [];
+  nos.forEach(function (no) {
+    try { adminReturnOrder(token, no, reason, false, true); done.push(no); }
+    catch (e) { fail.push(no + '：' + e.message); }
+  });
+  return { done: done, fail: fail };
 }
 
 /**
@@ -3830,7 +4088,14 @@ function relinkItem_(fromId, toId, name, vendor) {
 }
 
 /** 比對用：去掉空白、括號，英文小寫（跟網頁的 normName 一樣） */
-function learnKey_(t) { return String(t || '').replace(/[\s()（）\[\]【】]/g, '').toLowerCase(); }
+function learnKey_(t) { return foldName_(t).replace(/[\s()（）\[\]【】]/g, '').toLowerCase(); }
+/** 食材名稱的異體字、全形半形當成一樣（蕃茄＝番茄、臺＝台、ＡＢＣ＝ABC）。只換寫法，不會把不同的食材（番茄、番茄醬）合在一起 */
+const FOOD_VARIANTS_ = { '蕃': '番', '臺': '台', '麪': '麵', '麫': '麵', '鷄': '雞', '荳': '豆', '菓': '果', '葱': '蔥', '酱': '醬' };
+function foldName_(t) {
+  let s = String(t || '');
+  try { s = s.normalize('NFKC'); } catch (e) {}
+  return s.replace(/[蕃臺麪麫鷄荳菓葱酱]/g, function (c) { return FOOD_VARIANTS_[c]; });
+}
 
 /** 正式食材的名稱、別名索引：{ name: {key: [id]}, alias: {key: [id]} } */
 function learnIndex_(catalog) {
@@ -5740,6 +6005,10 @@ const LEVELS_ = [
 const GAME_STAGES_ = 5, GAME_DAILY_CAP_ = 10;
 // 小遊戲：catch 接食材、memo 翻牌配對、sort 食材分類快手、unit 單位換算挑戰、recipe 食譜步驟排序
 const GAMES_ = ['catch', 'memo', 'sort', 'unit', 'recipe'];
+// 季節限定小遊戲：ginger 薑餅屋備料（只有 12 月能玩）；不算進「闖關王」的總關數，5 關全破拿限定徽章「🍪 薑餅屋師傅」
+const SEASON_GAMES_ = { ginger: 12 };
+// 後來加的小遊戲：serve 餐廳出餐。一樣拿經驗值，但不算進「闖關王」的總關數（不然老師已經拿到的闖關王會不見）
+const EXTRA_GAMES_ = ['serve', 'shop'];   // shop：開店大冒險
 
 /** 截止時間：上課日期那週的星期一往前一週的「截止星期幾 幾點」 */
 function deadlineFor_(classDate) {
@@ -5884,9 +6153,12 @@ function badgesOf_(t) {
   fam('team', '全科團隊週', '週', [['team1', '🤝', '團隊準時週', 1], ['team3', '🫶', '團隊好夥伴', 3], ['team6', '🏟️', '團隊傳奇', 6]], t.team || 0, function (g) { return '全科老師那週都準時送出（至少 ' + TEAM_MIN_ORDERS_ + ' 張），而且你那週也有叫料，累計 ' + g + ' 週'; });
   // 🎮 闖關
   const gm = t.game || {}, stages = GAMES_.reduce(function (a, k) { return a + (gm[k] || 0); }, 0);
-  fam('game', '小遊戲闖關', '關', [['game3', '🎮', '闖關新手', 3], ['game6', '🕹️', '闖關高手', 10], ['game10', '🏆', '闖關王', GAME_STAGES_ * GAMES_.length]], stages, function (g) { return '所有小遊戲加起來過了 ' + g + ' 關'; });
+  fam('game', '小遊戲闖關', '關', [['game3', '🎮', '闖關新手', 3], ['game6', '🕹️', '闖關高手', 10], ['game10', '🏆', '闖關王', GAME_STAGES_ * GAMES_.length]], stages, function (g) { return '接食材、翻牌配對、食材分類、單位換算、食譜排序這 5 個小遊戲加起來過了 ' + g + ' 關（開店大冒險、餐廳出餐、季節限定遊戲不算）'; });
   // 🥚 彩蛋獵人：在網站各頁找到偶爾冒出來的小彩蛋
   fam('hunt', '小彩蛋尋寶', '個', [['hunt5', '🥚', '彩蛋獵人', 5], ['huntall', '🐣', '彩蛋大師', HUNT_EGGS_.length]], t.eggs || 0, function (g) { return '在網站各頁面找到 ' + g + ' 個偶爾冒出來的小彩蛋'; });
+  // 🍪 12 月限定小遊戲「薑餅屋備料」5 關全破；12 月才顯示，拿到的永遠留著
+  const gingerGot = (gm.ginger || 0) >= GAME_STAGES_;
+  if (gingerGot || today_().getMonth() + 1 === 12) out.push({ k: 'ginger', ico: '🍪', name: '薑餅屋師傅', how: '12 月限定小遊戲「薑餅屋備料」5 關全破（已過 ' + (gm.ginger || 0) + '／' + GAME_STAGES_ + ' 關）', got: gingerGot, limited: true, cur: gm.ginger || 0, goal: GAME_STAGES_, unit: '關' });
   // 🎄 期間限定：還沒開始或進行中的都顯示；過了沒拿到就不顯示
   const td = dateStr_(today_()), lim = t.lim || [];
   LIMITED_.forEach(function (L) {
@@ -5931,7 +6203,7 @@ function statsView_(t, semKey, eggs, who) {
   const title = who ? titleOf_(who, titles) : '';
   return { total: t.total, semKey: semKey, semN: t.sem.n, semOn: t.sem.on, rate: t.sem.n ? Math.round(t.sem.on / t.sem.n * 100) : null, stamps: t.stamps || 0, stampLast: t.stampLast || '', taskWd: lockRule_().wd === 1 ? 5 : lockRule_().wd - 1,
     streak: t.streak || 0, best: t.best || 0, medal: md ? { ico: md.ico, name: md.name } : null, badges: badges, eggsFound: Object.keys(eggs || {}), eggsTotal: HUNT_EGGS_.length,
-    level: level, titles: titles, title: title, game: GAMES_.reduce(function (o, k) { o[k] = t.game[k] || 0; return o; }, { xp: t.game.xp || 0, stages: GAME_STAGES_ }) };
+    level: level, titles: titles, title: title, game: GAMES_.concat(EXTRA_GAMES_, Object.keys(SEASON_GAMES_)).reduce(function (o, k) { o[k] = t.game[k] || 0; return o; }, { xp: t.game.xp || 0, stages: GAME_STAGES_ }) };
 }
 // 🎮 闖關紀錄（指令碼屬性 GAME_<帳號>）
 function gameState_(account) {
@@ -5940,7 +6212,8 @@ function gameState_(account) {
 /** 老師過關：game＝catch（接食材）或 memo（翻牌配對），stage＝第幾關 */
 function gameClear(token, game, stage) {
   const account = auth_(token, false, false, true);
-  if (GAMES_.indexOf(game) < 0) throw new Error('沒有這個遊戲。');
+  if (GAMES_.indexOf(game) < 0 && EXTRA_GAMES_.indexOf(game) < 0 && !SEASON_GAMES_[game]) throw new Error('沒有這個遊戲。');
+  if (SEASON_GAMES_[game] && today_().getMonth() + 1 !== SEASON_GAMES_[game]) throw new Error('這是 ' + SEASON_GAMES_[game] + ' 月限定的遊戲，現在不能玩喔。');
   stage = Number(stage);
   const lock = LockService.getScriptLock(); lock.waitLock(10000);
   try {
@@ -6023,6 +6296,233 @@ function adminGetTeacherStats(token) {
     v.score = v.semOn * 10 + v.streak * 5 + v.nBadges * 3 + (v.medal ? MEDAL_PTS[v.medal.name] || 0 : 0);
     return v;
   }) };
+  } finally { PROP_CACHE_ = null; }
+}
+
+
+// =================== 📌 今天要做的事（管理者）：今天要叫貨的廠商、今天會送到的貨 ===================
+// 每家廠商的叫貨日（指令碼屬性 ORDER_DAYS）：{ 廠商: [{ wd: 叫貨星期(1～5), w: 0 本週／1 下週, from: 星期, to: 星期 }] }
+// 例：{ 'A菜商': [{ wd: 4, w: 1, from: 1, to: 2 }, { wd: 1, w: 0, from: 3, to: 5 }] } ＝週四叫下週一～二、週一叫本週三～五
+function orderDays_() {
+  try { const v = JSON.parse(PropertiesService.getScriptProperties().getProperty('ORDER_DAYS') || '{}'); return v && typeof v === 'object' ? v : {}; } catch (e) { return {}; }
+}
+function adminGetOrderDays(token) { auth_(token, true); return orderDays_(); }
+function adminSetOrderDays(token, map) {
+  auth_(token, true);
+  const out = {};
+  Object.keys(map || {}).slice(0, 40).forEach(function (v) {
+    const name = clean_(v, 30); if (!name) return;
+    const rules = (Array.isArray(map[v]) ? map[v] : []).slice(0, 6).map(function (r) {
+      const n = function (x, lo, hi) { x = Math.round(Number(x)); return x >= lo && x <= hi ? x : null; };
+      const x = { wd: n(r.wd, 1, 5), w: n(r.w, 0, 2), from: n(r.from, 1, 5), to: n(r.to, 1, 5) };
+      return x.wd && x.w !== null && x.from && x.to && x.from <= x.to ? x : null;
+    }).filter(Boolean);
+    if (rules.length) out[name] = rules;
+  });
+  PropertiesService.getScriptProperties().setProperty('ORDER_DAYS', JSON.stringify(out));
+  return out;
+}
+/** 管理者：今天要叫貨的廠商（照叫貨日設定）、今天會送到的貨（照確定的叫貨紀錄），各自做完了沒 */
+function adminTodayTasks(token) {
+  auth_(token, true);
+  const td = today_(), wd = td.getDay(), mon = addDays_(td, -((wd + 6) % 7)), tds = dateStr_(td);
+  const days = orderDays_();
+  // 叫貨紀錄：日期範圍內每家廠商的狀態
+  const pur = ss_().getSheetByName(SHEET.purchase) ? readTable_(SHEET.purchase, ['送貨日期', '廠商']).rows.map(function (x) {
+    return { d: purchaseDate_(x['送貨日期']), v: String(x['廠商'] || '').trim(), g: String(x['送貨組別'] || '').trim(), draft: String(x['狀態'] || '').trim() === '草稿' };
+  }) : [];
+  const toOrder = [];
+  if (wd >= 1 && wd <= 5) Object.keys(days).forEach(function (v) {
+    days[v].forEach(function (r) {
+      if (r.wd !== wd) return;
+      const base = addDays_(mon, 7 * r.w), f = dateStr_(addDays_(base, r.from - 1)), t = dateStr_(addDays_(base, r.to - 1));
+      const rows = pur.filter(function (p) { return p.v === v && p.d >= f && p.d <= t; });
+      const status = !rows.length ? 'none' : rows.every(function (p) { return !p.draft; }) ? 'done' : rows.some(function (p) { return !p.draft; }) ? 'part' : 'draft';
+      toOrder.push({ vendor: v, from: f, to: t, status: status });
+    });
+  });
+  // 有訂單、但這家廠商在這段期間的需求：讓管理者知道有沒有東西要叫（沒有就不用叫）
+  if (toOrder.length) {
+    const lo = toOrder.reduce(function (a, x) { return x.from < a ? x.from : a; }, '9999'), hi = toOrder.reduce(function (a, x) { return x.to > a ? x.to : a; }, '');
+    const need = {};
+    ordersBetween_(parseDate_(lo), (function () { const d = parseDate_(hi); d.setHours(23, 59, 59); return d; })()).forEach(function (o) {
+      if (o.status === '已取消') return;
+      o.items.forEach(function (it) {
+        if (it.status === '已取消' || it.noOrder || it.id === TOOL_ID) return;
+        toOrder.forEach(function (x) { if (it.vendor === x.vendor && o.useDate >= x.from && o.useDate <= x.to) need[x.vendor + x.from] = (need[x.vendor + x.from] || 0) + 1; });
+      });
+    });
+    toOrder.forEach(function (x) { x.lines = need[x.vendor + x.from] || 0; });
+  }
+  // 今天會送到的貨：確定的叫貨紀錄，送貨日期＝今天（一家廠商一個送貨組別一筆）；驗收了沒看驗收紀錄
+  const checked = {};
+  if (ss_().getSheetByName('驗收紀錄')) readTable_('驗收紀錄', ['驗收編號']).rows.forEach(function (r) { checked[String(r['驗收編號'] || '').trim()] = true; });
+  const arrive = {};
+  pur.forEach(function (p) {
+    if (p.draft || p.d !== tds) return;
+    const k = p.v + '|' + p.g, a = arrive[k] = arrive[k] || { vendor: p.v, group: p.g, lines: 0 };
+    a.lines++;
+  });
+  const pre = 'R' + dateStr_(mon).replace(/-/g, '');
+  const deliveries = Object.keys(arrive).map(function (k) { const a = arrive[k]; a.checked = !!checked[pre + '-' + a.vendor + '-' + a.group]; return a; })
+    .sort(function (a, b) { return a.vendor.localeCompare(b.vendor); });
+  return { today: tds, wd: wd, configured: Object.keys(days).length > 0, toOrder: toOrder.sort(function (a, b) { return a.vendor.localeCompare(b.vendor); }), deliveries: deliveries,
+    receiveUrl: PropertiesService.getScriptProperties().getProperty('RECEIVE_URL') || '' };
+}
+
+// =================== 📑 週報表（管理者）：每週一疊，列印、存 PDF 當紙本歷史資料 ===================
+// 金額（料單成本）在網頁上用跟「💰 成本」一樣的算法算；這裡給網頁算不到的：課表叫料狀態、叫貨、驗收、銷貨單、問題品項、經費
+const WEEK_REPORT_FOLDER = '三信家商餐飲科週報表';
+/** 驗收網站把 C烘焙蛋、C中餐蛋 合成一張「C蛋商」（生涯實作另外一張）：週報表照同樣的方式對驗收編號 */
+function rcvVendor_(vendor, group) {
+  const v = String(vendor || '').trim(), g = String(group || '').trim();
+  if (v === 'C烘焙蛋' || v === 'C中餐蛋') return ['C蛋商', /生涯$/.test(g) ? '生涯' : ''];
+  return [v, g];
+}
+function adminWeekReport(token, from, to) {
+  auth_(token, true);
+  const f = parseDate_(from), t = parseDate_(to || from);
+  if (!f || !t) throw new Error('請選擇週次。');
+  t.setHours(23, 59, 59);
+  const mon = addDays_(f, -((f.getDay() + 6) % 7)), pre = 'R' + dateStr_(mon).replace(/-/g, '');
+  const inWeek = function (id) { return String(id || '').indexOf(pre) === 0; };
+  const has = function (n) { return !!ss_().getSheetByName(n); };
+  // 1. 課表上每一堂課的叫料狀態
+  const lessons = lessonsWithStatus_(f, t, null).map(function (x) {
+    return { date: x.date, session: x.session, teacher: x.teacher, course: x.course || '', className: x.className || '', room: x.room || '', status: x.status,
+      note: x.skipNote || x.holiday || '', projects: (x.orders || []).map(function (o) { return o.project; }).filter(Boolean).join('、') };
+  }).sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : SESSIONS.indexOf(a.session) - SESSIONS.indexOf(b.session) || String(a.room).localeCompare(String(b.room)); });
+  // 2. 確定叫貨（一家廠商一個送貨組別一張）
+  const pur = {};
+  if (has(SHEET.purchase)) readTable_(SHEET.purchase, ['送貨日期', '廠商']).rows.forEach(function (x) {
+    const d = purchaseDate_(x['送貨日期']); if (!d || d < dateStr_(f) || d > dateStr_(t)) return;
+    if (String(x['狀態'] || '').trim() === '草稿') return;
+    const vg = rcvVendor_(x['廠商'], x['送貨組別']), v = vg[0], g = vg[1], k = v + '|' + g;
+    const p = pur[k] = pur[k] || { vendor: v, group: g, lines: 0, dates: {} };
+    p.lines++; p.dates[d] = 1;
+  });
+  // 3. 驗收紀錄、銷貨單紀錄（驗收編號＝R＋那週星期一＋廠商＋送貨組別）
+  const checks = {};
+  if (has('驗收紀錄')) readTable_('驗收紀錄', ['驗收編號']).rows.forEach(function (r) {
+    const id = String(r['驗收編號'] || '').trim(); if (!inWeek(id)) return;
+    checks[id] = { id: id, vendor: String(r['廠商'] || ''), group: String(r['送貨組別'] || ''), time: fmtDateTime_(r['驗收時間']), items: Number(r['品項數']) || 0,
+      problems: Number(r['問題數']) || 0, by: String(r['驗收人'] || ''), amount: r['銷貨單金額'] === '' ? '' : Number(r['銷貨單金額']) };
+  });
+  const slips = {}, fundIdx = {};
+  if (has('經費編號')) readTable_('經費編號', ['編號']).rows.forEach(function (r) { const c = String(r['編號'] || '').trim().toUpperCase(); if (c) fundIdx[c] = String(r['實習課程名稱'] || ''); });
+  const codeIn = function (note) { const m = String(note || '').toUpperCase().match(/[A-Z]\d{5}/g); return m ? m.filter(function (c) { return fundIdx[c] !== undefined; })[0] || '' : ''; };
+  if (has('銷貨單紀錄')) readTable_('銷貨單紀錄', ['驗收編號']).rows.forEach(function (r) {
+    const id = String(r['驗收編號'] || '').trim(); if (!inWeek(id)) return;
+    const amt = r['銷貨單金額'] !== '' && r['銷貨單金額'] !== undefined ? Number(r['銷貨單金額']) : r['銷貨單合計'] !== '' && r['銷貨單合計'] !== undefined ? Number(r['銷貨單合計']) : '';
+    slips[id] = { id: id, vendor: String(r['廠商'] || ''), group: String(r['送貨組別'] || ''), amount: amt, none: isTrue_(r['沒有銷貨單']),
+      code: String(r['經費編號'] || '').trim().toUpperCase() || codeIn(r['備註']), invoice: String(r['發票號碼'] || '').replace(/\n/g, '、') };
+  });
+  // 4. 問題品項（少送、沒送、送錯、多送、品質不好、缺貨、其他；停送不算）
+  const issues = [];
+  if (has('驗收明細')) readTable_('驗收明細', ['驗收編號']).rows.forEach(function (r) {
+    const id = String(r['驗收編號'] || '').trim(), st = String(r['狀態'] || '').trim();
+    if (!inWeek(id) || !st || st === '到齊' || st === '停送') return;
+    issues.push({ id: id, vendor: String(r['廠商'] || ''), className: String(r['班級'] || ''), name: String(r['食材名稱'] || ''), expect: String(r['應到'] || ''), got: String(r['實到'] || ''),
+      status: st, note: String(r['備註'] || ''), handle: String(r['處理狀態'] || ''), handleNote: String(r['處理備註'] || '') });
+  });
+  // 叫貨 × 驗收 × 銷貨單：一家廠商一個送貨組別一列
+  const keys = {};
+  Object.keys(pur).forEach(function (k) { keys[k] = 1; });
+  Object.keys(checks).concat(Object.keys(slips)).forEach(function (id) { const x = checks[id] || slips[id]; keys[x.vendor + '|' + x.group] = 1; });
+  const today = dateStr_(today_());
+  const deliveries = Object.keys(keys).map(function (k) {
+    const v = k.split('|')[0], g = k.split('|')[1], id = pre + '-' + v + (g ? '-' + g : ''), p = pur[k], c = checks[id], s = slips[id];   // 跟驗收網站的驗收編號一樣：沒有送貨組別就不加「-」
+    const dates = p ? Object.keys(p.dates).sort() : [];
+    const amount = s && s.amount !== '' ? s.amount : c && c.amount !== '' ? c.amount : '';
+    return { vendor: v, group: g, id: id, ordered: !!p, lines: p ? p.lines : 0, dates: dates, due: dates.length ? dates[dates.length - 1] <= today : false,
+      checked: !!c, checkTime: c ? c.time : '', checker: c ? c.by : '', problems: c ? c.problems : 0, amount: amount, noSlip: !!(s && s.none), code: s ? s.code : '', invoice: s ? s.invoice : '' };
+  }).sort(function (a, b) { return a.vendor.localeCompare(b.vendor) || a.group.localeCompare(b.group); });
+  // 經費：這週銷貨單金額照經費編號加總
+  const funds = {};
+  deliveries.forEach(function (d) {
+    if (d.amount === '' || !(d.amount > 0)) return;
+    const c = d.code || '（沒填經費編號）';
+    const x = funds[c] = funds[c] || { code: c, name: fundIdx[d.code] || '', amount: 0, vendors: [] };
+    x.amount += d.amount; if (x.vendors.indexOf(d.vendor) < 0) x.vendors.push(d.vendor);
+  });
+  return { from: dateStr_(f), to: dateStr_(t), monday: dateStr_(mon), generated: fmtDateTime_(new Date()), by: auth_(token, true), sem: weekSem_(mon),
+    lessons: lessons, deliveries: deliveries, issues: issues, funds: Object.keys(funds).map(function (k) { return funds[k]; }).sort(function (a, b) { return b.amount - a.amount; }) };
+}
+/**
+ * 週報表封面的學年度、學期、第幾週。8～1 月＝上學期（第 1 學期）、2～7 月＝下學期（第 2 學期）；
+ * 學年度＝民國年（8 月起算新學年）。第幾週照管理者設定的開學日（指令碼屬性 SEM_START_115-1）算，開學那週＝第 1 週。
+ */
+function weekSem_(mon) {
+  const y = mon.getFullYear(), m = mon.getMonth() + 1;
+  const roc = m >= 8 ? y - 1911 : y - 1912, term = m >= 8 || m === 1 ? 1 : 2, key = roc + '-' + term;
+  const start = PropertiesService.getScriptProperties().getProperty('SEM_START_' + key) || '';
+  let week = null;
+  const sd = parseDate_(start);
+  if (sd) { const sm = addDays_(sd, -((sd.getDay() + 6) % 7)); week = Math.floor(Math.round((mon - sm) / 864e5) / 7) + 1; }
+  return { roc: roc, term: term, key: key, start: start, week: week, code: key + (week ? '-W' + ('0' + week).slice(-2) : '-' + dateStr_(mon).slice(5).replace('-', '')) };
+}
+/** 管理者：設定某學期的開學日（週報表算第幾週用）。key＝'115-1'，date＝'yyyy-mm-dd'（空白＝清掉） */
+function adminSetSemStart(token, key, date) {
+  auth_(token, true);
+  key = String(key || '').trim();
+  if (!/^\d{2,3}-[12]$/.test(key)) throw new Error('學期代碼不正確。');
+  const p = PropertiesService.getScriptProperties();
+  if (!date) { p.deleteProperty('SEM_START_' + key); return ''; }
+  const d = parseDate_(date); if (!d) throw new Error('日期不正確。');
+  p.setProperty('SEM_START_' + key, dateStr_(d));
+  return dateStr_(d);
+}
+/** 週報表存成 PDF 放雲端硬碟（同名的換新版）。回傳 { url, name } */
+function adminSaveWeekReport(token, html, name) {
+  auth_(token, true);
+  name = clean_(name, 80) || '週報表';
+  html = String(html || '');
+  if (html.length < 200 || html.length > 3000000) throw new Error('週報表內容不正確。');
+  const it = DriveApp.getFoldersByName(WEEK_REPORT_FOLDER), folder = it.hasNext() ? it.next() : DriveApp.createFolder(WEEK_REPORT_FOLDER);
+  const old = folder.getFilesByName(name + '.pdf');
+  while (old.hasNext()) old.next().setTrashed(true);
+  const pdf = Utilities.newBlob(html, 'text/html', name + '.html').getAs('application/pdf').setName(name + '.pdf');
+  const file = folder.createFile(pdf);
+  return { url: file.getUrl(), name: file.getName(), folder: folder.getUrl() };
+}
+/** 這週的週報表 PDF 存過了沒（網頁打開已結束的週，沒存過就自動存一份） */
+function adminWeekReportSaved(token, name) {
+  auth_(token, true);
+  const it = DriveApp.getFoldersByName(WEEK_REPORT_FOLDER);
+  if (!it.hasNext()) return null;
+  const fs = it.next().getFilesByName(clean_(name, 80) + '.pdf');
+  if (!fs.hasNext()) return null;
+  const x = fs.next();
+  return { url: x.getUrl(), time: fmtDateTime_(x.getLastUpdated()) };
+}
+
+// =================== 🏆 老師成就（管理者）：等級、經驗值來源、遊戲闖關、徽章，加上升等和徽章的規則 ===================
+const GAME_NAMES_ = { shop: '🎲 開店大冒險', serve: '🍳 餐廳出餐', memo: '🃏 翻牌配對', catch: '🧺 接食材', sort: '🗂️ 食材分類快手', unit: '⚖️ 單位換算挑戰', recipe: '🍰 食譜步驟排序', ginger: '🍪 薑餅屋備料（12 月限定）' };
+function adminAchievements(token) {
+  auth_(token, true);
+  const all = orderStatsAll_(false), names = (bootStatic_().teachers || []).slice();
+  Object.keys(all.by).forEach(function (w) { if (names.indexOf(w) < 0) names.push(w); });
+  const games = ['shop', 'serve', 'memo', 'catch', 'sort', 'unit', 'recipe'].concat(Object.keys(SEASON_GAMES_));
+  PROP_CACHE_ = PropertiesService.getScriptProperties().getProperties();
+  try {
+    const list = names.map(function (w) {
+      const t = all.by[w] || { total: 0, on: 0 }, v = statsView_(t, all.sem, huntFound_(w), w);
+      const got = v.badges.filter(function (b) { return b.got; });
+      const xp = { onTime: (t.on || 0) * 10, late: Math.max(0, (t.total || 0) - (t.on || 0)) * 3, badges: got.length * 20, eggs: (v.eggsFound || []).length * 5, games: v.game.xp || 0 };
+      return { who: w, level: v.level, title: v.title, xp: xp, total: v.total || 0, rate: v.rate, streak: v.streak, eggs: (v.eggsFound || []).length,
+        game: games.reduce(function (o, k) { o[k] = v.game[k] || 0; return o; }, {}),
+        badges: got.map(function (b) { return { ico: b.ico, name: b.name, limited: !!b.limited }; }), nBadges: got.length,
+        // 快拿到的徽章：還沒拿、有進度、差不多一半以上
+        near: v.badges.filter(function (b) { return !b.got && !b.hidden && b.goal && b.cur && b.cur / b.goal >= 0.5; })
+          .sort(function (a, b) { return b.cur / b.goal - a.cur / a.goal; }).slice(0, 3).map(function (b) { return { ico: b.ico, name: b.name, cur: b.cur, goal: b.goal, unit: b.unit || '' }; }) };
+    });
+    // 規則：全部徽章怎麼拿（隱藏徽章管理者看得到條件）
+    const rules = badgesOf_({ total: 0, on: 0, sem: { n: 0, on: 0 }, streak: 0, best: 0, game: {} }).map(function (b) {
+      const how = b.k === 'night' ? '晚上 10 點後送出過訂單' : b.k === 'dawn' ? '早上 7 點前送出過訂單' : String(b.how || '').replace(/；?\s*目前[^）]*/g, '').replace(/（已[^）]*）/g, '').replace(/（\s*）/g, '');
+      return { ico: b.ico, name: b.name, how: how, fam: b.famName || '', hidden: !!b.hidden, limited: !!b.limited };
+    });
+    return { sem: all.sem, at: all.at, games: games.map(function (k) { return { k: k, name: GAME_NAMES_[k] || k }; }), stages: GAME_STAGES_, dailyCap: GAME_DAILY_CAP_,
+      levels: LEVELS_.map(function (L, i) { return { lv: i + 1, xp: L[0], name: L[1], ico: L[2] }; }), rules: rules, list: list };
   } finally { PROP_CACHE_ = null; }
 }
 
@@ -6436,8 +6936,10 @@ function lessonsWithStatus_(from, to, teacher, st0) {
   }).map(function (x) {
     const k = x.teacher + '|' + x.date + '|' + x.session;
     const hol = holidayOf_(x.date);
-    x.status = have[k] || manual[k] ? 'ordered' : skip[k] ? 'skipped' : hol ? 'holiday' : 'todo';
+    const nw = have[k] || manual[k] || skip[k] || hol ? '' : noOrderWordOf_(x.course, x.room);   // 餐服、烘焙概論…不用叫料
+    x.status = have[k] || manual[k] ? 'ordered' : skip[k] ? 'skipped' : hol ? 'holiday' : nw ? 'skipped' : 'todo';
     if (x.status === 'skipped' && typeof skip[k] === 'string') x.skipNote = skip[k];
+    if (nw) { x.skipNote = '不用叫料的課（' + nw + '）'; x.autoSkip = true; }
     if (have[k]) x.orders = have[k].map(function (o) { return { project: o.project, status: o.status, orderNo: o.orderNo, career: !!o.career }; });   // 我的課顯示訂了什麼（例如巧克力餅乾）
     if (hol) x.holiday = hol;
     return x;
@@ -6874,6 +7376,33 @@ function adminUpdateSchedule(token, row, expect, action, fields, as) {
   return getMyLessons(token, as);
 }
 
+// ---- 不用叫料的課程（餐服、烘焙概論…）：課程名稱或教室含這些字，自動算「不用訂貨」，不算未叫料、不提醒 ----
+const NO_ORDER_DEFAULT = ['餐服', '餐飲服務', '烘焙概論'];
+let NO_ORDER_WORDS_ = null;   // 同一次執行只讀一次
+function noOrderWords_() {
+  if (NO_ORDER_WORDS_) return NO_ORDER_WORDS_;
+  let w = null;
+  try { w = JSON.parse(PropertiesService.getScriptProperties().getProperty('NO_ORDER_COURSES') || 'null'); } catch (e) { w = null; }
+  return NO_ORDER_WORDS_ = Array.isArray(w) ? w : NO_ORDER_DEFAULT.slice();
+}
+/** 這堂課是不是不用叫料：回傳對到的關鍵字（沒對到回傳 ''） */
+function noOrderWordOf_(course, room) {
+  const c = String(course || ''), r = String(room || '');
+  return noOrderWords_().find(function (w) { return w && (c.indexOf(w) >= 0 || r.indexOf(w) >= 0); }) || '';
+}
+/** 管理者：存「不用叫料的課程」關鍵字（整份清單取代） */
+function adminSetNoOrderCourses(token, words) {
+  auth_(token, true);
+  const out = [];
+  (Array.isArray(words) ? words : []).forEach(function (w) {
+    w = clean_(w, 20);
+    if (w && out.indexOf(w) < 0 && out.length < 30) out.push(w);
+  });
+  PropertiesService.getScriptProperties().setProperty('NO_ORDER_COURSES', JSON.stringify(out));
+  NO_ORDER_WORDS_ = out;
+  return out;
+}
+
 /** 管理者：總課表（「課表」分頁全部的課，含已取消的），依教室 × 星期 × 時段排成格子 */
 function adminGetSchedule(token, weekOf) {
   fastReads_();
@@ -6884,16 +7413,19 @@ function adminGetSchedule(token, weekOf) {
   readTable_(SHEET.accounts, ['帳號']).rows.forEach(function (r) { accounts[String(r['帳號']).trim()] = true; });
   rows.forEach(function (x) { x.noAccount = !!x.teacher && !accounts[x.teacher]; });
   const out = { rows: rows };
+  out.noOrder = noOrderWords_();
   const base = parseDate_(weekOf);
   if (!base) return out;
   // 這一週（週一～週五）每堂課的叫料狀態，再加上國技排班、老師自己新增的課
   const mon = addDays_(base, -((base.getDay() + 6) % 7)), fri = addDays_(mon, 4);
   const dates = [0, 1, 2, 3, 4].map(function (i) { return dateStr_(addDays_(mon, i)); });
   const st = lessonStatusMaps_(mon, fri);
-  const status = function (teacher, date, session) {
+  const status = function (teacher, date, session, course, room) {
     const k = teacher + '|' + date + '|' + session;
     const hol = holidayOf_(date);
-    const r = st.have[k] ? { status: 'ordered', orders: st.have[k] } : st.manual[k] ? { status: 'ordered', manual: st.manual[k] } : st.skip[k] ? { status: 'skipped' } : hol ? { status: 'holiday', holiday: hol } : { status: 'todo' };
+    const nw = noOrderWordOf_(course, room);   // 餐服、烘焙概論…不用叫料
+    const r = st.have[k] ? { status: 'ordered', orders: st.have[k] } : st.manual[k] ? { status: 'ordered', manual: st.manual[k] } : st.skip[k] ? { status: 'skipped' } : hol ? { status: 'holiday', holiday: hol } :
+      nw ? { status: 'skipped', autoSkip: nw } : { status: 'todo' };
     if (st.manual[k] || st.skip[k]) r.marked = true;   // 有手動標記（可以改回自動）
     return r;
   };
@@ -6902,8 +7434,9 @@ function adminGetSchedule(token, weekOf) {
     const i = '一二三四五'.indexOf(x.weekday);
     if (i < 0) return;
     if ((x.from && dates[i] < x.from) || (x.to && dates[i] > x.to) || altWeekOff_(x.alt, dates[i])) { x.outOfWeek = true; return; }
-    const r = status(x.teacher, dates[i], x.session);
+    const r = status(x.teacher, dates[i], x.session, x.course, x.room);
     x.status = r.status;
+    x.autoSkip = r.autoSkip || '';
     x.orders = r.orders || [];
     x.manual = r.manual || null;
     x.marked = !!r.marked;
@@ -6911,8 +7444,8 @@ function adminGetSchedule(token, weekOf) {
     x.date = dates[i];
   });
   out.extras = lessonsBetween_(mon, fri, null).filter(function (x) { return x.source !== '課表'; }).map(function (x) {
-    const r = status(x.teacher, x.date, x.session);
-    return { source: x.source, teacher: x.teacher, weekday: '一二三四五'.charAt(dates.indexOf(x.date)), session: x.session, course: x.course,
+    const r = status(x.teacher, x.date, x.session, x.course, x.room);
+    return { source: x.source, autoSkip: r.autoSkip || '', teacher: x.teacher, weekday: '一二三四五'.charAt(dates.indexOf(x.date)), session: x.session, course: x.course,
       className: x.className, room: x.room, status: r.status, orders: r.orders || [], noAccount: !!x.teacher && !accounts[x.teacher],
       manual: r.manual || null, marked: !!r.marked, date: x.date, holiday: r.holiday || '',
       kind: x.source === '自訂' && x.session === '晚上' ? '夜間部' : '日間部' };
@@ -8764,6 +9297,51 @@ function deductNotes_(orders) {
   return out;
 }
 
+
+/** 老師料單：扣貨單扣掉（全部或一部分）的品項，item.ded = true，畫面在品名旁標「（已扣貨）」 */
+function attachDeducted_(list) {
+  const ded = deductNotes_(list);
+  if (!Object.keys(ded).length) return;
+  (list || []).forEach(function (o) {
+    (o.items || []).forEach(function (it) { if (ded[o.orderNo + '|' + String(it.name || '').trim()]) it.ded = true; });
+  });
+}
+
+/**
+ * 廠商少送／沒送／缺貨：驗收網記在「驗收扣除」分頁。這裡照「叫貨紀錄」找到每張訂單每項食材的送貨日期、廠商，
+ * 對到的品項標 it.cut（扣除比例 0～1，空白＝比例算不出來）、it.cutSt（少送／沒送／缺貨）。畫面標示、成本照實到的量算。
+ * A／B／D 照班級點貨，要班級一樣才算；其他廠商是點品項總量，整段期間同一樣食材都照同比例扣。補送不加回。
+ */
+function attachShort_(list) {
+  if (!list || !list.length || !ss_().getSheetByName('驗收扣除')) return;
+  const cuts = readTable_('驗收扣除', ['驗收編號']).rows.filter(function (r) { return String(r['食材名稱'] || '').trim(); });
+  if (!cuts.length) return;
+  const fd = function (v) { const d = toDate_(v); return d ? dateStr_(d) : ''; };
+  const want = {}; list.forEach(function (o) { want[o.orderNo] = true; });
+  const pur = {};
+  readTable_(SHEET.purchase, ['訂單編號', '食材名稱']).rows.forEach(function (r) {
+    const no = String(r['訂單編號'] || '').trim();
+    if (!want[no] || String(r['類型'] || '訂單').trim() !== '訂單') return;
+    pur[no + '|' + String(r['食材名稱'] || '').trim()] = { date: fd(r['送貨日期']), vendor: String(r['廠商'] || '').trim() };
+  });
+  list.forEach(function (o) {
+    (o.items || []).forEach(function (it) {
+      const p = pur[o.orderNo + '|' + String(it.name || '').trim()];
+      if (!p || !p.date) return;
+      const code = p.vendor.charAt(0), perClass = /^[ABD]/.test(code);
+      for (let i = 0; i < cuts.length; i++) {
+        const c = cuts[i];
+        if (String(c['食材名稱']).trim() !== String(it.name).trim() || String(c['廠商'] || '').trim().charAt(0) !== code) continue;
+        if (p.date < fd(c['送貨日期（起）']) || p.date > (fd(c['送貨日期（迄）']) || fd(c['送貨日期（起）']))) continue;
+        if (perClass && String(c['班級'] || '').trim() !== String(o.className || '').trim()) continue;
+        const ratio = c['扣除比例'] === '' ? null : Number(c['扣除比例']);
+        it.cutSt = String(c['狀態'] || '少送').trim();
+        it.cut = ratio !== null && isFinite(ratio) ? ratio : null;
+        return;
+      }
+    });
+  });
+}
 
 // ---- ⚡ 少讀試算表：很少改的分頁（課表、單位換算…）讀過就放在 Google 暫存 5 分鐘，下一次直接拿（快 0.2～1 秒／分頁） ----
 // 系統自己寫這些分頁時馬上丟掉暫存（bootDirty_）；這次執行有拿鎖（要存東西）就一律直接讀試算表，免得照舊的列號寫錯列。
