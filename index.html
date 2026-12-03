@@ -52,6 +52,12 @@ body{padding-bottom:150px}
 .chip .ct{resize:none;overflow:hidden;white-space:nowrap;line-height:1.4;display:block;width:100%;min-width:3em;box-sizing:border-box;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--text);text-align:center;font:600 1.2rem "DFKai-SB","BiauKai","標楷體","Kaiti TC","KaiTi",serif;padding:2px;margin-bottom:3px}
 .chip.br{border-bottom:3px solid var(--accent)}
 .nl{flex-basis:100%;height:0}
+.chip{cursor:pointer}
+.chip.sel{outline:3px solid #f59e0b;outline-offset:1px}
+#selbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;max-width:1000px;margin:6px auto 0;padding:6px 8px;border:2px solid #f59e0b;border-radius:10px;font-size:.85rem}
+#selbar[hidden]{display:none}
+#selbar span{flex:1 1 160px;font-weight:700}
+#selbar button.on{background:#f59e0b;border-color:#f59e0b;color:#111}
 .chip .ctl button.on{color:var(--accent);font-weight:700}
 .chip .ctl{display:flex;justify-content:space-between;gap:2px;margin-top:2px}
 .chip .ctl button{border:none;background:none;color:var(--sub);cursor:pointer;font-size:.9rem;padding:2px 6px}
@@ -69,6 +75,37 @@ body{padding-bottom:150px}
   main{grid-template-columns:repeat(2,1fr);gap:8px;padding:8px 10px}
   .icon img{width:84px;height:84px}
 }
+.chip img{touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.chip.drag{opacity:.4}
+.chip.over{outline:3px dashed var(--accent)}
+dialog.wide{max-width:760px;width:94%;padding:16px}
+dialog .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;margin:8px 0}
+dialog input[type=text],dialog textarea,dialog select{font:inherit;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text)}
+dialog textarea{width:100%;box-sizing:border-box;min-height:140px;font-size:1.1rem}
+dialog input.grow{flex:1 1 200px}
+dialog a.btn{display:inline-block;margin-top:12px;padding:8px 20px;border-radius:8px;background:var(--accent);color:#fff;text-decoration:none}
+#preview{max-height:45vh;overflow:auto;background:#fff;border-radius:8px}
+#preview img{width:100%;display:block}
+.saved{display:flex;gap:8px;align-items:center;text-align:left;border-top:1px solid var(--line)}
+.saved span{flex:1;word-break:break-all}
+.saved button{margin:8px 0;padding:6px 12px}
+#printArea{display:none}
+@media print{
+  @page{size:A4;margin:8mm}
+  body{padding:0!important;margin:0!important;background:#fff!important}
+  body>*{display:none!important}
+  body>#printArea{display:block!important}
+  #printArea img{width:100%;display:block;break-after:page}
+  #printArea img:last-child{break-after:auto}
+}
+.line{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;max-height:16vh;overflow:auto}
+dialog .line button{margin:0;padding:4px 8px;border:1px solid var(--line);background:var(--bg);color:var(--text);font:1.15rem "DFKai-SB","BiauKai","標楷體","Kaiti TC","KaiTi",serif}
+dialog .line button.cur{background:#f59e0b;border-color:#f59e0b;color:#111}
+dialog .line button.none{border-style:dashed}
+#cands{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;max-height:38vh;overflow:auto;padding:4px}
+dialog #cands button{margin:0;padding:4px;border:2px solid var(--line);background:var(--bg);color:var(--text);font-size:.8rem}
+dialog #cands button.cur{border-color:#f59e0b}
+#cands img{display:block;width:100%;height:90px;object-fit:contain;background:#fff;border-radius:6px}
 </style>
 </head>
 <body>
@@ -79,19 +116,31 @@ body{padding-bottom:150px}
   <div id="cats"></div>
   <div id="vers"></div>
 </header>
-<div id="hint">💡 點卡片就會加到下方「組句區」，一個一個點就能組成句子；卡片右上角 ⓘ 可看詳細資料。</div>
+<div id="hint">💡 點卡片就會加到下方「組句區」；點組句區的圖可插入／換圖／刪除，拖圖可排序；卡片右上角 ⓘ 可看詳細資料。</div>
 <main id="grid"></main>
 <footer>圖片出處：慈濟手語圖示（網路公開頁面），僅供課堂內部教學使用，請勿外傳。</footer>
 <dialog id="dlg"></dialog>
 <div id="toast"></div>
+<div id="printArea"></div>
 <div id="tray">
   <div id="trayHead">
     <div id="sentence" class="empty">組句區：點上面的卡片，依序加入</div>
+    <button class="act" id="bType">✍ 打整句</button>
+    <button class="act" id="bLib">📁 句子庫</button>
+    <button class="act" id="bUndo">↶ 復原</button>
     <button class="act" id="bBreak" title="在最後一張後面換行（再按一次取消）">↵ 換行</button>
     <button class="act" id="bBack">⌫ 退一格</button>
     <button class="act" id="bClear">清空</button>
     <button class="act" id="bCopy">複製文字</button>
-    <button class="act main" id="bPng">存成圖片</button>
+    <button class="act main" id="bPng">存圖／列印</button>
+  </div>
+  <div id="selbar" hidden><span id="selmsg"></span>
+    <button class="act" data-m="before">⇤ 前面插入</button>
+    <button class="act" data-m="after">後面插入 ⇥</button>
+    <button class="act" data-m="pick">🔍 挑圖</button>
+    <button class="act" data-m="replace">🔁 換一張</button>
+    <button class="act" data-m="del">✕ 刪除</button>
+    <button class="act" data-m="done">完成</button>
   </div>
   <div id="items"></div>
 </div>
@@ -138,7 +187,8 @@ function drawSug(){
 $("sug").onclick=e=>{const b=e.target.closest("button");if(!b)return;$("q").value=b.dataset.s;render();drawSug();$("q").focus()};
 $("q").oninput=()=>{render();drawSug()};
 
-const SRC=p=>(window.IMGS&&IMGS[p])||p; // 單檔版會把圖片內嵌在 IMGS
+const NOIMG="data:image/svg+xml,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="150" height="170"><rect x="4" y="4" width="142" height="162" fill="#fff" stroke="#999" stroke-width="3" stroke-dasharray="8 6"/><text x="75" y="115" font-size="90" text-anchor="middle" fill="#999">?</text></svg>');
+const SRC=p=>p=="?"?NOIMG:(window.IMGS&&IMGS[p])||p; // 單檔版會把圖片內嵌在 IMGS
 const icon=d=>d.img?`<img src="${SRC(d.img)}" alt="${d.w}">`:d.e;
 
 function render(){
@@ -152,7 +202,7 @@ function render(){
   if(q&&!idset)list=list.map((d,i)=>[d,i]).sort((a,b)=>rank(a[0].w)-rank(b[0].w)||a[0].w.length-b[0].w.length||a[1]-b[1]).map(x=>x[0]);
   $("grid").innerHTML=list.length?list.map(d=>`<div class="card${d.wide?" wide":""}" data-w="${d.w}" data-k="${d.img}"><span class="no">${d.id}</span><button class="info" data-k="${d.img}" title="詳細資料" aria-label="詳細資料">ⓘ</button><div class="icon">${icon(d)}</div><div class="w">${d.w}</div><div class="c">${d.c}${d.v?`<span class="tag">${d.v}</span>`:""}</div></div>`).join(""):`<div id="empty">找不到結果</div>`;
 }
-const byKey=k=>DATA.find(x=>x.img==k);
+const byKey=k=>k=="?"?{img:"?",w:"？"}:DATA.find(x=>x.img==k);
 function showInfo(k){
   const d=byKey(k);if(!d)return;
   $("dlg").innerHTML=`<div class="icon">${icon(d)}</div><h2>${d.w}</h2><p><b>編號：</b>${d.id}</p><p><b>分類：</b>${d.c}</p><p><b>出處：</b>${d.src||''}${d.v?`（${d.v}版）`:''}</p><button onclick="dlg.close()">關閉</button>`;
@@ -162,10 +212,10 @@ $("grid").onclick=e=>{
   const inf=e.target.closest(".info");
   if(inf){showInfo(inf.dataset.k);return}
   const card=e.target.closest(".card");if(!card)return;
-  sent.push({k:card.dataset.k,t:byKey(card.dataset.k).w});saveSent();drawTray();
+  const msg=addCard(card.dataset.k);saveSent();drawTray();
   card.classList.add("added");setTimeout(()=>card.classList.remove("added"),250);
-  const it=$("items");it.scrollTop=it.scrollHeight;
-  toast(`已加入「${byKey(card.dataset.k).w}」（第 ${sent.length} 個）`);
+  showSel();
+  toast(msg);
   if(navigator.vibrate)navigator.vibrate(15);
 };
 let toastT;
@@ -175,20 +225,60 @@ $("dlg").onclick=e=>{if(e.target==$("dlg"))$("dlg").close()};
 /* ---- 組句區 ---- */
 let sent=[];
 try{sent=JSON.parse(localStorage.getItem("sent")||"[]").map(x=>typeof x=="string"?{k:x}:x).filter(x=>x&&byKey(x.k));sent.forEach(x=>{if(x.t==null)x.t=byKey(x.k).w})}catch(_){sent=[]}
-function saveSent(){try{localStorage.setItem("sent",JSON.stringify(sent))}catch(_){}}
+let hist=[],lastSaved=JSON.stringify(sent),lastTag=null,lastTime=0;
+function persist(){try{localStorage.setItem("sent",lastSaved)}catch(_){}}
+function saveSent(tag){ // 每次變動記一筆，供「復原」使用；同一格連續打字只記一筆
+  const cur=JSON.stringify(sent);if(cur==lastSaved)return;
+  const now=Date.now();
+  if(!(tag&&tag==lastTag&&now-lastTime<3000)){hist.push(lastSaved);if(hist.length>100)hist.shift()}
+  lastTag=tag||null;lastTime=now;lastSaved=cur;persist();
+}
 function sentText(){return sent.map(x=>x.t+(x.b?"\n":"")).join("").trim()}
+let sel=-1,mode=null; // 組句區目前選到第幾張、下一次點卡片要做什麼
+function addCard(k){
+  const n={k,t:byKey(k).w},w=n.t;
+  if(sel<0||!sent[sel]||!mode){sel=-1;sent.push(n);return `已加入「${w}」（第 ${sent.length} 個）`}
+  if(mode=="replace"){n.b=sent[sel].b;sent[sel]=n;mode=null;return `已換成「${w}」`}
+  if(mode=="before"){sent.splice(sel,0,n)}
+  else{n.b=sent[sel].b;sent[sel].b=false;sent.splice(++sel,0,n)}
+  mode="after"; // 繼續點就接在剛插入的那張後面
+  return `已插入「${w}」（第 ${sel+1} 個）`;
+}
+function removeAt(i){
+  if(sent[i].b&&i>0)sent[i-1].b=true;
+  sent.splice(i,1);sel=-1;mode=null;
+}
+function showSel(){ // 讓選取的那張（或最後一張）留在看得到的地方
+  const it=$("items"),c=it.querySelector(".chip.sel");
+  if(c)it.scrollTop=c.offsetTop-it.offsetTop-10;else it.scrollTop=it.scrollHeight;
+}
+function drawBar(){
+  if(!sent[sel]){sel=-1;mode=null}
+  const bar=$("selbar");bar.hidden=sel<0;if(sel<0)return;
+  const name=`第 ${sel+1} 張「${sent[sel].t}」`;
+  $("selmsg").textContent=mode=="before"?`點上面的卡片 → 插在${name}前面`:mode=="after"?`點上面的卡片 → 插在${name}後面`:mode=="replace"?`點上面的卡片 → 換掉${name}`:`已選${name}`;
+  bar.querySelectorAll("button").forEach(b=>b.classList.toggle("on",b.dataset.m==mode));
+}
 function drawTray(){
+  if(!sent[sel]){sel=-1;mode=null}
   const s=$("sentence");
   if(sent.length){s.className="";s.textContent=sentText().replace(/\n/g," / ")}else{s.className="empty";s.textContent="組句區：點上面的卡片，依序加入"}
   $("items").innerHTML=sent.map((x,i)=>{const d=byKey(x.k);
-    return `<div class="chip${x.b?" br":""}" data-i="${i}"><textarea class="ct" rows="1" enterkeyhint="enter" aria-label="文字（可自行輸入，按換行鍵跳行）">${x.t.replace(/&/g,"&amp;").replace(/</g,"&lt;")}</textarea><img src="${SRC(d.img)}" alt="${d.w}"><div class="ctl"><button data-a="l" title="往左移">◀</button><button data-a="b" title="在這之後換行" class="${x.b?"on":""}">↵</button><button class="x" data-a="x" title="移除">✕</button><button data-a="r" title="往右移">▶</button></div></div>${x.b?`<div class="nl"></div>`:""}`}).join("");
+    return `<div class="chip${x.b?" br":""}${i==sel?" sel":""}" data-i="${i}"><textarea class="ct" rows="1" enterkeyhint="enter" aria-label="文字（可自行輸入，按換行鍵跳行）">${x.t.replace(/&/g,"&amp;").replace(/</g,"&lt;")}</textarea><img src="${SRC(d.img)}" alt="${d.w}" draggable="false"><div class="ctl"><button data-a="l" title="往左移">◀</button><button data-a="b" title="在這之後換行" class="${x.b?"on":""}">↵</button><button class="x" data-a="x" title="移除">✕</button><button data-a="r" title="往右移">▶</button></div></div>${x.b?`<div class="nl"></div>`:""}`}).join("");
+  drawBar();
   $("tray").style.display="";
   document.body.style.paddingBottom=($("tray").offsetHeight+20)+"px";
 }
 $("items").onclick=e=>{
-  const b=e.target.closest("button");if(!b)return;
+  if(justDragged){justDragged=false;return}
+  const b=e.target.closest("button");
+  if(!b){ // 點圖片或空白處＝選取這張（再點一次取消）
+    const c=e.target.closest(".chip");if(!c||e.target.classList.contains("ct"))return;
+    const j=+c.dataset.i;sel=sel==j?-1:j;mode=null;const y=$("items").scrollTop;drawTray();$("items").scrollTop=y;return;
+  }
   const i=+b.closest(".chip").dataset.i,a=b.dataset.a;
-  if(a=="x")sent.splice(i,1);
+  if(a=="l"||a=="r"||a=="x"){sel=-1;mode=null}
+  if(a=="x")removeAt(i);
   else if(a=="b")sent[i].b=!sent[i].b;
   else if(a=="l"&&i>0)[sent[i-1],sent[i]]=[sent[i],sent[i-1]];
   else if(a=="r"&&i<sent.length-1)[sent[i+1],sent[i]]=[sent[i],sent[i+1]];
@@ -203,11 +293,17 @@ $("items").addEventListener("beforeinput",e=>{
   if(!e.target.classList.contains("ct")||!/^insert(LineBreak|Paragraph)$/.test(e.inputType))return;
   e.preventDefault();toggleBreak(+e.target.closest(".chip").dataset.i);
 });
-$("items").oninput=e=>{const c=e.target.closest(".chip");if(!c||!e.target.classList.contains("ct"))return;if(/[\r\n]/.test(e.target.value))e.target.value=e.target.value.replace(/[\r\n]+/g,"");sent[+c.dataset.i].t=e.target.value;saveSent();const s=$("sentence");s.className=sent.length?"":"empty";s.textContent=sentText().replace(/\n/g," / ")};
+$("items").oninput=e=>{const c=e.target.closest(".chip");if(!c||!e.target.classList.contains("ct"))return;if(/[\r\n]/.test(e.target.value))e.target.value=e.target.value.replace(/[\r\n]+/g,"");sent[+c.dataset.i].t=e.target.value;saveSent("t"+c.dataset.i);const s=$("sentence");s.className=sent.length?"":"empty";s.textContent=sentText().replace(/\n/g," / ")};
+$("selbar").onclick=e=>{
+  const b=e.target.closest("button");if(!b||sel<0)return;
+  const m=b.dataset.m;
+  if(m=="pick"){pick(sel);return}
+  if(m=="del")removeAt(sel);else if(m=="done"){sel=-1;mode=null}else mode=m;
+  saveSent();drawTray();showSel();
+};
 $("bBreak").onclick=()=>{
   if(!sent.length)return;
-  const x=sent[sent.length-1];x.b=!x.b;saveSent();drawTray();
-  const it=$("items");it.scrollTop=it.scrollHeight;
+  const x=sent[sel>=0?sel:sent.length-1];x.b=!x.b;saveSent();drawTray();showSel();
   toast(x.b?"已換行，下一張從新的一行開始":"已取消換行");
 };
 $("bBack").onclick=()=>{sent.pop();saveSent();drawTray()};
@@ -226,33 +322,181 @@ $("bCopy").onclick=async()=>{
 };
 function flash(id,txt){const b=$(id),o=b.textContent;b.textContent=txt;setTimeout(()=>b.textContent=o,1200)}
 const loadImg=src=>new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=rej;im.src=src});
-$("bPng").onclick=async()=>{
-  if(!sent.length)return;
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const SIZES={S:[120,30],M:[170,40],L:[240,56]};
+const store=(k,v)=>{try{localStorage.setItem(k,v)}catch(_){}};
+const read=(k,d)=>{try{return localStorage.getItem(k)??d}catch(_){return d}};
+let title=read("title",""),size=read("size","M");if(!SIZES[size])size="M";
+// 排版：只在使用者換行的地方分行；print=true 時分成 A4 頁面
+async function makePages(print){
+  const ims=await Promise.all(sent.map(x=>loadImg(SRC(byKey(x.k).img))));
+  const[H,FS]=SIZES[size],P=28,G=22,TH=FS+14,RG=26,MAXW=1144,TS=Math.round(FS*1.3);
+  const fam=`"DFKai-SB","BiauKai","標楷體","Kaiti TC","KaiTi","STKaiti",serif`,FONT=`${FS}px ${fam}`,TFONT=`bold ${TS}px ${fam}`;
+  const m=document.createElement("canvas").getContext("2d");
+  m.font=TFONT;const titleW=title?m.measureText(title).width:0;m.font=FONT;
+  const items=ims.map((im,i)=>{let h=H,w=im.naturalWidth*h/im.naturalHeight;if(w>MAXW){w=MAXW;h=im.naturalHeight*w/im.naturalWidth}
+    const t=sent[i].t||"";return{im,w,h,t,bw:Math.max(w,m.measureText(t).width),br:!!sent[i].b}});
+  let need=titleW,run=0;for(const it of items){run+=(run?G:0)+it.bw;need=Math.max(need,run);if(it.br)run=0}
+  const W=Math.ceil(print?Math.min(2480,Math.max(1240,need+2*P)):Math.min(3600,Math.max(600,need+2*P)));
+  const rows=[];let row=[],x=P;
+  const endRow=()=>{if(row.length)rows.push({row,h:TH+Math.max(...row.map(r=>r.it.h))});row=[];x=P};
+  for(const it of items){if(x>P&&x+it.bw>W-P)endRow();row.push({it,x});x+=it.bw+G;if(it.br)endRow()}
+  endRow();
+  const pageH=print?Math.floor(W*1.43):Infinity,head=title?TS+30:0;
+  const pages=[];let cur=[],y=P+head;
+  for(const r of rows){if(cur.length&&y+r.h>pageH-P){pages.push({cur,end:y});cur=[];y=P}cur.push({...r,y});y+=r.h+RG}
+  pages.push({cur,end:y});
+  return pages.map((pg,n)=>{
+    const c=document.createElement("canvas");c.width=W;c.height=Math.ceil(print?pageH:pg.end-RG+P);
+    const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.fillStyle="#111";g.textAlign="center";
+    if(n==0&&title){g.font=TFONT;g.fillText(title,W/2,P+TS)}
+    g.font=FONT;
+    for(const r of pg.cur)for(const{it,x}of r.row){g.fillText(it.t,x+it.bw/2,r.y+FS);g.drawImage(it.im,x+(it.bw-it.w)/2,r.y+TH,it.w,it.h)}
+    return c;
+  });
+}
+function openDlg(html,wide){const d=$("dlg");d.className=wide?"wide":"";d.innerHTML=html;if(!d.open)d.showModal()}
+const closeBtn=`<button onclick="dlg.close()">關閉</button>`;
+let drawNo=0;
+async function drawPreview(){
+  const no=++drawNo;
   try{
-    const ims=await Promise.all(sent.map(x=>loadImg(SRC(byKey(x.k).img))));
-    const W=1200,P=28,G=22,H=170,FS=40,TH=FS+14,RG=26,MAXW=W-2*P;
-    const FONT=`${FS}px "DFKai-SB","BiauKai","標楷體","Kaiti TC","KaiTi","STKaiti",serif`;
-    const m=document.createElement("canvas").getContext("2d");m.font=FONT;
-    const items=ims.map((im,i)=>{let h=H,w=im.naturalWidth*h/im.naturalHeight;if(w>MAXW){w=MAXW;h=im.naturalHeight*w/im.naturalWidth}
-      const t=sent[i].t||"";const tw=m.measureText(t).width;return{im,w,h,t,bw:Math.max(w,tw),br:!!sent[i].b}});
-    let x=P,y=P,rowH=0;const pos=[];
-    for(const it of items){const ih=TH+it.h;
-      if(x>P&&x+it.bw>W-P){x=P;y+=rowH+RG;rowH=0}
-      pos.push([x,y]);x+=it.bw+G;rowH=Math.max(rowH,ih);
-      if(it.br){x=P;y+=rowH+RG;rowH=0}}
-    const total=y+rowH+P;
-    const c=document.createElement("canvas");c.width=W;c.height=total;
-    const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,W,total);g.fillStyle="#111";g.font=FONT;g.textAlign="center";g.textBaseline="alphabetic";
-    items.forEach((it,i)=>{const[px,py]=pos[i];g.fillText(it.t,px+it.bw/2,py+FS);g.drawImage(it.im,px+(it.bw-it.w)/2,py+TH,it.w,it.h)});
-    // 嵌入式檢視器不允許腳本下載，所以改成跳出圖片：手機長按圖片即可「儲存／分享」，電腦可用下載連結
-    let url;try{url=c.toDataURL("image/png")}catch(_){url=null}
-    if(!url){$("dlg").innerHTML=`<p>無法產生圖片，請改用螢幕截圖。</p><button onclick="dlg.close()">關閉</button>`;$("dlg").showModal();return}
-    $("dlg").innerHTML=`<h2>你的句子</h2><p>${sentText().replace(/\n/g,"<br>")}</p><img src="${url}" alt="手語句子" style="width:100%;background:#fff;border-radius:8px"><p>手機：長按圖片 → 儲存／分享。電腦：在圖片上按右鍵 → 另存圖片。</p><button onclick="dlg.close()">關閉</button>`;
-    $("dlg").showModal();
-  }catch(err){
-    $("dlg").innerHTML=`<p>存圖失敗，請改用螢幕截圖。</p><button onclick="dlg.close()">關閉</button>`;$("dlg").showModal();
-  }
+    const[c]=await makePages(false),url=c.toDataURL("image/png");
+    if(no!=drawNo||!$("preview"))return;
+    $("preview").innerHTML=`<img src="${url}" alt="手語句子">`;
+    $("dl").href=url;$("dl").download=(title||"手語句子").replace(/[\\/:*?"<>|]/g,"")+".png";
+  }catch(_){if($("preview"))$("preview").innerHTML=`<p style="color:#111;padding:12px">無法產生圖片，請改用螢幕截圖。</p>`}
+}
+$("bPng").onclick=()=>{
+  if(!sent.length){toast("組句區還是空的");return}
+  openDlg(`<div class="row"><input type="text" id="ttl" class="grow" placeholder="標題（歌名或課名，可不填）" value="${esc(title)}"><select id="size" aria-label="大小"><option value="S">小</option><option value="M">中</option><option value="L">大</option></select></div><div id="preview"></div><div class="row"><a class="btn" id="dl">⬇ 下載圖片</a><button id="doPrint">🖨 列印 A4</button>${closeBtn}</div><p style="font-size:.8rem;text-align:center">如果下載沒反應：手機長按圖片儲存；電腦在圖片上按右鍵另存。</p>`,true);
+  $("size").value=size;
+  let t;$("ttl").oninput=e=>{title=e.target.value;store("title",title);clearTimeout(t);t=setTimeout(drawPreview,300)};
+  $("size").onchange=e=>{size=e.target.value;store("size",size);drawPreview()};
+  $("doPrint").onclick=async()=>{
+    const pages=await makePages(true);
+    $("printArea").innerHTML=pages.map(c=>`<img src="${c.toDataURL("image/png")}" alt="">`).join("");
+    await Promise.all([...$("printArea").querySelectorAll("img")].map(i=>i.decode().catch(()=>{})));
+    $("dlg").close();window.print();
+  };
+  drawPreview();
 };
+
+/* ---- 打整句自動配圖 ---- */
+let dict=null;
+function matchText(text){
+  if(!dict){dict=new Map();for(const d of DATA){const w=d.w.replace(/[①②③④⑤⑥]/g,""),o=dict.get(w);if(!o||(o.c=="待確認"&&d.c!="待確認"))dict.set(w,d)}}
+  const out=[],miss=[];let unsure=0;
+  for(const line of text.split(/\n/)){
+    const cs=[...line.replace(/[\s，。、！？；：,.!?;:「」『』（）()…～~\-]/g,"")];if(!cs.length)continue;
+    for(let i=0;i<cs.length;){
+      let n=0,d;
+      // 先找核對過的詞（長的優先），都沒有才用「待確認」的
+      const find=ok=>{for(let k=Math.min(8,cs.length-i);k>0;k--){const e=dict.get(cs.slice(i,i+k).join(""));if(e&&(ok||e.c!="待確認")){n=k;return e}}};
+      d=find(false)||find(true);
+      if(d){out.push({k:d.img,t:cs.slice(i,i+n).join("")});if(d.c=="待確認")unsure++;i+=n}
+      else{out.push({k:"?",t:cs[i]});miss.push(cs[i]);i++}
+    }
+    out[out.length-1].b=true;
+  }
+  if(out.length)out[out.length-1].b=false;
+  return{out,miss,unsure};
+}
+$("bType").onclick=()=>{
+  openDlg(`<h2>打整句自動配圖</h2><textarea id="whole" placeholder="貼上或輸入句子，要換行就按 Enter。&#10;例如：心正行正修行人"></textarea><div class="row"><button id="mPick">逐字挑圖（取代目前組句）</button><button id="mNew">自動配圖（取代目前組句）</button><button id="mAdd">接在後面</button>${closeBtn}</div>`,true);
+  const go=add=>{
+    const r=matchText($("whole").value);if(!r.out.length)return;
+    if(add&&sent.length){sent[sent.length-1].b=true;sent=sent.concat(r.out)}else sent=r.out;
+    sel=-1;mode=null;saveSent();drawTray();showSel();
+    if(r.miss.length||r.unsure)openDlg(`<h2>配圖完成</h2>${r.miss.length?`<p><b>字典沒有、先留空格的字：</b>${esc([...new Set(r.miss)].join("、"))}<br>點空格那張，再按「換一張」挑圖。</p>`:""}${r.unsure?`<p><b>有 ${r.unsure} 張用的是「待確認」的圖</b>，請檢查手勢對不對。</p>`:""}${closeBtn}`);
+    else $("dlg").close();
+  };
+  $("mNew").onclick=()=>go(false);$("mAdd").onclick=()=>go(true);
+  $("mPick").onclick=()=>{
+    const r=matchText($("whole").value);if(!r.out.length)return;
+    sent=r.out;sel=-1;mode=null;saveSent();drawTray();pick(0);
+  };
+};
+
+/* ---- 逐字挑圖：整句先打好，再一個一個點圖，點完自動跳下一個 ---- */
+const base=w=>w.replace(/[①②③④⑤⑥]/g,"");
+function candidates(q){
+  if(!q)return[];
+  const rank=d=>(base(d.w)==q?0:base(d.w).startsWith(q)?2:4)+(d.c=="待確認"?1:0);
+  return DATA.filter(d=>base(d.w).includes(q)).sort((a,b)=>rank(a)-rank(b)||a.id-b.id).slice(0,60);
+}
+function pick(i){
+  const x=sent[i];if(!x)return;
+  openDlg(`<div class="line">${sent.map((y,j)=>`<button data-j="${j}" class="${j==i?"cur":""}${y.k=="?"?" none":""}">${esc(y.t||"　")}</button>${y.b?'<div class="nl"></div>':""}`).join("")}</div><div class="row"><b>第 ${i+1}／${sent.length} 個</b><input type="text" id="pq" class="grow" aria-label="改用別的字找圖" value="${esc(x.t)}">${[...x.t].length>1?'<button id="split">拆成單字</button>':""}</div><div id="cands"></div><div class="row"><button id="prev">◀ 上一個</button><button id="next">下一個 ▶</button><button onclick="dlg.close()">完成</button></div>`,true);
+  const list=q=>{const c=candidates(q);$("cands").innerHTML=c.length?c.map(d=>`<button data-k="${d.img}" class="${d.img==x.k?"cur":""}"><img src="${SRC(d.img)}" alt="${d.w}" loading="lazy">${d.w}${d.c=="待確認"?"（待確認）":""}</button>`).join(""):"<p>字典找不到，請在上面改用別的字找圖，或按「下一個」略過。</p>"};
+  list(x.t);
+  document.querySelector(".line .cur").scrollIntoView({block:"nearest"});
+  $("pq").oninput=e=>list(e.target.value.trim());
+  const go=j=>{if(j<0)return;if(j>=sent.length){$("dlg").close();toast("整句挑完了");return}pick(j)};
+  $("prev").onclick=()=>go(i-1);$("next").onclick=()=>go(i+1);
+  document.querySelector(".line").onclick=e=>{const b=e.target.closest("button");if(b)pick(+b.dataset.j)};
+  $("cands").onclick=e=>{const b=e.target.closest("button");if(!b)return;x.k=b.dataset.k;saveSent();drawTray();go(i+1)};
+  if($("split"))$("split").onclick=()=>{
+    const parts=[...x.t].map(ch=>{const c=candidates(ch)[0];return{k:c&&base(c.w)==ch?c.img:"?",t:ch}});
+    parts[parts.length-1].b=x.b;sent.splice(i,1,...parts);saveSent();drawTray();pick(i);
+  };
+}
+
+/* ---- 句子庫 ---- */
+function library(){try{return JSON.parse(read("library","[]"))}catch(_){return[]}}
+function showLib(){
+  const L=library(),def=title||sent.map(x=>x.t).join("").slice(0,12);
+  openDlg(`<h2>句子庫</h2><div class="row"><input type="text" id="sname" class="grow" placeholder="幫目前的句子取名" value="${esc(def)}"><button id="sadd">儲存目前句子</button></div><div id="slist">${L.length?L.map((e,i)=>`<div class="saved" data-i="${i}"><span>${esc(e.name)}（${e.sent.length} 張）</span><button data-a="open">開啟</button><button data-a="rm">刪除</button></div>`).join(""):"<p>還沒有儲存的句子。</p>"}</div><p style="font-size:.8rem">句子只存在這台裝置的這個瀏覽器裡。</p>${closeBtn}`,true);
+  $("sadd").onclick=()=>{
+    const name=$("sname").value.trim();if(!sent.length||!name){toast("要有句子和名稱才能儲存");return}
+    const L=library().filter(e=>e.name!=name);L.unshift({name,title,sent});store("library",JSON.stringify(L));showLib();
+  };
+  $("slist").onclick=e=>{
+    const b=e.target.closest("button");if(!b)return;
+    const i=+b.closest(".saved").dataset.i,L=library();
+    if(b.dataset.a=="open"){sent=L[i].sent.filter(x=>byKey(x.k));title=L[i].title||"";store("title",title);sel=-1;mode=null;saveSent();drawTray();$("dlg").close()}
+    else if(b.dataset.arm){L.splice(i,1);store("library",JSON.stringify(L));showLib()}
+    else{b.dataset.arm=1;b.textContent="確定刪除？"}
+  };
+}
+$("bLib").onclick=showLib;
+
+/* ---- 復原 ---- */
+$("bUndo").onclick=()=>{
+  if(!hist.length){toast("沒有可以復原的步驟");return}
+  lastSaved=hist.pop();lastTag=null;sent=JSON.parse(lastSaved);sel=-1;mode=null;persist();drawTray();
+};
+
+/* ---- 拖曳排序（滑鼠、手指都可以，拖「圖」） ---- */
+let drag=null,justDragged=false;
+function moveCard(from,to){
+  const x=sent[from],right=to>from;
+  if(x.b&&from>0)sent[from-1].b=true;
+  x.b=false;sent.splice(from,1);sent.splice(to,0,x);
+  if(right&&sent[to-1].b){sent[to-1].b=false;x.b=true}
+}
+const chipAt=e=>{const el=document.elementFromPoint(e.clientX,e.clientY);return el&&el.closest("#items .chip")};
+const clearOver=()=>document.querySelectorAll("#items .over").forEach(c=>c.classList.remove("over"));
+$("items").addEventListener("pointerdown",e=>{
+  justDragged=false;
+  if(e.target.tagName!="IMG"||e.button>0)return;
+  drag={chip:e.target.closest(".chip"),x:e.clientX,y:e.clientY,on:false};
+});
+addEventListener("pointermove",e=>{
+  if(!drag)return;
+  if(!drag.on){if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<8)return;drag.on=true;drag.chip.classList.add("drag")}
+  const it=$("items"),r=it.getBoundingClientRect();
+  if(e.clientY<r.top+24)it.scrollTop-=12;else if(e.clientY>r.bottom-24)it.scrollTop+=12;
+  clearOver();const c=chipAt(e);if(c&&c!=drag.chip)c.classList.add("over");
+});
+function endDrag(e){
+  if(!drag)return;const d=drag;drag=null;if(!d.on)return;
+  justDragged=true;setTimeout(()=>justDragged=false,50);
+  clearOver();d.chip.classList.remove("drag");
+  const c=e.type=="pointerup"&&chipAt(e);
+  if(c&&c!=d.chip){moveCard(+d.chip.dataset.i,+c.dataset.i);sel=-1;mode=null;const y=$("items").scrollTop;saveSent();drawTray();$("items").scrollTop=y}
+}
+addEventListener("pointerup",endDrag);addEventListener("pointercancel",endDrag);
 render();drawTray();
 </script>
 </body>
