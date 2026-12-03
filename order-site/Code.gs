@@ -2910,6 +2910,7 @@ function qtyWarnings_(lines, groups, stats) {
       let hint = '';
       if (perGroup && groups >= 3 && Math.abs(ratio - groups) / groups <= 0.35) hint = '是不是全班的量又乘了組數？';
       else if (perGroup && groups >= 3 && Math.abs(1 / ratio - groups) / groups <= 0.35) hint = '是不是只填了一組的量？全班要再乘 ' + groups + ' 組。';
+      else if (ratio >= 8 && f.fam !== '重量' && f.fam !== '容量' && q >= 50) hint = '是不是想打「' + fmt(q) + ' g（克）」，單位沒改到？';
       else if (ratio >= 8) hint = '是不是多打了 0，或單位選錯（g／公斤／斤）？';
       out.push({ name: l.name, kind: 'qty', text: head + (ratio > 1 ? '比平常多約 ' + Math.round(ratio) + ' 倍' : '只有平常的約 1/' + Math.round(1 / ratio)) +
         '（' + usual + (perGroup ? '，這次 ' + groups + ' 組' : '') + '）' + (hint ? '，' + hint : '') });

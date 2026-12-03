@@ -5726,7 +5726,18 @@
     ok.sort(function (a, b) { return (by[b] || 0) - (by[a] || 0); });
     return ok.map(function (k) { return raw[k]; });
   }
+  // 菜商用「顆、個、條…」訂了很大的數字（例如洋蔥 784 顆）：多半是想打克，單位沒改到
+  var COUNT_U = ['顆', '個', '粒', '條', '根', '支', '把', '朵', '片', '株', '頭', '球', '粒'];
+  function gramSlip(c) {
+    var q = toNum(c.qty), al = itemAllowed(c);
+    if (!(q >= 50) || COUNT_U.indexOf(normUnit(c.unit)) < 0 || String(c.vendor || '').charAt(0) !== 'A') return '';
+    if (!al) return 'g';
+    return ['g', '公斤', '斤'].filter(function (u) { return al.indexOf(u) >= 0; })[0] || '';
+  }
   function unitWarnHtml(c) {
+    var gs = gramSlip(c);
+    if (gs) return '<span style="color:#b42318;font-weight:600">⚠ ' + esc(fmtQty(toNum(c.qty))) + ' ' + esc(c.unit) + '？數量很大，是不是要打「' + esc(gs) + '」？</span>' +
+      ' <button type="button" class="btn ghost small" data-uset="' + esc(gs) + '" style="padding:0 6px">改成 ' + esc(gs) + '</button>';
     var us = unitOdd(c); if (!us) return '';
     return '<span style="color:#b54708">⚠ 平常用「' + esc(us.join('、')) + '」訂，確定是「' + esc(c.unit) + '」？</span>' +
       us.map(function (u) { return ' <button type="button" class="btn ghost small" data-uset="' + esc(u) + '" style="padding:0 6px">改成' + esc(u) + '</button>'; }).join('');
