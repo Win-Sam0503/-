@@ -49,7 +49,9 @@ body{padding-bottom:150px}
 #items{display:flex;flex-wrap:wrap;gap:6px;max-width:1000px;margin:6px auto 0;max-height:34vh;overflow:auto}
 .chip{border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:4px;text-align:center}
 .chip img{height:56px;max-width:min(300px,80vw);object-fit:contain;background:#fff;border-radius:6px;display:block;margin:auto}
-.chip .cw{font-size:.75rem;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip .ct{display:block;width:100%;min-width:3em;box-sizing:border-box;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--text);text-align:center;font:600 1.2rem "DFKai-SB","BiauKai","標楷體","Kaiti TC","KaiTi",serif;padding:2px;margin-bottom:3px}
+.chip.br{border-bottom:3px solid var(--accent)}
+.chip .ctl button.on{color:var(--accent);font-weight:700}
 .chip .ctl{display:flex;justify-content:space-between;gap:2px;margin-top:2px}
 .chip .ctl button{border:none;background:none;color:var(--sub);cursor:pointer;font-size:.9rem;padding:2px 6px}
 .chip .ctl button.x{color:#d33}
@@ -62,7 +64,6 @@ body{padding-bottom:150px}
   #tray button.act{padding:5px 9px;font-size:.78rem}
   #items{max-height:20vh;margin-top:4px;gap:4px}
   .chip img{height:38px;max-width:150px}
-  .chip .cw{font-size:.68rem;max-width:150px}
   .chip .ctl button{padding:2px 7px}
   main{grid-template-columns:repeat(2,1fr);gap:8px;padding:8px 10px}
   .icon img{width:84px;height:84px}
@@ -159,7 +160,7 @@ $("grid").onclick=e=>{
   const inf=e.target.closest(".info");
   if(inf){showInfo(inf.dataset.k);return}
   const card=e.target.closest(".card");if(!card)return;
-  sent.push(card.dataset.k);saveSent();drawTray();
+  sent.push({k:card.dataset.k,t:byKey(card.dataset.k).w});saveSent();drawTray();
   card.classList.add("added");setTimeout(()=>card.classList.remove("added"),250);
   const it=$("items");it.scrollTop=it.scrollHeight;
   toast(`已加入「${byKey(card.dataset.k).w}」（第 ${sent.length} 個）`);
@@ -171,14 +172,14 @@ $("dlg").onclick=e=>{if(e.target==$("dlg"))$("dlg").close()};
 
 /* ---- 組句區 ---- */
 let sent=[];
-try{sent=JSON.parse(localStorage.getItem("sent")||"[]").filter(k=>byKey(k))}catch(_){sent=[]}
+try{sent=JSON.parse(localStorage.getItem("sent")||"[]").map(x=>typeof x=="string"?{k:x}:x).filter(x=>x&&byKey(x.k));sent.forEach(x=>{if(x.t==null)x.t=byKey(x.k).w})}catch(_){sent=[]}
 function saveSent(){try{localStorage.setItem("sent",JSON.stringify(sent))}catch(_){}}
-function sentText(){return sent.map(k=>byKey(k).w).join("")}
+function sentText(){return sent.map(x=>x.t+(x.b?"\n":"")).join("").trim()}
 function drawTray(){
   const s=$("sentence");
-  if(sent.length){s.className="";s.textContent=sentText()}else{s.className="empty";s.textContent="組句區：點上面的卡片，依序加入"}
-  $("items").innerHTML=sent.map((k,i)=>{const d=byKey(k);
-    return `<div class="chip" data-i="${i}"><img src="${SRC(d.img)}" alt="${d.w}"><div class="cw">${d.w}</div><div class="ctl"><button data-a="l" title="往左移">◀</button><button class="x" data-a="x" title="移除">✕</button><button data-a="r" title="往右移">▶</button></div></div>`}).join("");
+  if(sent.length){s.className="";s.textContent=sentText().replace(/\n/g," / ")}else{s.className="empty";s.textContent="組句區：點上面的卡片，依序加入"}
+  $("items").innerHTML=sent.map((x,i)=>{const d=byKey(x.k);
+    return `<div class="chip${x.b?" br":""}" data-i="${i}"><input class="ct" value="${x.t.replace(/"/g,"&quot;")}" aria-label="文字（可自行輸入）"><img src="${SRC(d.img)}" alt="${d.w}"><div class="ctl"><button data-a="l" title="往左移">◀</button><button data-a="b" title="在這之後換行" class="${x.b?"on":""}">↵</button><button class="x" data-a="x" title="移除">✕</button><button data-a="r" title="往右移">▶</button></div></div>`}).join("");
   $("tray").style.display="";
   document.body.style.paddingBottom=($("tray").offsetHeight+20)+"px";
 }
@@ -186,10 +187,12 @@ $("items").onclick=e=>{
   const b=e.target.closest("button");if(!b)return;
   const i=+b.closest(".chip").dataset.i,a=b.dataset.a;
   if(a=="x")sent.splice(i,1);
+  else if(a=="b")sent[i].b=!sent[i].b;
   else if(a=="l"&&i>0)[sent[i-1],sent[i]]=[sent[i],sent[i-1]];
   else if(a=="r"&&i<sent.length-1)[sent[i+1],sent[i]]=[sent[i],sent[i+1]];
   saveSent();drawTray();
 };
+$("items").oninput=e=>{const c=e.target.closest(".chip");if(!c||!e.target.classList.contains("ct"))return;sent[+c.dataset.i].t=e.target.value;saveSent();const s=$("sentence");s.className=sent.length?"":"empty";s.textContent=sentText().replace(/\n/g," / ")};
 $("bBack").onclick=()=>{sent.pop();saveSent();drawTray()};
 let clearT;
 $("bClear").onclick=()=>{ // 不用 confirm()（嵌入式檢視器會直接擋掉），改成再按一次確認
@@ -209,22 +212,25 @@ const loadImg=src=>new Promise((res,rej)=>{const im=new Image();im.onload=()=>re
 $("bPng").onclick=async()=>{
   if(!sent.length)return;
   try{
-    const ims=await Promise.all(sent.map(k=>loadImg(SRC(byKey(k).img))));
-    const W=1200,P=24,G=18,H=150,LH=22,MAXW=W-2*P;
+    const ims=await Promise.all(sent.map(x=>loadImg(SRC(byKey(x.k).img))));
+    const W=1200,P=28,G=22,H=170,FS=40,TH=FS+14,RG=26,MAXW=W-2*P;
+    const FONT=`${FS}px "DFKai-SB","BiauKai","標楷體","Kaiti TC","KaiTi","STKaiti",serif`;
+    const m=document.createElement("canvas").getContext("2d");m.font=FONT;
     const items=ims.map((im,i)=>{let h=H,w=im.naturalWidth*h/im.naturalHeight;if(w>MAXW){w=MAXW;h=im.naturalHeight*w/im.naturalWidth}
-      const lab=im.naturalWidth/im.naturalHeight<2.5;return{im,w,h,lab,t:byKey(sent[i]).w}});
+      const t=sent[i].t||"";const tw=m.measureText(t).width;return{im,w,h,t,bw:Math.max(w,tw),br:!!sent[i].b}});
     let x=P,y=P,rowH=0;const pos=[];
-    for(const it of items){const ih=it.h+(it.lab?LH:0);
-      if(x>P&&x+it.w>W-P){x=P;y+=rowH+G;rowH=0}
-      pos.push([x,y]);x+=it.w+G;rowH=Math.max(rowH,ih)}
+    for(const it of items){const ih=TH+it.h;
+      if(x>P&&x+it.bw>W-P){x=P;y+=rowH+RG;rowH=0}
+      pos.push([x,y]);x+=it.bw+G;rowH=Math.max(rowH,ih);
+      if(it.br){x=P;y+=rowH+RG;rowH=0}}
     const total=y+rowH+P;
     const c=document.createElement("canvas");c.width=W;c.height=total;
-    const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,W,total);g.fillStyle="#222";g.font="16px sans-serif";g.textAlign="center";
-    items.forEach((it,i)=>{const[px,py]=pos[i];g.drawImage(it.im,px,py,it.w,it.h);if(it.lab)g.fillText(it.t,px+it.w/2,py+it.h+16)});
+    const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,W,total);g.fillStyle="#111";g.font=FONT;g.textAlign="center";g.textBaseline="alphabetic";
+    items.forEach((it,i)=>{const[px,py]=pos[i];g.fillText(it.t,px+it.bw/2,py+FS);g.drawImage(it.im,px+(it.bw-it.w)/2,py+TH,it.w,it.h)});
     // 嵌入式檢視器不允許腳本下載，所以改成跳出圖片：手機長按圖片即可「儲存／分享」，電腦可用下載連結
     let url;try{url=c.toDataURL("image/png")}catch(_){url=null}
     if(!url){$("dlg").innerHTML=`<p>無法產生圖片，請改用螢幕截圖。</p><button onclick="dlg.close()">關閉</button>`;$("dlg").showModal();return}
-    $("dlg").innerHTML=`<h2>你的句子</h2><p>${sentText()}</p><img src="${url}" alt="手語句子" style="width:100%;background:#fff;border-radius:8px"><p>手機：長按圖片 → 儲存／分享。電腦：在圖片上按右鍵 → 另存圖片。</p><button onclick="dlg.close()">關閉</button>`;
+    $("dlg").innerHTML=`<h2>你的句子</h2><p>${sentText().replace(/\n/g,"<br>")}</p><img src="${url}" alt="手語句子" style="width:100%;background:#fff;border-radius:8px"><p>手機：長按圖片 → 儲存／分享。電腦：在圖片上按右鍵 → 另存圖片。</p><button onclick="dlg.close()">關閉</button>`;
     $("dlg").showModal();
   }catch(err){
     $("dlg").innerHTML=`<p>存圖失敗，請改用螢幕截圖。</p><button onclick="dlg.close()">關閉</button>`;$("dlg").showModal();
