@@ -87,6 +87,7 @@ body{padding-bottom:150px}
 <div id="tray">
   <div id="trayHead">
     <div id="sentence" class="empty">組句區：點上面的卡片，依序加入</div>
+    <button class="act" id="bBreak" title="在最後一張後面換行（再按一次取消）">↵ 換行</button>
     <button class="act" id="bBack">⌫ 退一格</button>
     <button class="act" id="bClear">清空</button>
     <button class="act" id="bCopy">複製文字</button>
@@ -203,6 +204,12 @@ $("items").addEventListener("beforeinput",e=>{
   e.preventDefault();toggleBreak(+e.target.closest(".chip").dataset.i);
 });
 $("items").oninput=e=>{const c=e.target.closest(".chip");if(!c||!e.target.classList.contains("ct"))return;if(/[\r\n]/.test(e.target.value))e.target.value=e.target.value.replace(/[\r\n]+/g,"");sent[+c.dataset.i].t=e.target.value;saveSent();const s=$("sentence");s.className=sent.length?"":"empty";s.textContent=sentText().replace(/\n/g," / ")};
+$("bBreak").onclick=()=>{
+  if(!sent.length)return;
+  const x=sent[sent.length-1];x.b=!x.b;saveSent();drawTray();
+  const it=$("items");it.scrollTop=it.scrollHeight;
+  toast(x.b?"已換行，下一張從新的一行開始":"已取消換行");
+};
 $("bBack").onclick=()=>{sent.pop();saveSent();drawTray()};
 let clearT;
 $("bClear").onclick=()=>{ // 不用 confirm()（嵌入式檢視器會直接擋掉），改成再按一次確認
