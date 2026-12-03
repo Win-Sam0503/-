@@ -49,7 +49,7 @@ body{padding-bottom:150px}
 #items{display:flex;flex-wrap:wrap;gap:6px;max-width:1000px;margin:6px auto 0;max-height:34vh;overflow:auto}
 .chip{border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:4px;text-align:center}
 .chip img{height:56px;max-width:min(300px,80vw);object-fit:contain;background:#fff;border-radius:6px;display:block;margin:auto}
-.chip .ct{display:block;width:100%;min-width:3em;box-sizing:border-box;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--text);text-align:center;font:600 1.2rem "DFKai-SB","BiauKai","標楷體","Kaiti TC","KaiTi",serif;padding:2px;margin-bottom:3px}
+.chip .ct{resize:none;overflow:hidden;white-space:nowrap;line-height:1.4;display:block;width:100%;min-width:3em;box-sizing:border-box;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--text);text-align:center;font:600 1.2rem "DFKai-SB","BiauKai","標楷體","Kaiti TC","KaiTi",serif;padding:2px;margin-bottom:3px}
 .chip.br{border-bottom:3px solid var(--accent)}
 .nl{flex-basis:100%;height:0}
 .chip .ctl button.on{color:var(--accent);font-weight:700}
@@ -180,7 +180,7 @@ function drawTray(){
   const s=$("sentence");
   if(sent.length){s.className="";s.textContent=sentText().replace(/\n/g," / ")}else{s.className="empty";s.textContent="組句區：點上面的卡片，依序加入"}
   $("items").innerHTML=sent.map((x,i)=>{const d=byKey(x.k);
-    return `<div class="chip${x.b?" br":""}" data-i="${i}"><input class="ct" value="${x.t.replace(/"/g,"&quot;")}" aria-label="文字（可自行輸入）"><img src="${SRC(d.img)}" alt="${d.w}"><div class="ctl"><button data-a="l" title="往左移">◀</button><button data-a="b" title="在這之後換行" class="${x.b?"on":""}">↵</button><button class="x" data-a="x" title="移除">✕</button><button data-a="r" title="往右移">▶</button></div></div>${x.b?`<div class="nl"></div>`:""}`}).join("");
+    return `<div class="chip${x.b?" br":""}" data-i="${i}"><textarea class="ct" rows="1" enterkeyhint="enter" aria-label="文字（可自行輸入，按換行鍵跳行）">${x.t.replace(/&/g,"&amp;").replace(/</g,"&lt;")}</textarea><img src="${SRC(d.img)}" alt="${d.w}"><div class="ctl"><button data-a="l" title="往左移">◀</button><button data-a="b" title="在這之後換行" class="${x.b?"on":""}">↵</button><button class="x" data-a="x" title="移除">✕</button><button data-a="r" title="往右移">▶</button></div></div>${x.b?`<div class="nl"></div>`:""}`}).join("");
   $("tray").style.display="";
   document.body.style.paddingBottom=($("tray").offsetHeight+20)+"px";
 }
@@ -193,13 +193,16 @@ $("items").onclick=e=>{
   else if(a=="r"&&i<sent.length-1)[sent[i+1],sent[i]]=[sent[i],sent[i+1]];
   saveSent();drawTray();
 };
-$("items").onkeydown=e=>{ // 在文字框按 Enter＝在這張後面換行（再按一次取消），並跳到下一張的輸入框
-  if(e.key!="Enter"||!e.target.classList.contains("ct")||e.isComposing)return;
-  e.preventDefault();const i=+e.target.closest(".chip").dataset.i;
+function toggleBreak(i){ // 手機/電腦按換行鍵＝在這張後面換行（再按一次取消）
   sent[i].b=!sent[i].b;saveSent();drawTray();
   const n=document.querySelectorAll("#items .ct")[sent[i].b?Math.min(i+1,sent.length-1):i];if(n){n.focus();n.select()}
-};
-$("items").oninput=e=>{const c=e.target.closest(".chip");if(!c||!e.target.classList.contains("ct"))return;sent[+c.dataset.i].t=e.target.value;saveSent();const s=$("sentence");s.className=sent.length?"":"empty";s.textContent=sentText().replace(/\n/g," / ")};
+}
+// 用 beforeinput：手機鍵盤的換行鍵不一定送得出 keydown 的 Enter
+$("items").addEventListener("beforeinput",e=>{
+  if(!e.target.classList.contains("ct")||!/^insert(LineBreak|Paragraph)$/.test(e.inputType))return;
+  e.preventDefault();toggleBreak(+e.target.closest(".chip").dataset.i);
+});
+$("items").oninput=e=>{const c=e.target.closest(".chip");if(!c||!e.target.classList.contains("ct"))return;if(/[\r\n]/.test(e.target.value))e.target.value=e.target.value.replace(/[\r\n]+/g,"");sent[+c.dataset.i].t=e.target.value;saveSent();const s=$("sentence");s.className=sent.length?"":"empty";s.textContent=sentText().replace(/\n/g," / ")};
 $("bBack").onclick=()=>{sent.pop();saveSent();drawTray()};
 let clearT;
 $("bClear").onclick=()=>{ // 不用 confirm()（嵌入式檢視器會直接擋掉），改成再按一次確認
