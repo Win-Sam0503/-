@@ -48,6 +48,19 @@
   header .wrap { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
   header h1 { margin: 0; font-size: 19px; }
   header .who { font-size: 14px; opacity: .9; }
+  /* 上方選單可以收起來：收起時只留一條（標題＋現在在哪一頁＋☰ 選單） */
+  .nav-fold { display: flex; align-items: center; gap: 6px; }
+  .nav-fold button { background: rgba(255,255,255,.15); color: #fff; border: 1px solid rgba(255,255,255,.55); border-radius: 999px; padding: 4px 12px; font-size: 13px; cursor: pointer; white-space: nowrap; }
+  .nav-fold button:hover { background: rgba(255,255,255,.3); }
+  #navCur { display: none; font-size: 13px; font-weight: 600; background: #fff; color: var(--brand); border-radius: 999px; padding: 3px 10px; white-space: nowrap; }
+  #navDot { display: none; width: 8px; height: 8px; border-radius: 50%; background: #ffd54f; margin-left: 4px; vertical-align: middle; }
+  header.mini { padding-top: 6px; padding-bottom: 6px; }
+  header.mini #nav, header.mini .who { display: none; }
+  header.mini h1 { font-size: 16px; }
+  header.mini #navCur { display: inline-block; }
+  header.mini.has-badge #navDot { display: inline-block; }
+  header.mini .wrap { flex-wrap: nowrap; }
+  @media (max-width: 560px) { header.mini h1 .hdr-title { display: none; } }
   nav { display: flex; gap: 6px; flex-wrap: wrap; }
   nav button {
     background: transparent; color: #fff; border: 1px solid rgba(255,255,255,.5);
@@ -919,7 +932,8 @@
 <div id="app" class="hidden">
   <header>
     <div class="wrap">
-      <div><h1><span id="hdrLogo" class="hdr-logo" title="三信家商"></span>三信家商餐飲科訂貨系統</h1><div class="who" id="who"></div></div>
+      <div><h1><span id="hdrLogo" class="hdr-logo" title="三信家商"></span><span class="hdr-title">三信家商餐飲科訂貨系統</span></h1><div class="who" id="who"></div></div>
+      <div class="nav-fold noprint"><span id="navCur"></span><button type="button" id="navPin" class="hidden" title="以後都展開，不再自動收起">📌 一直展開</button><button type="button" id="navFold" title="把上方選單收起來／打開">▲ 收起選單</button></div>
       <nav id="nav">
         <button type="button" data-view="viewOrder" class="active">🛒 訂貨</button>
         <button type="button" data-view="viewMine">📋 我的訂單</button>
@@ -3583,6 +3597,37 @@
   });
 
   var keepMine = false;   // 從列印返回時不重新載入我的訂單
+  // ---- 上方選單收合：記在這台電腦（localStorage）；收起時按「☰ 選單」暫時打開，選好一頁又自動收回去 ----
+  var navFolded = false, navPeek = false;
+  try { navFolded = localStorage.getItem('navFold') === '1'; } catch (e) {}
+  function navFoldSync() {
+    var hd = document.querySelector('#app > header'), b = $('navFold');
+    if (!hd || !b) return;
+    var mini = navFolded && !navPeek;
+    hd.classList.toggle('mini', mini);
+    var act = document.querySelector('#nav button.active');
+    $('navCur').textContent = act ? act.textContent.replace(/\d+$/, '').trim() : '';
+    hd.classList.toggle('has-badge', Array.prototype.some.call(document.querySelectorAll('#nav .badge-count'), function (x) { return !x.classList.contains('hidden') && x.textContent.trim(); }));
+    b.innerHTML = mini ? '☰ 選單<i id="navDot"></i>' : navFolded ? '▲ 收回' : '▲ 收起選單';
+    $('navPin').classList.toggle('hidden', !navPeek);
+  }
+  document.addEventListener('click', function (e) {
+    if (e.target.closest('#navFold')) {
+      if (navFolded && !navPeek) navPeek = true;          // 收起中 → 暫時打開
+      else if (navPeek) navPeek = false;                   // 暫時打開 → 收回
+      else { navFolded = true; navPeek = false; }          // 一般 → 收起來（記住）
+      try { localStorage.setItem('navFold', navFolded ? '1' : '0'); } catch (e2) {}
+      navFoldSync();
+      return;
+    }
+    if (e.target.closest('#navPin')) {
+      navFolded = false; navPeek = false;
+      try { localStorage.setItem('navFold', '0'); } catch (e3) {}
+      navFoldSync();
+      return;
+    }
+    if (navPeek && e.target.closest('#nav button')) { navPeek = false; setTimeout(navFoldSync, 0); }
+  });
   function show(view, note) {
     ['viewOrder', 'viewDone', 'viewMine', 'viewWish', 'viewBadges', 'viewLessons', 'viewSummary', 'viewCost', 'viewVendor', 'viewSchedule', 'viewPending', 'viewSettings', 'viewAudit', 'viewCrew', 'viewCrewLook', 'viewTrail', 'viewItems', 'viewPrint', 'viewEditReport', 'viewPassword', 'viewQuick'].forEach(function (v) {
       $(v).classList.toggle('hidden', v !== view);
@@ -3592,6 +3637,7 @@
       b.classList.toggle('active', v === view || (view === 'viewDone' && v === 'viewOrder'));
     });
     msg('globalMsg', '', '');
+    navFoldSync();
     window.scrollTo(0, 0);
     if (view === 'viewMine' && !keepMine) loadMine();
     if (view === 'viewLessons') loadLessons();
