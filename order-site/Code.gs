@@ -6937,6 +6937,22 @@ function sessionOf_(classTime) {
 }
 
 /** 每堂課加上 status：ordered（同老師、同一天、同時段有訂單）／skipped（按了不用訂貨）／todo */
+/** 班級字串拆成一班一班：「109/309/308」「309、310」→ ['109','309','308'] */
+function classTokens_(s) {
+  return String(s || '').replace(/[／、，,；;\s]+/g, '/').split('/').map(function (x) { return x.trim(); }).filter(function (x) { return /^\d{3}$/.test(x); });
+}
+/** 這堂課有沒有被同週、同老師、寫了好幾班的訂單一起叫了料 */
+function mergedOrderOf_(x, list) {
+  const mine = classTokens_(x.className);
+  if (!mine.length) return null;
+  const d = parseDate_(x.date); if (!d) return null;
+  const mon = dateStr_(addDays_(d, -((d.getDay() + 6) % 7))), fri = dateStr_(addDays_(parseDate_(mon), 4));
+  return list.filter(function (o) {
+    if (o.teacher !== x.teacher || o.date < mon || o.date > fri || (o.date === x.date && o.session === x.session)) return false;
+    const toks = classTokens_(o.className);
+    return toks.length >= 2 && mine.some(function (c) { return toks.indexOf(c) >= 0; });
+  })[0] || null;
+}
 function lessonsWithStatus_(from, to, teacher, st0) {
   const lessons = lessonsBetween_(from, to, teacher);
   const st = st0 || lessonStatusMaps_(from, to), have = st.have, skip = st.skip, manual = st.manual;
@@ -6952,6 +6968,11 @@ function lessonsWithStatus_(from, to, teacher, st0) {
     const hol = holidayOf_(x.date);
     const nw = have[k] || manual[k] || skip[k] || hol ? '' : noOrderWordOf_(x.course, x.room);   // 餐服、烘焙概論…不用叫料
     x.status = have[k] || manual[k] ? 'ordered' : skip[k] ? 'skipped' : hol ? 'holiday' : nw ? 'skipped' : 'todo';
+    // 一張訂單寫了好幾班（例如 12/14 那張寫「109/309/308」，一次叫整週的料）：同一週、同一位老師、班級有對到的其他堂課也算已叫料
+    if (x.status === 'todo' && st.list) {
+      const m = mergedOrderOf_(x, st.list);
+      if (m) { x.status = 'ordered'; x.merged = { orderNo: m.orderNo, date: m.date, project: m.project }; x.orders = [{ project: m.project + '（合併在 ' + shortDateTw_(parseDate_(m.date)) + ' 那張）', status: m.status, orderNo: m.orderNo }]; }
+    }
     if (x.status === 'skipped' && typeof skip[k] === 'string') x.skipNote = skip[k];
     if (nw) { x.skipNote = '不用叫料的課（' + nw + '）'; x.autoSkip = true; }
     if (have[k]) x.orders = have[k].map(function (o) { return { project: o.project, status: o.status, orderNo: o.orderNo, career: !!o.career }; });   // 我的課顯示訂了什麼（例如巧克力餅乾）
@@ -7480,9 +7501,11 @@ function isReturn_(project) { return String(project || '').indexOf(RETURN_TAG) =
 
 function lessonStatusMaps_(from, to) {
   const have = {}, skip = {}, manual = {};
-  const rows = withHistory_(readTable_(SHEET.orders, ['訂單編號', '使用日期']).rows, from).filter(function (r) {
+  // 從那週的星期一開始讀：週中開始的範圍，也找得到同週前幾天「寫好幾班、一次叫整週」的訂單
+  const from0 = addDays_(from, -((from.getDay() + 6) % 7)); from0.setHours(0, 0, 0, 0);
+  const rows = withHistory_(readTable_(SHEET.orders, ['訂單編號', '使用日期']).rows, from0).filter(function (r) {
     const d = toDate_(r['使用日期']);
-    return d && d >= from && d <= to;
+    return d && d >= from0 && d <= to;
   });
   const list = [];
   groupOrders_(rows, null).forEach(function (o) {
