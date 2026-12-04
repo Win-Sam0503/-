@@ -4022,7 +4022,7 @@
   // 📌 今天要做的事：管理者登入就跳出來（還有沒做完的才跳；選單「📌 今天」隨時可以再看）
   var tdTasks = null;
   var TD_ST = { done: ['✅', '已確定叫貨', '#15803d'], part: ['🟡', '有一部分還沒確定', '#b45309'], draft: ['📝', '還是草稿，沒按「確定叫貨」', '#b45309'], none: ['⏳', '還沒叫', '#b91c1c'] };
-  function tdPending(r) { return r.toOrder.filter(function (x) { return x.status !== 'done' && x.lines; }).length + r.deliveries.filter(function (x) { return !x.checked; }).length; }
+  function tdPending(r) { return r.toOrder.filter(function (x) { return x.status !== 'done' && x.lines; }).length + r.deliveries.filter(function (x) { return !x.checked; }).length; }   // 這週的貨（整週一張）不算進待辦數字，只是提醒
   function tdBadge(r) { var n = r ? tdPending(r) : 0, el = $('todayCount'); if (el) { el.textContent = n; el.classList.toggle('hidden', !n); } }
   function tdHtml(r) {
     var d = parseDate(r.today), head = '<h3 style="margin:0 0 8px">📌 今天要做的事　' + (d.getMonth() + 1) + '/' + d.getDate() + '（' + '日一二三四五六'.charAt(d.getDay()) + '）</h3>';
@@ -4038,8 +4038,14 @@
       return '<div style="display:flex;gap:8px;align-items:center;padding:6px 0;border-top:1px dashed var(--line)"><span style="font-size:20px">' + (x.checked ? '✅' : '📦') + '</span>' +
         '<div style="flex:1"><b>' + esc(x.vendor) + '</b>' + (x.group ? '（' + esc(x.group) + '）' : '') + '<span class="muted small">　' + x.lines + ' 項</span><div class="small" style="color:' + (x.checked ? '#15803d' : '#b91c1c') + '">' + (x.checked ? '已驗收' : '今天送到，還沒驗收') + '</div></div></div>';
     }).join('') + (r.receiveUrl && r.deliveries.some(function (x) { return !x.checked; }) ? '<a class="btn secondary small" style="margin-top:6px" href="' + esc(r.receiveUrl) + '" target="_blank">📦 打開驗收網站</a>' : '')
-      : '<div class="muted small">今天沒有確定要送到的貨。</div>';
-    return '<div style="text-align:left">' + head + '<div style="font-weight:700;margin-top:4px">🚚 今天要叫貨</div>' + o + '<div style="font-weight:700;margin-top:12px">📦 今天會送到（要驗收）</div>' + a +
+      : '<div class="muted small">今天沒有確定要送到的貨（有送貨組別的菜商、肉商、海鮮）。</div>';
+    var wk = (r.weekBatches || []).filter(function (x) { return !x.checked; });
+    var w = wk.length ? '<div style="font-weight:700;margin-top:12px">🗓️ 這週還沒驗收（蛋、乾貨…整週一張）</div>' + wk.map(function (x) {
+      return '<div style="display:flex;gap:8px;align-items:center;padding:6px 0;border-top:1px dashed var(--line)"><span style="font-size:20px">📋</span>' +
+        '<div style="flex:1"><b>' + esc(x.vendor) + '</b>' + (x.group ? '（' + esc(x.group === '生涯' ? '🎓 生涯實作' : x.group) + '）' : '') + '<span class="muted small">　' + x.lines + ' 項</span>' +
+        '<div class="small muted">送到了再到驗收網站點（最後一堂 ' + esc(shortDate(x.last)) + '）</div></div></div>';
+    }).join('') : '';
+    return '<div style="text-align:left">' + head + '<div style="font-weight:700;margin-top:4px">🚚 今天要叫貨</div>' + o + '<div style="font-weight:700;margin-top:12px">📦 今天會送到（要驗收）</div>' + a + w +
       '<div class="small muted" style="margin-top:10px">叫貨日在「🚚 廠商訂貨單 → 📅 每家廠商哪天叫貨」設定。<button type="button" class="btn ghost small" data-tdset>改設定</button></div></div>';
   }
   function tdShow(auto) {

@@ -6358,16 +6358,29 @@ function adminTodayTasks(token) {
   // 今天會送到的貨：確定的叫貨紀錄，送貨日期＝今天（一家廠商一個送貨組別一筆）；驗收了沒看驗收紀錄
   const checked = {};
   if (ss_().getSheetByName('驗收紀錄')) readTable_('驗收紀錄', ['驗收編號']).rows.forEach(function (r) { checked[String(r['驗收編號'] || '').trim()] = true; });
-  const arrive = {};
+  // 有送貨組別的（菜商、肉商、海鮮）：照送貨日期，今天送到的才列；
+  // 沒有送貨組別的（蛋、乾貨、飲調、統清…）：驗收網站是「這週一張」，不是每天送，另外列「這週的貨」，只列還沒驗收的
+  // 驗收編號跟驗收網站一樣：C烘焙蛋／C中餐蛋 合成 C蛋商；沒有送貨組別就不加「-」
+  const arrive = {}, weekly = {}, fri = dateStr_(addDays_(mon, 4)), monS = dateStr_(mon);
   pur.forEach(function (p) {
-    if (p.draft || p.d !== tds) return;
-    const k = p.v + '|' + p.g, a = arrive[k] = arrive[k] || { vendor: p.v, group: p.g, lines: 0 };
-    a.lines++;
+    if (p.draft || !p.d) return;
+    const vg = rcvVendor_(p.v, p.g), v = vg[0], g = vg[1], k = v + '|' + g;
+    if (g && g !== '生涯') {
+      if (p.d !== tds) return;
+      const a = arrive[k] = arrive[k] || { vendor: v, group: g, lines: 0 };
+      a.lines++;
+    } else {
+      if (p.d < monS || p.d > fri) return;
+      const w = weekly[k] = weekly[k] || { vendor: v, group: g, lines: 0, last: '' };
+      w.lines++; if (p.d > w.last) w.last = p.d;
+    }
   });
   const pre = 'R' + dateStr_(mon).replace(/-/g, '');
-  const deliveries = Object.keys(arrive).map(function (k) { const a = arrive[k]; a.checked = !!checked[pre + '-' + a.vendor + '-' + a.group]; return a; })
-    .sort(function (a, b) { return a.vendor.localeCompare(b.vendor); });
-  return { today: tds, wd: wd, configured: Object.keys(days).length > 0, toOrder: toOrder.sort(function (a, b) { return a.vendor.localeCompare(b.vendor); }), deliveries: deliveries,
+  const idOf = function (a) { return pre + '-' + a.vendor + (a.group ? '-' + a.group : ''); };
+  const byV = function (a, b) { return a.vendor.localeCompare(b.vendor) || a.group.localeCompare(b.group); };
+  const deliveries = Object.keys(arrive).map(function (k) { const a = arrive[k]; a.checked = !!checked[idOf(a)]; return a; }).sort(byV);
+  const weekBatches = Object.keys(weekly).map(function (k) { const a = weekly[k]; a.checked = !!checked[idOf(a)]; return a; }).sort(byV);
+  return { today: tds, wd: wd, configured: Object.keys(days).length > 0, toOrder: toOrder.sort(function (a, b) { return a.vendor.localeCompare(b.vendor); }), deliveries: deliveries, weekBatches: weekBatches,
     receiveUrl: PropertiesService.getScriptProperties().getProperty('RECEIVE_URL') || '' };
 }
 
