@@ -945,6 +945,7 @@
     }
     .tablewrap, .vedit .ptot-wrap { overflow: visible !important; max-height: none !important; }   /* 平板、手機列印時，可左右捲動的框會把表格右邊切掉 */
     .vpage table { width: 100% !important; min-width: 0 !important; }
+    .vpage table.vstamp { width: 48mm !important; top: 0; left: 0; }   /* 日期／經辦人／印章框：不要被上面那行撐成整頁寬 */
     .vpage table.pkt { table-layout: fixed !important; width: 100% !important; max-width: none !important; }
     #vendorSheets.vp-sum .vedit .vpart-detail, #vendorSheets.vp-detail .vedit .vpart-sum { display: none; }
     #vendorSheets.vp-detail .vedit > h1, #vendorSheets.vp-detail .vedit > .vsub { display: none; }
