@@ -482,6 +482,16 @@
       (b ? '<div class="muted">送貨組別 ' + esc(b) + '（星期' + esc(b.split('').join('、')) + '）</div>' : '');
   }
   var WD = ['日', '一', '二', '三', '四', '五', '六'];
+  // 卡片上的日期：銷貨單上的日期（＝實際送到）＋上課用哪幾天；送貨組別縮短成一個小標籤
+  function dayList(ds) { ds = (ds || []).slice().sort(); return ds.length > 4 ? mdw(ds[0]) + '～' + mdw(ds[ds.length - 1]) + '（' + ds.length + ' 天）' : ds.map(mdw).join('、'); }
+  function dateInfo(b) {
+    var sd = ((b.slip && b.slip.rows) || []).map(function (r) { return r.date; }).filter(function (d, i, a) { return d && a.indexOf(d) === i; });
+    var g = String(b.group || ''), career = /生涯$/.test(g), gb = g.replace(/生涯$/, '');
+    return (career ? '<div style="display:inline-block;background:#ede9fe;color:#6d28d9;border-radius:999px;padding:1px 10px;font-weight:700;font-size:13px">🎓 生涯實作・另外一批</div>' : '') +
+      (sd.length ? '<div style="font-weight:700">🚚 ' + dayList(sd) + ' 送到 <span class="muted small" style="font-weight:normal">（銷貨單日期）</span></div>' : '') +
+      (b.useDates && b.useDates.length ? '<div class="' + (sd.length ? 'muted small' : '') + '">📅 上課用 ' + dayList(b.useDates) + '</div>' : '') +
+      '<div class="muted small">' + (gb ? '送貨組別 ' + esc(gb) : '整週一張') + (b.from && week && b.from !== week.from && !b.late && !b.early ? '・' + esc(md(b.from)) + ' 那週的叫貨單' : '') + '</div>';
+  }
   var mdw = function (s) { var p = String(s).split('-'); return md(s) + '（' + WD[new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2])).getDay()] + '）'; };
   function mondayOf(d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate() - (d.getDay() + 6) % 7); }
   function copyText(text) {
@@ -767,7 +777,7 @@
       if (listMode === 'slip') {
         if (!w.batches.length) msg('listMsg', 'info', '這週沒有叫貨單；不在叫貨單裡的送貨可以按「＋ 新增銷貨單」。');
         if (w.movedOut && w.movedOut.length) msg('listMsg', 'info', '這週叫貨、銷貨單日期在別週的，列在銷貨單日期那週：' + w.movedOut.map(function (x) { return x.vendor + (x.group ? '（' + x.group + '）' : '') + ' ' + x.dates.map(md).join('、'); }).join('；'));
-        $('cards').innerHTML = slipWeekSum(w) + slipPickBar() + '<button type="button" class="card' + (slPick ? ' hidden' : '') + '" id="slNew" style="border-style:dashed;text-align:center"><b>＋ 新增銷貨單</b><div class="muted small">不在叫貨單裡的送貨（臨時叫的、外面買的）</div></button>' +
+        $('cards').innerHTML = slipWeekSum(w) + slipPickBar() + fdPanel() + '<button type="button" class="card' + (slPick ? ' hidden' : '') + '" id="slNew" style="border-style:dashed;text-align:center"><b>＋ 新增銷貨單</b><div class="muted small">不在叫貨單裡的送貨（臨時叫的、外面買的）</div></button>' +
           w.batches.map(slipCard).join('') + (w.extras || []).map(extraCard).join('');
         return;
       }
@@ -779,7 +789,7 @@
         var stopAll = c && c.lines.length && c.lines.every(function (l) { return l.status === '停送'; });
         var st = stopAll ? '<span class="badge none">⛔ 停送</span>' : b.draft ? '<span class="badge warn">💾 暫存中 ' + esc(b.draft.at) + '</span>' : !c ? '<span class="badge none">還沒驗收</span>' : c.issues ? '<span class="badge bad">⚠ ' + c.issues + ' 項問題</span>' : '<span class="badge ok">✓ 已驗收</span>';
         return '<button type="button" class="card' + (c ? (c.issues ? ' issue' : ' done') : '') + '" data-b="' + i + '"><b>' + esc(b.vendor) + '</b>' + coTag(b.vendor) +
-          (b.early ? '<div class="small" style="color:#1d4ed8;font-weight:700">📦 下週（' + esc(md(b.from)) + ' 起）一二用・這週四五送到</div>' : '') + (b.group ? grpHtml(b.group) : '<div class="muted">' + (!b.perClass && b.lines.some(function (x) { return x.cls; }) ? '整週合併・分送中餐／烘焙教室' : '整週合併') + '</div>') +
+          (b.early ? '<div class="small" style="color:#1d4ed8;font-weight:700">📦 下週（' + esc(md(b.from)) + ' 起）一二用・這週四五送到</div>' : '') + dateInfo(b) + (!b.perClass && b.lines.some(function (x) { return x.cls; }) ? '<div class="muted small">分送中餐／烘焙教室</div>' : '') +
           '<div style="margin-top:6px">' + st + ' <span class="muted small">' + n + ' 項' + (b.perClass ? '・照班級點' : '・點總量') + (c ? '・' + esc(c.time) : '') + '</span></div></button>';
       }).join('');
     }).catch(function (e) { msg('listMsg', 'error', '載入失敗：' + e.message); });
@@ -792,6 +802,41 @@
     else if (x) openSlip(extraBatch(week.extras[Number(x.getAttribute('data-xs'))]));
     else if (e.target.closest('#slNew')) newSlipForm();
   });
+  // 🔍 找送貨日：打廠商或品名，列出前後四週的叫貨單（上課用哪天、銷貨單日期、填了沒），點了直接打開
+  var fdLast = '';
+  function fdPanel() {
+    return '<div class="panel" style="grid-column:1/-1;margin:0"><div class="row" style="align-items:center;gap:6px"><b>🔍 找送貨日</b>' +
+      '<input id="fdQ" placeholder="廠商或品名，例如：吐司、旺來興、E烘焙" style="flex:1;min-width:180px" value="' + esc(fdLast) + '">' +
+      '<button type="button" class="btn small" id="fdGo">找</button></div><div id="fdRes" class="small"></div></div>';
+  }
+  function fdSearch() {
+    var q = $('fdQ').value.trim(); fdLast = q;
+    if (!q) { $('fdRes').innerHTML = ''; return; }
+    var vs = Object.keys(VENDOR_CO).filter(function (v) { return v.indexOf(q) >= 0 || String(VENDOR_CO[v]).indexOf(q) >= 0 || q.indexOf(VENDOR_CO[v]) >= 0; });
+    var vc = vcode(q); if (vc && vs.indexOf(vc) < 0 && VENDOR_CO[vc]) vs.push(vc);
+    $('fdRes').innerHTML = '<div class="muted">找…</div>';
+    call('findDelivery', q, vs, week ? week.from : $('weekDate').value).then(function (list) {
+      if (fdLast !== q) return;
+      if (!list.length) { $('fdRes').innerHTML = '<div class="muted">前後四週的叫貨單都沒有「' + esc(q) + '」。</div>'; return; }
+      $('fdRes').innerHTML = '<div style="display:grid;gap:4px;margin-top:6px">' + list.map(function (x) {
+        var st = x.amount > 0 ? '<span class="badge ok">💰 $' + money(x.amount) + '</span>' : x.noSlip ? '<span class="badge none">沒有銷貨單</span>' : '<span class="badge none">還沒填</span>';
+        return '<button type="button" class="btn ghost" data-fdid="' + esc(x.id) + '" style="text-align:left;justify-content:flex-start;white-space:normal">' +
+          '<b>' + esc(md(x.from)) + ' 那週</b>・' + esc(x.vendor) + coTag(x.vendor) + (x.group ? ' <span class="muted">組別 ' + esc(x.group) + '</span>' : '') + ' ' + st + ' <span class="muted">' + (x.checked ? '已驗收' : '還沒驗收') + '</span>' +
+          '<br>' + (x.slipDates.length ? '🚚 <b>' + dayList(x.slipDates) + ' 送到</b>・' : '') + '📅 上課用 ' + dayList(x.useDates) +
+          (x.items.length ? '<br><span class="muted">有：' + esc(x.items.slice(0, 8).join('、') + (x.items.length > 8 ? '…' : '')) + '</span>' : '') + '</button>';
+      }).join('') + '</div>';
+    }).catch(function (e) { $('fdRes').innerHTML = '<div style="color:var(--bad)">' + esc(e.message) + '</div>'; });
+  }
+  $('cards').addEventListener('click', function (e) {
+    if (e.target.closest('#fdGo')) { fdSearch(); return; }
+    var x = e.target.closest('[data-fdid]'); if (!x) return;
+    x.disabled = true; slipRet = '';
+    call('getSlipBatch', x.getAttribute('data-fdid')).then(function (r) {
+      if (r.lastUnits && week) week.lastUnits = r.lastUnits;
+      openSlip(r.extra ? extraBatch(r.extra) : r.batch); window.scrollTo(0, 0);
+    }).catch(function (err) { x.disabled = false; window.alert(err.message); });
+  });
+  $('cards').addEventListener('keydown', function (e) { if (e.target.id === 'fdQ' && (e.key === 'Enter' || e.keyCode === 13) && !e.isComposing) { e.preventDefault(); fdSearch(); } });
   // 本週銷貨單合計（列表上方）
   function slipWeekSum(w) {
     var tot = 0, food = 0, gear = 0, by = {}, n = 0, done = 0, stopN = 0;
@@ -938,8 +983,7 @@
     var stop = slipStopped(b), wp = listMode === 'slip' ? slipWeekPart(b) : null;
     var st = wp && wp.part ? '<span class="badge ok">💰 這週 $' + money(wp.amt) + '</span> <span class="muted small">整張 $' + money(sl.amount) + '</span>' : sl && sl.amount ? '<span class="badge ok">💰 $' + money(sl.amount) + '</span>' : stop ? '<span class="badge none">⛔ 停送・沒有銷貨單（' + esc(stop) + '）</span>' : sl && sl.photos.length ? '<span class="badge warn">📷 有照片、還沒填金額</span>' : '<span class="badge none">還沒填</span>';
     return '<button type="button" class="card' + (sl && sl.amount || stop ? ' done' : '') + (slipPicked(b) ? ' picked' : '') + '" data-b="' + i + '">' + slipPickMark(b) + '<b>' + esc(b.vendor) + '</b>' + coTag(b.vendor) + codeTag(sl) +
-      (b.early ? '<div class="small" style="color:#1d4ed8;font-weight:700">📦 下週（' + esc(md(b.from)) + ' 起）一二用・這週四五送到</div>' : '') + (b.group ? grpHtml(b.group) : '<div class="muted">整週合併</div>') +
-      (b.otherWeek ? '<div class="small" style="color:var(--warn)">📅 ' + esc(md(b.from)) + ' 那週叫的貨</div>' : '') +
+      (b.early ? '<div class="small" style="color:#1d4ed8;font-weight:700">📦 下週（' + esc(md(b.from)) + ' 起）一二用・這週四五送到</div>' : '') + dateInfo(b) +
       (b.late ? '<div class="small" style="color:#b45309;font-weight:700">📮 ' + esc(md(b.from)) + ' 那週叫的貨・還沒填銷貨單（晚開單的打這張）</div>' : '') +
       '<div style="margin-top:6px">' + st + (d ? ' <span class="badge warn">✏️ 這台還沒存 ' + esc(d.at) + '</span>' : '') +
       ' <span class="muted small">' + (sl && sl.photos.length ? '照片 ' + sl.photos.length + ' 張・' : '') + (c ? '已驗收' : '還沒驗收') + '</span>' +

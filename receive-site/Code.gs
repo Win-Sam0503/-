@@ -106,7 +106,7 @@ const API_ = {
   priceSearch: function (a) { return priceSearch_.apply(null, a); },
   aiKeyStatus: function () { return aiKeyStatus_(); }, aiKeySet: function (a) { return aiKeySet_.apply(null, a); },
   aiModelSet: function (a) { return aiModelSet_.apply(null, a); },
-  getMonth: function (a) { return getMonthBySlip_.apply(null, a); }, getSlipBatch: function (a) { return getSlipBatch_.apply(null, a); }, findClassBatch: function (a) { return findClassBatch_.apply(null, a); }, findPaperBatch: function (a) { return findPaperBatch_.apply(null, a); }, auditSlips: function (a) { return auditSlips_.apply(null, a); }, movePaper: function (a) { return movePaper_.apply(null, a); }, saveMonth: function (a) { return saveMonth_.apply(null, a); },
+  getMonth: function (a) { return getMonthBySlip_.apply(null, a); }, getSlipBatch: function (a) { return getSlipBatch_.apply(null, a); }, findClassBatch: function (a) { return findClassBatch_.apply(null, a); }, findPaperBatch: function (a) { return findPaperBatch_.apply(null, a); }, findDelivery: function (a) { return findDelivery_.apply(null, a); }, auditSlips: function (a) { return auditSlips_.apply(null, a); }, movePaper: function (a) { return movePaper_.apply(null, a); }, saveMonth: function (a) { return saveMonth_.apply(null, a); },
   saveDraftRemote: function (a) { return saveDraftRemote_.apply(null, a); }, slipDraftSave: function (a) { return slipDraftSave_.apply(null, a); }, slipDraftGet: function (a) { return slipDraftGet_.apply(null, a); }, dropDraftRemote: function (a) { return dropDraftRemote_.apply(null, a); },
   getIssues: function (a) { return getIssues_.apply(null, a); }, setIssues: function (a) { return setIssues_.apply(null, a); },
   whoAmI: function () { return CURRENT_USER_; }, dataVer: function () { return CacheService.getScriptCache().get('rcvDataVer') || ''; },
@@ -138,7 +138,7 @@ function api(token, fn, args) {
   if (!NO_WRITE_FN_.test(fn)) { try { cache.put('rcvDataVer', String(Date.now()) + ':' + account, 21600); } catch (e) {} }
   return out;
 }
-const NO_WRITE_FN_ = /^(getWeek|getMonth|getSlipBatch|findClassBatch|findPaperBatch|getIssues|slipMonth|hxGet|hxCandidates|hxStats|hxBudgets|hxItems|hxPrintData|hxOrders|whoAmI|dataVer|getPhoto|readSlip|readSlips|priceSearch|aiKeyStatus|fundCodes|slipDraftGet|slipDraftSave|signLineList|uploadPhoto)$/;
+const NO_WRITE_FN_ = /^(getWeek|getMonth|getSlipBatch|findClassBatch|findPaperBatch|findDelivery|getIssues|slipMonth|hxGet|hxCandidates|hxStats|hxBudgets|hxItems|hxPrintData|hxOrders|whoAmI|dataVer|getPhoto|readSlip|readSlips|priceSearch|aiKeyStatus|fundCodes|slipDraftGet|slipDraftSave|signLineList|uploadPhoto)$/;
 
 /**
  * 授權跳不出來、或出現「你沒有呼叫 ○○ 的權限」時：在 Apps Script 編輯器選這個函式按「執行」。
@@ -289,6 +289,7 @@ function weekBatches_(rows, f, checked, prices, recs) {
     // 驗收標成「停送」的（颱風假、停課）：整張停送就不用銷貨單；只停幾天的，填銷貨單時不算那幾項
     const stop = stoppedLines_(b);
     b.stopKeys = stop.keys; b.stopAll = stop.all; b.stopNote = stop.note;
+    b.useDates = list.map(function (r) { return r.date; }).filter(function (d, i, a) { return d && a.indexOf(d) === i; }).sort();   // 卡片上寫「上課用哪幾天」
     b.totals = nameTotals_(stop.n ? list.filter(function (r) { return !stop.isStopped(r); }) : list);
     // 銷貨單（照片＋金額）：「銷貨單」分頁存的優先；舊資料是跟驗收一起存的
     const rec = recs && recs[id], c = b.check;
@@ -1453,6 +1454,39 @@ function movePaper_(fromId, sheets, t) {
 }
 
 /** 月結對帳點一列：拿那一張叫貨單（或臨時銷貨單）的完整資料，直接打開銷貨單查看／修改 */
+/**
+ * 🔍 找送貨日：打廠商（代號或公司名）或品名，前後四週哪幾張叫貨單有，各是哪天上課用、銷貨單填了沒、單子上的日期。
+ * vendors：網頁先把公司名換成的廠商代號。回傳 [{ id, vendor, group, from, useDates, items, slipDates, amount, checked }]
+ */
+function findDelivery_(q, vendors, around) {
+  q = String(q || '').trim(); vendors = (vendors || []).map(String);
+  if (!q && !vendors.length) return [];
+  const a = mondayOf_(parseDate_(around) || today_());
+  const by = {};
+  purchaseRows_(dateStr_(addDays_(a, -28)), dateStr_(addDays_(a, 32))).forEach(function (r) {
+    if (r.status === '草稿') return;
+    const sv = SITE_VENDORS[r.vendor], v = sv ? sv.base : r.vendor;
+    const g = sv ? (/生涯$/.test(r.group) ? '生涯' : '') : r.group;
+    const vHit = vendors.indexOf(v) >= 0 || (q && v.indexOf(q) >= 0), iHit = q && String(r.name || '').indexOf(q) >= 0;
+    const f = dateStr_(mondayOf_(parseDate_(r.date))), id = checkId_(f, v, g);
+    const o = by[id] = by[id] || { id: id, vendor: v, group: g, from: f, useDates: [], items: [], hit: false };
+    if (o.useDates.indexOf(r.date) < 0) o.useDates.push(r.date);
+    if (iHit && o.items.indexOf(r.name) < 0) o.items.push(r.name);
+    if (vHit || iHit) o.hit = true;
+  });
+  const recs = readSlipRecs_(), slips = slipsById_(), chk = {};
+  return Object.keys(by).map(function (k) { return by[k]; }).filter(function (o) { return o.hit; }).map(function (o) {
+    if (!chk[o.from]) chk[o.from] = readChecks_(o.from);
+    const rec = recs[o.id], rows = slips[o.id] || [];
+    o.useDates.sort();
+    o.slipDates = rows.map(function (r) { return r.date; }).filter(function (d, i, x) { return d && x.indexOf(d) === i; }).sort();
+    o.amount = rec ? rec.amount || 0 : 0; o.noSlip = !!(rec && rec.noSlip);
+    o.checked = !!chk[o.from][o.id];
+    delete o.hit;
+    return o;
+  }).sort(function (x, y) { return x.from.localeCompare(y.from) || x.vendor.localeCompare(y.vendor); }).slice(0, 40);
+}
+
 function getSlipBatch_(id) {
   id = String(id || '');
   const recs = readSlipRecs_();
