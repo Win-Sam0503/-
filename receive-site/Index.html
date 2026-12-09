@@ -2349,7 +2349,8 @@
       }).join('') + '<div class="small" style="margin-top:6px">按「把這張搬過去」：這張單子打好的內容會一起搬過去，這裡不留。</div></div>');
     }).catch(function () { put(''); });
   }
-  $('slipBox').addEventListener('click', function (e) {
+  // 「整份搬過去」的提示在 bFarMsg（不在 slipBox 裡面），兩個地方都要接
+  function slipGoClick(e) {
     var go = e.target.closest('[data-pgo]'); if (!go) return;
     // 帶著打好的單子過去（data-pi＝第幾張；data-pall＝整份）。這張已經存過的不能直接搬（會兩邊都算），請用「搬到別張」
     var pi = go.getAttribute('data-pi'), all = go.hasAttribute('data-pall'), saved = !!(cur.b.slip && ((cur.b.slip.rows || []).length || cur.b.slip.amount > 0));
@@ -2377,7 +2378,9 @@
         msg('slMsg', 'ok', '已把 ' + carry.length + ' 張單子搬到這張叫貨單，請核對後按「💾 儲存銷貨單」。');
       } else msg('slMsg', 'info', '已打開正確的叫貨單，在這裡打這張單子。');
     }).catch(function (err) { go.disabled = false; window.alert(err.message); });
-  });
+  }
+  $('slipBox').addEventListener('click', slipGoClick);
+  if ($('bFarMsg')) $('bFarMsg').addEventListener('click', slipGoClick);
   var clsNoBusy = false;
   // 中文輸入法開著時，打數字也會在「選字中」，第一下 Enter 被輸入法吃掉：等放開 Enter（keyup）再處理
   var clsEnterIme = false;
