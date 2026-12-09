@@ -728,6 +728,14 @@
   .vpage { background: #fff; color: #000; border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; margin-bottom: 16px; }
   .vpage h1 { font-size: 20px; margin: 0; text-align: center; }
   .vpage .vsub { text-align: center; color: #444; margin: 2px 0 12px; }
+  /* ③ 叫貨單左上角：日期、印章欄（廠商收到後填日期、蓋章回傳） */
+  .vpage.vstampd { position: relative; }
+  .vpage.vstampd h1, .vpage.vstampd .vhd { padding: 0 50mm; }
+  .vpage.vstampd .vhd { min-height: 37mm; }
+  .vpage table.vstamp { position: absolute; top: 18px; left: 18px; width: 48mm; font-size: 14px; }
+  .vpage table.vstamp th { width: 15mm; white-space: nowrap; padding: 2px 4px; text-align: center; }
+  .vpage table.vstamp td.vsd { height: 9mm; }
+  .vpage table.vstamp td.vss { height: 26mm; }
   .vcontact { text-align: center; font-size: 18px; font-weight: 700; margin: -6px 0 12px; }
   .vcontact .none { font-weight: normal; font-size: 15px; color: var(--muted); }
   .vpage h3 { font-size: calc(var(--vfs, 14px) + 1px); margin: 14px 0 6px; }
@@ -9908,7 +9916,7 @@
     if (c && c.phone) parts.push('電話：' + esc(c.phone));
     if (c && c.person) parts.push('聯絡人：' + esc(c.person));
     if (c && c.email) parts.push('Email：' + esc(c.email));
-    return '<div class="vcontact">' + (parts.length ? parts.join('　') : '<span class="none noprint">還沒設定傳真號碼</span>') +
+    return '<div class="vcontact">' + (parts.length ? parts.map(function (x) { return '<span style="white-space:nowrap">' + x + '</span>'; }).join('　') : '<span class="none noprint">還沒設定傳真號碼</span>') +
       (c && c.note ? '<div class="small" style="font-weight:normal">' + esc(c.note) + '</div>' : '') +
       ' <button type="button" class="btn ghost small noprint" data-vcontact="' + esc(v) + '">' + (parts.length ? '✎ 修改' : '＋ 設定傳真、電話') + '</button></div>';
   }
@@ -10963,7 +10971,8 @@
     var info = rows[0] ? '（' + rows[0].time + ' 由 ' + rows[0].by + ' 確定）' : '';
     return Object.keys(by).sort().map(function (v) {
       var head = function (title) {
-        return '<div class="vpage"><h1>' + esc(v) + ' ' + title + '</h1><div class="vsub">' + esc(rangeText(from, to)) + '<span class="noprint muted small"> ' + esc(info) + '</span></div>' + contactHtml(v);
+        return '<div class="vpage vstampd"><table class="vstamp"><tr><th>日期</th><td class="vsd"></td></tr><tr><th>經辦人</th><td class="vsd"></td></tr><tr><th>印章</th><td class="vss"></td></tr></table>' +
+          '<h1>' + esc(v) + ' ' + title + '</h1><div class="vhd"><div class="vsub">' + esc(rangeText(from, to)) + '<span class="noprint muted small"> ' + esc(info) + '</span></div>' + contactHtml(v) + '</div>';
       };
       var sumPage = head('叫貨單') +
         '<div class="noprint" style="text-align:right;margin-bottom:6px"><button type="button" class="btn secondary small" data-pcopy="' + esc(v) + '">複製叫貨文字</button></div>' +
