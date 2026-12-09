@@ -12556,6 +12556,7 @@
     var head = rows[hi].items;
     var out = [head.map(function (x) { return x.s; })];
     var nameCols = []; head.forEach(function (h, j) { if (/品\s*名|名\s*稱|食材/.test(h.s)) nameCols.push(j); });
+    var noteCol = -1; head.forEach(function (h, j) { if (noteCol < 0 && /備\s*註|說\s*明/.test(h.s)) noteCol = j; });
     rows.slice(hi + 1).forEach(function (rw) {
       // 黏在一起的字先接起來（「4」「顆」→「4 顆」）
       var toks = [];
@@ -12566,11 +12567,16 @@
       });
       var cells = head.map(function () { return ''; });
       toks.forEach(function (tk) {
-        var j;
-        if (!/^[\d.\/]/.test(tk.s) && nameCols.length && tk.s.length >= 2) {
+        var j, near = head.reduce(function (best, h, k) { return Math.abs(h.c - tk.c) < Math.abs(head[best].c - tk.c) ? k : best; }, 0);
+        var n0 = nameCols.length ? head[nameCols[0]] : null, pv = nameCols.length && nameCols[0] > 0 ? head[nameCols[0] - 1] : null, last = head[head.length - 1];
+        if (noteCol >= 0 && tk.x > last.x + last.w + 40) j = noteCol;   // 表格右邊外面寫的字（「中餐有貨就不要採」）→ 備註
+        else if (noteCol >= 0 && near === noteCol) j = noteCol;   // 備註欄裡的字（小朵）不要跑到器具的品名
+        else if (pv && n0 && tk.end <= pv.x + pv.w + (n0.x - pv.x - pv.w) * 0.25) j = nameCols[0] - 1;   // 品名左邊那欄（編號欄寫的「銘哲」「菜商」）不要黏到品名
+        else if (noteCol >= 0 && nameCols.length > 1 && near === nameCols[nameCols.length - 1] && /^約?\s*[\d.]/.test(tk.s)) j = noteCol;   // 器具欄裡寫的「約100克」是備註
+        else if (!/^[\d.\/#]/.test(tk.s) && nameCols.length && tk.s.length >= 2) {
           // 品名是靠左寫的，用中心點會分錯欄：文字放到最近的「品名」欄
           j = nameCols.reduce(function (best, k) { return Math.abs(head[k].c - tk.c) < Math.abs(head[best].c - tk.c) ? k : best; }, nameCols[0]);
-        } else j = head.reduce(function (best, h, k) { return Math.abs(h.c - tk.c) < Math.abs(head[best].c - tk.c) ? k : best; }, 0);
+        } else j = near;
         cells[j] = cells[j] ? cells[j] + ' ' + tk.s : tk.s;
       });
       out.push(cells);
@@ -12955,6 +12961,12 @@
     if (m) {
       var line = m[1], c;
       if ((c = line.match(/^[ \t]*(\d)[ \t]*年[ \t]*(\d{1,2})[ \t]*班/))) return c[1] + ('0' + c[2]).slice(-2);
+      // 國技班：「國技三班」「國技 12 班」→ 國技3、國技12（跟課表一樣）
+      if ((c = line.match(/國\s*技\s*班?\s*([一二三四五六七八九十]{1,3}|\d{1,2})\s*班?/))) {
+        var cn = c[1], nn = /^\d+$/.test(cn) ? +cn : (function () { var D = '一二三四五六七八九', i = cn.indexOf('十'); if (i < 0) return D.indexOf(cn) + 1; return (i ? D.indexOf(cn[0]) + 1 : 1) * 10 + (cn[i + 1] ? D.indexOf(cn[i + 1]) + 1 : 0); })();
+        if (nn > 0) return '國技' + nn;
+      }
+      line = line.replace(/實\s*習\s*項\s*目.*$|實\s*作\s*項\s*目.*$/, ' ');
       line = line.replace(/共[ \t]*\d{1,2}[ \t]*組/g, ' ').replace(/組\s*數\s*[:：]?[ \t]*\d{1,2}/g, ' ')
         .replace(/(?:指導)?老\s*師.*$|教\s*室.*$|日\s*期.*$|時\s*間.*$/, ' ');
       if ((c = line.match(/[A-Za-z\u4e00-\u9fff]{0,4}[ \t\u3000]*\d[\d\-]*(?:[ \t]*[\/、,，.．][ \t]*\d+)*(?:[ \t]*班)?/))) {
