@@ -2299,7 +2299,7 @@
         c.classList.remove('vcollapsed');
         // 廠商單、跨教室領料單的表格一定撐滿整頁寬、照標題的寬度分欄（有些瀏覽器截圖時表格會縮成內容的寬度，欄位被擠在左半邊）
         // 寬度直接用像素（百分比在有些平板的瀏覽器截圖時不準）：表格＝整頁寬，標題列的百分比換成像素
-        if (c.classList.contains('vpage')) Array.prototype.forEach.call(c.querySelectorAll('table'), function (t) {
+        if (c.classList.contains('vpage')) Array.prototype.forEach.call(c.querySelectorAll('table:not(.vstamp)'), function (t) {   // 日期／經辦人／印章小框不要撐開
           t.style.setProperty('width', PDF_W + 'px', 'important'); t.style.setProperty('min-width', '0', 'important'); t.style.setProperty('max-width', 'none', 'important'); t.style.setProperty('table-layout', 'fixed', 'important');
           t.setAttribute('width', PDF_W);
           var hr = t.querySelector('tr');
