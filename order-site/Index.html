@@ -9219,15 +9219,20 @@
   $('bjApply').addEventListener('click', function () {
     var b = bjFind($('bjSelect').value);
     if (!b) return;
+    // 先確認上課資訊：沒填的提醒並跳到那一格，都填了再讓老師確認一次
+    var need = [['fDate', '上課日期'], ['fDept', '科別'], ['fAmpm', '上課時間'], ['fClass', '上課班級'], ['fGroups', '組數']];
+    var miss = need.filter(function (x) { return !String($(x[0]).value || '').trim(); });
     var g = currentGroups();
-    if (!g) {
-      var ans = safePrompt('這次有幾組？（題庫存的是一組的量）', '');
-      if (ans === null) return;
-      var an = normNum(ans);
-      if (!an || !/^\d+$/.test(an) || +an < 1 || +an > 99) { notice('組數需為 1 到 99 的整數。'); return; }
-      g = +an; $('fGroups').value = g;
+    if (!miss.length && !g) miss = [['fGroups', '組數（1～99 的整數）']];
+    if (miss.length) {
+      $('bjMsg').innerHTML = '<span style="color:var(--bad)">請先填好上課資訊：' + esc(miss.map(function (x) { return x[1]; }).join('、')) + '，再帶入丙級題目。</span>';
+      var el = $(miss[0][0]); el.scrollIntoView({ block: 'center', behavior: 'smooth' }); setTimeout(function () { try { el.focus(); } catch (e) {} }, 300);
+      return;
     }
-    if ((draft.cart.length || draft.tools.length) && !safeConfirm('目前的訂購清單會被「' + bjTitle(b) + '」取代，確定嗎？')) return;
+    var selText = function (id) { var e = $(id); return e.tagName === 'SELECT' && e.selectedIndex >= 0 ? e.options[e.selectedIndex].text : e.value; };
+    var ok = safeConfirm('請確認上課資訊：\n\n' + shortDate($('fDate').value) + '　' + selText('fAmpm') + '\n' + selText('fDept') + '　' + $('fClass').value.trim() + ' 班　' + g + ' 組' +
+      '\n\n帶入「' + bjTitle(b) + ' ' + b.project + '」？' + ((draft.cart.length || draft.tools.length) ? '\n（目前的訂購清單會被取代）' : ''));
+    if (!ok) return;
     var skipped = [], round = function (n) { return Math.round(n * 100) / 100; };
     draft.cart = []; draft.tools = []; draft.sections = []; draft.activeSection = '';
     b.items.forEach(function (it, idx) {
