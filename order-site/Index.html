@@ -1136,6 +1136,16 @@
         </div>
         <div id="tplMsg" class="small" style="margin-top:6px"></div>
       </div>
+      <div class="panel hidden" id="bjPanel">
+        <h2>📚 丙級題庫 <span class="muted small" style="font-weight:normal">選題號，整題的材料自動乘以組數帶入</span></h2>
+        <div class="tpl-row">
+          <div><label for="bjCat">類別</label><select id="bjCat" style="width:auto"></select></div>
+          <div><label for="bjSelect">題號</label><select id="bjSelect"></select></div>
+          <button type="button" class="btn secondary small" id="bjApply">帶入</button>
+        </div>
+        <div id="bjPeek" class="small muted" style="margin-top:6px"></div>
+        <div id="bjMsg" class="small" style="margin-top:6px"></div>
+      </div>
       <div class="panel" id="importPanel">
         <h2>從檔案帶入 <span class="muted small" style="font-weight:normal">Excel、Word、紙本拍照、PDF</span></h2>
         <div class="tpl-row">
@@ -1452,6 +1462,20 @@
           <div id="umList" class="small" style="margin-top:6px;line-height:2"></div>
         </div>
       </div>
+      <details class="panel" id="bjAdmPanel">
+        <summary style="cursor:pointer"><h2 style="display:inline">📚 丙級題庫</h2> <span class="muted small" style="font-weight:normal">匯入中餐／烘焙丙級料單 Excel，老師訂貨時選題號就整題帶入（老師只能選，不能改）</span></summary>
+        <div class="row" style="gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px">
+          <label class="btn small file-btn" for="bjFile" style="width:auto;flex:0 0 auto">📂 匯入料單 Excel</label>
+          <input id="bjFile" type="file" accept=".xlsx,.xls,.xlsm" multiple class="file-hidden">
+          <select id="bjAdmPick" style="width:auto;max-width:260px"></select>
+          <button type="button" class="btn secondary small" id="bjAdmEdit">修改這題</button>
+          <button type="button" class="btn ghost small" id="bjAdmDel">刪除這題</button>
+          <button type="button" class="btn ghost small" id="bjAdmNew">＋ 自己新增一題</button>
+        </div>
+        <div class="muted small" style="margin-top:4px">Excel 每個分頁一題（「實習專用請料單」格式）。需求量＝一組的量；需求量空白的（共材）用「全班」那格當整班固定數量。同一題號出現第二次的分頁（某班的複本）會略過。器具不匯入。</div>
+        <div id="bjAdmMsg" style="margin-top:6px"></div>
+        <div id="bjAdmEditor"></div>
+      </details>
       <details class="panel" id="iuPanel">
         <summary style="cursor:pointer"><h2 style="display:inline">📏 每樣食材的單位</h2> <span class="muted small" style="font-weight:normal">每樣只開 1～3 個單位，老師訂貨時只能選這幾個（單位不會亂、成本好算）</span></summary>
         <div class="muted small" style="margin:6px 0">按「照過去訂單自動建議」，系統把每樣食材以前最常用的單位挑出來（同義的已合併：個、粒→顆；根、支→條）。看一下、要改就直接改（用「、」隔開），勾好按「套用勾的」。空白＝不限制。老師列印的料單照老師選的單位；給廠商的單子重量一律換算（乾貨、飲調換成克）。</div>
@@ -2635,6 +2659,7 @@
       ? '<div class="msg setup-warn"><b>管理者請注意：</b>試算表還缺少 ' + esc(data.missingSetup.join('、')) +
         '。缺少的部分網站照常運作，只是對應的資料不會存進試算表（請參考 README 的設定說明）。</div>' : '';
     loadTemplates();
+    loadBingji();
     startWatermark();
     // 訂單上的廠商：E乾貨、C蛋商會依科別分成烘焙／中餐（舊訂單仍是原名稱）
     var orderVendors = data.vendors.slice();
@@ -9156,6 +9181,232 @@
         loadPending(note, /別名/.test(res) ? 'alias' : true);
       }
     }).catch(function (err) { msg('pendMsg', 'error', err.message); setBusy(b, false); });
+  });
+
+  // ------------------------------------------------------------------
+  // 📚 丙級題庫（全校共用；管理者匯入、老師帶入）
+  // ------------------------------------------------------------------
+  var bingji = [];
+  function bjKey(b) { return b.cat + '|' + b.code; }
+  function bjTitle(b) { return b.cat + '丙級' + b.code; }
+  function loadBingji() {
+    return call('getBingji', token).then(function (list) {
+      bingji = list || [];
+      $('bjPanel').classList.toggle('hidden', !bingji.length);
+      var cats = bingji.map(function (b) { return b.cat; }).filter(function (c, i, a) { return a.indexOf(c) === i; });
+      var curCat = $('bjCat').value;
+      $('bjCat').innerHTML = cats.map(function (c) { return '<option>' + esc(c) + '</option>'; }).join('');
+      if (cats.indexOf(curCat) >= 0) $('bjCat').value = curCat;
+      else { var d = $('fDept') && $('fDept').value; cats.some(function (c) { if (d && d.indexOf(c) >= 0) { $('bjCat').value = c; return true; } }); }
+      bjFillCodes();
+      if (data && data.isAdmin) bjAdmFillPick();
+    }).catch(function (e) { $('bjMsg').textContent = '丙級題庫載入失敗：' + e.message; });
+  }
+  function bjFillCodes() {
+    var cat = $('bjCat').value, cur = $('bjSelect').value;
+    var list = bingji.filter(function (b) { return b.cat === cat; });
+    $('bjSelect').innerHTML = list.map(function (b) { return '<option value="' + esc(bjKey(b)) + '">' + esc(b.code + '　' + b.project) + '</option>'; }).join('');
+    if (cur && list.some(function (b) { return bjKey(b) === cur; })) $('bjSelect').value = cur;
+    bjPeek();
+  }
+  function bjFind(k) { return bingji.filter(function (b) { return bjKey(b) === k; })[0] || null; }
+  function bjPeek() {
+    var b = bjFind($('bjSelect').value);
+    $('bjPeek').textContent = b ? b.items.length + ' 樣：' + b.items.map(function (it) { return it.name; }).join('、') : '';
+  }
+  $('bjCat').addEventListener('change', bjFillCodes);
+  $('bjSelect').addEventListener('change', bjPeek);
+  $('bjApply').addEventListener('click', function () {
+    var b = bjFind($('bjSelect').value);
+    if (!b) return;
+    var g = currentGroups();
+    if (!g) {
+      var ans = safePrompt('這次有幾組？（題庫存的是一組的量）', '');
+      if (ans === null) return;
+      var an = normNum(ans);
+      if (!an || !/^\d+$/.test(an) || +an < 1 || +an > 99) { notice('組數需為 1 到 99 的整數。'); return; }
+      g = +an; $('fGroups').value = g;
+    }
+    if ((draft.cart.length || draft.tools.length) && !safeConfirm('目前的訂購清單會被「' + bjTitle(b) + '」取代，確定嗎？')) return;
+    var skipped = [], round = function (n) { return Math.round(n * 100) / 100; };
+    draft.cart = []; draft.tools = []; draft.sections = []; draft.activeSection = '';
+    b.items.forEach(function (it, idx) {
+      var cur = it.id ? itemById[it.id] : null;
+      if (it.id && !cur) { skipped.push(it.name); return; }
+      var qty = it.fixed > 0 ? it.fixed : round(it.perGroup * g);
+      draft.cart.push({ key: 'b' + Date.now() + idx, id: cur ? cur.id : '', name: cur ? cur.name : it.name, vendor: cur ? cur.vendor : it.vendor,
+        qty: qty, per: String(Math.round(qty / g * 10000) / 10000), unit: validUnit(it.unit), note: '', isNew: !cur, section: '' });
+    });
+    $('fProject').value = (bjTitle(b) + ' ' + b.project).slice(0, 60);
+    saveDraft(); renderCart(); renderResults();
+    $('bjMsg').innerHTML = '<span style="color:var(--ok)">已帶入「' + esc(bjTitle(b)) + '」× ' + g + ' 組，實作項目也填好了。</span>' +
+      (skipped.length ? '<span style="color:var(--bad)"> 這些食材已停用，沒有帶入：' + esc(skipped.join('、')) + '</span>' : '');
+  });
+
+  // ---- 管理者：匯入／修改 ----
+  // 料單寫法跟食材總表對不起來的（管理者確認過）
+  var BJ_FIX = { '花椒粒': '花椒', '玉米粒罐': '玉米粒', '玉米粒罐頭': '玉米粒', '仿雞腿': '仿雞腿(有骨)', '大黑豆乾': '大黑豆干', '烏醋': '工研烏醋',
+    '黑胡椒粗粒': '黑胡椒粒', '粗黑胡椒粉': '黑胡椒粒', '麵粉': '中筋麵粉' };
+  var bjEdit = [];
+  function bjMatch(raw) {
+    var n = String(raw || '').replace(/\s+/g, '').trim();
+    if (/^里肌肉/.test(n)) n = '里肌肉(四兩)';   // 料單的里肌肉(2兩)、(4兩)、(6兩) 都叫里肌肉(四兩)
+    if (BJ_FIX[n]) n = BJ_FIX[n];
+    var bare = n.replace(/[(（][^)）]*[)）]/g, '');   // 大里肌肉(2兩) → 大里肌肉
+    var exact = data.items.filter(function (it) { return it.name === n; })[0] || data.items.filter(function (it) { return it.name === bare; })[0];
+    if (exact) return { it: exact, guess: false };
+    var f = findItem(n);
+    return f ? { it: f.it, guess: !!f.approx } : { it: null, guess: false };
+  }
+  function bjParseSheet(aoa, sheetName) {
+    var title = '';
+    for (var r = 0; r < Math.min(aoa.length, 3) && !title; r++) (aoa[r] || []).forEach(function (v) { if (!title && /丙級/.test(String(v))) title = String(v); });
+    var m = title.replace(/\s/g, '').match(/(中餐|烘焙)丙級(\d{3}-\d+)/) || String(sheetName).replace(/\s/g, '').match(/()(\d{3}-\d+)/);
+    if (!m) return null;
+    var cat = m[1] || (/烘焙/.test(title + sheetName) ? '烘焙' : '中餐'), code = m[2];
+    var dishes = '', hdr = -1, col = {};
+    for (r = 0; r < aoa.length; r++) {
+      var row = aoa[r] || [];
+      if (hdr < 0 && row.some(function (v) { return String(v).replace(/\s/g, '') === '品名'; }) && row.some(function (v) { return /需求量|數量/.test(String(v)); })) {
+        hdr = r;
+        row.forEach(function (v, i) { var h = String(v).replace(/\s/g, ''); if (col[h] === undefined) col[h] = i; });
+        break;
+      }
+      row.forEach(function (v, i) {
+        var t = String(v);
+        if (!dishes && i > 2 && /\n/.test(t) && t.replace(/\s/g, '').length >= 4) dishes = t.split(/\n/).map(function (x) { return x.trim(); }).filter(Boolean).join('、');
+      });
+    }
+    if (hdr < 0) return null;
+    var cName = col['品名'], cQ = col['需求量'] !== undefined ? col['需求量'] : col['數量'], cU = col['單位'], cAll = col['全班'];
+    var items = [];
+    for (r = hdr + 1; r < aoa.length; r++) {
+      row = aoa[r] || [];
+      var c0 = String(row[0] == null ? '' : row[0]).trim();
+      if (/總價|合計|總計/.test(c0) || (typeof row[0] === 'number' && typeof row[1] === 'number')) break;
+      var name = String(row[cName] == null ? '' : row[cName]).trim();
+      if (!name) continue;
+      var q = Number(row[cQ]), all = cAll !== undefined ? Number(row[cAll]) : NaN;
+      var unit = String(row[cU] == null ? '' : row[cU]).trim();
+      var mt = bjMatch(name);
+      items.push({ raw: name, id: mt.it ? mt.it.id : '', name: mt.it ? mt.it.name : name, vendor: mt.it ? mt.it.vendor : '', guess: mt.guess,
+        perGroup: q > 0 ? Math.round(q * 10000) / 10000 : '', fixed: !(q > 0) && all > 0 ? all : '', unit: normUnit(unit) || unit });
+    }
+    return items.length ? { cat: cat, code: code, project: dishes, items: items, sheet: sheetName } : null;
+  }
+  $('bjFile').addEventListener('change', function () {
+    var files = Array.prototype.slice.call(this.files || []);
+    this.value = '';
+    if (!files.length) return;
+    msg('bjAdmMsg', 'info', '讀取中…');
+    loadSheetJs().then(function (XLSX) {
+      return Promise.all(files.map(function (f) { return readAs(f, 'readAsArrayBuffer').then(function (buf) { return { f: f, wb: XLSX.read(new Uint8Array(buf), { type: 'array' }) }; }); })).then(function (res) {
+        var got = [], skipped = [], seen = {};
+        res.forEach(function (x) {
+          x.wb.SheetNames.forEach(function (sn) {
+            var b = bjParseSheet(XLSX.utils.sheet_to_json(x.wb.Sheets[sn], { header: 1, raw: true, defval: '' }), sn);
+            if (!b) return;
+            if (seen[bjKey(b)]) { skipped.push(sn); return; }
+            seen[bjKey(b)] = true; got.push(b);
+          });
+        });
+        if (!got.length) { msg('bjAdmMsg', 'error', '檔案裡找不到「中餐丙級301-1…」這種請料單。'); return; }
+        bjEdit = got.map(function (b) { b.exists = !!bjFind(bjKey(b)); b.use = true; return b; });
+        bjRender();
+        var bad = 0; bjEdit.forEach(function (b) { b.items.forEach(function (it) { if (!it.id || it.guess) bad++; }); });
+        msg('bjAdmMsg', bad ? 'info' : 'ok', '讀到 ' + got.length + ' 題' + (skipped.length ? '（略過複本：' + skipped.join('、') + '）' : '') + '。' +
+          (bad ? '有 ' + bad + ' 樣食材要確認（紅色＝對不到、黃色＝用猜的），改好後按「💾 存檔」。' : '食材都對到了，確認數量後按「💾 存檔」。'));
+      });
+    }).catch(function (e) { msg('bjAdmMsg', 'error', '讀不到檔案：' + (e.message === 'XLSX' ? 'Excel 讀取工具載入失敗，請檢查網路' : e.message)); });
+  });
+  function bjItemCls(it) { return !it.id ? 'bad' : it.guess ? 'warn' : ''; }
+  function bjRender() {
+    if (!bjEdit.length) { $('bjAdmEditor').innerHTML = ''; return; }
+    $('bjAdmEditor').innerHTML = '<div class="row" style="gap:6px;margin:8px 0;flex-wrap:wrap"><button type="button" class="btn small" data-bj="save">💾 存檔（勾的題目）</button><button type="button" class="btn ghost small" data-bj="cancel">取消</button>' +
+      '<span class="muted small">食材欄可以打字搜尋食材總表；一組／整班填一個就好（整班＝不管幾組都固定這個量）。</span></div>' +
+      bjEdit.map(function (b, bi) {
+        var bad = b.items.filter(function (it) { return !it.id; }).length, warn = b.items.filter(function (it) { return it.id && it.guess; }).length;
+        return '<details class="bjcard" data-bi="' + bi + '"' + (bad || warn || bjEdit.length === 1 ? ' open' : '') + ' style="border:1px solid var(--line);border-radius:10px;padding:6px 10px;margin-top:6px">' +
+          '<summary style="cursor:pointer"><label style="display:inline-flex;gap:4px;align-items:center" onclick="event.stopPropagation()"><input type="checkbox" data-bf="use"' + (b.use ? ' checked' : '') + ' style="width:auto"></label> <b>' + esc(bjTitle(b)) + '</b> ' + esc(b.project) +
+          ' <span class="muted small">' + b.items.length + ' 樣' + (b.exists ? '・<span style="color:#b45309">會蓋掉原本的</span>' : '') + '</span>' +
+          (bad ? ' <span style="color:var(--bad)" class="small">❗' + bad + ' 樣對不到</span>' : '') + (warn ? ' <span style="color:#b45309" class="small">⚠' + warn + ' 樣用猜的</span>' : '') + '</summary>' +
+          '<div class="grid2" style="margin:6px 0"><div><label>類別</label><select data-bf="cat"><option' + (b.cat === '中餐' ? ' selected' : '') + '>中餐</option><option' + (b.cat === '烘焙' ? ' selected' : '') + '>烘焙</option></select></div>' +
+          '<div><label>題號</label><input type="text" data-bf="code" maxlength="20" value="' + esc(b.code) + '"></div>' +
+          '<div style="grid-column:1/-1"><label>實作項目（菜名）</label><input type="text" data-bf="project" maxlength="60" value="' + esc(b.project) + '"></div></div>' +
+          '<div class="tablewrap"><table class="small"><tr><th>料單寫的</th><th>食材（食材總表）</th><th>一組</th><th>整班</th><th>單位</th><th></th></tr>' +
+          b.items.map(function (it, ii) {
+            var cls = bjItemCls(it);
+            return '<tr data-ii="' + ii + '"><td>' + esc(it.raw || '') + '</td>' +
+              '<td><input type="text" list="itemList" data-if="item" autocomplete="off" value="' + esc(it.id ? it.id + ' ' + it.name : it.name) + '" style="min-width:150px;' + (cls === 'bad' ? 'border-color:var(--bad);background:#fef3f2' : cls === 'warn' ? 'border-color:#f79009;background:#fffaeb' : '') + '">' +
+              (cls === 'bad' ? '<div class="small" style="color:var(--bad)">對不到，請選食材或刪掉</div>' : cls === 'warn' ? '<div class="small" style="color:#b45309">用猜的，請確認</div>' : '<div class="small muted">' + esc(it.vendor) + '</div>') + '</td>' +
+              '<td><input type="text" class="num-input" data-if="perGroup" value="' + esc(it.perGroup) + '" style="width:60px"></td>' +
+              '<td><input type="text" class="num-input" data-if="fixed" value="' + esc(it.fixed) + '" style="width:60px"></td>' +
+              '<td><input type="text" data-if="unit" maxlength="10" value="' + esc(it.unit) + '" style="width:56px' + (it.unit && !validUnit(it.unit) ? ';border-color:#f79009' : '') + '"' + (it.unit && !validUnit(it.unit) ? ' title="這個單位網站還沒有，老師帶入後要自己選單位"' : '') + '></td>' +
+              '<td><button type="button" class="btn ghost small" data-bj="delrow">✕</button></td></tr>';
+          }).join('') + '</table></div><button type="button" class="btn ghost small" data-bj="addrow" style="margin-top:4px">＋ 加一樣</button></details>';
+      }).join('');
+  }
+  $('bjAdmEditor').addEventListener('change', function (e) {
+    var card = e.target.closest('[data-bi]'); if (!card) return;
+    var b = bjEdit[+card.getAttribute('data-bi')], f = e.target.getAttribute('data-bf');
+    if (f) { b[f] = f === 'use' ? e.target.checked : e.target.value.trim(); return; }
+    var tr = e.target.closest('[data-ii]'), fi = e.target.getAttribute('data-if'); if (!tr || !fi) return;
+    var it = b.items[+tr.getAttribute('data-ii')];
+    if (fi === 'item') {
+      var hit = qkItem(e.target.value);
+      if (hit) { it.id = hit.id; it.name = hit.name; it.vendor = hit.vendor; it.guess = false; }
+      else { it.id = ''; it.name = e.target.value.trim(); it.vendor = ''; it.guess = false; }
+      bjRender();
+    } else if (fi === 'unit') it.unit = normUnit(e.target.value.trim()) || e.target.value.trim();
+    else { var n = toNum(e.target.value); it[fi] = n > 0 ? n : ''; }
+  });
+  $('bjAdmEditor').addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-bj]'); if (!btn) return;
+    var act = btn.getAttribute('data-bj'), card = btn.closest('[data-bi]'), b = card ? bjEdit[+card.getAttribute('data-bi')] : null;
+    if (act === 'cancel') { bjEdit = []; bjRender(); $('bjAdmMsg').innerHTML = ''; return; }
+    if (act === 'addrow') { b.items.push({ raw: '', id: '', name: '', vendor: '', perGroup: '', fixed: '', unit: '' }); bjRender(); return; }
+    if (act === 'delrow') { b.items.splice(+btn.closest('[data-ii]').getAttribute('data-ii'), 1); bjRender(); return; }
+    if (act !== 'save') return;
+    var use = bjEdit.filter(function (x) { return x.use; });
+    if (!use.length) { msg('bjAdmMsg', 'error', '沒有勾要存的題目。'); return; }
+    var probs = [];
+    use.forEach(function (x) {
+      if (!x.code) probs.push(bjTitle(x) + '：沒有題號');
+      x.items.forEach(function (it) {
+        if (!it.id) probs.push(x.code + '「' + (it.raw || it.name || '空白') + '」對不到食材');
+        else if (!(it.perGroup > 0) && !(it.fixed > 0)) probs.push(x.code + '「' + it.name + '」沒有數量');
+      });
+    });
+    if (probs.length) { msg('bjAdmMsg', 'error', '還有 ' + probs.length + ' 個問題：' + probs.slice(0, 8).join('；') + (probs.length > 8 ? '…' : '')); return; }
+    btn.disabled = true;
+    var list = use.map(function (x) { return { cat: x.cat, code: x.code, project: x.project, items: x.items.map(function (it) { return { id: it.id, name: it.name, vendor: it.vendor, perGroup: it.perGroup, fixed: it.fixed, unit: it.unit }; }) }; });
+    // 修改時改了題號／類別：舊的那題一起刪掉
+    var remove = use.filter(function (x) { return x.orig && x.orig !== bjKey(x); }).map(function (x) { var p = x.orig.split('|'); return { cat: p[0], code: p[1] }; });
+    call('saveBingji', token, list, remove).then(function (r) {
+      bjEdit = []; bjRender();
+      msg('bjAdmMsg', 'ok', '已存 ' + r.saved + ' 題，老師重新整理後就能在訂貨頁「📚 丙級題庫」選。');
+      toast('✓ 丙級題庫已存 ' + r.saved + ' 題', true);
+      loadBingji();
+    }).catch(function (e2) { btn.disabled = false; msg('bjAdmMsg', 'error', '存檔失敗：' + e2.message); });
+  });
+  function bjAdmFillPick() {
+    $('bjAdmPick').innerHTML = bingji.length ? bingji.map(function (b) { return '<option value="' + esc(bjKey(b)) + '">' + esc(bjTitle(b) + ' ' + b.project) + '</option>'; }).join('') : '<option value="">還沒有題目</option>';
+    $('bjAdmEdit').disabled = $('bjAdmDel').disabled = !bingji.length;
+  }
+  $('bjAdmEdit').addEventListener('click', function () {
+    var b = bjFind($('bjAdmPick').value); if (!b) return;
+    bjEdit = [{ cat: b.cat, code: b.code, project: b.project, orig: bjKey(b), exists: true, use: true,
+      items: b.items.map(function (it) { return { raw: '', id: it.id, name: it.name, vendor: it.vendor, perGroup: it.perGroup || '', fixed: it.fixed || '', unit: it.unit }; }) }];
+    bjRender(); $('bjAdmMsg').innerHTML = '';
+  });
+  $('bjAdmNew').addEventListener('click', function () {
+    bjEdit = [{ cat: '中餐', code: '', project: '', exists: false, use: true, items: [{ raw: '', id: '', name: '', vendor: '', perGroup: '', fixed: '', unit: '' }] }];
+    bjRender(); $('bjAdmMsg').innerHTML = '';
+  });
+  $('bjAdmDel').addEventListener('click', function () {
+    var b = bjFind($('bjAdmPick').value); if (!b || !safeConfirm('確定刪除「' + bjTitle(b) + '」？')) return;
+    call('saveBingji', token, [], [{ cat: b.cat, code: b.code }]).then(function () { msg('bjAdmMsg', 'ok', '已刪除「' + bjTitle(b) + '」。'); loadBingji(); })
+      .catch(function (e) { msg('bjAdmMsg', 'error', '刪除失敗：' + e.message); });
   });
 
   // ------------------------------------------------------------------

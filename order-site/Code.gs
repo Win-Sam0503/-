@@ -105,6 +105,7 @@ const SHEET = {
   orders: '訂單總表',
   pending: '待審核食材',
   templates: '範本',
+  bingji: '丙級題庫',
   units: '單位',
   history: '歷史訂單',
   schedule: '課表',
@@ -4358,6 +4359,75 @@ function deleteTemplateRows_(account, name) {
   }).map(function (r) { return r._row; }).sort(function (a, b) { return b - a; });
   rows.forEach(function (row) { t.sheet.deleteRow(row); });   // 從下往上刪，列號才不會跑掉
   return rows.length;
+}
+
+// ------------------------------------------------------------------
+// 丙級題庫（全校共用：管理者匯入／修改，老師只能帶入）
+// ------------------------------------------------------------------
+const BINGJI_HEADERS = ['類別', '題號', '實作項目', '順序', '食材ID', '名稱', '廠商', '一組數量', '單位', '整班數量', '更新時間'];
+
+/** 丙級題庫：[{ cat: '中餐'|'烘焙', code: '301-1', project: '青椒炒肉絲、…', items: [{ id, name, vendor, perGroup, unit, fixed }] }] */
+function getBingji(token) {
+  auth_(token);
+  if (!ss_().getSheetByName(SHEET.bingji)) return [];
+  return bingjiList_(readTable_(SHEET.bingji, ['類別', '題號']).rows);
+}
+function bingjiList_(rows) {
+  const map = {}, list = [];
+  rows.forEach(function (r) {
+    const cat = String(r['類別'] || '').trim(), code = String(r['題號'] || '').trim();
+    if (!code) return;
+    const k = cat + '|' + code;
+    if (!map[k]) { map[k] = { cat: cat, code: code, project: String(r['實作項目'] || ''), items: [] }; list.push(map[k]); }
+    if (!String(r['名稱'] || '').trim()) return;
+    map[k].items.push({ ord: Number(r['順序']) || 0, id: String(r['食材ID'] || '').trim(), name: String(r['名稱']).trim(), vendor: String(r['廠商'] || '').trim(),
+      perGroup: Number(r['一組數量']) || 0, unit: String(r['單位'] || ''), fixed: Number(r['整班數量']) || 0 });
+  });
+  const num = function (c) { return String(c).split(/[^0-9]+/).filter(Boolean).map(function (x) { return ('0000' + x).slice(-4); }).join('-'); };
+  list.forEach(function (b) { b.items.sort(function (x, y) { return x.ord - y.ord; }); b.items.forEach(function (it) { delete it.ord; }); });
+  return list.sort(function (a, b) { return a.cat !== b.cat ? (a.cat < b.cat ? -1 : 1) : num(a.code) < num(b.code) ? -1 : num(a.code) > num(b.code) ? 1 : 0; });
+}
+
+/**
+ * 管理者：存丙級題（同類別同題號的整題換掉）。
+ * list: [{ cat, code, project, items: [{ id, name, vendor, perGroup, unit, fixed }] }]；remove: [{ cat, code }] 要刪的題
+ */
+function saveBingji(token, list, remove) {
+  auth_(token, true);
+  list = Array.isArray(list) ? list : []; remove = Array.isArray(remove) ? remove : [];
+  if (!list.length && !remove.length) throw new Error('沒有要存的題目。');
+  const now = new Date(), rows = [], keys = {};
+  list.forEach(function (b) {
+    const cat = clean_(b.cat, 10) || '中餐', code = clean_(b.code, 20);
+    if (!code) throw new Error('有題目沒有題號。');
+    const items = Array.isArray(b.items) ? b.items : [];
+    if (!items.length) throw new Error(code + ' 沒有食材。');
+    if (items.length > MAX_ITEMS_PER_ORDER) throw new Error(code + ' 最多 ' + MAX_ITEMS_PER_ORDER + ' 項。');
+    keys[cat + '|' + code] = true;
+    items.forEach(function (it, i) {
+      const nm = clean_(it.name, 40), per = Number(it.perGroup) || 0, fixed = Number(it.fixed) || 0;
+      if (!nm) throw new Error(code + ' 有食材沒有名稱。');
+      if (!(per > 0) && !(fixed > 0)) throw new Error(code + '「' + nm + '」要填一組的量或整班的量。');
+      rows.push({ '類別': cat, '題號': code, '實作項目': clean_(b.project, 80), '順序': i + 1, '食材ID': clean_(it.id, 20), '名稱': nm,
+        '廠商': clean_(it.vendor, 20), '一組數量': per > 0 ? Math.round(per * 10000) / 10000 : '', '單位': normUnit_(clean_(it.unit, 10)),
+        '整班數量': fixed > 0 ? Math.round(fixed * 10000) / 10000 : '', '更新時間': now });
+    });
+  });
+  remove.forEach(function (b) { keys[clean_(b.cat, 10) + '|' + clean_(b.code, 20)] = true; });
+  const lock = scriptLock_();
+  lock.waitLock(20000);
+  try {
+    let sh = ss_().getSheetByName(SHEET.bingji);
+    if (!sh) { sh = ss_().insertSheet(SHEET.bingji); sh.getRange(1, 1, 1, BINGJI_HEADERS.length).setValues([BINGJI_HEADERS]).setFontWeight('bold'); sh.setFrozenRows(1); delete SHEETS_[SHEET.bingji]; }
+    const t = readTable_(SHEET.bingji, ['類別', '題號']);
+    const del = t.rows.filter(function (r) { return keys[String(r['類別'] || '').trim() + '|' + String(r['題號'] || '').trim()]; }).map(function (r) { return r._row; });
+    if (del.length) deleteRows_(t.sheet, del);
+    if (rows.length) appendRows_(SHEET.bingji, rows, { '更新時間': 'yyyy/mm/dd hh:mm' });
+    SpreadsheetApp.flush();
+    return { saved: list.length, removed: remove.length };
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 // =====================================================================
@@ -9383,7 +9453,7 @@ function attachShort_(list) {
 // ---- ⚡ 少讀試算表：很少改的分頁（課表、單位換算…）讀過就放在 Google 暫存 5 分鐘，下一次直接拿（快 0.2～1 秒／分頁） ----
 // 系統自己寫這些分頁時馬上丟掉暫存（bootDirty_）；這次執行有拿鎖（要存東西）就一律直接讀試算表，免得照舊的列號寫錯列。
 // 直接在試算表手動改的，最慢 5 分鐘後生效；急的話系統設定按「🔄 重新讀取試算表」。
-const TBL_CACHE_SHEETS_ = ['課表', '老師課表', '國技排班', '放假日', '不用訂貨', '單位換算', '成本對應', '科別替換', '班級人數', '廠商設定', '廠商聯絡', '單位', '範本', '修改紀錄', '老師刪除', '放置位置'];
+const TBL_CACHE_SHEETS_ = ['課表', '老師課表', '國技排班', '放假日', '不用訂貨', '單位換算', '成本對應', '科別替換', '班級人數', '廠商設定', '廠商聯絡', '單位', '範本', '丙級題庫', '修改紀錄', '老師刪除', '放置位置'];
 const TBL_CACHE_SEC_ = 300, TBL_CHUNK_ = 90000;
 var TBL_NO_CACHE_ = false;
 function scriptLock_() { TBL_NO_CACHE_ = true; return LockService.getScriptLock(); }
