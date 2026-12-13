@@ -2642,6 +2642,23 @@
       if (startPage === 'help') { startPage = ''; setTimeout(function () { openHelp(false); }, 0); }   // LINE 選單「教學影片」：不用登入直接看
     });
   } catch (e) {}
+  // ⚡ 登入後在背景先把常用的頁讀好（我的訂單；管理者再加訂單彙整、下週總課表），之後切過去直接顯示，背景再對一次最新的。
+  // 已經打開過那一頁就不用預讀；每個只讀一次
+  function prefetchPages() {
+    if (!data || !token || data.isCrew || data.cview) return;
+    var later = function (ms, f) { setTimeout(function () { if (data && token) try { f(); } catch (e) {} }, ms); };
+    later(0, function () {
+      if (mineLoadedDays) return;
+      call('getMyOrders', token, mineDays).then(function (list) { if (!mineLoadedDays) { mineCache = list; mineLoadedDays = mineDays; } }).catch(function () {});
+    });
+    if (!data.isAdmin) return;
+    later(800, function () { if (data.minDate) call('adminGetOrders', token, data.minDate, data.minDate).catch(function () {}); });   // 進了 RCACHE，訂單彙整預設就是這一天
+    later(1600, function () {
+      var wk = isoDate(new Date(mondayOf(new Date()).getTime() + 7 * 864e5)), key = JSON.stringify(wk);   // 總課表預設：下週
+      if (gridCache[key]) return;
+      call('adminGetSchedule', token, wk).then(function (r) { if (!gridCache[key]) gridCache[key] = r; }).catch(function () {});
+    });
+  }
   function setupApp() {
     $('who').textContent = data.account + (data.student ? '（' + data.student + '）' : '') + (data.isAdmin ? '（管理者）' : data.crewOrder ? '（校隊・代訂）' : '') + ' 已登入';
     $('who').removeAttribute('data-base');
@@ -2705,6 +2722,7 @@
     if (startPage === 'quick' && data.isAdmin) { quickOpen(); startPage = ''; return; }
     show(startPage === 'lessons' ? 'viewLessons' : startPage === 'mine' ? 'viewMine' : 'viewOrder');
     if (startPage !== 'lessons') refreshLessonCount();
+    setTimeout(prefetchPages, 4000);
     startPage = '';
     if (data.isAdmin) refreshPendingCount();
     todayCheck();
@@ -13865,7 +13883,7 @@
     $('lessonCount').classList.toggle('hidden', !n);
   }
   function refreshLessonCount() {
-    call('getMyLessons', token).then(function (r) { lessonsCache = r; setLessonCount(r.nextWeek.todo); cdRender(); if (myStats) renderMyStats(); }).catch(function () {});
+    call('getMyLessons', token).then(function (r) { lessonsCache = r; lessonsCacheAs = '';   /* 自己的課：之後點「我的課」直接先顯示這份 */ setLessonCount(r.nextWeek.todo); cdRender(); if (myStats) renderMyStats(); }).catch(function () {});
   }
   var lessonAs = '';   // 管理者正在查看的老師（空白 = 自己）
   // 載入中：先放幾個灰色方塊（閃爍），比只有「載入中…」三個字看起來快
