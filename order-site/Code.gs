@@ -287,8 +287,10 @@ function changePassword(token, oldPassword, newPassword) {
 }
 
 /** 登入並一次載入網站資料（少一次來回，登入比較快）。 */
-function loginAndLoad(account, password) {
-  const res = login(account, password);
+function loginAndLoad(account, password) { return prof_('loginAndLoad', function () { return loginAndLoad0_(account, password); }); }
+function loginAndLoad0_(account, password) {
+  const t0 = Date.now(), res = login(account, password);
+  profStep_('檢查帳號密碼（全部）', Date.now() - t0);
   if (!res.mustChange) res.data = getBootstrap(res.token);   // 要先改密碼的，改完才載入資料
   return res;
 }
@@ -336,9 +338,15 @@ function logout(token) {
 }
 
 function logLogin_(account, result) {
+  // ⚡ 只跟 Google 來回一次（appendRow）；欄位順序記在暫存 6 小時。以前 appendRows_ 要讀標題、最後一列、設格式…來回好幾次
   try {
-    appendRows_(SHEET.logins, [{ '登入時間': new Date(), '帳號': account, '結果': result }],
-      { '登入時間': 'yyyy/mm/dd hh:mm:ss' });
+    const t0 = Date.now(), c = CacheService.getScriptCache(), sh = sheet_(SHEET.logins);
+    let hd = null; try { hd = JSON.parse(c.get('loginHdr') || 'null'); } catch (e) {}
+    if (!hd) { hd = sh.getRange(1, 1, 1, Math.max(sh.getLastColumn(), 1)).getValues()[0].map(function (h) { return String(h).trim(); }); c.put('loginHdr', JSON.stringify(hd), 21600); }
+    const v = { '登入時間': Utilities.formatDate(new Date(), tz_(), 'yyyy/MM/dd HH:mm:ss'), '帳號': account, '結果': result };
+    if (hd.indexOf('登入時間') < 0 || hd.indexOf('帳號') < 0) { c.remove('loginHdr'); throw new Error('登入資訊標題不對'); }
+    sh.appendRow(hd.map(function (h) { return v[h] !== undefined ? v[h] : ''; }));
+    profStep_('寫登入紀錄', Date.now() - t0);
   } catch (e) {
     console.error('登入紀錄寫入失敗：' + e.message);
   }
@@ -501,7 +509,8 @@ function bootDirty_(name) {
   try { CacheService.getScriptCache().remove(BOOT_CACHE_KEY); } catch (e) {}
 }
 
-function getBootstrap(token) {
+function getBootstrap(token) { return prof_('getBootstrap', function () { return getBootstrap0_(token); }); }
+function getBootstrap0_(token) {
   fastReads_();
   const account = auth_(token, false, false, true);
   if (!isAdmin_(account) && isCrew_(account) && !crewCanOrder_(account)) return { account: account, isCrew: true, isAdmin: false, items: [], today: dateStr_(today_()), placeEnabled: placeEnabled_() };
@@ -2452,7 +2461,8 @@ function cancelOrderChecked_(account, isAdmin, orderNo) {
 
 /** 指定上課日期的所有訂單。 */
 /** lite：廠商訂貨單（①②③④）用，不需要課表比對、修改紀錄、列印紀錄，少讀幾個分頁比較快 */
-function adminGetOrders(token, from, to, lite) {
+function adminGetOrders(token, from, to, lite) { return prof_('adminGetOrders', function () { return adminGetOrders0_(token, from, to, lite); }); }
+function adminGetOrders0_(token, from, to, lite) {
   fastReads_();
   auth_(token, true);
   let start = parseDate_(from);
@@ -7065,7 +7075,8 @@ function lessonAccount_(token, as) {
   return as;
 }
 
-function getMyLessons(token, as) {
+function getMyLessons(token, as) { return prof_('getMyLessons', function () { return getMyLessons0_(token, as); }); }
+function getMyLessons0_(token, as) {
   fastReads_();
   const account = lessonAccount_(token, as);
   const now = new Date();
@@ -8939,12 +8950,41 @@ function memoClear_() { MEMO_ = {}; TABLE_RAW_ = {}; }
 var TABLE_RAW_ = {}, TABLE_MEMO_ON_ = false;
 function fastReads_() { TABLE_MEMO_ON_ = true; }
 
+// ---- 🔍 主機明細：慢的功能（登入、我的課、訂單彙整…）記下這次讀了哪些分頁、各花多久，存在 Google 暫存（最近 40 筆，6 小時）
+// 管理者在系統設定「速度紀錄」按「🔍 主機明細」就看得到，所有人的都有，才知道慢在哪一張表 ----
+var PROF_ = null;
+function prof_(fn, body) {
+  if (PROF_) return body();   // 包在別的裡面（登入會順便讀基本資料）：算在外面那一個
+  PROF_ = { fn: fn, t0: Date.now(), steps: [] };
+  let ok = true;
+  try { return body(); } catch (e) { ok = false; throw e; } finally {
+    try {
+      const p = PROF_; PROF_ = null;
+      const c = CacheService.getScriptCache(); let q = [];
+      try { q = JSON.parse(c.get('profq') || '[]'); } catch (e2) {}
+      q.push({ f: p.fn, at: Utilities.formatDate(new Date(), tz_(), 'MM/dd HH:mm'), ms: Date.now() - p.t0, ok: ok ? 1 : 0, s: p.steps.slice(0, 40) });
+      c.put('profq', JSON.stringify(q.slice(-40)), 21600);
+    } catch (e3) { PROF_ = null; }
+  }
+}
+function profRead_(name, src, ms, rows) { if (PROF_) PROF_.steps.push({ n: name, src: src, ms: ms, r: rows }); }
+function profStep_(label, ms) { if (PROF_) PROF_.steps.push({ n: label, src: 'step', ms: ms }); }
+/** 管理者：看最近的主機明細（新的在前） */
+function adminGetProf(token) {
+  auth_(token, true);
+  let q = []; try { q = JSON.parse(CacheService.getScriptCache().get('profq') || '[]'); } catch (e) {}
+  return q.reverse();
+}
+
 /** 讀整張表，回傳 { sheet, cols: {標題: 欄號(1起)}, rows: [{標題: 值, _row: 列號}] } */
 function readTable_(name, required) {
   const sh = sheet_(name);
   // 一次讀完（以前是先問最後一列、最後一欄再讀，要連 Google 三次）
-  let values = (TABLE_MEMO_ON_ && TABLE_RAW_[name]) || tblCacheGet_(name);
-  if (!values) { values = retry_(function () { return sh.getDataRange().getValues(); }); tblCachePut_(name, values); }
+  const pt = Date.now(); let src = 'memo';
+  let values = TABLE_MEMO_ON_ && TABLE_RAW_[name];
+  if (!values) { src = 'cache'; values = tblCacheGet_(name); }
+  if (!values) { src = 'sheet'; values = retry_(function () { return sh.getDataRange().getValues(); }); tblCachePut_(name, values); }
+  profRead_(name, src, Date.now() - pt, values.length);
   if (TABLE_MEMO_ON_) TABLE_RAW_[name] = values;
   const cols = {};
   values[0].forEach(function (h, i) {

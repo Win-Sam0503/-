@@ -1998,7 +1998,7 @@
         <div id="aBindInfo" class="small" style="margin-top:8px"></div>
       </div>
       <div class="panel noprint" id="speedPanel">
-        <h2>速度紀錄（這台裝置） <button type="button" class="btn ghost small" id="spReload">重新整理</button> <button type="button" class="btn ghost small" id="spClear">清除</button></h2>
+        <h2>速度紀錄（這台裝置） <button type="button" class="btn ghost small" id="spReload">重新整理</button> <button type="button" class="btn ghost small" id="spClear">清除</button> <button type="button" class="btn ghost small" id="spProf">🔍 主機明細</button></h2>
         <div class="muted small">每個動作跟 Google 主機來回花幾秒（只記在這台手機／電腦）。覺得哪裡慢，截圖這裡給 Claude 看，就知道要改哪一個。</div>
         <div id="spBox" class="small" style="margin-top:6px"></div>
       </div>
@@ -12473,6 +12473,24 @@
       }).join('') + '</tbody></table></div><div class="muted">最近 ' + a.length + ' 次，從 ' + esc(new Date(a[0].t).toLocaleString()) + ' 起。</div>';
   }
   $('spReload').addEventListener('click', renderSpeed);
+  // 🔍 主機明細：所有人最近 40 次慢的動作（登入、我的課、訂單彙整），主機上讀了哪些分頁、各幾秒。
+  // 「試算表」＝直接讀 Google 試算表（慢）；「暫存」＝讀 5 分鐘暫存；「這次讀過」＝同一次已經讀過，不花時間
+  var PROF_SRC = { sheet: '試算表', cache: '暫存', memo: '這次讀過', step: '' };
+  $('spProf').addEventListener('click', function () {
+    $('spBox').innerHTML = '<span class="muted">讀取中…</span>';
+    call('adminGetProf', token).then(function (q) {
+      if (!q || !q.length) { $('spBox').innerHTML = '<span class="muted">還沒有主機明細。上傳更新後，用一陣子（登入、打開我的課、訂單彙整）再來按。</span>'; return; }
+      var sec = function (ms) { return (ms / 1000).toFixed(1) + ' 秒'; };
+      $('spBox').innerHTML = '<div class="muted small" style="margin-bottom:6px">主機上真正做事的時間（不含網路來回）。每一筆點開看讀了哪些分頁；截圖給 Claude 看。</div>' + q.map(function (x) {
+        var steps = (x.s || []).filter(function (t) { return t.ms >= 50; }).sort(function (a, b) { return b.ms - a.ms; });
+        return '<details style="margin:4px 0"><summary>' + esc(x.at) + '　<b>' + esc(SPEED_NAMES[x.f] || x.f) + '</b>　' +
+          '<span style="' + (x.ms > 4000 ? 'color:var(--bad);font-weight:700' : '') + '">' + sec(x.ms) + '</span>' + (x.ok ? '' : ' ⚠ 失敗') + '</summary>' +
+          '<div class="small" style="padding:4px 0 6px 16px">' + (steps.length ? steps.map(function (t) {
+            return esc(t.n) + '　' + sec(t.ms) + (PROF_SRC[t.src] ? '（' + PROF_SRC[t.src] + (t.r ? '，' + t.r + ' 列' : '') + '）' : '');
+          }).join('<br>') : '<span class="muted">每一步都很快（都不到 0.05 秒）</span>') + '</div></details>';
+      }).join('');
+    }).catch(function (e) { $('spBox').innerHTML = '<span class="bad">' + esc(e.message) + '</span>'; });
+  });
   $('spClear').addEventListener('click', function () { try { localStorage.removeItem('ckOrder.speed'); } catch (e) {} renderSpeed(); });
   function loadAuto(keepMsg) {
     if (keepMsg !== true) msg('autoMsg', '', '');
