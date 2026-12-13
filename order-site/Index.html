@@ -67,6 +67,15 @@
     border-radius: 999px; padding: 5px 12px; font-size: 14px; cursor: pointer;
   }
   nav button.active { background: #fff; color: var(--brand); border-color: #fff; font-weight: 600; }
+  /* 下拉選單：點標題打開，選好一頁自動關 */
+  nav .ngrp { position: relative; }
+  nav .ngrp-h.active { background: #fff; color: var(--brand); border-color: #fff; font-weight: 600; }
+  nav .ngrp-m { display: none; position: absolute; top: calc(100% + 6px); left: 0; z-index: 30; min-width: 170px; background: #fff; border-radius: 12px; padding: 6px; box-shadow: 0 8px 24px rgba(0,0,0,.22); }
+  nav .ngrp.open .ngrp-m { display: flex; flex-direction: column; gap: 2px; }
+  nav .ngrp-m button { color: #333; border: 0; border-radius: 8px; text-align: left; padding: 9px 12px; font-size: 15px; white-space: nowrap; }
+  nav .ngrp-m button:hover { background: #f5efe9; }
+  nav .ngrp-m button.active { background: var(--brand); color: #fff; }
+  nav .ngrp-h .ngrp-dot { background: #ffd54f; color: #3e2700; border-radius: 999px; padding: 0 6px; font-size: 12px; margin-left: 4px; }
   nav .badge-count { background: #ffd54f; color: #3e2700; border-radius: 999px; padding: 0 6px; font-size: 12px; margin-left: 4px; }
 
   main { padding: 16px; }
@@ -1086,27 +1095,36 @@
       <div><h1><span id="hdrLogo" class="hdr-logo" title="三信家商"></span><span class="hdr-title">三信家商餐飲科訂貨系統</span></h1><div class="who" id="who"></div></div>
       <div class="nav-fold noprint"><span id="navCur"></span><button type="button" id="navPin" class="hidden" title="以後都展開，不再自動收起">📌 一直展開</button><button type="button" id="navFold" title="把上方選單收起來／打開">▲ 收起選單</button></div>
       <nav id="nav">
+        <!-- 常用的放外面；管理者其他功能收在下拉選單（🗂 訂單、📈 報表、🥕 食材、✨ 更多）。整組都看不到時，下拉選單自己藏起來 -->
         <button type="button" data-view="viewOrder" class="active">🛒 訂貨</button>
         <button type="button" data-view="viewMine">📋 我的訂單</button>
-        <button type="button" data-view="viewWish" id="wishNav">🙋 許願箱<span id="wishCount" class="badge-count hidden"></span></button>
-        <button type="button" data-view="viewBadges" id="badgeNav">🏅 我的徽章<span id="badgeCount" class="badge-count hidden"></span></button>
-        <button type="button" data-view="viewGames" id="gameNav">🎮 遊戲</button>
         <button type="button" data-view="viewLessons">📅 我的課<span id="lessonCount" class="badge-count hidden"></span></button>
-        <button type="button" data-view="viewSummary" class="admin-only hidden">📊 訂單彙整</button>
-        <button type="button" data-view="viewCost" class="admin-only hidden">💰 成本</button>
-        <button type="button" data-view="viewVendor" class="admin-only hidden">🚚 廠商訂貨單</button>
-        <button type="button" data-view="viewAudit" class="admin-only audit-nav hidden">🔍 抽查</button>
-        <button type="button" data-view="viewCrew" class="admin-only hidden">🧊 放置登記</button>
-        <button type="button" data-view="viewCrewLook" class="crew-only hidden">🏅 課表料單</button>
-        <button type="button" data-view="viewSchedule" class="admin-only hidden">🗓️ 總課表</button>
         <button type="button" id="todayNav" class="admin-only hidden">📌 今天<span id="todayCount" class="badge-count hidden"></span></button>
-        <button type="button" data-view="viewReport" class="admin-only hidden">📑 週報表</button>
-        <button type="button" data-view="viewAchieve" class="admin-only hidden">🏆 老師成就</button>
-        <button type="button" data-view="viewPending" class="admin-only hidden">✅ 審核食材<span id="pendingCount" class="badge-count hidden"></span></button>
-        <button type="button" data-view="viewItems" class="admin-only hidden">🥕 食材管理</button>
-        <button type="button" data-view="viewTrail" class="admin-only hidden">📜 紀錄</button>
+        <button type="button" data-view="viewCrewLook" class="crew-only hidden">🏅 課表料單</button>
+        <div class="ngrp"><button type="button" class="ngrp-h">🗂 訂單 ▾</button><div class="ngrp-m">
+          <button type="button" data-view="viewSummary" class="admin-only hidden">📊 訂單彙整</button>
+          <button type="button" data-view="viewVendor" class="admin-only hidden">🚚 廠商訂貨單</button>
+          <button type="button" data-view="viewSchedule" class="admin-only hidden">🗓️ 總課表</button>
+          <button type="button" data-view="viewAudit" class="admin-only audit-nav hidden">🔍 抽查</button>
+          <button type="button" data-view="viewCrew" class="admin-only hidden">🧊 放置登記</button>
+        </div></div>
+        <div class="ngrp"><button type="button" class="ngrp-h">📈 報表 ▾</button><div class="ngrp-m">
+          <button type="button" data-view="viewCost" class="admin-only hidden">💰 成本</button>
+          <button type="button" data-view="viewReport" class="admin-only hidden">📑 週報表</button>
+          <button type="button" data-view="viewAchieve" class="admin-only hidden">🏆 老師成就</button>
+          <button type="button" data-view="viewTrail" class="admin-only hidden">📜 紀錄</button>
+        </div></div>
+        <div class="ngrp"><button type="button" class="ngrp-h">🥕 食材 ▾</button><div class="ngrp-m">
+          <button type="button" data-view="viewPending" class="admin-only hidden">✅ 審核食材<span id="pendingCount" class="badge-count hidden"></span></button>
+          <button type="button" data-view="viewItems" class="admin-only hidden">🥕 食材管理</button>
+        </div></div>
         <button type="button" data-view="viewSettings" class="admin-only hidden">⚙️ 系統設定</button>
-        <button type="button" data-view="viewPassword">🔑 改密碼</button>
+        <div class="ngrp"><button type="button" class="ngrp-h">✨ 更多 ▾</button><div class="ngrp-m">
+          <button type="button" data-view="viewWish" id="wishNav">🙋 許願箱<span id="wishCount" class="badge-count hidden"></span></button>
+          <button type="button" data-view="viewBadges" id="badgeNav">🏅 我的徽章<span id="badgeCount" class="badge-count hidden"></span></button>
+          <button type="button" data-view="viewGames" id="gameNav">🎮 遊戲</button>
+          <button type="button" data-view="viewPassword">🔑 改密碼</button>
+        </div></div>
         <button type="button" id="noteBtn" class="hidden" title="給你的留言">💌 留言</button>
         <button type="button" id="helpBtn" data-help title="怎麼操作？看教學影片">▶ 教學</button>
         <button type="button" id="logoutBtn">👋 登出</button>
@@ -4782,7 +4800,7 @@
     if (!hd || !b) return;
     var mini = navFolded && !navPeek;
     hd.classList.toggle('mini', mini);
-    var act = document.querySelector('#nav button.active');
+    var act = document.querySelector('#nav button[data-view].active');
     $('navCur').textContent = act ? act.textContent.replace(/\d+$/, '').trim() : '';
     hd.classList.toggle('has-badge', Array.prototype.some.call(document.querySelectorAll('#nav .badge-count'), function (x) { return !x.classList.contains('hidden') && x.textContent.trim(); }));
     b.innerHTML = mini ? '☰ 選單<i id="navDot"></i>' : navFolded ? '▲ 收回' : '▲ 收起選單';
@@ -4804,6 +4822,30 @@
       return;
     }
     if (navPeek && e.target.closest('#nav button')) { navPeek = false; setTimeout(navFoldSync, 0); }
+  });
+  // ---- 下拉選單（🗂 訂單、📈 報表…）：整組按鈕都藏起來時標題也藏；裡面有目前這頁就亮；有數字（待審核）就加總顯示在標題 ----
+  function navGroupSync() {
+    Array.prototype.forEach.call(document.querySelectorAll('#nav .ngrp'), function (gp) {
+      var kids = Array.prototype.filter.call(gp.querySelectorAll('.ngrp-m > button'), function (b) { return !b.classList.contains('hidden'); });
+      gp.classList.toggle('hidden', !kids.length);
+      var h = gp.querySelector('.ngrp-h'), act = kids.some(function (b) { return b.classList.contains('active'); });
+      h.classList.toggle('active', act);
+      var n = 0; kids.forEach(function (b) { var c = b.querySelector('.badge-count'); if (c && !c.classList.contains('hidden')) n += parseInt(c.textContent, 10) || 0; });
+      var base = h.getAttribute('data-t') || h.textContent; h.setAttribute('data-t', base);
+      var cur = kids.filter(function (b) { return b.classList.contains('active'); })[0];   // 在這組的某一頁：標題改成那一頁的名字
+      var html = esc(cur ? base.split(' ')[0] + ' ' + cur.textContent.replace(/\d+$/, '').replace(/^\S+ /, '').trim() + ' ▾' : base) + (n ? '<span class="ngrp-dot">' + n + '</span>' : '');
+      if (h.innerHTML !== html) h.innerHTML = html;   // 沒變就不動，不然會一直觸發 MutationObserver
+    });
+  }
+  try { new MutationObserver(function () { navGroupSync(); }).observe($('nav'), { subtree: true, attributes: true, attributeFilter: ['class'], childList: true }); } catch (e) {}
+  navGroupSync();
+  document.addEventListener('click', function (e) {
+    var h = e.target.closest('#nav .ngrp-h'), open = document.querySelectorAll('#nav .ngrp.open');
+    Array.prototype.forEach.call(open, function (gp) { if (!h || gp !== h.parentNode) gp.classList.remove('open'); });
+    if (h && h.parentNode.classList.toggle('open')) {   // 靠右邊的會超出手機螢幕：改成對齊右邊
+      var m = h.parentNode.querySelector('.ngrp-m'); m.style.left = ''; m.style.right = '';
+      if (m.getBoundingClientRect().right > window.innerWidth - 8) { m.style.left = 'auto'; m.style.right = '0'; }
+    }
   });
   function show(view, note) {
     ['viewOrder', 'viewDone', 'viewMine', 'viewWish', 'viewBadges', 'viewGames', 'viewAchieve', 'viewReport', 'viewLessons', 'viewSummary', 'viewCost', 'viewVendor', 'viewSchedule', 'viewPending', 'viewSettings', 'viewAudit', 'viewCrew', 'viewCrewLook', 'viewTrail', 'viewItems', 'viewPrint', 'viewEditReport', 'viewPassword', 'viewQuick'].forEach(function (v) {
