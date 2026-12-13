@@ -4705,8 +4705,10 @@ function doPost(e) {
         if (ev.source && ev.source.type === 'user') {
           const adm = lineAdminReply_(ev.message.text, userId);   // 管理者：課表、料單、補訂貨（卡片，回覆不算則數）
           if (adm) { lineReplyMsgs_(ev.replyToken, adm); return; }
-          const tl = lineTodayLessonsMsgs_(ev.message.text, userId);   // 老師：今天的課＋每堂的料單
+          const tl = lineTodayLessonsMsgs_(ev.message.text, userId);   // 老師：今天／明天的課＋每堂的料單
           if (tl) { lineReplyMsgs_(ev.replyToken, tl); return; }
+          const nw = lineNextWeekMsgs_(ev.message.text, userId);   // 老師：下週的課、訂好了沒
+          if (nw) { lineReplyMsgs_(ev.replyToken, nw); return; }
           const fp = lineForgotPw_(ev.message.text, userId);   // 忘記密碼：回一次性的重設連結
           if (fp) { lineReplyMsgs_(ev.replyToken, fp); return; }
           const om = lineMyOrdersMsgs_(ev.message.text, userId);   // 老師：我的訂單（卡片列出每張的材料）
@@ -7901,8 +7903,9 @@ function lineAutoReply_(text, userId) {
   }).join('\n') + (url ? '\n\n' + url : '');
 }
 
-/** 管理者：建立官方帳號圖文選單（6 個按鈕，上下兩排）並設為預設 */
-function adminSetupRichMenu(token, adminPng, crewPng, teacherPng) {
+/** 管理者：建立官方帳號圖文選單並設為預設。
+ *  有 teacherPng2 → 老師選單做成兩個分頁「訂貨｜更多」：上面一排分頁（點了切換），下面是按鈕；沒有就是舊的 6 格 */
+function adminSetupRichMenu(token, adminPng, crewPng, teacherPng, teacherPng2) {
   auth_(token, true);
   const props = PropertiesService.getScriptProperties();
   const lineToken = props.getProperty('LINE_TOKEN');
@@ -7910,41 +7913,76 @@ function adminSetupRichMenu(token, adminPng, crewPng, teacherPng) {
   const url = webAppUrl_();
   if (!url) throw new Error('請先部署網站，再回來設定選單。');
   const auth = { Authorization: 'Bearer ' + lineToken };
-  const w = 2500, h = 1686, cw = Math.floor(w / 3), rh = h / 2;
-  const areas = [
-    { action: { type: 'message', label: '我的未訂貨課程', text: '我的未訂貨課程' } },
-    { action: { type: 'uri', label: '打開訂貨網站', uri: lineUrl_('') } },
-    { action: { type: 'message', label: '我的訂單', text: '我的訂單' } },
-    { action: { type: 'message', label: '截止時間說明', text: '截止時間說明' } },
-    { action: { type: 'message', label: '今天的課', text: '今天的課' } },
-    { action: { type: 'uri', label: '我的課表', uri: lineUrl_('lessons') } },
-  ].map(function (a, i) {
-    const c = i % 3, r = Math.floor(i / 3);
-    a.bounds = { x: c * cw, y: r * rh, width: c === 2 ? w - 2 * cw : cw, height: rh };
-    return a;
-  });
-  const res = UrlFetchApp.fetch('https://api.line.me/v2/bot/richmenu', {
-    method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: auth,
-    payload: JSON.stringify({ size: { width: w, height: h }, selected: true, name: '訂貨系統選單', chatBarText: '訂貨選單', areas: areas }),
-  });
-  if (res.getResponseCode() !== 200) throw new Error('建立選單失敗：' + res.getContentText().slice(0, 200));
-  const id = JSON.parse(res.getContentText()).richMenuId;
-  // 老師版圖片：網頁畫好傳上來的（七彩）；沒有就用舊的 RichMenu 檔
-  const tb = String(teacherPng || '').replace(/^data:image\/(png|jpeg);base64,/, ''), tMime = /^data:image\/jpeg/.test(String(teacherPng || '')) ? 'image/jpeg' : 'image/png';
-  const png = tb.length > 1000 && tb.length < 1300000 ? Utilities.base64Decode(tb) : Utilities.base64Decode(HtmlService.createHtmlOutputFromFile('RichMenu').getContent().replace(/\s+/g, ''));
-  const up = UrlFetchApp.fetch('https://api-data.line.me/v2/bot/richmenu/' + id + '/content', {
-    method: 'post', contentType: tb.length > 1000 && tb.length < 1300000 ? tMime : 'image/png', muteHttpExceptions: true, headers: auth, payload: png,
-  });
-  if (up.getResponseCode() !== 200) throw new Error('上傳選單圖片失敗：' + up.getContentText().slice(0, 200));
+  const btnA = [
+    { type: 'message', label: '我的未訂貨課程', text: '我的未訂貨課程' },
+    { type: 'uri', label: '打開訂貨網站', uri: lineUrl_('') },
+    { type: 'message', label: '我的訂單', text: '我的訂單' },
+    { type: 'message', label: '截止時間說明', text: '截止時間說明' },
+    { type: 'message', label: '今天的課', text: '今天的課' },
+    { type: 'uri', label: '我的課表', uri: lineUrl_('lessons') },
+  ];
+  const btnB = [
+    { type: 'message', label: '明天的課', text: '明天的課' },
+    { type: 'message', label: '下週的課', text: '下週的課' },
+    { type: 'message', label: '教學影片', text: '教學影片' },
+    { type: 'message', label: '忘記密碼', text: '忘記密碼' },
+  ];
+  const tabbed = lineImg_(teacherPng2) && lineImg_(teacherPng);
+  let id, idB = '';
+  if (tabbed) {
+    const tabs = [{ type: 'richmenuswitch', label: '訂貨', richMenuAliasId: TEACHER_TAB_A, data: 'tab=a' }, { type: 'richmenuswitch', label: '更多', richMenuAliasId: TEACHER_TAB_B, data: 'tab=b' }];
+    id = lineMakeMenu_(auth, '訂貨系統選單（訂貨）', '訂貨選單', lineTabAreas_(tabs, btnA, 3), teacherPng);
+    idB = lineMakeMenu_(auth, '訂貨系統選單（更多）', '訂貨選單', lineTabAreas_(tabs, btnB, 2), teacherPng2);
+    lineAlias_(auth, TEACHER_TAB_A, id); lineAlias_(auth, TEACHER_TAB_B, idB);
+  } else {
+    // 舊版（6 格）：網頁沒畫圖就用舊的 RichMenu 檔
+    const png = lineImg_(teacherPng) ? teacherPng : 'data:image/png;base64,' + HtmlService.createHtmlOutputFromFile('RichMenu').getContent().replace(/\s+/g, '');
+    id = lineMakeMenu_(auth, '訂貨系統選單', '訂貨選單', lineTabAreas_([], btnA, 3), png);
+  }
   const def = UrlFetchApp.fetch('https://api.line.me/v2/bot/user/all/richmenu/' + id, { method: 'post', muteHttpExceptions: true, headers: auth });
   if (def.getResponseCode() !== 200) throw new Error('設定預設選單失敗：' + def.getContentText().slice(0, 200));
-  // 刪掉舊的選單
-  const old = props.getProperty('RICH_MENU_ID');
-  if (old && old !== id) UrlFetchApp.fetch('https://api.line.me/v2/bot/richmenu/' + old, { method: 'delete', muteHttpExceptions: true, headers: auth });
-  props.setProperty('RICH_MENU_ID', id);
+  // 刪掉舊的選單（分頁的別名已經指到新的，才刪）
+  [['RICH_MENU_ID', id], ['RICH_MENU_ID_B', idB]].forEach(function (x) {
+    const old = props.getProperty(x[0]);
+    if (old && old !== x[1]) UrlFetchApp.fetch('https://api.line.me/v2/bot/richmenu/' + old, { method: 'delete', muteHttpExceptions: true, headers: auth });
+    if (x[1]) props.setProperty(x[0], x[1]); else props.deleteProperty(x[0]);
+  });
+  if (!tabbed) [TEACHER_TAB_A, TEACHER_TAB_B].forEach(function (a) { UrlFetchApp.fetch('https://api.line.me/v2/bot/richmenu/alias/' + a, { method: 'delete', muteHttpExceptions: true, headers: auth }); });
   if (adminPng) lineSetupAdminMenu_(adminPng);
   if (crewPng) lineSetupCrewMenu_(crewPng);
   return automationStatus_();
+}
+const TEACHER_TAB_A = 'teacher-order', TEACHER_TAB_B = 'teacher-more', MENU_TAB_H = 260;
+/** 網頁畫好的選單圖（data URL）→ 合不合用（LINE 最大 1 MB） */
+function lineImg_(d) { const b = String(d || '').replace(/^data:image\/(png|jpeg);base64,/, ''); return b.length > 1000 && b.length < 1300000; }
+/** 選單按鈕位置：有分頁時上面一排 MENU_TAB_H 高放分頁，下面兩排按鈕（cols 欄） */
+function lineTabAreas_(tabs, btns, cols) {
+  const w = 2500, h = 1686, top = tabs.length ? MENU_TAB_H : 0, rows = Math.ceil(btns.length / cols), rh = Math.floor((h - top) / rows), cw = Math.floor(w / cols);
+  const tw = tabs.length ? Math.floor(w / tabs.length) : 0;
+  return tabs.map(function (a, i) { return { bounds: { x: i * tw, y: 0, width: i === tabs.length - 1 ? w - i * tw : tw, height: top }, action: a }; })
+    .concat(btns.map(function (a, i) {
+      const c = i % cols, r = Math.floor(i / cols);
+      return { bounds: { x: c * cw, y: top + r * rh, width: c === cols - 1 ? w - c * cw : cw, height: r === rows - 1 ? h - top - r * rh : rh }, action: a };
+    }));
+}
+/** 建一個選單＋上傳圖片，回傳 richMenuId */
+function lineMakeMenu_(auth, name, bar, areas, img) {
+  const res = UrlFetchApp.fetch('https://api.line.me/v2/bot/richmenu', { method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: auth,
+    payload: JSON.stringify({ size: { width: 2500, height: 1686 }, selected: true, name: name, chatBarText: bar, areas: areas }) });
+  if (res.getResponseCode() !== 200) throw new Error('建立選單失敗：' + res.getContentText().slice(0, 200));
+  const id = JSON.parse(res.getContentText()).richMenuId;
+  const s = String(img || ''), mime = /^data:image\/jpeg/.test(s) ? 'image/jpeg' : 'image/png';
+  const up = UrlFetchApp.fetch('https://api-data.line.me/v2/bot/richmenu/' + id + '/content', { method: 'post', contentType: mime, muteHttpExceptions: true, headers: auth,
+    payload: Utilities.base64Decode(s.replace(/^data:image\/(png|jpeg);base64,/, '')) });
+  if (up.getResponseCode() !== 200) throw new Error('上傳選單圖片失敗：' + up.getContentText().slice(0, 200));
+  return id;
+}
+/** 分頁別名：已經有就改指到新選單，沒有就建 */
+function lineAlias_(auth, alias, id) {
+  const u = UrlFetchApp.fetch('https://api.line.me/v2/bot/richmenu/alias/' + alias, { method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: auth, payload: JSON.stringify({ richMenuId: id }) });
+  if (u.getResponseCode() === 200) return;
+  const c = UrlFetchApp.fetch('https://api.line.me/v2/bot/richmenu/alias', { method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: auth, payload: JSON.stringify({ richMenuAliasId: alias, richMenuId: id }) });
+  if (c.getResponseCode() !== 200) throw new Error('設定選單分頁失敗：' + c.getContentText().slice(0, 200));
 }
 // ---- 校隊：加官方 LINE、傳「校隊 綁定碼」，選單只有看料單、看課表（唯讀，不能訂貨）----
 /** 管理者：產生校隊綁定碼（7 天內有效，全部校隊同學用同一個） */
@@ -9326,10 +9364,11 @@ function loginByResetLink(code) {
 // ---- LINE「今天的課」：老師今天每一堂課（課表＋自訂＋國技）一張卡片，附上那堂的料單材料、放哪裡；沒訂、不用訂也寫出來（回覆不算則數） ----
 function lineTodayLessonsMsgs_(text, userId) {
   const t = String(text || '').replace(/\s/g, '');
-  if (!(/今天的?課|今日課|今天上什麼|今天有什麼課/.test(t) && t.length <= 10)) return null;
+  const tmr = /明天的?課|明日課|明天上什麼|明天有什麼課/.test(t) && t.length <= 10;   // 明天的課：一樣列課＋料單，前一天先備料
+  if (!tmr && !(/今天的?課|今日課|今天上什麼|今天有什麼課/.test(t) && t.length <= 10)) return null;
   const account = lineAccountOf_(userId);
   if (!account) return [{ type: 'text', text: '還沒綁定帳號，請先登入訂貨網站 →「我的課」→「綁定我的 LINE」，再把綁定碼傳給我。' }];
-  const day = today_(), ds = dateStr_(day), url = lineUrl_('lessons');
+  const day = tmr ? addDays_(today_(), 1) : today_(), ds = dateStr_(day), url = lineUrl_('lessons'), dw = tmr ? '明天' : '今天';
   const wd = day.getDay();
   const lessons = (wd === 0 || wd === 6) ? [] : lessonsWithStatus_(day, day, account);
   // 今天的訂單（含別人代訂給我的）
@@ -9369,10 +9408,33 @@ function lineTodayLessonsMsgs_(text, userId) {
   orders.filter(function (o) { return !used[o.orderNo]; }).forEach(function (o) {
     bubbles.push(fxB_((o.classTime || '') + '　' + (o.className || ''), '另外訂的料單', itemRows(o)));
   });
-  if (!bubbles.length) return [{ type: 'text', text: account + ' 老師，今天（' + shortDateTw_(day) + '）沒有課。' }];
+  if (!bubbles.length) return [{ type: 'text', text: account + ' 老師，' + dw + '（' + shortDateTw_(day) + '）沒有課。' }];
   const foot = url ? [{ type: 'button', style: 'link', height: 'sm', action: { type: 'uri', label: '打開我的課', uri: url } }] : null;
   if (foot) bubbles.forEach(function (b) { b.footer = { type: 'box', layout: 'horizontal', paddingAll: '8px', contents: foot }; });
-  return [{ type: 'text', text: account + ' 老師，今天 ' + shortDateTw_(day) + ' 有 ' + bubbles.length + ' 堂' + (bubbles.length > 1 ? '（左右滑動）' : '') + '：' }, fxFlexMsg_(account + ' 老師今天的課', bubbles)];
+  return [{ type: 'text', text: account + ' 老師，' + dw + ' ' + shortDateTw_(day) + ' 有 ' + bubbles.length + ' 堂' + (bubbles.length > 1 ? '（左右滑動）' : '') + '：' }, fxFlexMsg_(account + ' 老師' + dw + '的課', bubbles)];
+}
+/** 老師：下週的課（週一～五每堂課、訂好了沒） */
+function lineNextWeekMsgs_(text, userId) {
+  const t = String(text || '').replace(/\s/g, '');
+  if (!(/^下(週|周|星期)的?課(表)?$/.test(t))) return null;
+  const account = lineAccountOf_(userId);
+  if (!account) return [{ type: 'text', text: '還沒綁定帳號，請先登入訂貨網站 →「我的課」→「綁定我的 LINE」，再把綁定碼傳給我。' }];
+  const d0 = today_(), mon = addDays_(d0, ((8 - d0.getDay()) % 7) || 7), fri = addDays_(mon, 4), url = lineUrl_('lessons');
+  const SO = { '上午': 1, '下午': 2, '晚上': 3 };
+  const list = lessonsWithStatus_(mon, fri, account).sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : (SO[a.session] || 9) - (SO[b.session] || 9); });
+  const range = shortDateTw_(mon) + '～' + shortDateTw_(fri);
+  if (!list.length) return [{ type: 'text', text: account + ' 老師，下週（' + range + '）沒有課。' }];
+  const ST = { ordered: '✅ 已訂', manual: '✅ 已訂', skipped: '➖ 不用訂', holiday: '📅 放假', todo: '⚠ 還沒訂' };
+  const todo = list.filter(function (x) { return x.status === 'todo'; }).length;
+  const rows = list.map(function (x) {
+    return { type: 'box', layout: 'horizontal', spacing: 'sm', contents: [
+      fxT_(shortDateTw_(parseDate_(x.date)) + x.session, { size: 'sm', flex: 5, color: '#111111' }),
+      fxT_([x.course, x.className].filter(Boolean).join(' '), { size: 'sm', flex: 6, color: '#111111' }),
+      fxT_(ST[x.status] || x.status, { size: 'sm', flex: 4, align: 'end', color: x.status === 'todo' ? FX_BAD : x.status === 'ordered' || x.status === 'manual' ? FX_OK : FX_MUTED, weight: x.status === 'todo' ? 'bold' : 'regular' })] };
+  });
+  const b = fxB_('🗓 下週的課', range + '　共 ' + list.length + ' 堂' + (todo ? '，' + todo + ' 堂還沒訂' : '，都處理好了'), rows.slice(0, 40),
+    url ? [{ type: 'button', style: todo ? 'primary' : 'link', color: todo ? FX_BRAND : undefined, height: 'sm', action: { type: 'uri', label: todo ? '去訂貨' : '打開我的課', uri: url } }] : null);
+  return [fxFlexMsg_(account + ' 老師下週的課', [b])];
 }
 
 
