@@ -4839,7 +4839,7 @@
       navFoldSync();
       return;
     }
-    if (navPeek && e.target.closest('#nav button')) { navPeek = false; setTimeout(navFoldSync, 0); }
+    if (navPeek && e.target.closest('#nav button') && !e.target.closest('.ngrp-h')) { navPeek = false; setTimeout(navFoldSync, 0); }   // 點下拉選單的標題是要打開它，不是選好了，先不收
   });
   // ---- 下拉選單（🗂 訂單、📈 報表…）：整組按鈕都藏起來時標題也藏；裡面有目前這頁就亮；有數字（待審核）就加總顯示在標題 ----
   function navGroupSync() {
