@@ -1080,6 +1080,8 @@ function readItems_() {
         group: String(r['適用組別'] || '全部').trim() || '全部',
         code: String(r['舊編號'] || '').trim(),
         prefer: String(r['建議改用'] || '').trim(),   // 學校統一用別樣（例如酥油→羅亞無鹽）：老師加入時提醒，一定要用要填原因
+        // 這些科別／課程不用改（例如西餐、異國料理一定要用安佳無鹽奶油）：逗號分開，比對科別或課程名稱
+        preferSkip: String(r['不用改的科別'] || '').split(/[,，、\s]+/).map(function (x) { return x.trim(); }).filter(Boolean),
       };
     });
 }

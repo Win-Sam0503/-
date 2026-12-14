@@ -5107,8 +5107,18 @@
     preferCheck(itemById[b.getAttribute('data-id')]).then(function (pc) { if (pc) addPicked(pc.item, pc.note); });
   });
   // 學校統一用別樣（例如酥油、白油、安佳 → 羅亞無鹽）：加入時先問；一定要用的要填原因，原因寫進備註「【特殊需求】…」
+  // 這堂課的課程名稱（從「我的課」帶進來的，班級沒改才算）
+  function curCourse() { return draft && draft.lessonCourse && draft.lessonClass === $('fClass').value.trim() ? draft.lessonCourse : ''; }
+  // 建議改用的那一樣；這堂課的科別或課程在「不用改的科別」裡（例如西餐、異國料理要用安佳）就不用改
+  function preferOf(it) {
+    var pf = it && it.prefer && itemById[it.prefer];
+    if (!pf) return null;
+    var ks = [$('fDept').value, curCourse()].filter(Boolean);
+    if ((it.preferSkip || []).some(function (s) { return ks.some(function (k) { return k.indexOf(s) >= 0; }); })) return null;
+    return pf;
+  }
   function preferCheck(it0) {
-    var pf = it0 && it0.prefer && itemById[it0.prefer];
+    var pf = preferOf(it0);
     if (!pf) return Promise.resolve({ item: it0, note: '' });
     return ask('', '改用「' + pf.name + '」', { noText: '一定要用「' + it0.name + '」', html: '<div style="text-align:left"><b>📢 學校統一用「' + esc(pf.name) + '」</b>' +
       '<div style="margin-top:6px">老師開會決定「' + esc(it0.name) + '」統一改用「' + esc(pf.name) + '」。</div><div class="muted small" style="margin-top:6px">配方真的一定要用「' + esc(it0.name) + '」的話，按右邊的按鈕，填一下原因就可以訂。</div></div>' }).then(function (ok) {
@@ -5236,11 +5246,15 @@
     }).join('') + '</div>';
   }
   // 科別替換（管理者在「🥕 食材管理 → 科別替換」設定）：例如烘焙課選「牛奶」→ 換成「保久乳」
+  // 科別替換的「科別」也可以寫課程名稱（例如「異國料理」）：這堂課的課程名稱有包含就算
   function deptSub(it) {
-    var m = it && (data.deptSubs || {})[$('fDept').value], to = m && m[normName(it.name)];
+    if (!it) return it;
+    var S = data.deptSubs || {}, d = $('fDept').value, co = curCourse(), k = normName(it.name), to = '', by = '';
+    if (S[d] && S[d][k]) { to = S[d][k]; by = d; }
+    else if (co) Object.keys(S).some(function (x) { if (co.indexOf(x) >= 0 && S[x][k]) { to = S[x][k]; by = x; return true; } });
     var t = to && data.items.find(function (x) { return x.name === to; });
     if (!t || t.id === it.id) return it;
-    toast($('fDept').value + '課的「' + it.name + '」用「' + t.name + '」');
+    toast(by + '課的「' + it.name + '」用「' + t.name + '」');
     return t;
   }
   // 廠商不賣的東西（跟伺服器 NO_SELL_RULES 一樣）：肉商沒有賣牛肉。只提醒，老師一樣要訂就讓他訂，管理者再審
@@ -5258,7 +5272,7 @@
       noSellAsk(it.name, it.vendor).then(function (ok) { if (!ok) return; addExisting._vw = true; try { addExisting(it, qty, unit); } finally { addExisting._vw = false; } });
       return;
     }
-    if (it && it.prefer && itemById[it.prefer] && !addExisting._ok) {
+    if (preferOf(it) && !addExisting._ok) {
       preferCheck(it).then(function (pc) { if (!pc) return; addExisting._ok = true; try { addExisting(pc.item, qty, unit); } finally { addExisting._ok = false; } var r = draft.cart[draft.cart.length - 1]; if (pc.note && r) { r.note = pc.note; saveDraft(); renderCart(); } });
       return;
     }
@@ -6055,7 +6069,7 @@
         var c = draft.cart[k];
         if (!(toNum(c.qty) > 0)) { err = '請填寫「' + c.name + '」' + (perMode ? '一組' : '') + '的數量（數字，例如 2、0.5、半）。'; focusCartRow(c.key); break; }
         if (!validUnit(c.unit)) { err = '請選擇「' + c.name + '」的單位。'; break; }
-        var pf = itemById[c.id] && itemById[c.id].prefer && itemById[itemById[c.id].prefer];
+        var pf = preferOf(itemById[c.id]);
         if (pf && !/【特殊需求】/.test(c.note || '')) { err = '學校統一用「' + pf.name + '」：「' + c.name + '」一定要用的話，請在備註寫「【特殊需求】原因」；不然請改用「' + pf.name + '」。'; break; }
         var al = itemAllowed(c);
         if (al && al.indexOf(validUnit(c.unit)) < 0) { err = '「' + c.name + '」只能用這些單位：' + al.join('、') + '，請改一下單位。'; focusCartRow(c.key); break; }
