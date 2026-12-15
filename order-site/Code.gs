@@ -463,7 +463,7 @@ function bootStatic_() {
     unitConv: readUnitConv_(),
     unitHist: itemUnitHist_(),
   };
-  try { const j = JSON.stringify(st); if (j.length < 90000) cache.put(BOOT_CACHE_KEY, j, 300); } catch (e) {}
+  try { const j = JSON.stringify(st); if (j.length < 90000) cache.put(BOOT_CACHE_KEY, j, 1800); } catch (e) {}   // 30 分鐘；網站上改設定會馬上清掉，直接改試算表的按「清除暫存」
   return st;
 }
 /**
@@ -499,7 +499,9 @@ function bootDirty_(name) {
   try { CacheService.getScriptCache().remove(BOOT_CACHE_KEY); } catch (e) {}
 }
 
-function getBootstrap(token) { return prof_('getBootstrap', function () { const r = getBootstrap0_(token); r.supa = supaPublic_(); if (r.supa) { const t0 = Date.now(); supaSess_(token, r.account); profStep_('⚡ 登記到 Supabase', Date.now() - t0); } return r; }); }
+function getBootstrap(token) { return prof_('getBootstrap', function () { const r = getBootstrap0_(token); r.supa = supaPublic_(); return r; }); }
+/** ⚡ 登入後網頁在背景另外叫這個，把這次登入登記到 Supabase（才讀得到快照）。以前包在登入裡，登入要多等 1～2 秒 */
+function supaReg(token) { const a = auth_(token, false, true, true); const t0 = Date.now(); supaSess_(token, a); return Date.now() - t0; }
 function getBootstrap0_(token) {
   fastReads_();
   const account = auth_(token, false, false, true);
@@ -1037,6 +1039,14 @@ function adminSetItemUnits(token, changes) {
 }
 
 function itemUnitHist_() {
+  // 只是「大家常用哪個單位」的提示，要讀訂單總表＋歷史訂單（登入多 2 秒），所以另外暫存 6 小時
+  const c = CacheService.getScriptCache();
+  try { const hit = c.get('unitHist:v1'); if (hit) return JSON.parse(hit); } catch (e) {}
+  const out = itemUnitHist0_();
+  try { const j = JSON.stringify(out); if (j.length < 95000) c.put('unitHist:v1', j, 21600); } catch (e) {}
+  return out;
+}
+function itemUnitHist0_() {
   const out = {};
   try {
     [SHEET.orders, SHEET.history].forEach(function (name) {
@@ -8826,9 +8836,12 @@ function supaSnap_(token, kind, arg, v) {
     const account = token && CacheService.getScriptCache().get('session:' + token);
     if (!account) return;
     const w = supaW_(); if (!w) return;
+    // 跟上次存的一模一樣就不用再送（登入預讀常常同一份算好幾次，每送一次要 2 秒多）
+    const k = kind + '|' + account + '|' + arg, c = CacheService.getScriptCache(), hk = 'supah:' + supaHash_(k);
+    const j = JSON.stringify(v), h = supaHash_(j);
+    if (c.get(hk) === h) { profStep_('⚡ 快照沒變，不用存', 0); return; }
     const t0 = Date.now();
-    supaSess_(token, account);
-    supaRpc_('put_snap', { s: w, k: kind + '|' + account + '|' + arg, v: v });
+    if (supaRpc_('put_snap', { s: w, k: k, v: v }) !== null) c.put(hk, h, 3600);
     profStep_('⚡ 存快照到 Supabase', Date.now() - t0);
   } catch (e) {}
 }
@@ -9411,7 +9424,7 @@ function adminClearSheetCache(token) {
   auth_(token, true);
   const c = CacheService.getScriptCache();
   // 連食材總表、自備食材、管理者名單、教學影片清單一起清（登入狀態不動，不會把大家登出）
-  c.removeAll(TBL_CACHE_SHEETS_.map(function (n) { return 'tbl:' + n + ':n'; }).concat([BOOT_CACHE_KEY, 'items:n', 'selfIds', 'extraAdmins', 'helpVideos']));
+  c.removeAll(TBL_CACHE_SHEETS_.map(function (n) { return 'tbl:' + n + ':n'; }).concat([BOOT_CACHE_KEY, 'unitHist:v1', 'items:n', 'selfIds', 'extraAdmins', 'helpVideos']));
   return TBL_CACHE_SHEETS_.length;
 }
 

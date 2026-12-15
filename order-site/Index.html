@@ -2059,9 +2059,21 @@
   function rcacheClear() { RCACHE = {}; }
   // ⚡ Supabase 快照：上次算好的結果（我的課、訂單彙整、總課表），先秒開，背景再跟主機拿最新的
   // 3 秒內沒回、沒設定、登入過期：回 null，照原本的方式等主機
+  // 這次登入登記到 Supabase（背景做，登入不用等）；讀快照前先等它好（最多 5 秒）
+  var supaReady = null, supaRegTok = '';
+  function supaRegister() {
+    if (!data || !data.supa || !token || supaRegTok === token) return;
+    supaRegTok = token;
+    supaReady = call('supaReg', token).catch(function () {});
+  }
   function supaPeek(kind, arg) {
     var S = data && data.supa;
     if (!S || !token || !window.fetch) return Promise.resolve(null);
+    supaRegister();
+    var wait = Promise.race([supaReady || Promise.resolve(), new Promise(function (r) { setTimeout(r, 5000); })]);
+    return wait.then(function () { return supaPeek0(S, kind, arg); });
+  }
+  function supaPeek0(S, kind, arg) {
     var t0 = Date.now();
     var p = fetch(S.u + '/rest/v1/rpc/snap_get', { method: 'POST', headers: { apikey: S.k, 'Content-Type': 'application/json' }, body: JSON.stringify({ tok: token, k: kind + '|' + data.account + '|' + arg }) })
       .then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })
@@ -2071,7 +2083,7 @@
   function snapNote(x) { var d = new Date(x.at); return '⚡ 先顯示 ' + (d.getMonth() + 1) + '/' + d.getDate() + ' ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2) + ' 的內容，正在更新成最新的…'; }
   // 錯誤紀錄只記「真的報錯」的：背景自己跑的（登入預讀、每隔一陣子問資料有沒有變）失敗了不記，使用者根本沒感覺；
   // 自動重試、同時送兩次有一次成功的也不記，最後還是失敗才記一筆
-  var BG_CALL = false, BG_FN = /^(getDataVer|ping|speed|logClientError)$/;
+  var BG_CALL = false, BG_FN = /^(getDataVer|ping|speed|logClientError|supaReg)$/;
   function call(fn) {
     var args = arguments, tries = 0, quiet = BG_CALL || BG_FN.test(fn);
     var rep = function (e) { if (!quiet) reportError(fn, e && (e.raw || e.message)); throw e; };
@@ -2530,6 +2542,7 @@
     var load = preloaded ? Promise.resolve(preloaded) : call('getBootstrap', token);
     return load.then(function (d) {
       data = d;
+      supaRegister();
       if (d.isCrew) { msg('globalMsg', '', ''); setupCrew(); return; }
       itemById = {};
       data.items.forEach(function (it) { itemById[it.id] = it; });
