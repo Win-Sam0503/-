@@ -8880,7 +8880,11 @@ function supaRpc_(fn, body) {
   try {
     const r = UrlFetchApp.fetch(SUPA_URL + '/rest/v1/rpc/' + fn, { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
       headers: { apikey: SUPA_PUB }, payload: JSON.stringify(body) });
-    return r.getResponseCode() === 200 ? JSON.parse(r.getContentText()) : null;
+    const code = r.getResponseCode();
+    if (code === 204) return true;   // 沒有回傳值的函式（例如 put_snap）成功是 204：以前當成失敗，所以「快照沒變不重存」一直沒生效
+    if (code !== 200) return null;
+    const t = r.getContentText();
+    return t ? JSON.parse(t) : true;
   } catch (e) { return null; }
 }
 function supaW_() {
@@ -8910,15 +8914,55 @@ function supaSnap_(token, kind, arg, v) {
   try {
     const account = token && CacheService.getScriptCache().get('session:' + token);
     if (!account) return;
-    const w = supaW_(); if (!w) return;
-    // 跟上次存的一模一樣就不用再送（登入預讀常常同一份算好幾次，每送一次要 2 秒多）
-    const k = kind + '|' + account + '|' + arg, c = CacheService.getScriptCache(), hk = 'supah:' + supaHash_(k);
+    if (!supaW_()) return;
+    // 跟上次存的一模一樣就不用再送（登入預讀常常同一份算好幾次）
+    const k = kind + '|' + account + '|' + arg, c = CacheService.getScriptCache(), hk = supaHash_(k);
     const j = JSON.stringify(v), h = supaHash_(j);
-    if (c.get(hk) === h) { profStep_('⚡ 快照沒變，不用存', 0); return; }
+    if (c.get('supah:' + hk) === h) { profStep_('⚡ 快照沒變，不用存', 0); return; }
+    // 不在這裡送（Supabase 偶爾要 10 秒）：先放暫存，網頁拿到資料後在背景叫 supaFlush 送
     const t0 = Date.now();
-    if (supaRpc_('put_snap', { s: w, k: k, v: v }) !== null) c.put(hk, h, 3600);
+    if (supaQueue_(c, account, hk, k, h, j)) { profStep_('⚡ 快照排隊（背景存）', Date.now() - t0); return; }
+    if (supaRpc_('put_snap', { s: supaW_(), k: k, v: v }) !== null) c.put('supah:' + hk, h, 3600);
     profStep_('⚡ 存快照到 Supabase', Date.now() - t0);
   } catch (e) {}
+}
+const SUPA_CHUNK_ = 30000;   // 暫存一格上限 100KB（中文一個字 3 bytes），切小一點
+/** 快照放進暫存排隊（10 分鐘內沒送就算了，下次再算） */
+function supaQueue_(c, account, hk, k, h, j) {
+  try {
+    const n = Math.ceil(j.length / SUPA_CHUNK_), put = {};
+    for (let i = 0; i < n; i++) put['snapq:' + hk + ':' + i] = j.slice(i * SUPA_CHUNK_, (i + 1) * SUPA_CHUNK_);
+    put['snapq:' + hk] = JSON.stringify({ k: k, h: h, n: n });
+    c.putAll(put, 600);
+    const lk = 'snapq:list:' + account;
+    let list = []; try { list = JSON.parse(c.get(lk) || '[]'); } catch (e) {}
+    if (list.indexOf(hk) < 0) list.push(hk);
+    c.put(lk, JSON.stringify(list.slice(-20)), 600);
+    return true;
+  } catch (e) { return false; }
+}
+/** 網頁背景叫：把這個帳號排隊的快照送到 Supabase */
+function supaFlush(token) {
+  const account = auth_(token, false, true, true);
+  const w = supaW_(); if (!w) return 0;
+  const c = CacheService.getScriptCache(), lk = 'snapq:list:' + account;
+  let list = []; try { list = JSON.parse(c.get(lk) || '[]'); } catch (e) {}
+  if (!list.length) return 0;
+  c.remove(lk);
+  let sent = 0;
+  list.forEach(function (hk) {
+    try {
+      const meta = JSON.parse(c.get('snapq:' + hk) || 'null'); if (!meta) return;
+      const keys = []; for (let i = 0; i < meta.n; i++) keys.push('snapq:' + hk + ':' + i);
+      const parts = c.getAll(keys);
+      if (!keys.every(function (x) { return parts[x] != null; })) return;
+      const j = keys.map(function (x) { return parts[x]; }).join('');
+      if (c.get('supah:' + hk) === meta.h) return;   // 別的分頁已經送過一樣的
+      if (supaRpc_('put_snap', { s: w, k: meta.k, v: JSON.parse(j) }) !== null) { c.put('supah:' + hk, meta.h, 3600); sent++; }
+      c.removeAll(keys.concat(['snapq:' + hk]));
+    } catch (e) {}
+  });
+  return sent;
 }
 function profRead_(name, src, ms, rows) { if (PROF_) PROF_.steps.push({ n: name, src: src, ms: ms, r: rows }); }
 function profStep_(label, ms) { if (PROF_) PROF_.steps.push({ n: label, src: 'step', ms: ms }); }

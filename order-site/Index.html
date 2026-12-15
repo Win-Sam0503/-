@@ -2083,7 +2083,7 @@
   function snapNote(x) { var d = new Date(x.at); return '⚡ 先顯示 ' + (d.getMonth() + 1) + '/' + d.getDate() + ' ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2) + ' 的內容，正在更新成最新的…'; }
   // 錯誤紀錄只記「真的報錯」的：背景自己跑的（登入預讀、每隔一陣子問資料有沒有變）失敗了不記，使用者根本沒感覺；
   // 自動重試、同時送兩次有一次成功的也不記，最後還是失敗才記一筆
-  var BG_CALL = false, BG_FN = /^(getDataVer|ping|speed|logClientError|supaReg)$/;
+  var BG_CALL = false, BG_FN = /^(getDataVer|ping|speed|logClientError|supaReg|supaFlush)$/;
   function call(fn) {
     var args = arguments, tries = 0, quiet = BG_CALL || BG_FN.test(fn);
     var rep = function (e) { if (!quiet) reportError(fn, e && (e.raw || e.message)); throw e; };
@@ -2097,7 +2097,7 @@
       RCACHE[key] = { t: Date.now(), p: p0 };
       return p0.then(copy, rep);
     }
-    if (!READ_FN.test(fn) && !/^(logClientError|speed|ping|checkOrderQty|checkDuplicateOrders|foundEgg|gameClear|adminAchievements|adminBadgeFeed|adminScheduleTeachers|adminItemsAll|adminPrice|adminQtyCheckTrial|adminHolidayOrders|adminBatchReturnPreview|adminSlipItems|adminCrewRoster$|adminReceiveSite)/.test(fn)) rcacheClear();   // 寫入：清掉暫存（只讀不寫的不用清）
+    if (!READ_FN.test(fn) && !/^(supaReg$|supaFlush$|logClientError|speed|ping|checkOrderQty|checkDuplicateOrders|foundEgg|gameClear|adminAchievements|adminBadgeFeed|adminScheduleTeachers|adminItemsAll|adminPrice|adminQtyCheckTrial|adminHolidayOrders|adminBatchReturnPreview|adminSlipItems|adminCrewRoster$|adminReceiveSite)/.test(fn)) rcacheClear();   // 寫入：清掉暫存（只讀不寫的不用清）
     var go = function () {
       return (READ_FN.test(fn) ? callRead(args) : call1.apply(null, args)).catch(function (e) {
         if (/RESOURCE_EXHAUSTED|儲存空間時發生伺服器錯誤|INTERNAL/i.test(e.message) && tries++ < 1) return new Promise(function (r) { setTimeout(r, 2000); }).then(go);
@@ -2106,10 +2106,17 @@
     };
     return go().catch(rep);
   }
+  // ⚡ 快照改成「先回給畫面、再背景存」：主機把要存的快照先放暫存，畫面拿到資料後 1.5 秒再叫 supaFlush 送到 Supabase（Supabase 偶爾要 10 秒，不能讓人等）
+  var SNAP_FN = /^(adminGetOrders|getMyLessons|getMyOrders|adminGetSchedule|getTodayOrders|adminGetAutomation)$/, supaFlushT = null;
+  function supaFlushSoon() {
+    if (!data || !data.supa || !token) return;
+    clearTimeout(supaFlushT);
+    supaFlushT = setTimeout(function () { call('supaFlush', token).catch(function () {}); }, 1500);
+  }
   function call1(fn) {
     var args = Array.prototype.slice.call(arguments, 1), t0 = Date.now();
     return new Promise(function (resolve0, reject0) {
-      var resolve = function (v) { speedLog(fn, Date.now() - t0, true); resolve0(v); };
+      var resolve = function (v) { speedLog(fn, Date.now() - t0, true); if (SNAP_FN.test(fn)) supaFlushSoon(); resolve0(v); };
       var reject = function (e) { speedLog(fn, Date.now() - t0, false); reject0(e); };
       var runner = google.script.run
         .withSuccessHandler(resolve)
