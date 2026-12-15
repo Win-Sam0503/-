@@ -2656,19 +2656,27 @@
   } catch (e) {}
   // ⚡ 登入後在背景先把常用的頁讀好（我的訂單；管理者再加訂單彙整、下週總課表），之後切過去直接顯示，背景再對一次最新的。
   // 已經打開過那一頁就不用預讀；每個只讀一次
+  // 背景預讀排隊：一個做完才做下一個（同時好幾個一起讀試算表，每個都會變慢，前景按的也會被拖慢）
+  var pfQ = Promise.resolve();
+  function pfQueue(f) {
+    pfQ = pfQ.then(function () {
+      if (!data || !token || document.hidden) return;
+      try { return Promise.race([Promise.resolve(f()).catch(function () {}), new Promise(function (r) { setTimeout(r, 20000); })]); } catch (e) {}   // 卡住超過 20 秒就換下一個
+    });
+  }
   function prefetchPages() {
     if (!data || !token || data.isCrew || data.cview) return;
-    var later = function (ms, f) { setTimeout(function () { if (data && token) try { f(); } catch (e) {} }, ms); };
+    var later = function (ms, f) { pfQueue(f); };
     later(0, function () {
       if (mineLoadedDays) return;
-      call('getMyOrders', token, mineDays).then(function (list) { if (!mineLoadedDays) { mineCache = list; mineLoadedDays = mineDays; } }).catch(function () {});
+      return call('getMyOrders', token, mineDays).then(function (list) { if (!mineLoadedDays) { mineCache = list; mineLoadedDays = mineDays; } }).catch(function () {});
     });
     if (!data.isAdmin) return;
-    later(800, function () { if (data.minDate) call('adminGetOrders', token, data.minDate, data.minDate).catch(function () {}); });   // 進了 RCACHE，訂單彙整預設就是這一天
+    later(800, function () { if (data.minDate) return call('adminGetOrders', token, data.minDate, data.minDate).catch(function () {}); });   // 進了 RCACHE，訂單彙整預設就是這一天
     later(1600, function () {
       var wk = isoDate(new Date(mondayOf(new Date()).getTime() + 7 * 864e5)), key = JSON.stringify(wk);   // 總課表預設：下週
       if (gridCache[key]) return;
-      call('adminGetSchedule', token, wk).then(function (r) { if (!gridCache[key]) gridCache[key] = r; }).catch(function () {});
+      return call('adminGetSchedule', token, wk).then(function (r) { if (!gridCache[key]) gridCache[key] = r; }).catch(function () {});
     });
   }
   function setupApp() {
@@ -4693,8 +4701,12 @@
   function todayCheck() {
     if (!data || !token) return;
     var d = new Date(); if (d.getDay() === 0 || d.getDay() === 6) return;
-    call('getTodayOrders', token).then(function (r) {
-      todayData = r;
+    var got = false;
+    supaPeek('T', '').then(function (x) { if (x && !got && x.v.date === isoDate(new Date())) todayChipDraw(x.v, true); });
+    call('getTodayOrders', token).then(function (r) { got = true; todayChipDraw(r); }).catch(function () {});
+  }
+  function todayChipDraw(r, snap) {
+      if (!snap) todayData = r;
       var chip = $('todayChip');
       if (!r.orders.length) { if (chip) chip.innerHTML = ''; return; }
       // 🌅 上課當天：早安橫幅（今天哪幾堂課、冷藏食材放在哪）
@@ -4707,9 +4719,9 @@
             (o.place ? '　<span style="color:#05603a">📍 冷藏食材在：<b>' + esc(o.place.place) + '</b></span>' : '') + '</div>';
         }).join('') +
         '<div style="margin-top:6px"><button type="button" class="btn small" id="todayOpen">📋 看今天的料單</button> <span class="small muted">祝上課順利 💪</span></div></div>';;
+      if (snap) return;   // ⚡ 快照：先畫橫幅，料單等最新的回來再跳
       var seen = false; try { seen = localStorage.getItem(todayKey()) === '1'; } catch (e) {}
       if (!seen) todayShow();
-    }).catch(function () {});
   }
   function todayShow() {
     var r = todayData; if (!r || !r.orders.length || $('todayModal')) return;
@@ -6553,8 +6565,13 @@
     var quick = !note && mineLoadedDays === mineDays && mineCache.length;
     if (quick) { renderMine(); msg('mineMsg', 'info', '🔄 更新中…（先顯示剛才的內容）'); }
     else { msg('mineMsg', 'info', '載入中…'); $('mineList').innerHTML = skeleton(3); }
-    var y = window.scrollY;
+    var y = window.scrollY, got = false, d0 = mineDays;
+    if (!quick && !note) supaPeek('M', String(d0)).then(function (x) {
+      if (!x || got || mineDays !== d0) return;
+      mineCache = x.v; renderMine(); msg('mineMsg', 'info', snapNote(x));
+    });
     call('getMyOrders', token, mineDays).then(function (list) {
+      got = true;
       mineLoadedDays = mineDays;
       if (quick) setTimeout(function () { window.scrollTo(0, y); }, 0);
       mineCache = list;
@@ -10007,15 +10024,15 @@
   // ⚡ 管理者登入後，背景先載入「訂單彙整」（預設日期）和「廠商訂貨單」（下週一～五）的資料，點進去就不用等
   function adminPrefetch() {
     if (!data || !data.isAdmin || document.hidden) return;
-    var quiet = function () {};
-    if (data.minDate && !$('sFrom').value) call('adminGetOrders', token, data.minDate, data.minDate).catch(quiet);
+    // 排隊一個一個來（pfQueue），不要同時擠在主機上
+    if (data.minDate && !$('sFrom').value) pfQueue(function () { return call('adminGetOrders', token, data.minDate, data.minDate); });
     var t = new Date(), mon = new Date(t.getFullYear(), t.getMonth(), t.getDate() - (t.getDay() + 6) % 7 + 7);
     var f = isoDate(mon), to = isoDate(new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + 4));
-    call('adminGetOrders', token, f, to, true).catch(quiet);
-    call('adminGetPurchase', token, f, to).catch(quiet);
+    pfQueue(function () { return call('adminGetOrders', token, f, to, true); });
+    pfQueue(function () { return call('adminGetPurchase', token, f, to); });
     // 訂單彙整的「下週」（週一～週日）
     var nw = rangeOf('nextWeek');
-    setTimeout(function () { call('adminGetOrders', token, isoDate(nw[0]), isoDate(nw[1])).catch(quiet); }, 2500);
+    pfQueue(function () { return call('adminGetOrders', token, isoDate(nw[0]), isoDate(nw[1])); });
   }
   function setVendorWeek(n) {
     var t = new Date(), mon = new Date(t.getFullYear(), t.getMonth(), t.getDate() - (t.getDay() + 6) % 7 + 7 * n);
@@ -11708,6 +11725,7 @@
     return base + vSeenText(v) + (pState.dirty[v] ? ' <span class="badge" style="background:#fde2e1;color:#b42318">有修改還沒儲存</span>' : '');
   }
   function renderPurchase() {
+    var ae0 = document.activeElement; if (ae0 && ae0 !== document.body && $('vendorSheets').contains(ae0)) ae0.blur();   // 先離開格子（讓剛打的先存進來）再整頁重畫，不然會跳「Failed to set the innerHTML」
     var st = pState;
     var groups = byVendorBatch(st.rows.map(function (r, i) { r.i = i; return r; }), st.only);
     var html = (st.wait ? '<div class="msg warn noprint">這段期間還有 ' + st.wait + ' 張「待處理」（未審核）的訂單，確定叫貨後也會改成「已叫貨」。</div>' : '') +
@@ -11914,6 +11932,9 @@
   function vBox(v, attr) { return Array.prototype.filter.call($('vendorSheets').querySelectorAll('[' + attr + ']'), function (el) { return el.getAttribute(attr) === v; })[0]; }
   function pRefresh(r) {
     var box = vBox(r.vendor + '|' + (r.group || ''), 'data-pday');
+    // 游標還在要重畫的格子裡：先離開（讓 change／離開欄位的處理先做完），不然瀏覽器在重畫中途又被叫去重畫，會跳「Failed to set the innerHTML」
+    var ae = document.activeElement;
+    if (box && ae && ae !== document.body && box.contains(ae)) { ae.blur(); box = vBox(r.vendor + '|' + (r.group || ''), 'data-pday'); }
     if (box) box.innerHTML = pTotalsHtml(pState.rows.filter(function (x) { return x.vendor === r.vendor && (x.group || '') === (r.group || ''); }));
     var sum = vBox(r.vendor, 'data-psum');
     if (sum) sum.innerHTML = pSummary(r.vendor);
@@ -12573,11 +12594,14 @@
     }).catch(function (e) { $('spBox').innerHTML = '<span class="bad">' + esc(e.message) + '</span>'; });
   });
   $('spClear').addEventListener('click', function () { try { localStorage.removeItem('ckOrder.speed'); } catch (e) {} renderSpeed(); });
+  var autoShown = false;   // 這次登入已經顯示過最新的自動化狀態（重新整理就不用再先放快照）
   function loadAuto(keepMsg) {
     if (keepMsg !== true) msg('autoMsg', '', '');
     loadAdmins();
     loadUpdate();
-    return call('adminGetAutomation', token).then(renderAuto)
+    var got = false;
+    if (!autoShown) supaPeek('A', '').then(function (x) { if (x && !got) { renderAuto(x.v); msg('autoMsg', 'info', snapNote(x)); } });
+    return call('adminGetAutomation', token).then(function (r) { got = true; autoShown = true; if (keepMsg !== true) msg('autoMsg', '', ''); renderAuto(r); })
       .catch(function (e) { msg('autoMsg', 'error', '讀取失敗：' + e.message + '（第一次使用請先在 Apps Script 編輯器執行 setupAutomation 並授權）'); });
   }
   function autoCall(btn, fn, okText) {

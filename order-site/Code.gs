@@ -1730,7 +1730,8 @@ function nextOrderNo_() {
 }
 
 /** 我送出的、或別人代我訂的訂單（預設最近 60 天的上課日期起；days 最多 400，「顯示更早的訂單」用）。 */
-function getMyOrders(token, days) {
+function getMyOrders(token, days) { const r = getMyOrders0_(token, days); supaSnap_(token, 'M', String(days || ''), r); return r; }
+function getMyOrders0_(token, days) {
   const account = auth_(token);
   days = Math.min(Math.max(Number(days) || MINE_DAYS, MINE_DAYS), 400);
   const since = addDays_(today_(), -days);
@@ -4634,7 +4635,9 @@ function recentSystemErrors_(since) {
 
 function adminGetAutomation(token) {
   auth_(token, true);
-  return automationStatus_();
+  const r = automationStatus_();
+  supaSnap_(token, 'A', '', r);
+  return r;
 }
 
 function adminSetAutomation(token, enabled) {
@@ -9433,7 +9436,8 @@ function lineMyOrdersMsgs_(text, userId) {
  * 老師：今天（或指定日期）上課的料單，打開網站時跳出來看。
  * 自己訂的、別人代訂給自己的都算；取消的、老師自己刪掉的不算。放置登記有開放就附上位置。
  */
-function getTodayOrders(token, dateStr) {
+function getTodayOrders(token, dateStr) { const r = getTodayOrders0_(token, dateStr); supaSnap_(token, 'T', String(dateStr || ''), r); return r; }
+function getTodayOrders0_(token, dateStr) {
   const account = auth_(token);
   const day = parseDate_(dateStr) || today_(), ds = dateStr_(day);
   const rows = readTable_(SHEET.orders, ['訂單編號', '操作老師']).rows.filter(function (r) {
