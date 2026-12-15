@@ -121,30 +121,20 @@ const SHEET = {
   holidays: '放假日',
   subs: '科別替換',
   pickups: '跨教室領料',
-  audits: '抽查紀錄',
   places: '放置位置',
   hidden: '老師刪除',
-  issuesDone: '異常處理',
 };
 // 科別替換：同一個叫法不同科是不同東西（例如烘焙課的「牛奶」是保久乳、飲調課的是鮮奶(全)）
 const SUB_HEADERS = ['科別', '食材', '換成', '備註'];
 // 跨教室領料單：管理者自己加的（系統自動抓不到的，例如臨時跟別間教室借的食材）
 const PICKUP_PLACES = ['烘焙教室', '中餐教室', '飲調教室'];   // 跨教室領料只有這三間
 const PICKUP_HEADERS = ['使用日期', '上課時間', '班級', '老師', '科別', '教室', '領取地點', '食材名稱', '數量', '單位', '備註', '建立者', '建立時間'];
-// 抽查紀錄：管理者隨機抽查分好的食材，一班一個抽查編號、每樣食材一列
-const AUDIT_HEADERS = ['抽查編號', '抽查時間', '時間點', '冰箱', '訂單編號', '上課日期', '上課時間', '班級', '科別', '老師', '食材名稱', '清單數量', '單位', '實際數量', '結果', '封條', '說明', '照片', '抽查人', '陪同人', '抽法'];
-const AUDIT_TIMINGS = ['分貨後、上課前', '下課後（剩料）'];
-const AUDIT_RESULTS = ['正常', '少了', '多了', '沒有', '不確定'];
-const AUDIT_SEALS = ['完整', '破了', '沒封', ''];
-const AUDIT_FOLDER_NAME = '三信家商餐飲科抽查照片';
 // 放置位置：校隊分好貨後登記每張訂單的東西放在哪裡（同一張訂單可以登記好幾次，以最後一次為準）
 const PLACE_VENDORS = /^[ABCD]/;   // 要冰的才登記：A 菜、B 肉、C 蛋、D 海鮮（E 乾貨、F 飲調不用）
 const PLACE_HEADERS = ['訂單編號', '上課日期', '班級', '老師', '放置位置', '照片', '登記人', '登記時間'];
 const PLACE_FOLDER_NAME = '三信家商餐飲科放置照片';
 // 老師刪除：老師從「我的訂單」刪掉的訂單（老師看不到，管理者照樣看得到、標「老師已刪除」）
 const HIDDEN_HEADERS = ['訂單編號', '老師', '刪除時間', '原狀態'];
-// 異常紀錄：訂單彙整的「⚠ 異常紀錄」看過、勾「已處理」的事件
-const ISSUE_DONE_HEADERS = ['事件ID', '處理人', '處理時間'];
 // 叫貨紀錄：學生扣完庫存後，管理者確定的「實際叫貨量」（老師訂的量不變）
 const PURCHASE_HEADERS = ['送貨日期', '送貨組別', '廠商', '訂單編號', '上課班級', '老師', '食材名稱', '食材ID', '需求量', '需求單位', '叫貨量', '叫貨單位', '類型', '備註', '狀態', '確定時間', '確認人'];
 const PURCHASE_MAX_ROWS = 3000;
@@ -555,7 +545,6 @@ function getBootstrap0_(token) {
     holidays: st.holidays,
     prices: st.prices || {},
     placeEnabled: placeEnabled_(),
-    auditEnabled: PropertiesService.getScriptProperties().getProperty('AUDIT_ENABLED') === '1',
     classSizes: st.classSizes || {},
     budget: st.budget || [],
     unitConv: st.unitConv || {},
@@ -2251,132 +2240,8 @@ function adminTeacherTrail(token, teacher, from, to) {
     summary: { logins: n('登入'), sent: n('✅ 送出訂單'), failed: n('⚠ 送出失敗'), unsent: n('📝 填了沒送出'), edits: n('修改訂單'), cancels: n('取消訂單') + n('刪除訂單') } };
 }
 
-// ---- 異常紀錄：標記異常、老師刪除、退單、修改、取消、抽查異常，集中在一張表 ----
 
-/**
- * 管理者：from～to（事件發生的日期）的異常紀錄，最新的在前。countOnly：只回傳還沒處理的件數（不讀訂單，比較快）
- * 每筆：{ id, time, type, orderNo, useDate, className, project, teacher, who, note, done }
- */
-function adminGetIssues(token, from, to, countOnly) {
-  fastReads_();
-  auth_(token, true);
-  // 用「上課日期」篩（找不到訂單的才用發生時間）；沒給日期＝前後 30 天
-  const start = parseDate_(from) || addDays_(today_(), -30), end = addDays_(parseDate_(to) || addDays_(today_(), 30), 1);
-  const out = [];
-  const tm = function (v) { const d = v instanceof Date ? v : errTime_(v); return d instanceof Date && !isNaN(d) ? d : null; };
-  const inRange = function (d) { return d && d >= start && d < end; };
-  const evFrom = addDays_(start, -180), evTo = addDays_(end, 60);   // 事件大概發生在上課前後這段時間
-  const add = function (d, type, orderNo, who, note, extra) {
-    if (!d || d < evFrom || d >= evTo) return;
-    out.push(Object.assign({ id: type + '|' + orderNo + '|' + Utilities.formatDate(d, tz_(), 'yyyyMMddHHmmss') + (extra && extra.item ? '|' + extra.item : ''),
-      t: d.getTime(), time: fmtDateTime_(d), type: type, orderNo: orderNo, who: who, note: note }, extra || {}));
-  };
-  const has = function (name) { const sh = ss_().getSheetByName(name); return sh && sh.getLastRow() >= 2; };
-  if (has(SHEET.flags)) readTable_(SHEET.flags, ['訂單編號']).rows.forEach(function (r) {
-    const item = String(r['食材'] || '').trim();
-    add(tm(r['標記時間']), '標記異常', String(r['訂單編號']).trim(), String(r['標記人'] || ''), String(r['說明'] || ''),
-      { item: item, resolved: String(r['狀態']).trim() === '已解決' });
-  });
-  if (has(SHEET.hidden)) readTable_(SHEET.hidden, ['訂單編號']).rows.forEach(function (r) {
-    add(tm(r['刪除時間']), '老師刪除', String(r['訂單編號']).trim(), String(r['老師'] || ''), '刪除時狀態：' + String(r['原狀態'] || ''));
-  });
-  if (has(SHEET.edits)) readTable_(SHEET.edits, ['時間', '訂單編號']).rows.forEach(function (r) {
-    const text = String(r['內容'] || ''), who = String(r['修改人'] || ''), no = String(r['訂單編號']).trim();
-    if (/老師刪除訂單/.test(text)) return;   // 「老師刪除」分頁已經有
-    const type = /(^|；)退單/.test(text) ? '退單' : /取消整張訂單|整張取消/.test(text) ? '取消' : '修改';
-    add(tm(r['時間']), type, no, who, (type === '修改' || type === '取消' ? (isAdmin_(who) ? '管理者' : '老師') + '：' : '') + text);
-  });
-  if (has(SHEET.audits)) {
-    const seen = {};
-    readTable_(SHEET.audits, ['抽查編號']).rows.forEach(function (r) {
-      const bad = ['少了', '多了', '沒有'].indexOf(String(r['結果']).trim()) >= 0, seal = String(r['封條']).trim() === '破了';
-      if (!bad && !seal) return;
-      const id = String(r['抽查編號']).trim();
-      const d = tm(r['抽查時間']);
-      const note = (seal ? '封條破了；' : '') + (bad ? String(r['食材名稱'] || '') + ' ' + String(r['結果']) + '（清單 ' + r['清單數量'] + '、實際 ' + r['實際數量'] + ' ' + String(r['單位'] || '') + '）' : '');
-      if (seen[id]) { seen[id].note += '；' + note.replace(/^封條破了；/, ''); return; }
-      add(d, '抽查異常', String(r['訂單編號']).trim(), String(r['抽查人'] || ''), note,
-        { useDate: toDate_(r['上課日期']) ? dateStr_(toDate_(r['上課日期'])) : '', className: String(r['班級'] || ''), teacher: String(r['老師'] || ''), auditId: id });
-      seen[id] = out[out.length - 1];
-    });
-  }
-  const done = {};
-  if (has(SHEET.issuesDone)) readTable_(SHEET.issuesDone, ['事件ID']).rows.forEach(function (r) { done[String(r['事件ID']).trim()] = String(r['處理人'] || '') + ' ' + fmtDateTime_(r['處理時間']); });
-  out.forEach(function (x) { x.done = done[x.id] || (x.resolved ? '已解決' : ''); });
-  // 補上訂單的上課日期、時段、班級、實作項目、老師、送出時間
-  const want = {};
-  out.forEach(function (x) { want[x.orderNo] = true; });
-  const meta = {};
-  groupOrders_(withHistory_(readTable_(SHEET.orders, ['訂單編號', '使用日期']).rows, start).filter(function (r) { return want[String(r['訂單編號']).trim()]; }), null)
-    .forEach(function (o) { meta[o.orderNo] = o; });
-  out.forEach(function (x) {
-    const o = meta[x.orderNo];
-    if (o) {
-      x.useDate = x.useDate || o.useDate; x.className = x.className || o.className; x.project = o.project; x.teacher = x.teacher || o.onBehalfOf || o.teacher;
-      x.classTime = o.classTime; x.submitted = o.submitted;
-    }
-    if (x.type === '標記異常' && x.item) {   // 「香菜 3 公斤（異常）：說明」
-      const it = o && o.items.filter(function (i) { return i.name === x.item; })[0];
-      x.note = x.item + (it ? ' ' + it.qty + ' ' + it.unit : '') + '（異常）' + (x.note ? '：' + x.note : '');
-    }
-  });
-  markResent_(out);
-  const list = out.filter(function (x) { const u = parseDate_(x.useDate); return u ? inRange(u) : inRange(new Date(x.t)); });
-  if (countOnly) return list.filter(function (x) { return !x.done; }).length;
-  return list.sort(function (a, b) { return String(b.useDate || '').localeCompare(String(a.useDate || '')) || b.t - a.t; });
-}
 
-/**
- * 退單後老師重新送單：同一位老師、退單之後送出、上課日期或實作項目或班級一樣、沒取消的訂單。
- * 找到就在退單那筆寫 resent，舊單的退單、取消、標記異常都自動算已處理。
- */
-function markResent_(out) {
-  const returned = out.filter(function (x) { return x.type === '退單' && x.teacher; });
-  if (!returned.length) return;
-  const who = {};
-  returned.forEach(function (x) { who[x.teacher] = true; });
-  const sent = {};
-  const rows = readTable_(SHEET.orders, ['訂單編號', '使用日期']).rows.filter(function (r) {
-    const t = String(r['代訂對象老師'] || '').trim() || String(r['操作老師'] || '').trim();
-    if (!who[t]) return false;
-    const d = r['送出時間'] instanceof Date ? r['送出時間'] : errTime_(r['送出時間']);
-    if (d instanceof Date && !isNaN(d)) sent[String(r['訂單編號']).trim()] = d.getTime();
-    return true;
-  });
-  const cands = groupOrders_(rows, null).filter(function (o) { return o.status !== '已取消'; });
-  returned.forEach(function (x) {
-    const hit = cands.filter(function (o) {
-      return o.orderNo !== x.orderNo && (o.onBehalfOf || o.teacher) === x.teacher && (sent[o.orderNo] || 0) > x.t &&
-        (o.useDate === x.useDate || (x.project && o.project === x.project) || (x.className && o.className === x.className));
-    }).sort(function (a, b) { return sent[a.orderNo] - sent[b.orderNo]; })[0];
-    if (!hit) return;
-    x.resent = { orderNo: hit.orderNo, useDate: hit.useDate, time: fmtDateTime_(new Date(sent[hit.orderNo])) };
-    out.forEach(function (y) {
-      if (y.orderNo !== x.orderNo || ['退單', '取消', '標記異常'].indexOf(y.type) < 0) return;
-      y.autoDone = true;
-      if (!y.done) y.done = '老師已重新送單';
-    });
-  });
-}
-
-/** 管理者：異常紀錄勾「已處理」（on）或取消 */
-function adminSetIssueDone(token, id, on) {
-  const who = auth_(token, true);
-  id = String(id || '').slice(0, 200);
-  if (!id) throw new Error('缺少事件。');
-  const lock = scriptLock_();
-  lock.waitLock(20000);
-  try {
-    ensureHeaders_(ensureSheet_(SHEET.issuesDone, ISSUE_DONE_HEADERS), ISSUE_DONE_HEADERS);
-    const t = readTable_(SHEET.issuesDone, ['事件ID']);
-    const rows = t.rows.filter(function (r) { return String(r['事件ID']).trim() === id; });
-    if (on && !rows.length) appendRows_(SHEET.issuesDone, [{ '事件ID': id, '處理人': who, '處理時間': new Date() }], { '處理時間': 'yyyy/mm/dd hh:mm' });
-    if (!on && rows.length) deleteRows_(t.sheet, rows.map(function (r) { return r._row; }));
-  } finally {
-    lock.releaseLock();
-  }
-  return { done: on ? who + ' ' + fmtDateTime_(new Date()) : '' };
-}
 
 /** 老師刪掉的訂單：{ 訂單編號: { by, time } } */
 function hiddenOrders_() {
@@ -5785,115 +5650,9 @@ function ensureHeaders_(sh, headers) {
   sh.getRange(1, start, 1, missing.length).setValues([missing]).setFontWeight('bold');
 }
 
-// ---- 今日抽查 ----
 
-/**
- * 管理者：從這一天有領料的訂單隨機抽 n 張（系統抽，不是管理者挑）。
- * 不含已取消、還料單、只有器具／有貨／自備的訂單。scope = 要抽的廠商類別，例如 'ABCD'（預設：菜肉蛋海鮮）
- */
-function adminAuditPick(token, date, n, scope, all) {
-  auth_(token, true);
-  const d = parseDate_(date);
-  if (!d) throw new Error('請選擇日期。');
-  n = Math.max(1, Math.min(10, Number(n) || 3));
-  const cats = String(scope || 'ABCD').toUpperCase().replace(/[^A-F]/g, '') || 'ABCD';
-  const pool = adminGetOrders(token, dateStr_(d), dateStr_(d), true).filter(function (o) {
-    if (o.status === '已取消' || isReturn_(o.project)) return false;
-    return o.items.some(function (it) {
-      return it.id !== TOOL_ID && !it.noOrder && it.status !== '已取消' && it.vendor !== SELF_VENDOR && cats.indexOf(String(it.vendor || '').charAt(0).toUpperCase()) >= 0;
-    });
-  });
-  if (all) {   // 指定抽查：列出這天全部，照時段、班級排，讓管理者自己勾
-    const ses = function (t) { const i = SESSIONS.indexOf(sessionOf_(t)); return i < 0 ? 9 : i; };
-    pool.sort(function (a, b) { return ses(a.classTime) - ses(b.classTime) || String(a.className).localeCompare(String(b.className), 'zh-Hant', { numeric: true }); });
-    const ps = placesFor_(pool.map(function (o) { return o.orderNo; }));
-    pool.forEach(function (o) { o.place = ps[o.orderNo] || null; });
-    return { total: pool.length, orders: pool };
-  }
-  for (let i = pool.length - 1; i > 0; i--) {   // 洗牌
-    const j = Math.floor(Math.random() * (i + 1)), t = pool[i];
-    pool[i] = pool[j]; pool[j] = t;
-  }
-  const picked = pool.slice(0, n), places = placesFor_(picked.map(function (o) { return o.orderNo; }));
-  picked.forEach(function (o) { o.place = places[o.orderNo] || null; });
-  return { total: pool.length, orders: picked };
-}
 
-/** 管理者：存抽查結果。照片存到雲端硬碟「三信家商餐飲科抽查照片」，表上放連結 */
-function adminSaveAudit(token, a) {
-  const who = auth_(token, true);
-  a = a || {};
-  const timing = AUDIT_TIMINGS.indexOf(a.timing) >= 0 ? a.timing : AUDIT_TIMINGS[0];
-  const partner = clean_(a.partner, 30);
-  const how = a.how === '指定' ? '指定' : '隨機';
-  const list = (a.orders || []).filter(function (o) { return o && (o.items || []).length; });
-  if (!list.length) throw new Error('沒有要存的抽查結果。');
-  if (list.length > 10) throw new Error('一次最多存 10 班。');
-  const now = new Date(), stamp = Utilities.formatDate(now, tz_(), 'yyyyMMdd-HHmmss');
-  const rows = [], ids = [];
-  list.forEach(function (o, k) {
-    const id = 'AU' + stamp + '-' + (k + 1);
-    ids.push(id);
-    const urls = (o.photos || []).slice(0, 3).map(function (p, i) { return saveAuditPhoto_(p, id + '-' + (i + 1)); }).filter(Boolean);
-    const seal = AUDIT_SEALS.indexOf(o.seal) >= 0 ? o.seal : '';
-    o.items.slice(0, 80).forEach(function (it, i) {
-      const actual = it.actual === '' || it.actual === null || it.actual === undefined ? '' : Number(it.actual);
-      rows.push({
-        '抽查編號': id, '抽查時間': now, '時間點': timing, '冰箱': clean_(o.fridge, 30), '訂單編號': clean_(o.orderNo, 30),
-        '上課日期': clean_(o.useDate, 12), '上課時間': clean_(o.classTime, 20), '班級': clean_(o.className, 20), '科別': clean_(o.dept, 10),
-        '老師': clean_(o.teacher, 20), '食材名稱': clean_(it.name, 40), '清單數量': Number(it.qty) || 0, '單位': clean_(it.unit, 10),
-        '實際數量': isNaN(actual) ? '' : actual, '結果': AUDIT_RESULTS.indexOf(it.result) >= 0 ? it.result : '不確定',
-        '封條': i === 0 ? seal : '', '說明': clean_([i === 0 ? o.note : '', it.note].filter(Boolean).join('；'), 200),
-        '照片': i === 0 ? urls.join('\n') : '', '抽查人': who, '陪同人': partner, '抽法': how,
-      });
-    });
-  });
-  const lock = scriptLock_();
-  lock.waitLock(20000);
-  try {
-    ensureHeaders_(ensureSheet_(SHEET.audits, AUDIT_HEADERS), AUDIT_HEADERS);
-    appendRows_(SHEET.audits, rows, { '抽查時間': 'yyyy/mm/dd hh:mm' });
-  } finally {
-    lock.releaseLock();
-  }
-  return { ids: ids, rows: rows.length };
-}
 
-function saveAuditPhoto_(dataUrl, name) {
-  const m = String(dataUrl || '').match(/^data:(image\/(?:jpeg|png|webp));base64,(.+)$/);
-  if (!m) return '';
-  const blob = Utilities.newBlob(Utilities.base64Decode(m[2]), m[1], name + (m[1] === 'image/png' ? '.png' : '.jpg'));
-  if (blob.getBytes().length > 4 * 1024 * 1024) throw new Error('照片太大，請重拍。');
-  return folderNamed_(AUDIT_FOLDER_NAME).createFile(blob).getUrl();
-}
-
-/** 管理者：抽查紀錄（照抽查編號合成一班一筆），from～to 是抽查日期 */
-function adminGetAudits(token, from, to) {
-  auth_(token, true);
-  const start = parseDate_(from), end = parseDate_(to) || start;
-  if (!start) throw new Error('請選擇日期。');
-  const sh = ss_().getSheetByName(SHEET.audits);
-  if (!sh || sh.getLastRow() < 2) return [];
-  const endNext = addDays_(end, 1), by = {}, out = [];
-  readTable_(SHEET.audits, ['抽查編號', '抽查時間']).rows.forEach(function (r) {
-    const raw = r['抽查時間'], t = raw instanceof Date ? raw : toDate_(raw);
-    if (!t || t < start || t >= endNext) return;
-    const id = String(r['抽查編號']).trim();
-    if (!by[id]) {
-      by[id] = { id: id, time: fmtDateTime_(t), timing: String(r['時間點'] || ''), fridge: String(r['冰箱'] || ''), orderNo: String(r['訂單編號'] || ''),
-        useDate: (toDate_(r['上課日期']) ? dateStr_(toDate_(r['上課日期'])) : String(r['上課日期'] || '')), classTime: String(r['上課時間'] || ''),
-        className: String(r['班級'] || ''), dept: String(r['科別'] || ''), teacher: String(r['老師'] || ''), seal: '', note: '', photos: [],
-        by: String(r['抽查人'] || ''), partner: String(r['陪同人'] || ''), how: String(r['抽法'] || '隨機'), items: [] };
-      out.push(by[id]);
-    }
-    const g = by[id];
-    if (r['封條']) g.seal = String(r['封條']);
-    if (r['照片']) g.photos = g.photos.concat(String(r['照片']).split(/\s+/).filter(Boolean));
-    g.items.push({ name: String(r['食材名稱'] || ''), qty: r['清單數量'], unit: String(r['單位'] || ''), actual: r['實際數量'],
-      result: String(r['結果'] || ''), note: String(r['說明'] || '') });
-  });
-  return out.sort(function (a, b) { return a.time < b.time ? 1 : a.time > b.time ? -1 : 0; });
-}
 
 // ---- 校隊：放置登記 ----
 
@@ -5914,19 +5673,11 @@ function adminSetPlaceEnabled(token, on) {
   return { placeEnabled: placeEnabled_() };
 }
 
-/** 管理者：選單要不要顯示「抽查」（沒在用就藏起來） */
-function adminSetAuditEnabled(token, on) {
-  auth_(token, true);
-  const props = PropertiesService.getScriptProperties();
-  if (on) props.setProperty('AUDIT_ENABLED', '1'); else props.deleteProperty('AUDIT_ENABLED');
-  try { CacheService.getScriptCache().remove(BOOT_CACHE_KEY); } catch (e) {}
-  return { auditEnabled: on ? true : false };
-}
 
 /** 每張訂單最後一次登記的放置位置：{ 訂單編號: { place, photo, by, time } } */
 function placesFor_(orderNos) {
   const out = {};
-  if (!placeEnabled_()) return out;   // 放置登記沒開放：老師、抽查都不顯示位置
+  if (!placeEnabled_()) return out;   // 放置登記沒開放：老師不顯示位置
   const sh = ss_().getSheetByName(SHEET.places);
   if (!sh || sh.getLastRow() < 2 || !orderNos.length) return out;
   const want = {};
@@ -9356,53 +9107,6 @@ function getDataVer(token) {
   return CacheService.getScriptCache().get('ordDataVer') || '';
 }
 
-/**
- * 💲 缺單價清單：最近 60 天到之後 45 天有人訂、可是銷貨單和單價表都沒有價錢的食材（同義的叫法、成本對應過的不算缺）。
- * 回傳 [{ name, vendor, units: [[單位, 次數]], n: 幾張料單, next: 最近一次上課日, unit: 食材總表的單位 }]
- */
-function adminMissingPrices(token) {
-  auth_(token, true);
-  const has = {};
-  if (ss_().getSheetByName('單價表')) readTable_('單價表', ['食材名稱', '單價']).rows.forEach(function (r) { if (Number(r['單價']) > 0) has[String(r['食材名稱']).trim()] = true; });
-  if (ss_().getSheetByName('銷貨單明細')) readTable_('銷貨單明細', ['食材名稱', '單價']).rows.forEach(function (r) {
-    if (!(Number(r['單價']) > 0)) return;
-    has[String(r['食材名稱']).trim()] = true;
-    const sn = String(r['銷貨單品名'] || '').trim(); if (sn) has[sn] = true;
-  });
-  const cmap = readCostMap_();
-  const priced = function (vendor, name) {
-    if (has[name]) return true;
-    const m = cmap[vendor + '|' + name] || cmap['|' + name];
-    if (m && m !== '✗' && has[m]) return true;
-    if ((COST_SYN[name] || []).some(function (x) { return has[x]; })) return true;
-    // 銷貨單上多了括號、多一兩個字（乾辣椒(進口)、紅蔥頭仁）：成本頁會自動對到，不算缺
-    if (name.length < 2) return false;
-    return hasKeys().some(function (k) { const base = k.replace(/[（(].*?[)）]/g, '').trim(); return base === name || (k.indexOf(name) === 0 && k.length - name.length <= 2); });
-  };
-  let keys = null;
-  const hasKeys = function () { return keys || (keys = Object.keys(has)); };
-  const today = today_(), from = addDays_(today, -60), to = addDays_(today, 45), out = {};
-  readTable_(SHEET.orders, ['訂單編號', '使用日期', '食材名稱', '廠商']).rows.forEach(function (r) {
-    const d = toDate_(r['使用日期']);
-    if (!d || d < from || d > to) return;
-    if (/取消|退/.test(String(r['狀態'] || '')) || String(r['不叫貨'] || '').trim()) return;
-    const id = String(r['食材ID'] || '').trim(), name = String(r['食材名稱'] || '').trim(), vendor = String(r['廠商'] || '').trim();
-    if (!name || id === TOOL_ID || vendor === TOOL_ID || vendor === SELF_VENDOR || !vendor) return;
-    if (priced(vendor, name)) return;
-    const k = vendor + '|' + name, x = out[k] = out[k] || { name: name, vendor: vendor, id: id, units: {}, orders: {}, next: '' };
-    const u = String(r['單位'] || '').trim(); if (u) x.units[u] = (x.units[u] || 0) + 1;
-    x.orders[String(r['訂單編號'])] = true;
-    const ds = dateStr_(d);
-    if (ds >= dateStr_(today) && (!x.next || ds < x.next)) x.next = ds;
-  });
-  const itemUnit = {};
-  readTable_(SHEET.items, ['食材ID', '食材名稱']).rows.forEach(function (r) { itemUnit[String(r['食材名稱']).trim()] = String(r['單位'] || '').trim(); });
-  return Object.keys(out).map(function (k) {
-    const x = out[k];
-    return { name: x.name, vendor: x.vendor, n: Object.keys(x.orders).length, next: x.next, unit: itemUnit[x.name] || '',
-      units: Object.keys(x.units).map(function (u) { return [u, x.units[u]]; }).sort(function (a, b) { return b[1] - a[1]; }) };
-  }).sort(function (a, b) { return (a.next ? 0 : 1) - (b.next ? 0 : 1) || b.n - a.n || a.vendor.localeCompare(b.vendor, 'zh-Hant'); });
-}
 
 
 // ---- LINE「我的訂單」：最近送出的訂單一張一張卡片，列出全部材料（回覆不算則數；網站送出後馬上查得到） ----

@@ -793,13 +793,6 @@
   .lpick-bar { position: sticky; bottom: 0; z-index: 20; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
     background: var(--card); border: 2px solid var(--brand); border-radius: 12px; padding: 10px 14px; margin-top: 8px; box-shadow: 0 -4px 14px rgba(0,0,0,.12); }
   .lesson-table label.lpick { margin: 0; font-size: 14px; white-space: nowrap; }
-  .iss-t { width: 100%; border-collapse: collapse; font-size: 14px; }
-  .iss-t th, .iss-t td { border-bottom: 1px solid var(--line); padding: 6px 4px; text-align: left; vertical-align: top; }
-  .iss-t th { font-size: 12px; color: var(--muted); }
-  .iss-t tr.done td { opacity: .55; }
-  .iss-type { white-space: nowrap; font-weight: 700; }
-  .iss-p { display: none; }
-  @media print { #viewTrail.print-iss > :not(#issSlot), #viewTrail.print-iss #trWrap { display: none !important; } div.iss-p { display: block; margin: 0 0 6px; font-size: 13px; } td.iss-p, th.iss-p { display: table-cell; white-space: nowrap; } }
   .place-line { margin: 6px 0; padding: 6px 10px; border-radius: 8px; background: var(--info-soft); font-size: 15px; }
   /* 校隊：放置登記 */
   .cr-card .cr-head { font-size: 17px; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
@@ -812,42 +805,6 @@
   .cr-chips button { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 6px 12px; font-size: 15px; cursor: pointer; }
   .cr-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
   .cr-row input[type=text] { flex: 1 1 200px; font-size: 17px; }
-  /* 今日抽查 */
-  .au-card .au-head { font-size: 17px; margin-bottom: 8px; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: baseline; }
-  .au-card .au-head b { font-size: 22px; }
-  .au-t { width: 100%; border-collapse: collapse; font-size: 16px; }
-  .au-t th, .au-t td { border-bottom: 1px solid var(--line); padding: 6px 4px; text-align: left; vertical-align: middle; }
-  .au-t th { font-size: 13px; color: var(--muted); font-weight: 600; }
-  .au-t input, .au-t select { padding: 6px 8px; font-size: 16px; }
-  .au-t input[data-aa] { width: 90px; text-align: right; }
-  .au-t tr.bad td { background: var(--bad-soft); }
-  .au-t tr.good td:first-child { color: var(--ok); }
-  @media (max-width: 640px) {
-    .au-t:not(.au-hist) thead { display: none; }
-    .au-t:not(.au-hist) tr { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; padding: 10px 4px; border-bottom: 1px solid var(--line); }
-    .au-t:not(.au-hist) td { border: 0; padding: 0; }
-    .au-t:not(.au-hist) td:first-child { grid-column: 1 / -1; font-size: 18px; }
-    .au-t:not(.au-hist) td:nth-child(2)::before { content: '實際 '; color: var(--muted); font-size: 13px; }
-    .au-t:not(.au-hist) td:nth-child(3)::before { content: '清單 '; color: var(--muted); font-size: 13px; }
-    .au-t:not(.au-hist) td:nth-child(3) { align-self: center; }
-    .au-t:not(.au-hist) td select, .au-t:not(.au-hist) td input[data-an] { width: 100%; }
-  }
-  .au-photos { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
-  .au-photos img { width: 72px; height: 72px; object-fit: cover; border-radius: 6px; border: 1px solid var(--line); }
-  .au-hist td, .au-hist th { vertical-align: top; }
-  /* 「已抽查」貼紙：蓋章框 5.4×1.7 公分（職章約 5×1.5 公分），格子大小照標籤紙 */
-  .lbl.au-stk { justify-content: center; align-items: center; gap: 1mm; padding: 1.5mm 3mm; }
-  .au-stk .h { display: flex; justify-content: space-between; align-items: baseline; width: 54mm; white-space: nowrap; }
-  .au-stk .big { font-size: calc(var(--lf) * 1.35); font-weight: 900; letter-spacing: 0.5mm; }
-  .au-stk .res, .au-stk .ln { font-size: 3.4mm; white-space: nowrap; }
-  .au-stk .ln { width: 54mm; }
-  .au-stk .stamp { width: 54mm; height: 17mm; flex: 0 0 auto; box-sizing: border-box; border: 0.3mm dashed #888; border-radius: 1mm;
-    display: flex; align-items: center; justify-content: center; color: #bbb; font-size: 3mm; letter-spacing: 2mm; }
-  #auPrint { display: none; }
-  @media print {
-    #viewAudit.stk > :not(#auPrint) { display: none !important; }
-    #viewAudit.stk #auPrint { display: block; }
-  }
   .vedit .vfoot { margin-top: 14px; padding-top: 10px; border-top: 1px dashed var(--line); }
   .vedit .ptable input, .vedit .ptable select { padding: 6px 8px; min-width: 0; width: 100%; font-size: inherit; }
   .vedit .ptable .pqty { text-align: right; font-weight: 700; }
@@ -1105,7 +1062,6 @@
           <button type="button" data-view="viewSummary" class="admin-only hidden">📊 訂單彙整</button>
           <button type="button" data-view="viewVendor" class="admin-only hidden">🚚 廠商訂貨單</button>
           <button type="button" data-view="viewSchedule" class="admin-only hidden">🗓️ 總課表</button>
-          <button type="button" data-view="viewAudit" class="admin-only audit-nav hidden">🔍 抽查</button>
           <button type="button" data-view="viewCrew" class="admin-only hidden">🧊 放置登記</button>
         </div></div>
         <div class="ngrp"><button type="button" class="ngrp-h">📈 報表 ▾</button><div class="ngrp-m">
@@ -1587,11 +1543,6 @@
     </section>
     <!-- 📜 老師操作紀錄 -->
     <section id="viewTrail" class="hidden">
-      <div class="panel noprint" style="padding:10px 16px">
-        <h2 style="margin:0 0 6px">📜 紀錄</h2>
-        <div class="status-chips" id="recTabs" style="margin:0"><button type="button" data-rt="iss">⚠ 異常紀錄</button><button type="button" data-rt="trail">📜 老師操作紀錄</button></div>
-      </div>
-      <div id="issSlot"></div>
       <div id="trWrap">
       <div class="panel noprint">
         <h2>📜 老師操作紀錄</h2>
@@ -1647,7 +1598,7 @@
     <!-- 管理者：訂單彙整 -->
     <section id="viewSummary" class="hidden">
       <div class="panel">
-        <h2>訂單彙整 <span style="display:inline-flex;align-items:center;gap:4px"><button type="button" class="btn ghost small noprint" id="issOpen">⚠ 異常紀錄</button><button type="button" class="btn ghost small noprint" id="trOpen" title="老師說有訂、系統沒有時：查他什麼時候登入、送出成功或失敗、修改、取消">📜 老師操作紀錄</button><details class="vhelp noprint"><summary>？說明</summary><div>點日期下面的「上週、本週…」直接查詢。<br>要找特定老師、狀態或關鍵字，按「🔎 更多篩選」。<br>試算表保留最近約 13 個月，更早的在雲端硬碟「三信家商餐飲科歷史訂單」資料夾。</div></details></span></h2>
+        <h2>訂單彙整 <span style="display:inline-flex;align-items:center;gap:4px"><button type="button" class="btn ghost small noprint" id="trOpen" title="老師說有訂、系統沒有時：查他什麼時候登入、送出成功或失敗、修改、取消">📜 老師操作紀錄</button><details class="vhelp noprint"><summary>？說明</summary><div>點日期下面的「上週、本週…」直接查詢。<br>要找特定老師、狀態或關鍵字，按「🔎 更多篩選」。<br>試算表保留最近約 13 個月，更早的在雲端硬碟「三信家商餐飲科歷史訂單」資料夾。</div></details></span></h2>
         <div class="grid2">
           <div><label for="sFrom">上課日期（起）</label><input id="sFrom" type="date"></div>
           <div><label for="sTo">上課日期（迄）</label><input id="sTo" type="date"></div>
@@ -1664,20 +1615,6 @@
           </div></details>
           <div class="span2"><button type="button" class="btn" id="sLoad">查詢</button></div>
         </div>
-      </div>
-      <div class="panel hidden" id="issPanel">
-        <h2>⚠ 異常紀錄 <button type="button" class="btn ghost small noprint" id="issPrint">列印</button> <button type="button" class="btn ghost small noprint" id="issClose">收起來</button></h2>
-        <div class="muted small noprint">標記異常、老師刪除、退單、修改、取消、抽查異常都集中在這裡，用「上課日期」找，上課日期近的在上面。看過、處理好的勾「已處理」。</div>
-        <div class="grid2 noprint" style="margin-top:6px">
-          <div><label for="issFrom">上課日期（起）</label><input id="issFrom" type="date"></div>
-          <div><label for="issTo">上課日期（迄）</label><input id="issTo" type="date"></div>
-        </div>
-        <div class="status-chips noprint" id="issTypes" style="margin:8px 0 4px"></div>
-        <div class="noprint" style="display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin:0 0 6px">
-          <label for="issTeacher" style="margin:0;display:flex;align-items:center;gap:6px">查詢老師 <select id="issTeacher" style="width:auto"><option value="">全部老師</option></select></label>
-          <label class="check" style="margin:0"><input type="checkbox" id="issUndone"> 只看還沒處理的</label>
-        </div>
-        <div id="issBox" class="small"></div>
       </div>
       <div id="sumMsg"></div>
       <div id="sumVendors"></div>
@@ -1756,9 +1693,6 @@
           <button type="button" class="btn ghost small" id="ptPrint">🖨 列印／存 PDF</button>
         </div>
         <div id="ptOut" style="margin-top:8px"></div></details>
-      <details class="panel noprint" id="mpBox" style="padding:12px 16px"><summary style="cursor:pointer"><b>💲 缺單價清單</b> <span id="mpCount" class="muted small">有人訂、可是銷貨單和單價表都沒有價錢的食材，一次補好</span></summary>
-        <div class="muted small" style="margin-top:6px">打廠商的單價就好；「規格」選填（一個單位有多少，例如一罐 1000 g、一包 25 片），老師訂的單位跟單價的單位不一樣時才換得過去。存了之後成本先用這個算，之後銷貨單有這一樣會自動改用銷貨單的價錢。</div>
-        <div id="mpOut" style="margin-top:8px"></div></details>
       <div class="panel">
         <h2>💰 成本 <details class="vhelp noprint"><summary>？說明</summary><div><b>正式成本＝「實際成本（依銷貨單分攤）」</b>：每週每家廠商銷貨單上真的花的錢，照每張料單的比例分下去，加起來一定等於銷貨單金額；個別品項算錯也不會影響總額。<br>「逐項估算」＝老師訂的數量 × 那一週那家廠商銷貨單上的單價，只拿來決定比例和找問題。<br><br>每週看最上面的「⚡ 一次整理」就好：名字不一樣、單位不一樣的，系統先猜好打勾，按一次全部存好，以後每週都照這樣算。名字幾乎一樣的（只差括號）系統直接算，列在「🤖 系統自動對應」給你核對。<br>老師用條、隻、盒訂，菜商用台斤算的：先照那週銷貨單的總重分攤，分不出來用過去幾週推算，再不行用內建常見重量（洋蔥 1 顆約 250 g）估。<br>那週銷貨單沒有的，用最近一次銷貨單的單價估。<br>還是算不出來的在「待處理」，每一行都可以直接處理。</div></details></h2>
         <div class="grid2">
@@ -1949,7 +1883,6 @@
         <div id="tchList" class="hol-list small"></div>
         <h3 style="font-size:16px;margin:18px 0 6px">校隊帳號</h3>
         <div class="muted small">校隊登入後只看得到「放置登記」（登記每班的東西放在哪裡），看不到金額、不能訂貨。新帳號的密碼是 0000，第一次登入要自己改密碼。畢業或不做了就按「停用」。</div>
-        <label class="check" style="margin:8px 0"><input type="checkbox" id="auditOn"> <b>選單顯示「抽查」</b>（今日抽查、指定抽查；目前沒在用先藏起來，要用再打勾）</label>
         <label class="check" style="margin:8px 0"><input type="checkbox" id="placeOn"> <b>開放放置登記</b>（校隊登記冷藏食材放哪個冰箱，老師在「我的訂單」看得到位置）</label>
         <div id="crewAdmList" class="hol-list small"></div>
         <div class="tpl-row" style="margin-top:6px">
@@ -2016,47 +1949,6 @@
           </div>
         </details>
       </div>
-    </section>
-
-    <!-- 管理者：今日抽查 -->
-    <section id="viewAudit" class="hidden">
-      <div class="panel noprint">
-        <h2>今日抽查 <details class="vhelp"><summary>？說明</summary><div class="muted small">按「隨機抽」由系統從這一天有領料的班隨機抽幾班（不是自己挑，大家比較不會覺得被針對），每班挑幾樣比較貴、容易被拿的。也可以按「指定抽查」自己勾要抽哪一班、哪位老師（紀錄會標「指定」）。「抽查範圍」預設勾冷藏的 A 菜、B 肉、C 蛋、D 海鮮；偶爾可以勾 E 乾貨、F 飲調抽一次。
-          現場請<b>先拍照、看封條，再請校隊點數量唸給你</b>，你看著清單對照填實際數量（點數的人看不到清單，就是盲點）。手機要交給別人點數時，勾「盲點模式」把清單數量藏起來。存好後在袋子上貼「已抽查」貼紙。發現不對先不要當場指責，拍照記下來，再照驗收紀錄 → 分貨 → 封條 → 領料往回追。</div></details></h2>
-        <div class="grid2">
-          <div><label for="auDate">上課日期</label><input id="auDate" type="date"></div>
-          <div><label for="auTiming">時間點</label><select id="auTiming"><option>分貨後、上課前</option><option>下課後（剩料）</option></select></div>
-          <div><label for="auN">抽幾班</label><select id="auN"><option>2</option><option selected>3</option><option>4</option><option>5</option></select></div>
-          <div class="wide"><label>抽查範圍（勾選要抽的廠商類別）</label><div id="auScope" class="cr-row" style="gap:6px 14px">
-            <label class="check" style="margin:0"><input type="checkbox" value="A" checked> A 菜與水果</label>
-            <label class="check" style="margin:0"><input type="checkbox" value="B" checked> B 肉</label>
-            <label class="check" style="margin:0"><input type="checkbox" value="C" checked> C 蛋</label>
-            <label class="check" style="margin:0"><input type="checkbox" value="D" checked> D 海鮮</label>
-            <label class="check" style="margin:0"><input type="checkbox" value="E"> E 乾貨</label>
-            <label class="check" style="margin:0"><input type="checkbox" value="F"> F 飲調</label></div></div>
-          <div><label for="auK">每班抽幾樣</label><select id="auK"><option value="3">3 樣</option><option value="5" selected>5 樣</option><option value="99">全部</option></select></div>
-          <div class="wide"><label class="check" style="margin:0"><input type="checkbox" id="auBlind"> 盲點模式：清單數量先藏起來，填了實際數量才顯示（手機交給別人點數時用）</label></div>
-          <div class="wide"><label for="auPartner">陪同的人（可不填）</label><input id="auPartner" type="text" maxlength="30" placeholder="例如：主任、某某老師"></div>
-        </div>
-        <div class="actions" style="justify-content:flex-start">
-          <button type="button" class="btn" id="auPick">🎲 隨機抽</button>
-          <button type="button" class="btn secondary" id="auChoose">📋 指定抽查</button>
-          <button type="button" class="btn ghost small" id="auStickers">列印「已抽查」貼紙</button>
-          <select id="auStkLayout" aria-label="貼紙標籤紙" style="width:auto"><option value="24">24 格（7×3.7 公分）</option><option value="21">21 格（7×4.2 公分）</option><option value="12">12 格（10.5×5 公分）</option></select>
-        </div>
-        <div id="auMsg"></div>
-      </div>
-      <div id="auChooser" class="noprint"></div>
-      <div id="auCards" class="noprint"></div>
-      <div class="panel" id="auHistPanel">
-        <h2>抽查紀錄 <button type="button" class="btn ghost small noprint" id="auHistLoad">重新整理</button> <button type="button" class="btn ghost small noprint" id="auHistPrint">列印報表</button></h2>
-        <div class="grid2 noprint">
-          <div><label for="auFrom">抽查日期（起）</label><input id="auFrom" type="date"></div>
-          <div><label for="auTo">抽查日期（迄）</label><input id="auTo" type="date"></div>
-        </div>
-        <div id="auHist" class="small"></div>
-      </div>
-      <div id="auPrint"></div>
     </section>
 
     <!-- 校隊查詢：上週／這週／下週的課表和每張料單（只能看） -->
@@ -2189,7 +2081,7 @@
       RCACHE[key] = { t: Date.now(), p: p0 };
       return p0.then(copy);
     }
-    if (!READ_FN.test(fn) && !/^(logClientError|speed|ping|checkOrderQty|checkDuplicateOrders|foundEgg|gameClear|adminAchievements|adminBadgeFeed|adminScheduleTeachers|adminItemsAll|adminPrice|adminQtyCheckTrial|adminMissingPrices|adminHolidayOrders|adminBatchReturnPreview|adminSlipItems|adminCrewRoster$|adminReceiveSite)/.test(fn)) rcacheClear();   // 寫入：清掉暫存（只讀不寫的不用清）
+    if (!READ_FN.test(fn) && !/^(logClientError|speed|ping|checkOrderQty|checkDuplicateOrders|foundEgg|gameClear|adminAchievements|adminBadgeFeed|adminScheduleTeachers|adminItemsAll|adminPrice|adminQtyCheckTrial|adminHolidayOrders|adminBatchReturnPreview|adminSlipItems|adminCrewRoster$|adminReceiveSite)/.test(fn)) rcacheClear();   // 寫入：清掉暫存（只讀不寫的不用清）
     var go = function () {
       return (READ_FN.test(fn) ? callRead(args) : call1.apply(null, args)).catch(function (e) {
         if (/RESOURCE_EXHAUSTED|儲存空間時發生伺服器錯誤|INTERNAL/i.test(e.message) && tries++ < 1) return new Promise(function (r) { setTimeout(r, 2000); }).then(go);
@@ -2689,7 +2581,6 @@
       el.classList.toggle('hidden', !data.isAdmin);
     });
     syncPlaceNav();
-    syncAuditNav();
     var pwb = document.querySelector('#nav button[data-view="viewPassword"]'); if (pwb) pwb.classList.toggle('hidden', !!data.student);
     $('badgeNav').classList.toggle('hidden', !!(data.student || data.crewOrder));
     $('gameNav').classList.toggle('hidden', !!(data.student || data.crewOrder));
@@ -4890,7 +4781,7 @@
     }
   });
   function show(view, note) {
-    ['viewOrder', 'viewDone', 'viewMine', 'viewWish', 'viewBadges', 'viewGames', 'viewAchieve', 'viewReport', 'viewLessons', 'viewSummary', 'viewCost', 'viewVendor', 'viewSchedule', 'viewPending', 'viewSettings', 'viewAudit', 'viewCrew', 'viewCrewLook', 'viewTrail', 'viewItems', 'viewPrint', 'viewEditReport', 'viewPassword', 'viewQuick'].forEach(function (v) {
+    ['viewOrder', 'viewDone', 'viewMine', 'viewWish', 'viewBadges', 'viewGames', 'viewAchieve', 'viewReport', 'viewLessons', 'viewSummary', 'viewCost', 'viewVendor', 'viewSchedule', 'viewPending', 'viewSettings', 'viewCrew', 'viewCrewLook', 'viewTrail', 'viewItems', 'viewPrint', 'viewEditReport', 'viewPassword', 'viewQuick'].forEach(function (v) {
       $(v).classList.toggle('hidden', v !== view);
     });
     Array.prototype.forEach.call(document.querySelectorAll('#nav button[data-view]'), function (b) {
@@ -4910,7 +4801,6 @@
     huntMaybe(view);
     if (view === 'viewSchedule') loadGrid();
     keepMine = false;
-    if (view === 'viewSummary') issCount();
     costTab = view === 'viewCost';
     if (view === 'viewCost') costOpenTab();
     if (view === 'viewSummary') { $('costBox').innerHTML = ''; $('costTodo').innerHTML = ''; $('costAuto').innerHTML = ''; if (sumCache && sumCache.length) renderSummary(); }
@@ -4920,7 +4810,6 @@
     if (view === 'viewPending') { if (!note && $('pendList').children.length) { loadPending(null, true); loadPendingUnits(); } else loadPending(note); }   // 再回來：留著上次的清單，背景更新
     if (view === 'viewPassword') resetPwForm();
     if (view === 'viewSettings') { loadAuto(); renderSpeed(); loadCrewAdm(); }
-    if (view === 'viewAudit') auditOpen();
     if (view === 'viewCrew') crewOpen();
     if (view === 'viewCrewLook') crewLookOpen();
     if (view === 'viewTrail') recOpen();
@@ -7129,59 +7018,6 @@
     printSection(d);
   });
 
-  // ---- 💲 缺單價清單：有人訂、沒有任何價錢的食材，一次補單價（＋規格） ----
-  var mpList = null;
-  function mpRender() {
-    var out = document.getElementById('mpOut');
-    if (!mpList) return;
-    document.getElementById('mpCount').textContent = mpList.length ? '現在有 ' + mpList.length + ' 樣沒有價錢（最近 60 天到之後 45 天的料單）' : '目前每一樣都有價錢 👍';
-    if (!mpList.length) { out.innerHTML = '<div class="msg ok">最近的料單裡，每一樣都有價錢了。</div>'; return; }
-    out.innerHTML = '<div style="overflow-x:auto"><table style="width:100%;font-size:14px;border-collapse:collapse"><thead><tr><th style="text-align:left">食材</th><th style="text-align:left">廠商</th><th style="text-align:left">老師訂的</th><th>單價</th><th>單位</th><th>規格（選填）</th><th></th></tr></thead><tbody>' +
-      mpList.map(function (x, i) {
-        var u0 = x.unit || (x.units[0] && x.units[0][0]) || '';
-        return '<tr data-mp="' + i + '" style="border-top:1px solid var(--line)"><td><b>' + esc(x.name) + '</b><div class="muted small">' + x.n + ' 張料單' + (x.next ? '・下次 ' + esc(shortDate(x.next)) : '') + '</div></td>' +
-          '<td class="small">' + esc(x.vendor) + '</td><td class="small">' + x.units.map(function (u) { return esc(u[0]) + (u[1] > 1 ? '×' + u[1] : ''); }).join('、') + '</td>' +
-          '<td><input data-mpf="p" inputmode="decimal" placeholder="$" style="width:80px"></td>' +
-          '<td><input data-mpf="u" value="' + esc(u0) + '" style="width:64px" maxlength="10"></td>' +
-          '<td><input data-mpf="s" placeholder="例如 1000 g" style="width:110px" maxlength="20"></td>' +
-          '<td><button type="button" class="btn secondary small" data-mpsave="' + i + '">存</button></td></tr>';
-      }).join('') + '</tbody></table></div><div class="row" style="margin-top:8px;gap:8px"><button type="button" class="btn small" id="mpAll">💾 有打單價的全部存</button><span id="mpMsg" class="small"></span></div>';
-  }
-  function mpLoad() {
-    document.getElementById('mpOut').innerHTML = '<div class="muted">載入中…</div>';
-    call('adminMissingPrices', token).then(function (r) { mpList = r; mpRender(); })
-      .catch(function (e) { document.getElementById('mpOut').innerHTML = '<div class="msg error">載入失敗：' + esc(e.message) + '</div>'; });
-  }
-  function mpSaveRow(tr) {
-    var i = Number(tr.getAttribute('data-mp')), x = mpList[i], f = function (k) { return tr.querySelector('[data-mpf="' + k + '"]').value.trim(); };
-    var p = f('p').replace(/[,，$＄\s]/g, ''), u = f('u'), sp = f('s');
-    if (!p) return Promise.resolve(false);
-    if (!(Number(p) > 0)) return Promise.reject(new Error(x.name + '：單價請打大於 0 的數字。'));
-    if (!u) return Promise.reject(new Error(x.name + '：請打單位（例如 罐、包、斤）。'));
-    return call('adminSavePrice', token, x.vendor, x.name, u, p, sp).then(function (r) {
-      data.prices = r; x.done = true; tr.style.opacity = '.45';
-      tr.querySelector('[data-mpsave]').outerHTML = '<span class="small" style="color:#067647">✓ 已存</span>';
-      return true;
-    });
-  }
-  document.getElementById('mpBox').addEventListener('toggle', function () { if (this.open && !mpList) mpLoad(); });
-  document.getElementById('mpOut').addEventListener('click', function (e) {
-    var b = e.target.closest('[data-mpsave]');
-    if (b) {
-      setBusy(b, true, '…');
-      mpSaveRow(b.closest('tr')).then(function (ok) { if (!ok) { setBusy(b, false); notice('請先打單價。'); } }).catch(function (err) { setBusy(b, false); notice(err.message); });
-      return;
-    }
-    if (e.target.id === 'mpAll') {
-      var trs = Array.prototype.filter.call(document.querySelectorAll('#mpOut tr[data-mp]'), function (tr) { return !mpList[Number(tr.getAttribute('data-mp'))].done && tr.querySelector('[data-mpf="p"]').value.trim(); });
-      if (!trs.length) { notice('還沒有打任何單價。'); return; }
-      var btn = e.target, n = 0; setBusy(btn, true, '存檔中…');
-      trs.reduce(function (pr, tr) { return pr.then(function () { return mpSaveRow(tr).then(function (ok) { if (ok) n++; document.getElementById('mpMsg').textContent = '已存 ' + n + '／' + trs.length; }); }); }, Promise.resolve())
-        .then(function () { document.getElementById('mpMsg').innerHTML = '<span style="color:#067647">✓ 存好 ' + n + ' 樣，成本會用這些價錢算。</span>'; })
-        .catch(function (err) { notice(err.message); })
-        .then(function () { setBusy(btn, false); });
-    }
-  });
   // ① 待處理的搜尋（重新算成本後保留）
   var costMissQ = '', costMissS = '', costMissSmall = false;
   document.addEventListener('click', function (e) { if (e.target.id === 'costMissSmallBtn') { costMissSmall = !costMissSmall; e.target.textContent = costMissSmall ? '收起小額' : '顯示小額'; costMissFilter(); } });
@@ -7982,59 +7818,6 @@
       if (!d.contains(e.target) || (e.target.closest('button') && d.querySelector('div').contains(e.target))) d.open = false;
     });
   });
-  // ---- ⚠ 異常紀錄：標記異常、老師刪除、退單、修改、取消、抽查異常 ----
-  var ISS_TYPES = { '標記異常': '⚠', '老師刪除': '🗑', '退單': '↩', '修改': '✏️', '取消': '✖', '抽查異常': '🔍' };
-  var issList = [], issType = '';
-  function issCount() {
-    call('adminGetIssues', token, '', '', true).then(function (n) { $('issOpen').textContent = '⚠ 異常紀錄' + (n ? '（' + n + '）' : ''); $('issOpen').classList.toggle('danger', !!n); }).catch(function () {});
-  }
-  function issLoad() {
-    if (!$('issFrom').value) { var t = new Date(); $('issFrom').value = isoDate(new Date(t.getFullYear(), t.getMonth(), t.getDate() - 30)); $('issTo').value = isoDate(new Date(t.getFullYear(), t.getMonth(), t.getDate() + 30)); }
-    $('issBox').textContent = '載入中…';
-    call('adminGetIssues', token, $('issFrom').value, $('issTo').value).then(function (list) { issList = list; issRender(); issCount(); })
-      .catch(function (e) { $('issBox').textContent = '讀取失敗：' + e.message; });
-  }
-  // 同一張訂單的「標記異常」合成一列
-  function issMerge(src) {
-    var out = [], byNo = {};
-    src.forEach(function (x) {
-      var y = Object.assign({}, x, { ids: [x.id], notes: [x.note || ''], dones: [x.done] });
-      if (x.type !== '標記異常' || !x.orderNo) { out.push(y); return; }
-      var g = byNo[x.orderNo];
-      if (!g) { byNo[x.orderNo] = y; out.push(y); return; }
-      g.ids.push(x.id); g.notes.push(x.note || ''); g.dones.push(x.done);
-    });
-    out.forEach(function (y) { y.done = y.dones.every(Boolean) ? y.dones[0] : ''; });
-    return out;
-  }
-  function issRender() {
-    var all = issMerge(issList), tch = $('issTeacher').value, byT = {};
-    all.forEach(function (x) { if (x.teacher) byT[x.teacher] = (byT[x.teacher] || 0) + 1; });
-    var names = Object.keys(byT).sort(function (a, b) { return a.localeCompare(b, 'zh-Hant'); });
-    if (tch && !byT[tch]) names.unshift(tch);   // 換日期後這位老師沒有紀錄，選單照樣留著
-    $('issTeacher').innerHTML = '<option value="">全部老師（' + all.length + '）</option>' + names.map(function (n) {
-      return '<option value="' + esc(n) + '"' + (n === tch ? ' selected' : '') + '>' + esc(n) + '（' + (byT[n] || 0) + '）</option>';
-    }).join('');
-    var count = {}, issRows = tch ? all.filter(function (x) { return x.teacher === tch; }) : all;
-    issRows.forEach(function (x) { count[x.type] = (count[x.type] || 0) + 1; });
-    $('issTypes').innerHTML = '<button type="button" data-isst="" class="' + (issType ? '' : 'on') + '">全部（' + issRows.length + '）</button>' +
-      Object.keys(ISS_TYPES).map(function (k) { return '<button type="button" data-isst="' + k + '" class="' + (issType === k ? 'on' : '') + '"' + (count[k] ? '' : ' disabled') + '>' + ISS_TYPES[k] + ' ' + k + '（' + (count[k] || 0) + '）</button>'; }).join('');
-    var list = issRows.filter(function (x) { return (!issType || x.type === issType) && (!$('issUndone').checked || !x.done); });
-    var printHead = '<div class="iss-p">上課日期：' + esc(shortDate($('issFrom').value) + '～' + shortDate($('issTo').value)) + (tch ? '　老師：' + esc(tch) : '') + '　類型：' + esc(issType || '全部') +
-      ($('issUndone').checked ? '（只列還沒處理的）' : '') + '　共 ' + list.length + ' 筆　列印：' + esc(data.account + ' ' + new Date().toLocaleString('zh-TW', { hour12: false })) + '</div>';
-    $('issBox').innerHTML = list.length ? printHead + '<div style="overflow-x:auto"><table class="iss-t"><thead><tr><th>上課日期</th><th>類型</th><th>訂單／班級</th><th>老師</th><th>說明</th><th class="noprint">已處理</th><th class="iss-p">處理</th></tr></thead><tbody>' +
-      list.map(function (x, i) {
-        return '<tr class="' + (x.done ? 'done' : '') + '"><td style="white-space:nowrap"><b>' + esc(x.useDate ? shortDate(x.useDate) : '—') + '</b>' + (x.classTime ? '<div>' + esc(x.classTime) + '</div>' : '') +
-            (x.submitted ? '<div class="muted small">送出 ' + esc(x.submitted) + '</div>' : '') + '<div class="muted small">' + esc(x.type === '抽查異常' ? '抽查' : '記錄') + ' ' + esc(x.time) + (x.who ? '・' + esc(x.who) : '') + '</div></td>' +
-          '<td class="iss-type">' + (ISS_TYPES[x.type] || '') + ' ' + esc(x.type) + '</td>' +
-          '<td>' + esc(x.className || '') + ' ' + esc(x.project || '') +
-            (x.orderNo ? '<div><a href="#" data-isso="' + esc(x.orderNo) + '" data-issd="' + esc(x.useDate || '') + '" class="noprint">' + esc(x.orderNo) + ' 查看</a></div>' : '') + '</td>' +
-          '<td style="white-space:nowrap">' + esc(x.teacher || '') + '</td><td style="white-space:normal">' + x.notes.map(function (n, k) { return '<div' + (x.dones[k] && x.ids.length > 1 ? ' class="muted"' : '') + '>' + esc(n) + '</div>'; }).join('') +
-            (x.resent ? '<div style="color:var(--ok);font-weight:600">✅ 老師已重新送單：' + esc(shortDate(x.resent.useDate)) + '（' + esc(x.resent.time) + ' 送出）' +
-              ' <a href="#" class="noprint" data-isso="' + esc(x.resent.orderNo) + '" data-issd="' + esc(x.resent.useDate) + '">' + esc(x.resent.orderNo) + ' 查看</a></div>' : '') + '</td>' +
-          '<td class="noprint"><label class="check" style="margin:0"><input type="checkbox" data-issi="' + esc(x.ids.join('\n')) + '"' + (x.done ? ' checked' : '') + (x.autoDone ? ' disabled title="老師已重新送單，自動算已處理"' : '') + '> ' + (x.done ? '<span class="muted">' + esc(x.done) + '</span>' : '') + '</label></td><td class="iss-p">' + (x.done ? '✓ ' + esc(x.done) : '未處理') + '</td></tr>';
-      }).join('') + '</tbody></table></div>' : '<span class="muted">這段期間' + (tch ? esc(tch) + ' 老師' : '') + '沒有' + (issType ? '「' + esc(issType) + '」' : '異常') + '紀錄。</span>';
-  }
   // 📜 老師操作紀錄
   var trData = null;
   $('trOpen').addEventListener('click', function () { show('viewTrail'); recOpen('trail'); });
@@ -8061,54 +7844,11 @@
   });
   $('trNoLogin').addEventListener('change', trRender);
   $('trPrint').addEventListener('click', function () { if (!trData) { msg('trMsg', 'error', '先查詢再列印。'); return; } window.print(); });
-  // 📜 紀錄頁：⚠ 異常紀錄、📜 老師操作紀錄 兩個分頁（訂單彙整的按鈕也是跳到這裡）
-  $('issSlot').appendChild($('issPanel'));
-  var recTab = 'iss', issLoaded = false;
-  function recOpen(tab) {
-    recTab = tab || recTab;
-    Array.prototype.forEach.call(document.querySelectorAll('#recTabs [data-rt]'), function (b) { b.classList.toggle('on', b.getAttribute('data-rt') === recTab); });
-    $('issPanel').classList.toggle('hidden', recTab !== 'iss');
-    $('trWrap').classList.toggle('hidden', recTab !== 'trail');
-    if (recTab === 'iss' && !issLoaded) { issLoaded = true; issLoad(); }
-    if (recTab === 'trail') {
-      $('trTeachers').innerHTML = (data.teachers || []).map(function (t) { return '<option value="' + esc(t) + '">'; }).join('');
-      if (!$('trFrom').value) { var d = new Date(); d.setDate(d.getDate() - 14); $('trFrom').value = isoDate(d); $('trTo').value = isoDate(new Date()); }
-    }
+  // 📜 紀錄頁：老師操作紀錄
+  function recOpen() {
+    $('trTeachers').innerHTML = (data.teachers || []).map(function (t) { return '<option value="' + esc(t) + '">'; }).join('');
+    if (!$('trFrom').value) { var d = new Date(); d.setDate(d.getDate() - 14); $('trFrom').value = isoDate(d); $('trTo').value = isoDate(new Date()); }
   }
-  $('recTabs').addEventListener('click', function (e) { var b = e.target.closest('[data-rt]'); if (b) recOpen(b.getAttribute('data-rt')); });
-  $('issOpen').addEventListener('click', function () { show('viewTrail'); recOpen('iss'); });
-  $('issClose').addEventListener('click', function () { show('viewSummary'); });
-  $('issPrint').addEventListener('click', function () { $('viewTrail').classList.add('print-iss'); doPrint(); });
-  window.addEventListener('afterprint', function () { $('viewTrail').classList.remove('print-iss'); });
-  ['issFrom', 'issTo'].forEach(function (id) { $(id).addEventListener('change', issLoad); });
-  $('issUndone').addEventListener('change', issRender);
-  $('issTeacher').addEventListener('change', issRender);
-  $('issTypes').addEventListener('click', function (e) { var b = e.target.closest('[data-isst]'); if (!b) return; issType = b.getAttribute('data-isst'); issRender(); });
-  $('issBox').addEventListener('change', function (e) {
-    var c = e.target.closest('[data-issi]');
-    if (!c) return;
-    var ids = c.getAttribute('data-issi').split('\n'), on = c.checked;
-    c.disabled = true;
-    Promise.all(ids.map(function (id) {
-      var x = issList.find(function (y) { return y.id === id; });
-      if (on && x && x.done) return null;   // 已經處理過的不用再存
-      return call('adminSetIssueDone', token, id, on).then(function (r) { if (x) x.done = r.done || (x.resolved ? '已解決' : ''); });
-    })).then(function () { issRender(); issCount(); })
-      .catch(function (err) { c.checked = !on; c.disabled = false; notice('儲存失敗：' + err.message); });
-  });
-  // 「查看」：訂單彙整跳到那一天、用訂單編號篩
-  $('issBox').addEventListener('click', function (e) {
-    var a = e.target.closest('[data-isso]');
-    if (!a) return;
-    e.preventDefault();
-    var d = a.getAttribute('data-issd'), t = new Date();
-    $('sFrom').value = d || isoDate(new Date(t.getFullYear() - 1, t.getMonth(), t.getDate()));
-    $('sTo').value = d || isoDate(new Date(t.getFullYear(), t.getMonth() + 2, t.getDate()));
-    $('sKeyword').value = a.getAttribute('data-isso');
-    $('sHideCancel').checked = false;
-    loadSummary();
-    setTimeout(function () { $('sumOrders').scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 600);
-  });
   // 訂單彙整排序：date＝上課日期→上午／下午／夜間→上課時間→班級；sent＝送出時間新→舊（訂單編號）
   function sumSort() { try { return localStorage.getItem('ckOrder.sumSort') === 'sent' ? 'sent' : 'date'; } catch (e) { return 'date'; } }
   function sortOrders(list, by) {
@@ -8581,7 +8321,7 @@
       }, 0);
     }, true);   // 先跑：其他「改日期就重新載入」的動作會讀到已經填好的（迄）
   }
-  [['sFrom', 'sTo'], ['vFrom', 'vTo'], ['auFrom', 'auTo'], ['holFrom', 'holTo'], ['issFrom', 'issTo'], ['mineFrom', 'mineTo']].forEach(function (x) { linkRange(x[0], x[1]); });
+  [['sFrom', 'sTo'], ['vFrom', 'vTo'], ['holFrom', 'holTo'], ['mineFrom', 'mineTo']].forEach(function (x) { linkRange(x[0], x[1]); });
   $('sFrom').addEventListener('change', markRange);
   $('sTo').addEventListener('change', markRange);
   $('sStatus').addEventListener('change', renderSummary);
@@ -10474,17 +10214,11 @@
     }, 50);
   }
   // ------------------------------------------------------------------
-  // 放置登記：校隊分好貨後登記每班的東西放在哪裡；老師在「我的訂單」看得到，抽查時也會帶入
+  // 放置登記：校隊分好貨後登記每班的東西放在哪裡；老師在「我的訂單」看得到
   // ------------------------------------------------------------------
   var crew = null;   // { date, kind, orders, recent, photos: { orderNo: dataUrl } }
   var crewKind = '';   // ''＝照日期的一般課；'team'＝校隊練習；'holiday'＝假日實習（今天起兩週內）
   // 放置登記沒開放：管理者的選單不顯示；校隊登入只看到「還沒開放」
-  function syncAuditNav() { var b = document.querySelector('#nav button[data-view="viewAudit"]'); if (b && data) b.classList.toggle('hidden', !data.isAdmin || !data.auditEnabled); if ($('auditOn')) $('auditOn').checked = !!(data && data.auditEnabled); }
-  $('auditOn').addEventListener('change', function () {
-    var on = this.checked, box = this; box.disabled = true;
-    call('adminSetAuditEnabled', token, on).then(function (r) { data.auditEnabled = r.auditEnabled; syncAuditNav(); msg('autoMsg', 'ok', on ? '上方選單多了「抽查」。' : '已把「抽查」從選單藏起來（資料保留）。'); })
-      .catch(function (e) { box.checked = !on; msg('autoMsg', 'error', e.message); }).then(function () { box.disabled = false; });
-  });
   function syncPlaceNav() {
     var b = document.querySelector('#nav button[data-view="viewCrew"]');
     if (b && data && !data.isCrew) b.classList.toggle('hidden', !(data.isAdmin || data.crewOrder) || !data.placeEnabled);
@@ -10899,195 +10633,7 @@
     }).catch(function (err) { msg('autoMsg', 'error', err.message); setBusy(b, false); });
   });
 
-  // ------------------------------------------------------------------
-  // 今日抽查：系統從這一天有領料的班隨機抽幾班、每班挑幾樣比較貴的，現場盲點（先數實際、再看清單），存成抽查紀錄
-  // ------------------------------------------------------------------
-  var audit = null;   // { date, timing, cards: [{ o, items: [{ it, actual, result, manual, note }], seal, fridge, note, photos: [dataUrl] }] }
-  var AUDIT_PRI = { B: 1, D: 2, A: 3, F: 4, C: 5, E: 6 };   // 沒有單價時：肉、海鮮、菜水果比較常被拿
-  function auditOpen() {
-    $('auStkLayout').value = labelPrefs().layout;   // 跟分班標籤用同一種標籤紙
-    if (!$('auDate').value) $('auDate').value = isoDate(new Date());
-    if (!$('auFrom').value) { var t = new Date(); $('auFrom').value = isoDate(new Date(t.getFullYear(), t.getMonth(), 1)); $('auTo').value = isoDate(t); auditHistory(); }
-  }
-  // 挑 k 樣：先照金額（沒有單價照廠商類別）排，最貴的一半一定抽，另一半從接下來的裡面隨機挑，每次抽到的不會都一樣
-  // 抽查範圍：勾選的廠商類別，例如 'ABCD'；記在這台裝置
-  function auditScope() {
-    return Array.prototype.filter.call($('auScope').querySelectorAll('input'), function (c) { return c.checked; }).map(function (c) { return c.value; }).join('');
-  }
-  (function () {
-    var v = null;
-    try { v = localStorage.getItem('ckOrder.auditScope'); } catch (e) {}
-    if (v) Array.prototype.forEach.call($('auScope').querySelectorAll('input'), function (c) { c.checked = v.indexOf(c.value) >= 0; });
-  })();
-  $('auScope').addEventListener('change', function () { try { localStorage.setItem('ckOrder.auditScope', auditScope()); } catch (e) {} });
-  function auditPickItems(o, k, scope) {
-    var list = o.items.filter(function (it) { return it.id !== TOOL && !it.noOrder && it.status !== '已取消' && it.vendor !== data.selfVendor && scope.indexOf(String(it.vendor || '').charAt(0).toUpperCase()) >= 0; })
-      .map(function (it) { return { it: it, cost: estCost(it) || 0, pri: AUDIT_PRI[String(it.vendor || '').charAt(0)] || 9 }; })
-      .sort(function (a, b) { return b.cost - a.cost || a.pri - b.pri; });
-    if (list.length > k) {
-      var sure = Math.ceil(k / 2), rest = list.slice(sure, Math.max(k * 2, sure + 1));
-      for (var i = rest.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = rest[i]; rest[i] = rest[j]; rest[j] = t; }
-      list = list.slice(0, sure).concat(rest.slice(0, k - sure));
-    }
-    return list.map(function (x) { return { it: x.it, actual: '', result: '', manual: false, note: '' }; });
-  }
-  function auditDirty() {
-    return !!(audit && audit.cards.some(function (c) { return c.photos.length || c.seal || c.note || c.items.some(function (x) { return x.actual !== '' || x.result; }); }));
-  }
-  $('auPick').addEventListener('click', function () {
-    var b = this, date = $('auDate').value;
-    if (!date) { msg('auMsg', 'error', '請選擇上課日期。'); return; }
-    if (auditDirty() && !safeConfirm('目前的抽查還沒存，重新抽會不見。確定要重抽？')) return;
-    setBusy(b, true, '抽籤中…');
-    var scope = auditScope();
-    if (!scope) { msg('auMsg', 'error', '請至少勾一個要抽的廠商類別。'); return; }
-    call('adminAuditPick', token, date, Number($('auN').value), scope).then(function (r) {
-      var k = Number($('auK').value) || 5;
-      $('auChooser').innerHTML = '';
-      audit = { date: date, how: '隨機', timing: $('auTiming').value, cards: r.orders.map(function (o) { return { o: o, items: auditPickItems(o, k, scope), seal: '', fridge: o.place ? o.place.place : '', note: '', photos: [] }; }) };
-      msg('auMsg', r.total ? 'ok' : 'info', r.total ? '這天有 ' + r.total + ' 班有 ' + scope.split('').join('、') + ' 類的東西，系統隨機抽了 ' + r.orders.length + ' 班（' + new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' }) + '）。請先拍照、看封條，再數實際數量。' : '這天沒有 ' + scope.split('').join('、') + ' 類的東西要抽查。');
-      renderAudit();
-    }).catch(function (e) { msg('auMsg', 'error', '抽籤失敗：' + e.message); })
-      .then(function () { setBusy(b, false); });
-  });
-  // 盲點模式（預設關）：管理者拿手機看清單、校隊點數唸出來，不用藏；手機交給別人點時才打開
-  function auditBlind() { return $('auBlind').checked; }
-  try { $('auBlind').checked = localStorage.getItem('ckOrder.auditBlind') === '1'; } catch (e) {}
-  $('auBlind').addEventListener('change', function () {
-    try { localStorage.setItem('ckOrder.auditBlind', this.checked ? '1' : ''); } catch (e) {}
-    renderAudit();
-  });
-  // 指定抽查：列出這天全部的班，可以勾班級，或選一位老師勾他全部的班
-  var auPool = null;
-  $('auChoose').addEventListener('click', function () {
-    var b = this, date = $('auDate').value, scope = auditScope();
-    if (!date) { msg('auMsg', 'error', '請選擇上課日期。'); return; }
-    if (!scope) { msg('auMsg', 'error', '請至少勾一個要抽的廠商類別。'); return; }
-    if (auditDirty() && !safeConfirm('目前的抽查還沒存，重新選會不見。確定要繼續？')) return;
-    setBusy(b, true, '載入中…');
-    call('adminAuditPick', token, date, 0, scope, true).then(function (r) {
-      auPool = { date: date, scope: scope, orders: r.orders };
-      audit = null; renderAudit();
-      if (!r.orders.length) { $('auChooser').innerHTML = ''; msg('auMsg', 'info', '這天沒有 ' + scope.split('').join('、') + ' 類的東西要抽查。'); return; }
-      msg('auMsg', '', '');
-      renderChooser();
-    }).catch(function (e) { msg('auMsg', 'error', '載入失敗：' + e.message); })
-      .then(function () { setBusy(b, false); });
-  });
-  function renderChooser() {
-    var teachers = [];
-    auPool.orders.forEach(function (o) { var t = teacherOf(o); if (teachers.indexOf(t) < 0) teachers.push(t); });
-    $('auChooser').innerHTML = '<div class="panel"><h3 style="margin:0 0 6px">指定抽查：' + esc(shortDate(auPool.date)) + ' 共 ' + auPool.orders.length + ' 班，勾要抽的</h3>' +
-      '<div class="tpl-row" style="margin-bottom:6px"><div><label for="auTeacher">選老師（勾他這天全部的班）</label><select id="auTeacher"><option value="">—</option>' +
-      teachers.map(function (t) { return '<option>' + esc(t) + '</option>'; }).join('') + '</select></div></div>' +
-      '<div class="hol-list">' + auPool.orders.map(function (o, i) {
-        return '<div><label class="check" style="margin:0"><input type="checkbox" data-auo="' + i + '"> <b>' + esc(o.className || '—') + '</b> ' + esc(o.dept || '') + '・' + esc(teacherOf(o)) + ' 老師・' +
-          esc(o.classTime || '') + '・' + esc(o.project || '') + '</label></div>';
-      }).join('') + '</div>' +
-      '<div class="actions" style="justify-content:flex-start"><button type="button" class="btn" id="auStart" disabled>開始抽查（0 班）</button>' +
-      '<button type="button" class="btn ghost small" id="auChooseX">取消</button></div></div>';
-  }
-  function chooserSync() {
-    var n = $('auChooser').querySelectorAll('[data-auo]:checked').length, b = $('auStart');
-    if (b) { b.disabled = !n; b.textContent = '開始抽查（' + n + ' 班）'; }
-  }
-  $('auChooser').addEventListener('change', function (e) {
-    if (e.target.id === 'auTeacher') {
-      var t = e.target.value;
-      Array.prototype.forEach.call($('auChooser').querySelectorAll('[data-auo]'), function (c) { c.checked = !!t && teacherOf(auPool.orders[Number(c.getAttribute('data-auo'))]) === t; });
-    }
-    chooserSync();
-  });
-  $('auChooser').addEventListener('click', function (e) {
-    if (e.target.id === 'auChooseX') { $('auChooser').innerHTML = ''; auPool = null; return; }
-    if (e.target.id !== 'auStart') return;
-    var k = Number($('auK').value) || 5, sel = Array.prototype.map.call($('auChooser').querySelectorAll('[data-auo]:checked'), function (c) { return auPool.orders[Number(c.getAttribute('data-auo'))]; });
-    audit = { date: auPool.date, how: '指定', timing: $('auTiming').value, cards: sel.map(function (o) { return { o: o, items: auditPickItems(o, k, auPool.scope), seal: '', fridge: o.place ? o.place.place : '', note: '', photos: [] }; }) };
-    $('auChooser').innerHTML = '';
-    msg('auMsg', 'ok', '指定抽查 ' + sel.length + ' 班。請先拍照、看封條，再數實際數量。');
-    renderAudit();
-  });
-  function auditRow(c, ci, x, xi) {
-    var it = x.it, shown = !auditBlind() || x.actual !== '' || x.manual || x.peek;
-    var cls = !x.result ? '' : x.result === '正常' ? 'good' : x.result === '不確定' ? '' : 'bad';
-    return '<tr data-ci="' + ci + '" data-xi="' + xi + '" class="' + cls + '"><td><b>' + esc(it.name) + '</b></td>' +
-      '<td><input type="number" inputmode="decimal" min="0" step="any" data-aa value="' + esc(x.actual) + '"> ' + esc(it.unit || '') + '</td>' +
-      '<td data-aq>' + (shown ? esc(fmtQty(it.qty)) + ' ' + esc(it.unit || '') + (x.peek && x.actual === '' ? ' <span class="badge warn">先看了</span>' : '')
-        : '<span class="muted small">🔒 填了實際數量就會顯示</span> <a href="#" class="small" data-ashow>直接看</a>') + '</td>' +
-      '<td><select data-ar><option value="">結果</option>' + ['正常', '少了', '多了', '沒有', '不確定'].map(function (r) { return '<option' + (x.result === r ? ' selected' : '') + '>' + r + '</option>'; }).join('') + '</select></td>' +
-      '<td><input type="text" maxlength="60" data-an placeholder="說明" value="' + esc(x.note) + '"></td></tr>';
-  }
-  function renderAudit() {
-    if (!audit || !audit.cards.length) { $('auCards').innerHTML = ''; return; }
-    $('auCards').innerHTML = audit.cards.map(function (c, ci) {
-      var o = c.o;
-      return '<div class="panel au-card" data-ci="' + ci + '"><div class="au-head"><b>' + esc(o.className || '—') + '</b>' + (o.dept ? '<span class="badge info">' + esc(o.dept) + '</span>' : '') +
-        '<span>' + esc(teacherOf(o)) + ' 老師</span><span class="muted">' + esc(shortDate(o.useDate)) + ' ' + esc(o.classTime || '') + '・' + esc(o.room || '') + '・訂單 ' + esc(o.orderNo) + '</span></div>' +
-        '<div class="tpl-row"><div><label>放在哪個冰箱</label><input type="text" maxlength="30" data-af="fridge" placeholder="例如：西餐 B" value="' + esc(c.fridge) + '"></div>' +
-        '<div><label>封條</label><div class="status-chips" style="margin:0">' + ['完整', '破了', '沒封'].map(function (sv) { return '<button type="button" data-seal="' + sv + '" class="' + (c.seal === sv ? 'on' : '') + '">' + sv + '</button>'; }).join('') + '</div></div></div>' +
-        '<div style="overflow-x:auto"><table class="au-t"><thead><tr><th>食材</th><th>實際數量</th><th>清單數量</th><th>結果</th><th>說明</th></tr></thead><tbody>' +
-        c.items.map(function (x, xi) { return auditRow(c, ci, x, xi); }).join('') + '</tbody></table></div>' +
-        '<div class="tpl-row" style="margin-top:6px"><div><label>整班說明（可不填）</label><input type="text" maxlength="100" data-af="note" value="' + esc(c.note) + '"></div>' +
-        '<div><label>照片（最多 3 張）</label><input type="file" accept="image/*" capture="environment" multiple data-aph></div></div>' +
-        '<div class="au-photos">' + c.photos.map(function (u, pi) { return '<img src="' + u + '" alt="照片 ' + (pi + 1) + '" data-apdel="' + pi + '" title="點一下刪除">'; }).join('') + '</div></div>';
-    }).join('') + '<div class="panel"><div class="actions" style="justify-content:flex-start"><button type="button" class="btn" id="auSave">儲存抽查結果</button>' +
-      '<span class="muted small">存好後在袋子上貼「已抽查」貼紙。</span></div></div>';
-  }
-  function auditAuto(x) {
-    if (x.manual && x.result) return;
-    if (x.actual === '') { x.result = ''; return; }
-    var a = Number(x.actual), q = Number(x.it.qty);
-    x.result = !(a >= 0) ? '' : a === 0 && q > 0 ? '沒有' : Math.abs(a - q) < 1e-9 ? '正常' : a < q ? '少了' : '多了';
-  }
-  function auditRefreshRow(tr) {
-    var c = audit.cards[Number(tr.getAttribute('data-ci'))], xi = Number(tr.getAttribute('data-xi')), x = c.items[xi];
-    var tmp = document.createElement('tbody');
-    tmp.innerHTML = auditRow(c, Number(tr.getAttribute('data-ci')), x, xi);
-    var fresh = tmp.firstChild;
-    tr.className = fresh.className;
-    tr.querySelector('[data-aq]').innerHTML = fresh.querySelector('[data-aq]').innerHTML;
-    tr.querySelector('[data-ar]').value = x.result;
-  }
-  $('auCards').addEventListener('input', function (e) {
-    var tr = e.target.closest('tr[data-xi]'), card = e.target.closest('.au-card');
-    if (!audit || !card) return;
-    var c = audit.cards[Number(card.getAttribute('data-ci'))];
-    if (e.target.matches('[data-af]')) { c[e.target.getAttribute('data-af')] = e.target.value; return; }
-    if (!tr) return;
-    var x = c.items[Number(tr.getAttribute('data-xi'))];
-    if (e.target.matches('[data-aa]')) { x.actual = e.target.value.trim(); auditAuto(x); auditRefreshRow(tr); }
-    if (e.target.matches('[data-an]')) x.note = e.target.value;
-  });
-  $('auCards').addEventListener('change', function (e) {
-    var tr = e.target.closest('tr[data-xi]'), card = e.target.closest('.au-card');
-    if (!audit || !card) return;
-    var c = audit.cards[Number(card.getAttribute('data-ci'))];
-    if (tr && e.target.matches('[data-ar]')) { var x = c.items[Number(tr.getAttribute('data-xi'))]; x.result = e.target.value; x.manual = !!x.result; auditRefreshRow(tr); }
-    if (e.target.matches('[data-aph]')) {
-      var files = Array.prototype.slice.call(e.target.files || [], 0, Math.max(0, 3 - c.photos.length));
-      Promise.all(files.map(auditShrink)).then(function (urls) { c.photos = c.photos.concat(urls.filter(Boolean)).slice(0, 3); renderAudit(); })
-        .catch(function (err) { msg('auMsg', 'error', '照片讀取失敗：' + err.message); });
-    }
-  });
-  $('auCards').addEventListener('click', function (e) {
-    var card = e.target.closest('.au-card');
-    if (e.target.id === 'auSave') { auditSave(e.target); return; }
-    if (!audit || !card) return;
-    var c = audit.cards[Number(card.getAttribute('data-ci'))];
-    var sb = e.target.closest('[data-seal]');
-    if (sb) { c.seal = c.seal === sb.getAttribute('data-seal') ? '' : sb.getAttribute('data-seal'); renderAudit(); return; }
-    if (e.target.matches('[data-ashow]')) {
-      e.preventDefault();
-      var tr = e.target.closest('tr[data-xi]'), x = c.items[Number(tr.getAttribute('data-xi'))];
-      ask('先看清單數量，這一樣就不算盲點了（紀錄會註明「先看清單」）。確定要看嗎？', '直接看').then(function (ok) {
-        if (!ok) return;
-        x.peek = true; auditRefreshRow(tr);
-      });
-      return;
-    }
-    if (e.target.matches('[data-apdel]') && safeConfirm('刪除這張照片？')) { c.photos.splice(Number(e.target.getAttribute('data-apdel')), 1); renderAudit(); }
-  });
-  // 手機照片縮小（長邊 1280）再上傳
+  // 手機照片縮小（長邊 1280）再上傳（放置登記拍照用）
   function auditShrink(file) {
     return new Promise(function (resolve) {
       if (!/^image\//.test(file.type)) { resolve(''); return; }
@@ -11107,68 +10653,6 @@
       fr.readAsDataURL(file);
     });
   }
-  function auditSave(b) {
-    var blank = 0;
-    audit.cards.forEach(function (c) { c.items.forEach(function (x) { if (!x.result) blank++; }); });
-    var go = blank ? ask('還有 ' + blank + ' 樣沒填實際數量或結果，要當作「不確定」存起來嗎？', '存起來') : Promise.resolve(true);
-    go.then(function (ok) {
-      if (!ok) return;
-      var payload = { how: audit.how || '隨機', timing: audit.timing, partner: $('auPartner').value.trim(), orders: audit.cards.map(function (c) {
-        var o = c.o;
-        return { orderNo: o.orderNo, useDate: o.useDate, classTime: o.classTime, className: o.className, dept: o.dept, teacher: teacherOf(o), fridge: c.fridge.trim(), seal: c.seal,
-          note: c.note.trim(), photos: c.photos, items: c.items.map(function (x) { return { name: x.it.name, qty: x.it.qty, unit: x.it.unit, actual: x.actual, result: x.result || '不確定', note: [x.peek ? '先看清單' : '', x.note.trim()].filter(Boolean).join('；') }; }) };
-      }) };
-      var bad = 0;
-      payload.orders.forEach(function (o) { if (o.seal === '破了' || o.items.some(function (x) { return ['少了', '多了', '沒有'].indexOf(x.result) >= 0; })) bad++; });
-      setBusy(b, true, '儲存中…');
-      call('adminSaveAudit', token, payload).then(function () {
-        audit = null; renderAudit();
-        msg('auMsg', bad ? 'warn' : 'ok', '抽查結果已存（' + payload.orders.length + ' 班）。' + (bad ? '有 ' + bad + ' 班不對，請照驗收紀錄 → 分貨 → 封條 → 領料往回追；先不要當場指責。' : '全部正常。') + '記得在袋子上貼「已抽查」貼紙。');
-        auditHistory();
-        window.scrollTo(0, 0);
-      }).catch(function (e) { msg('auMsg', 'error', '儲存失敗：' + e.message); setBusy(b, false); });
-    });
-  }
-  window.addEventListener('beforeunload', function (e) { if (auditDirty()) { e.preventDefault(); e.returnValue = ''; } });
-  function auditHistory() {
-    var from = $('auFrom').value, to = $('auTo').value || from;
-    if (!from) return;
-    $('auHist').textContent = '載入中…';
-    call('adminGetAudits', token, from, to).then(function (list) {
-      if (!list.length) { $('auHist').innerHTML = '<span class="muted">這段期間還沒有抽查紀錄。</span>'; return; }
-      var isBad = function (g) { return g.seal === '破了' || g.items.some(function (x) { return ['少了', '多了', '沒有'].indexOf(x.result) >= 0; }); };
-      var nBad = list.filter(isBad).length, nSeal = list.filter(function (g) { return g.seal === '破了'; }).length;
-      $('auHist').innerHTML = '<p style="font-size:15px">' + esc(shortDate(from)) + '～' + esc(shortDate(to)) + '：抽查 <b>' + list.length + '</b> 班，正常 <b>' + (list.length - nBad) + '</b> 班，' +
-        '<b style="color:' + (nBad ? 'var(--bad)' : 'inherit') + '">有問題 ' + nBad + ' 班</b>' + (nSeal ? '（封條破 ' + nSeal + ' 次）' : '') + '</p>' +
-        '<div style="overflow-x:auto"><table class="au-t au-hist"><thead><tr><th>抽查時間</th><th>班級／老師</th><th>冰箱・封條</th><th>結果</th><th>照片</th><th>抽查人</th></tr></thead><tbody>' +
-        list.map(function (g) {
-          var probs = g.items.filter(function (x) { return x.result !== '正常'; });
-          return '<tr class="' + (isBad(g) ? 'bad' : '') + '"><td>' + esc(g.time) + '<br><span class="muted">' + esc(g.timing) + '・' + esc(g.how || '隨機') + '</span></td>' +
-            '<td><b>' + esc(g.className) + '</b> ' + esc(g.dept) + '<br>' + esc(g.teacher) + ' 老師・' + esc(shortDate(g.useDate)) + '</td>' +
-            '<td>' + esc(g.fridge || '—') + '<br>封條：' + esc(g.seal || '—') + '</td>' +
-            '<td>抽 ' + g.items.length + ' 樣，' + (probs.length ? probs.map(function (x) {
-              return esc(x.name) + ' <b>' + esc(x.result) + '</b>（清單 ' + esc(fmtQty(Number(x.qty))) + '、實際 ' + esc(x.actual === '' ? '?' : fmtQty(Number(x.actual))) + ' ' + esc(x.unit) + '）' + (x.note ? ' ' + esc(x.note) : '');
-            }).join('<br>') : '<span style="color:var(--ok)">全部正常</span>') + '</td>' +
-            '<td>' + (g.photos.length ? g.photos.map(function (u, i) { return '<a href="' + esc(u) + '" target="_blank" rel="noopener">照片' + (i + 1) + '</a>'; }).join(' ') : '—') + '</td>' +
-            '<td>' + esc(g.by) + (g.partner ? '<br><span class="muted">陪同：' + esc(g.partner) + '</span>' : '') + '</td></tr>';
-        }).join('') + '</tbody></table></div>';
-    }).catch(function (e) { $('auHist').textContent = '讀取失敗：' + e.message; });
-  }
-  $('auHistLoad').addEventListener('click', auditHistory);
-  ['auFrom', 'auTo'].forEach(function (id) { $(id).addEventListener('change', auditHistory); });
-  $('auHistPrint').addEventListener('click', function () { doPrint(); });
-  // 「已抽查」空白貼紙：一張 A4（標籤紙跟分班標籤同一種），現場手寫日期時間、勾結果、蓋職章
-  $('auStkLayout').addEventListener('change', function () { setLabelPrefs({ layout: this.value }); });
-  $('auStickers').addEventListener('click', function () {
-    var L = LABEL_LAYOUTS[$('auStkLayout').value] || LABEL_LAYOUTS['24'], cells = [];
-    var cell = '<div class="lbl au-stk"><div class="h"><span class="big">✓ 已抽查</span><span class="res">☐ 正常　☐ 異常</span></div>' +
-      '<div class="ln">日期＿＿＿＿＿　時間＿＿＿＿＿</div><div class="stamp">蓋章處</div></div>';
-    for (var i = 0; i < L.c * L.r; i++) cells.push(cell);
-    $('auPrint').innerHTML = '<div class="lblpage lines" style="grid-template-columns:repeat(' + L.c + ',1fr);grid-template-rows:repeat(' + L.r + ',1fr);--lf:4mm">' + cells.join('') + '</div>';
-    $('viewAudit').classList.add('stk');
-    doPrint();
-  });
-  window.addEventListener('afterprint', function () { $('viewAudit').classList.remove('stk'); });
 
   // ⑤ 分班標籤：每張訂單的每一樣東西印一張貼紙（班級、科別、品名、數量、老師、日期），貼在分好的東西上，
   // 同一班不同老師（例如 314 陳老師 2 顆蘋果、314 吳老師 3 顆蘋果）也分得出來。照廠商→品名→日期→班級排，校隊拆一箱就貼一輪。
