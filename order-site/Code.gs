@@ -6541,9 +6541,11 @@ function wishRows_() {
       status: String(r['狀態'] || ''), reply: String(r['回覆'] || ''), replyTime: fmtDateTime_(r['回覆時間']), replyBy: String(r['回覆人'] || ''), _row: r._row };
   }).filter(function (x) { return x.id; });
 }
-/** 老師：送出許願或謝謝卡 */
-function submitWish(token, type, text) {
+/** 老師：送出建議或謝謝卡（anon：匿名） */
+const WISH_ANON_ = '（匿名）';
+function submitWish(token, type, text, anon, anonIds) {
   const account = auth_(token, false, false, true);
+  anon = !!anon && String(type) !== '謝謝卡';
   type = WISH_TYPES_.indexOf(String(type)) >= 0 ? String(type) : '其他';
   text = String(text || '').replace(/\r/g, '').trim().slice(0, 300);
   if (!text) throw new Error(type === '謝謝卡' ? '寫一句想說的話吧！' : '請寫下你的建議。');
@@ -6551,16 +6553,21 @@ function submitWish(token, type, text) {
   lock.waitLock(20000);
   try {
     ensureSheet_(WISH_SHEET_, WISH_HEADERS_);
-    appendRows_(WISH_SHEET_, [{ 'ID': 'W' + Date.now() + Math.random().toString(36).slice(2, 5), '時間': new Date(), '老師': account, '類型': type, '內容': text, '狀態': type === '謝謝卡' ? '已收到' : '待處理' }], { '時間': 'yyyy/mm/dd hh:mm' });
+    var id = 'W' + Date.now() + Math.random().toString(36).slice(2, 5);
+    // 匿名：試算表只寫「（匿名）」，不記是誰（老師自己的裝置記得編號，才看得到回覆）
+    appendRows_(WISH_SHEET_, [{ 'ID': id, '時間': new Date(), '老師': anon ? WISH_ANON_ : account, '類型': type, '內容': text, '狀態': type === '謝謝卡' ? '已收到' : '待處理' }], { '時間': 'yyyy/mm/dd hh:mm' });
   } finally {
     lock.releaseLock();
   }
-  return getMyWishes(token);
+  return getMyWishes(token, (Array.isArray(anonIds) ? anonIds : []).concat(anon ? [id] : []));
 }
-/** 老師：我送過的（最新的在前） */
-function getMyWishes(token) {
+/** 老師：我送過的（最新的在前）；anonIds：這台裝置記得的匿名建議編號 */
+function getMyWishes(token, anonIds) {
   const account = auth_(token, false, false, true);
-  return wishRows_().filter(function (x) { return x.teacher === account; }).reverse().slice(0, 30).map(function (x) { delete x._row; return x; });
+  const mine = {};
+  (Array.isArray(anonIds) ? anonIds : []).slice(-60).forEach(function (id) { mine[String(id)] = true; });
+  return wishRows_().filter(function (x) { return x.teacher === account || (x.teacher === WISH_ANON_ && mine[x.id]); }).reverse().slice(0, 30)
+    .map(function (x) { delete x._row; if (x.teacher === WISH_ANON_) x.anon = true; return x; });
 }
 /** 管理者：全部（最新的在前） */
 function adminListWishes(token) {

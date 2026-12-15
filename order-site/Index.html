@@ -1076,7 +1076,7 @@
         </div></div>
         <button type="button" data-view="viewSettings" class="admin-only hidden">⚙️ 系統設定</button>
         <div class="ngrp"><button type="button" class="ngrp-h">✨ 更多 ▾</button><div class="ngrp-m">
-          <button type="button" data-view="viewWish" id="wishNav">🙋 許願箱<span id="wishCount" class="badge-count hidden"></span></button>
+          <button type="button" data-view="viewWish" id="wishNav">📮 建議信箱<span id="wishCount" class="badge-count hidden"></span></button>
           <button type="button" data-view="viewBadges" id="badgeNav">🏅 我的徽章<span id="badgeCount" class="badge-count hidden"></span></button>
           <button type="button" data-view="viewGames" id="gameNav">🎮 遊戲</button>
           <button type="button" data-view="viewPassword">🔑 改密碼</button>
@@ -1268,13 +1268,13 @@
 
     <section id="viewWish" class="hidden">
       <div class="panel" style="padding:12px 16px">
-        <h2 style="margin:0 0 6px;font-size:18px">🙋 許願箱</h2>
-        <div class="small muted">想新增的食材、器具、系統功能，或任何建議，寫在這裡，管理者回覆後會顯示在下面（上面「🙋 許願箱」出現紅點就是有新回覆）。</div>
+        <h2 style="margin:0 0 6px;font-size:18px">📮 建議信箱</h2>
+        <div class="small muted">想新增的食材、器具、系統功能，或任何建議，寫在這裡，管理者回覆後會顯示在下面（上面「📮 建議信箱」出現紅點就是有新回覆）。</div>
         <div class="tpl-row" style="margin-top:8px;align-items:flex-start">
           <div><label for="wType">類型</label><select id="wType"><option>想新增的食材</option><option>想新增的器具</option><option>系統功能建議</option><option>其他</option></select></div>
           <div style="flex:1;min-width:220px"><label for="wText">內容</label><textarea id="wText" rows="2" maxlength="300" placeholder="例如：希望食材總表加「巴西里碎」；或希望可以…" style="width:100%"></textarea></div>
         </div>
-        <div class="actions" style="justify-content:flex-start;margin-top:6px"><button type="button" class="btn" id="wSend">🙋 送出許願</button></div>
+        <div class="actions" style="justify-content:flex-start;margin-top:6px"><label class="small" style="display:inline-flex;align-items:center;gap:4px;margin-left:8px"><input type="checkbox" id="wAnon"> 匿名（管理者看不到是誰寫的，回覆只有這台裝置看得到）</label><button type="button" class="btn" id="wSend">📮 送出建議</button></div>
       </div>
       <div class="panel" style="padding:12px 16px;background:linear-gradient(180deg,#fff,#fdf2f8)">
         <h2 style="margin:0 0 6px;font-size:18px">💐 謝謝卡</h2>
@@ -1807,7 +1807,7 @@
         <div id="ntList" style="margin-top:8px"></div>
       </details>
       <details class="panel noprint" id="wishPanel">
-        <summary style="cursor:pointer"><h2 style="display:inline">🙋 許願箱與 💐 謝謝卡</h2> <span class="muted small">老師的建議和謝謝卡；回覆後老師會看到 <b id="waCount" style="color:var(--bad)"></b></span></summary>
+        <summary style="cursor:pointer"><h2 style="display:inline">📮 建議信箱與 💐 謝謝卡</h2> <span class="muted small">老師的建議和謝謝卡；回覆後老師會看到 <b id="waCount" style="color:var(--bad)"></b></span></summary>
         <div id="waTabs" style="margin-top:8px"></div><div id="waMsg"></div><div id="waList"></div>
       </details>
       <details class="panel noprint" id="stormPanel">
@@ -2907,7 +2907,7 @@
   var HUNT = {
     viewOrder: { id: 'order', ico: '🥕', name: '訂貨頁的胡蘿蔔' }, viewMine: { id: 'mine', ico: '🍳', name: '我的訂單的荷包蛋' },
     viewLessons: { id: 'lessons', ico: '🐣', name: '我的課的小雞' }, viewBadges: { id: 'badges', ico: '🧁', name: '徽章頁的杯子蛋糕' },
-    viewWish: { id: 'wish', ico: '🍀', name: '許願箱的幸運草' }, viewPassword: { id: 'password', ico: '🍙', name: '改密碼的飯糰' },
+    viewWish: { id: 'wish', ico: '🍀', name: '建議信箱的幸運草' }, viewPassword: { id: 'password', ico: '🍙', name: '改密碼的飯糰' },
     viewDone: { id: 'done', ico: '🍩', name: '送出成功的甜甜圈' }
   };
   var HUNT_LOGO = { id: 'logo', ico: '🏫', name: '校徽裡的祕密' }, huntEl = null, huntTimer = null;
@@ -4363,7 +4363,7 @@
     }).catch(function (err) { msg('acMsg', 'error', err.message); }).then(function () { setBusy(w, false); });
   });
 
-  // =================== 🙋 許願箱＋💐 謝謝卡 ===================
+  // =================== 📮 建議信箱（原本叫許願箱）＋💐 謝謝卡 ===================
   var WISH_ST = { '待處理': ['#b45309', '⏳'], '處理中': ['#2563eb', '🔧'], '已完成': ['#15803d', '✅'], '不採用': ['#667085', '🙇'], '已收到': ['#db2777', '💕'] };
   function wishSeenKey() { return 'ckOrder.wishSeen.' + (data ? data.account : ''); }
   function wishUnseen(list) { var seen = {}; try { seen = JSON.parse(localStorage.getItem(wishSeenKey()) || '{}'); } catch (e) {} return list.filter(function (w) { return w.reply && seen[w.id] !== w.replyTime; }); }
@@ -4373,27 +4373,37 @@
     $('wList').innerHTML = list.length ? list.map(function (w) {
       var st = WISH_ST[w.status] || ['#667085', '•'];
       return '<div style="border:1px solid ' + (un[w.id] ? '#f59e0b' : 'var(--line)') + ';border-radius:10px;padding:8px 10px;margin:6px 0' + (un[w.id] ? ';box-shadow:0 0 0 3px #fde68a' : '') + '">' +
-        '<div class="small muted">' + esc(w.time) + '・' + esc(w.type) + ' <b style="color:' + st[0] + '">' + st[1] + ' ' + esc(w.status) + '</b>' + (un[w.id] ? ' <span class="badge warn">新回覆</span>' : '') + '</div>' +
+        '<div class="small muted">' + esc(w.time) + '・' + esc(w.type) + (w.anon ? '・🕶 匿名' : '') + ' <b style="color:' + st[0] + '">' + st[1] + ' ' + esc(w.status) + '</b>' + (un[w.id] ? ' <span class="badge warn">新回覆</span>' : '') + '</div>' +
         '<div style="white-space:pre-wrap;margin-top:2px">' + esc(w.text) + '</div>' +
         (w.reply ? '<div style="margin-top:6px;padding:6px 8px;background:#f0f9ff;border-radius:8px"><b>💬 ' + esc(w.replyBy || '管理者') + '：</b><span style="white-space:pre-wrap">' + esc(w.reply) + '</span> <span class="small muted">' + esc(w.replyTime) + '</span></div>' : '') + '</div>';
     }).join('') : '<span class="muted">還沒送過，有任何想法都可以寫寫看 😊</span>';
   }
   // 登入時檢查有沒有新回覆（紅點）；打開許願箱才算看過
+  // 匿名送出的：主機不記是誰，只有這台裝置記得編號，才看得到自己的匿名建議和回覆
+  function wishAnonKey() { return 'ckOrder.wishAnon.' + (data && data.account); }
+  function wishAnonIds() { try { var a = JSON.parse(localStorage.getItem(wishAnonKey()) || '[]'); return Array.isArray(a) ? a.slice(-50) : []; } catch (e) { return []; } }
+  function wishAnonKeep(list) {
+    var ids = wishAnonIds();
+    (list || []).forEach(function (w) { if (w.anon && ids.indexOf(w.id) < 0) ids.push(w.id); });
+    try { localStorage.setItem(wishAnonKey(), JSON.stringify(ids.slice(-50))); } catch (e) {}
+  }
   function wishLoad(open) {
     if (!data || data.student || data.crewOrder) return;
-    call('getMyWishes', token).then(function (list) {
+    call('getMyWishes', token, wishAnonIds()).then(function (list) {
       var un = wishUnseen(list);
       $('wishCount').textContent = un.length; $('wishCount').classList.toggle('hidden', !un.length || open);
       if (open) { wishRender(list, un); wishMarkSeen(list); }
-      else if (un.length) setTimeout(function () { eggBanner('💬 你的許願箱有 ' + un.length + ' 則新回覆，到上面「🙋 許願箱」看看', 5000); }, 2500);
+      else if (un.length) setTimeout(function () { eggBanner('💬 你的建議信箱有 ' + un.length + ' 則新回覆，到上面「📮 建議信箱」看看', 5000); }, 2500);
     }).catch(function () {});
   }
   function wishSend(type, text, btn) {
+    var anon = type !== '謝謝卡' && $('wAnon').checked;
     setBusy(btn, true, '送出中…');
-    call('submitWish', token, type, text).then(function (list) {
+    call('submitWish', token, type, text, anon, wishAnonIds()).then(function (list) {
+      wishAnonKeep(list);
       wishRender(list, []);
-      msg('wMsg', 'ok', type === '謝謝卡' ? '💐 謝謝卡送出去了，管理者會看到喔！' : '🙋 收到你的許願了，管理者回覆後會顯示在下面。');
-      if (type === '謝謝卡') { $('tyText').value = ''; eggRain(['💐', '💕', '✨', '🌸'], 22, 6000); } else $('wText').value = '';
+      msg('wMsg', 'ok', type === '謝謝卡' ? '💐 謝謝卡送出去了，管理者會看到喔！' : (anon ? '📮 匿名建議送出了，管理者看不到是誰寫的；回覆只有這台裝置看得到。' : '📮 收到你的建議了，管理者回覆後會顯示在下面。'));
+      if (type === '謝謝卡') { $('tyText').value = ''; eggRain(['💐', '💕', '✨', '🌸'], 22, 6000); } else { $('wText').value = ''; $('wAnon').checked = false; }
     }).catch(function (e) { msg('wMsg', 'error', e.message); }).then(function () { setBusy(btn, false); });
   }
   $('wSend').addEventListener('click', function () { wishSend($('wType').value, $('wText').value, this); });
