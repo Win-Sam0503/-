@@ -509,7 +509,7 @@ function bootDirty_(name) {
   try { CacheService.getScriptCache().remove(BOOT_CACHE_KEY); } catch (e) {}
 }
 
-function getBootstrap(token) { return prof_('getBootstrap', function () { return getBootstrap0_(token); }); }
+function getBootstrap(token) { return prof_('getBootstrap', function () { const r = getBootstrap0_(token); r.supa = supaPublic_(); if (r.supa) { const t0 = Date.now(); supaSess_(token, r.account); profStep_('⚡ 登記到 Supabase', Date.now() - t0); } return r; }); }
 function getBootstrap0_(token) {
   fastReads_();
   const account = auth_(token, false, false, true);
@@ -2463,7 +2463,7 @@ function cancelOrderChecked_(account, isAdmin, orderNo) {
 
 /** 指定上課日期的所有訂單。 */
 /** lite：廠商訂貨單（①②③④）用，不需要課表比對、修改紀錄、列印紀錄，少讀幾個分頁比較快 */
-function adminGetOrders(token, from, to, lite) { return prof_('adminGetOrders', function () { return adminGetOrders0_(token, from, to, lite); }); }
+function adminGetOrders(token, from, to, lite) { return prof_('adminGetOrders', function () { const r = adminGetOrders0_(token, from, to, lite); if (!lite) supaSnap_(token, 'O', String(from) + '|' + String(to || ''), r); return r; }); }
 function adminGetOrders0_(token, from, to, lite) {
   fastReads_();
   auth_(token, true);
@@ -4496,6 +4496,7 @@ function automationStatus_() {
     maintTrigger: handlers.indexOf('weeklyMaintenance') >= 0,
     remindTrigger: handlers.indexOf('remindTeachers') >= 0,
     lastCallTrigger: handlers.indexOf('remindLastCall') >= 0,
+    supa: props.getProperty('SUPA_OFF') ? 'off' : props.getProperty('SUPA_W') ? 'on' : 'wait',
     lastCallHour: lastCallHour_(),
     lastCallTime: props.getProperty('LAST_LASTCALL_TIME') || '',
     line: lineStatus_(),
@@ -7089,7 +7090,7 @@ function lessonAccount_(token, as) {
   return as;
 }
 
-function getMyLessons(token, as) { return prof_('getMyLessons', function () { return getMyLessons0_(token, as); }); }
+function getMyLessons(token, as) { return prof_('getMyLessons', function () { const r = getMyLessons0_(token, as); supaSnap_(token, 'L', String(as || ''), r); return r; }); }
 function getMyLessons0_(token, as) {
   fastReads_();
   const account = lessonAccount_(token, as);
@@ -7536,7 +7537,8 @@ function adminSetNoOrderCourses(token, words) {
 }
 
 /** 管理者：總課表（「課表」分頁全部的課，含已取消的），依教室 × 星期 × 時段排成格子 */
-function adminGetSchedule(token, weekOf) {
+function adminGetSchedule(token, weekOf) { const r = adminGetSchedule0_(token, weekOf); supaSnap_(token, 'S', JSON.stringify(weekOf == null ? '' : weekOf), r); return r; }
+function adminGetSchedule0_(token, weekOf) {
   fastReads_();
   auth_(token, true);
   const sh = ss_().getSheetByName(SHEET.schedule);
@@ -9006,6 +9008,51 @@ function prof_(fn, body) {
       c.put('profq', JSON.stringify(q.slice(-40)), 21600);
     } catch (e3) { PROF_ = null; }
   }
+}
+// ---- ⚡ Supabase 快照：算好的「我的課、訂單彙整、總課表」存一份到 Supabase，下次打開網頁先秒開這份，背景再跟試算表對一次 ----
+// 只存結果（JSON），試算表還是唯一的正本。網頁用登入的 token 讀，只讀得到自己帳號的。
+// 寫入密碼：第一次連線時這個程式自己產生、自己登記（SUPA_W），不用人工貼任何金鑰。關掉：指令碼屬性設 SUPA_OFF。
+const SUPA_URL = 'https://orcqeujtqjrctsmnhuny.supabase.co', SUPA_PUB = 'sb_publishable_Fb2kHghhOC5FNjylhhXlVA_u8Jr0ura';   // publishable key：本來就是公開用的
+function supaRpc_(fn, body) {
+  try {
+    const r = UrlFetchApp.fetch(SUPA_URL + '/rest/v1/rpc/' + fn, { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+      headers: { apikey: SUPA_PUB }, payload: JSON.stringify(body) });
+    return r.getResponseCode() === 200 ? JSON.parse(r.getContentText()) : null;
+  } catch (e) { return null; }
+}
+function supaW_() {
+  const props = PropertiesService.getScriptProperties();
+  if (props.getProperty('SUPA_OFF')) return '';
+  let s = props.getProperty('SUPA_W');
+  if (s) return s;
+  const c = CacheService.getScriptCache();
+  if (c.get('supaRetry')) return '';
+  s = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
+  const ok = supaRpc_('claim_writer', { s: s });
+  if (ok === true) { props.setProperty('SUPA_W', s); return s; }
+  c.put('supaRetry', '1', ok === false ? 21600 : 600);   // 被拒絕（別人先登記）6 小時後再試；連不上 10 分鐘後再試
+  if (ok === false) logError_('（系統）', 'Supabase 連線', '系統錯誤', 'Supabase 拒絕登記寫入（可能已經被登記過），快照功能先停用。', '');
+  return '';
+}
+function supaPublic_() { try { return PropertiesService.getScriptProperties().getProperty('SUPA_W') && !PropertiesService.getScriptProperties().getProperty('SUPA_OFF') ? { u: SUPA_URL, k: SUPA_PUB } : (supaW_() ? { u: SUPA_URL, k: SUPA_PUB } : null); } catch (e) { return null; } }
+function supaHash_(t) { return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(t), Utilities.Charset.UTF_8).map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join(''); }
+/** 這個登入第一次呼叫時，把 token 登記到 Supabase（只存雜湊），網頁才讀得到自己的快照 */
+function supaSess_(token, account) {
+  const c = CacheService.getScriptCache(), k = 'supas:' + token;
+  if (!token || c.get(k)) return;
+  const w = supaW_(); if (!w) return;
+  if (supaRpc_('put_sess', { s: w, th: supaHash_(token), acct: account, hours: SESSION_HOURS }) === true) c.put(k, '1', SESSION_HOURS * 3600);
+}
+function supaSnap_(token, kind, arg, v) {
+  try {
+    const account = token && CacheService.getScriptCache().get('session:' + token);
+    if (!account) return;
+    const w = supaW_(); if (!w) return;
+    const t0 = Date.now();
+    supaSess_(token, account);
+    supaRpc_('put_snap', { s: w, k: kind + '|' + account + '|' + arg, v: v });
+    profStep_('⚡ 存快照到 Supabase', Date.now() - t0);
+  } catch (e) {}
 }
 function profRead_(name, src, ms, rows) { if (PROF_) PROF_.steps.push({ n: name, src: src, ms: ms, r: rows }); }
 function profStep_(label, ms) { if (PROF_) PROF_.steps.push({ n: label, src: 'step', ms: ms }); }

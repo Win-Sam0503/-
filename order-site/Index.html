@@ -2165,6 +2165,18 @@
   // 任何寫入（審核、修改、叫貨、儲存…）都會清掉暫存，所以不會看到改之前的舊資料。
   var RCACHE = {}, RCACHE_FN = /^(adminGetOrders|adminGetPurchase|adminGetPickups)$/, RCACHE_MS = 90000;
   function rcacheClear() { RCACHE = {}; }
+  // ⚡ Supabase 快照：上次算好的結果（我的課、訂單彙整、總課表），先秒開，背景再跟主機拿最新的
+  // 3 秒內沒回、沒設定、登入過期：回 null，照原本的方式等主機
+  function supaPeek(kind, arg) {
+    var S = data && data.supa;
+    if (!S || !token || !window.fetch) return Promise.resolve(null);
+    var t0 = Date.now();
+    var p = fetch(S.u + '/rest/v1/rpc/snap_get', { method: 'POST', headers: { apikey: S.k, 'Content-Type': 'application/json' }, body: JSON.stringify({ tok: token, k: kind + '|' + data.account + '|' + arg }) })
+      .then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })
+      .then(function (x) { speedLog('⚡ 快照' + kind, Date.now() - t0, !!x); return x && x.v ? x : null; });
+    return Promise.race([p, new Promise(function (r) { setTimeout(function () { r(null); }, 3000); })]);
+  }
+  function snapNote(x) { var d = new Date(x.at); return '⚡ 先顯示 ' + (d.getMonth() + 1) + '/' + d.getDate() + ' ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2) + ' 的內容，正在更新成最新的…'; }
   function call(fn) {
     var args = arguments, tries = 0;
     if (RCACHE_FN.test(fn)) {
@@ -6640,8 +6652,13 @@
     $('sumVendors').innerHTML = ''; $('sumOrders').innerHTML = skeleton(4);
     var btn = $('sLoad');
     setBusy(btn, true, '查詢中…');
-    var ck = JSON.stringify(['adminGetOrders', token, from, to]), hit = RCACHE[ck], age = hit ? Date.now() - hit.t : 0;
+    var ck = JSON.stringify(['adminGetOrders', token, from, to]), hit = RCACHE[ck], age = hit ? Date.now() - hit.t : 0, got = false;
+    if (!hit) supaPeek('O', from + '|' + to).then(function (x) {
+      if (!x || got || $('sFrom').value !== from || ($('sTo').value || $('sFrom').value) !== to) return;
+      sumCache = x.v; markDups(sumCache); renderSummary(); msg('sumMsg', 'info', snapNote(x));
+    });
     call('adminGetOrders', token, from, to).then(function (list) {
+      got = true;
       sumCache = list; markDups(sumCache);
       renderSummary();
       // 用的是暫存（超過 15 秒）：背景再拿一次最新的，有變才重畫（老師剛送出、別的管理者剛改）
@@ -12303,6 +12320,7 @@
       '本月 LINE 則數：' + (ln.quota ? (ln.quota.limit ? '已用 ' + ln.quota.used + '／' + ln.quota.limit + ' 則' +
         (ln.quota.limit - ln.quota.used < 40 ? ' <b style="color:var(--bad)">快用完了</b>' : '') + '（剩不到 ' + st.lineReserve + ' 則時自動停止私訊老師）' : '已用 ' + ln.quota.used + ' 則（無上限）') : '查不到（Token 未設定）') + '<br>' +
       '官方帳號選單：' + yes(!!ln.richMenu, '已設定', '未設定') + '<br>' +
+      '⚡ Supabase 快照（我的課、訂單彙整、總課表秒開）：' + (st.supa === 'on' ? '<span style="color:var(--ok)">✓ 已連線</span>' : st.supa === 'off' ? '<span style="color:var(--muted)">已關閉</span>' : '<span style="color:var(--muted)">等第一次登入自動連線</span>') + '<br>' +
       '最近 7 天系統錯誤：' + (st.errors7d ? '<b style="color:var(--bad)">' + st.errors7d + ' 筆</b>，請看試算表「錯誤紀錄」分頁' : '<span style="color:var(--ok)">0 筆</span>') + '<br>' +
       'Email 收件人：' + esc(st.emails.join('、') || '（無）') + '<br>' +
       'LINE（你自己收通知）：' + yes(st.lineTokenSet, 'Token 已設定', 'Token 未設定') + '　' + yes(st.lineBound, '已綁定', '未綁定') + '<br>' +
@@ -13940,13 +13958,16 @@
   // 載入中：先放幾個灰色方塊（閃爍），比只有「載入中…」三個字看起來快
   function skeleton(n) { var h = ''; for (var i = 0; i < (n || 3); i++) h += '<div class="skel" aria-hidden="true"><i style="width:45%"></i><i style="width:80%"></i><i style="width:65%"></i></div>'; return h; }
   function loadLessons(note) {
+    var hadMem = !!(lessonsCache && lessonsCacheAs === lessonAs);
     if (!note) msg('lessonsMsg', 'info', '載入中…');
     if (!note && lessonsCache && lessonsCacheAs === lessonAs) { renderLessons(lessonsCache); msg('lessonsMsg', 'info', '🔄 更新中…（先顯示剛才的內容）'); }   // 再回來：先顯示上次的
     else if (!note && $('lessonsList') && !$('lessonsList').children.length) $('lessonsList').innerHTML = skeleton(3);
     lessonsCacheAs = lessonAs;
     if (!data) return Promise.resolve();   // 還在載入（剛登入、重新整理）時點到「我的課」：等載入完再看
     if (data.isAdmin && !$('lessonsAs')._filled) fillLessonsAs();
-    return call('getMyLessons', token, lessonAs).then(function (r) { renderLessons(r, note); })
+    var got = false, as0 = lessonAs;
+    if (!note && !hadMem) supaPeek('L', as0).then(function (x) { if (!x || got || lessonAs !== as0) return; renderLessons(x.v); msg('lessonsMsg', 'info', snapNote(x)); });
+    return call('getMyLessons', token, lessonAs).then(function (r) { got = true; renderLessons(r, note); })
       .catch(function (e) { if ($('lessonsList').querySelector('.skel')) $('lessonsList').innerHTML = ''; msg('lessonsMsg', 'error', '載入失敗：' + e.message); });
   }
   function fillLessonsAs() {
@@ -14427,7 +14448,10 @@
     $('gridWeek').value = isoDate(mondayOf(parseDate($('gridWeek').value) || new Date()));
     var wk = gridWeekOf(), wkKey = JSON.stringify(wk);
     if (gridCache[wkKey] && !note) { renderGrid(gridCache[wkKey]); msg('gridMsg', 'info', '🔄 更新中…（先顯示剛才的內容）'); }   // 看過的週：先顯示，背景更新
-    else msg('gridMsg', 'info', '載入中…');
+    else {
+      msg('gridMsg', 'info', '載入中…');
+      supaPeek('S', JSON.stringify(wk == null ? '' : wk)).then(function (x) { if (!x || gridCache[wkKey] || JSON.stringify(gridWeekOf()) !== wkKey) return; renderGrid(x.v); msg('gridMsg', 'info', snapNote(x)); });
+    }
     call('adminGetSchedule', token, wk).then(function (r) { gridCache[wkKey] = r; msg('gridMsg', '', ''); renderGrid(r, note); }).catch(function (err) { msg('gridMsg', 'error', err.message); });
   }
   function renderHolidays(list) {
