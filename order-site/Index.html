@@ -2143,7 +2143,7 @@
   function draftUnsentText() {
     if (!data || data.cview || data.isCrew || !draft || !((draft.cart || []).length + (draft.tools || []).length)) return '';
     var i = draft.info || {};
-    return (draft.editing ? '修改訂單 ' + draft.editing + ' 沒儲存' : '料單填了沒送出') + '：' + [i.useDate ? '上課 ' + shortDate(i.useDate) : '', i.classTime || '', i.className || '', i.project ? '「' + i.project + '」' : ''].filter(Boolean).join(' ') +
+    return (draft.editing ? '修改訂單 ' + (draft.editing.orderNo || '') + ' 沒儲存' : '料單填了沒送出') + '：' + [i.useDate ? '上課 ' + shortDate(i.useDate) : '', i.classTime || '', i.className || '', i.project ? '「' + i.project + '」' : ''].filter(Boolean).join(' ') +
       '，' + (draft.cart || []).length + ' 樣食材' + ((draft.tools || []).length ? '、' + draft.tools.length + ' 樣器具' : '') +
       '（' + (draft.cart || []).slice(0, 5).map(function (c) { return c.name; }).join('、') + ((draft.cart || []).length > 5 ? '…' : '') + '）';
   }
@@ -8856,12 +8856,12 @@
       .then(function () { setBusy(btn, false); $('dryApply').disabled = true; });
   });
   // 食材改名／合併
-  function itemByName(n) { n = String(n || '').trim(); return data.items.find(function (x) { return x.name === n; }) || null; }
+  function itemByExactName(n) { n = String(n || '').trim(); return data.items.find(function (x) { return x.name === n; }) || null; }   // 改名、合併：一定要完全同名（不能用下面比對食材的 itemByName，會對到別名）
   function relinkText(r) {
     return [r.orders ? '訂單 ' + r.orders + ' 筆' : '', r.templates ? '範本 ' + r.templates + ' 項' : '', r.purchase ? '叫貨紀錄 ' + r.purchase + ' 筆' : ''].filter(Boolean).join('、') || '沒有還沒叫貨的訂單';
   }
   $('rnGo').addEventListener('click', function () {
-    var it = itemByName($('rnFrom').value), to = $('rnTo').value.trim(), btn = this;
+    var it = itemByExactName($('rnFrom').value), to = $('rnTo').value.trim(), btn = this;
     if (!it) { msg('rnMsg', 'error', '食材總表找不到「' + $('rnFrom').value.trim() + '」，請從清單選。'); return; }
     if (!to) { msg('rnMsg', 'error', '請填新名稱。'); return; }
     ask('', '改名', { noText: '取消', html: '<div>把「<b>' + esc(it.name) + '</b>」改名成「<b>' + esc(to) + '</b>」？<div class="muted small">還沒叫貨的訂單、範本一起改，「' + esc(it.name) + '」加成別名。</div></div>' }).then(function (ok) {
@@ -8875,7 +8875,7 @@
     });
   });
   $('mgGo').addEventListener('click', function () {
-    var a = itemByName($('mgFrom').value), b = itemByName($('mgTo').value), btn = this;
+    var a = itemByExactName($('mgFrom').value), b = itemByExactName($('mgTo').value), btn = this;
     if (!a || !b) { msg('rnMsg', 'error', '兩項都要從食材總表清單選。'); return; }
     if (a.id === b.id) { msg('rnMsg', 'error', '請選兩項不同的食材。'); return; }
     ask('', '合併', { noText: '取消', html: '<div>把「<b>' + esc(a.name) + '</b>」（' + esc(a.vendor) + '）合併到「<b>' + esc(b.name) + '</b>」（' + esc(b.vendor) + '）？' +
@@ -13834,12 +13834,12 @@
   function gridWeekOf() { return $('gridWeek').value; }
   function mondayOf(d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate() - (d.getDay() + 6) % 7); }
   // 教室排序：中 → 廚 → 西餐 → 烘 → 調 → 餐服 → 其他，同一類依一、二、三…
-  var ROOM_GROUPS = ['中', '廚', '西', '烘', '調', '餐服'], CN_NUM = '一二三四五六七八九十';
+  var ROOM_GROUPS = ['中', '廚', '西', '烘', '調', '餐服'], ROOM_CN = '一二三四五六七八九十';   // 不能叫 CN_NUM：比對食材那邊也有一個（〇～九），同名會蓋掉，4兩會變五兩
   function roomKey(r) {
     var g = ROOM_GROUPS.length, rest = r;
     ROOM_GROUPS.forEach(function (p, i) { if (g === ROOM_GROUPS.length && r.indexOf(p) === 0) { g = i; rest = r.slice(p.length); } });
     var m = rest.match(/[一二三四五六七八九十]/);
-    return { g: g, n: m ? CN_NUM.indexOf(m[0]) : -1, r: r };
+    return { g: g, n: m ? ROOM_CN.indexOf(m[0]) : -1, r: r };
   }
   function roomCompare(a, b) {
     if (a === '（沒填教室）') return 1;
