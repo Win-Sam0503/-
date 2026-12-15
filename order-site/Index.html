@@ -12320,7 +12320,7 @@
     var ln = st.line || { teachersBound: [], quota: null, richMenu: '' };
     // 校隊綁定碼直接顯示在按鈕旁邊（結果訊息在面板最上面，按了看不到）
     if ($('aCrewInfo')) $('aCrewInfo').textContent = '（已綁定 ' + (ln.crewBound || 0) + ' 人）';
-    var on = st.vendorTrigger && st.digestTrigger && st.maintTrigger && st.remindTrigger && st.lastCallTrigger;
+    var on = st.vendorTrigger && st.digestTrigger && st.maintTrigger && st.remindTrigger && st.lastCallTrigger && st.rcvTrigger;
     var yes = function (b, t, f) { return b ? '<span style="color:var(--ok)">✓ ' + t + '</span>' : '<span style="color:var(--muted)">✗ ' + f + '</span>'; };
     $('autoStatus').innerHTML =
       '每週' + st.lockDay + ' ' + st.vendorHour + ':00 產生下週廠商訂貨單：' + yes(st.vendorTrigger, '已啟用', '未啟用') + '<br>' +
@@ -12336,6 +12336,8 @@
         (st.lastRemindTime ? '　上次提醒：' + esc(st.lastRemindTime) : '') + '<br>' +
       '截止那天（週' + st.lockDay + '）' + st.lastCallHour + ':00 再私訊一次還沒訂的老師（⏰ 最後提醒）：' + yes(st.lastCallTrigger, '已啟用', '未啟用') +
         (st.lastCallTime ? '　上次：' + esc(st.lastCallTime) : '') + '<br>' +
+      '每天 ' + st.rcvHour + ':00 後，送貨日到了還沒驗收的進貨自動驗收（🤖 自動驗收；點到一半的保留已點的、其他當到齊）：' + yes(st.rcvTrigger, '已啟用', '未啟用') +
+        (st.rcvTime ? '　上次：' + esc(st.rcvTime) + '（' + esc(st.rcvLast) + '）' : '') + '<br>' +
       '🏅 校隊：已綁定 ' + (ln.crewBound || 0) + ' 人' + (ln.crewCode ? '，校隊綁定碼 <b style="font-size:16px">校隊 ' + esc(ln.crewCode.code) + '</b>（到 ' + esc(ln.crewCode.until) + '）' : '') + '<br>' +
       '已綁定 LINE 的老師（' + ln.teachersBound.length + ' 位）：' + esc(ln.teachersBound.join('、') || '（還沒有）') + '<br>' +
       '本月 LINE 則數：' + (ln.quota ? (ln.quota.limit ? '已用 ' + ln.quota.used + '／' + ln.quota.limit + ' 則' +
@@ -12347,7 +12349,7 @@
       'LINE（你自己收通知）：' + yes(st.lineTokenSet, 'Token 已設定', 'Token 未設定') + '　' + yes(st.lineBound, '已綁定', '未綁定') + '<br>' +
       (st.lastVendorUrl ? '上次產生的訂貨單：<a href="' + esc(st.lastVendorUrl) + '" target="_blank" rel="noopener">打開</a>（' + esc(st.lastVendorTime) + '）<br>' : '') +
       '訂貨單會存在雲端硬碟的「三信家商餐飲科訂貨單」資料夾，備份在「三信家商餐飲科訂貨系統備份」資料夾。' +
-      (st.vendorTrigger && st.digestTrigger && (!st.maintTrigger || !st.remindTrigger || !st.lastCallTrigger) ? '<br><b style="color:var(--bad)">有新的排程，請按一下「啟用排程」才會建立。</b>' : '');
+      (st.vendorTrigger && st.digestTrigger && (!st.maintTrigger || !st.remindTrigger || !st.lastCallTrigger || !st.rcvTrigger) ? '<br><b style="color:var(--bad)">有新的排程，請按一下「啟用排程」才會建立。</b>' : '');
     $('aToggle').textContent = on ? '停用排程' : '啟用排程';
     if (st.lockRule) {
       var lk = st.lockRule, p2 = function (x) { return ('0' + x).slice(-2); };
@@ -12625,7 +12627,7 @@
   function notifyText(n) { return n ? '　Email：' + n.email + '；LINE：' + n.line : ''; }
   $('aReload').addEventListener('click', function () { loadAuto(); });
   $('aToggle').addEventListener('click', function () {
-    var enable = !(autoState && autoState.vendorTrigger && autoState.digestTrigger && autoState.maintTrigger && autoState.remindTrigger && autoState.lastCallTrigger);
+    var enable = !(autoState && autoState.vendorTrigger && autoState.digestTrigger && autoState.maintTrigger && autoState.remindTrigger && autoState.lastCallTrigger && autoState.rcvTrigger);
     autoCall(this, 'adminSetAutomation', function () { return enable ? '排程已啟用。' : '排程已停用。'; }, enable);
   });
   $('aVendorNow').addEventListener('click', function () {

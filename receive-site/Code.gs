@@ -151,6 +151,12 @@ function authorizeAll() {
 }
 
 function doGet(e) {
+  // 🤖 訂貨系統的排程（每天 17:00）叫這個網址：送貨日到了、還沒驗收的自動驗收。只會做「本來就該自動驗收」的，誰叫都一樣
+  if (e && e.parameter && e.parameter.autorcv) {
+    let out;
+    try { out = autoReceive_(); } catch (err) { out = { error: String(err && err.message || err) }; }
+    return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
+  }
   // 送簽單上的 QR code／LINE 通知的連結：不用登入，只能確認那一筆的那一關
   if (e && e.parameter && e.parameter.sign) {
     return HtmlService.createHtmlOutput(signPageHtml_(String(e.parameter.sign)))
@@ -159,6 +165,53 @@ function doGet(e) {
   return HtmlService.createHtmlOutputFromFile('Index')
     .setTitle(SITE_TITLE)
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+}
+
+// ---------------------------------------------------------------------
+// 🤖 自動驗收：下午 5 點後還沒驗收的進貨
+// 菜商、肉商、海鮮（有送貨組別）：這張最後一個送貨日 17:00 後；蛋、乾貨、飲調、生涯實作（一週一張）：那週星期五 17:00 後
+// 點到一半（驗收暫存）的：保留已點的（少送、缺貨…照存），沒點的當到齊。不用簽名，簽名人寫「🤖 系統自動驗收」
+// 只做開始用這個功能之後的（AUTO_RCV_SINCE），以前沒驗收的舊單不會一次全部被驗收；排程漏跑的，3 天內會補
+// ---------------------------------------------------------------------
+const AUTO_RCV_HOUR = 17, AUTO_RCV_SIGNER = '🤖 系統自動驗收';
+function autoReceive_() {
+  const c = CacheService.getScriptCache();
+  if (c.get('autoRcvBusy')) return { done: [], skip: '剛剛才跑過' };
+  c.put('autoRcvBusy', '1', 300);
+  const now = new Date(), hr = Number(Utilities.formatDate(now, tz_(), 'H'));
+  const td = today_(), tds = dateStr_(td), oldest = dateStr_(addDays_(td, -3));
+  const props = PropertiesService.getScriptProperties();
+  let since = props.getProperty('AUTO_RCV_SINCE');
+  if (!since) { since = tds; props.setProperty('AUTO_RCV_SINCE', since); }
+  const recs = readSlipRecs_(), prices = readPrices_(), drafts = readDrafts_(), mon = mondayOf_(td), done = [], failed = [];
+  [addDays_(mon, -7), mon, addDays_(mon, 7)].forEach(function (fd) {
+    const f = dateStr_(fd), t = dateStr_(addDays_(fd, 4));
+    weekBatches_(purchaseRows_(f, t), f, readChecks_(f), prices, recs).batches.forEach(function (b) {
+      if (b.check || !b.lines.length) return;
+      const weekly = !b.group || b.group === '生涯';
+      const due = weekly ? t : b.useDates[b.useDates.length - 1];
+      if (!due || due < since || due < oldest || due > tds || (due === tds && hr < AUTO_RCV_HOUR)) return;
+      let d = {}; try { d = drafts[b.id] ? JSON.parse(drafts[b.id].data) || {} : {}; } catch (e) { d = {}; }
+      const marks = d.marks || {};
+      const items = b.lines.map(function (x) {
+        const m = marks[x.key] || {};
+        let st = m.status || '到齊', got = m.got || '', note = m.note || '';
+        // 點到一半沒填完整的：不能卡住，改成「其他」並寫原因
+        if ((st === '少送' || st === '多送') && !String(got).trim()) { note = (note ? note + '；' : '') + '標了' + st + '但沒填實到'; st = '其他'; }
+        if (st === '其他' && !String(note).trim()) note = '標了其他但沒寫狀況';
+        return { cls: x.cls, name: x.name, expect: x.expect, got: got, status: st, note: note, photos: m.photos || [] };
+      });
+      const marked = items.filter(function (x, i) { return marks[b.lines[i].key] && marks[b.lines[i].key].status; }).length;
+      try {
+        CURRENT_USER_ = AUTO_RCV_SIGNER;
+        saveCheck_({ auto: true, from: f, to: t, vendor: b.vendor, group: b.group, items: items,
+          note: ('🤖 下午 5 點還沒驗收，系統自動驗收' + (marked ? '（已點 ' + marked + ' 項照存，其他 ' + (items.length - marked) + ' 項當到齊）' : '（全部當到齊）') + (d.note ? '。' + d.note : '')).slice(0, 200) });
+        done.push(b.vendor + (b.group ? '（' + b.group + '）' : ''));
+      } catch (e) { failed.push(b.vendor + '：' + e.message); }
+    });
+  });
+  if (done.length) { try { c.put('rcvDataVer', String(Date.now()) + ':auto', 21600); } catch (e) {} }
+  return { done: done, failed: failed };
 }
 
 // ---------------------------------------------------------------------
@@ -720,10 +773,10 @@ function saveCheck_(p) {
   const issues = items.filter(function (x) { return x.status !== '到齊' && x.status !== '停送'; });
   const allStopped = items.length && items.every(function (x) { return x.status === '停送'; });
   // 驗收人簽名：新簽的存成圖片放雲端硬碟；沒重簽就沿用上次的
-  const signer = clean_(p.signer, 20);
+  const signer = p.auto ? AUTO_RCV_SIGNER : clean_(p.signer, 20);
   let sigUrl = /^https:\/\/(drive|docs)\.google\.com\//.test(String(p.signatureUrl || '')) ? String(p.signatureUrl) : '';
   if (p.signature) sigUrl = saveImage_(p.signature, 'image/png', from, vendor, '驗收簽名' + (signer ? ' ' + signer : ''), 'png').url;
-  if (!sigUrl && !allStopped) throw new Error('請在「驗收人簽名」簽名。');   // 整張停送（沒有貨）不用簽
+  if (!sigUrl && !allStopped && !p.auto) throw new Error('請在「驗收人簽名」簽名。');   // 🤖 自動驗收不用簽   // 整張停送（沒有貨）不用簽
   const slip = (p.slip && p.slip.rows || []).map(function (x) {
     return { name: clean_(x.name, 40), slipName: clean_(x.slipName, 60), qty: num_(x.qty), unit: clean_(x.unit, 10), price: num_(x.price), amount: amt0_(x.amount),
       code: normCode_(clean_(x.code, 20)), noPrice: !!x.noPrice };   // noPrice：這一行含別的品項（廠商開在一起），單價不準，不進單價表

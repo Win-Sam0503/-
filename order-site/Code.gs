@@ -4450,7 +4450,8 @@ function saveBingji(token, list, remove) {
 // 第一次使用：在 Apps Script 編輯器選函式「setupAutomation」按「執行」並授權，
 // 之後就會在訂貨截止那天、每天早上自動執行。也可以在網站「系統設定」頁管理。
 
-const AUTO_HANDLERS = ['autoVendorOrders', 'dailyDigest', 'weeklyMaintenance', 'remindTeachers', 'remindLastCall'];
+const AUTO_HANDLERS = ['autoVendorOrders', 'dailyDigest', 'weeklyMaintenance', 'remindTeachers', 'remindLastCall', 'autoReceive'];
+const AUTO_RCV_HOUR = 17;   // 🤖 下午 5 點後還沒驗收的進貨：驗收網自動驗收
 
 /**
  * 授權跳不出來、或出現「你沒有呼叫 ○○ 的權限」時：在 Apps Script 編輯器選這個函式按「執行」。
@@ -4484,6 +4485,8 @@ function setTriggers_(enabled) {
     .onWeekDay(days[remindWeekday_()]).atHour(REMIND_HOUR).inTimezone(tz_()).create();
   ScriptApp.newTrigger('remindLastCall').timeBased()
     .onWeekDay(days[lockRule_().wd]).atHour(lastCallHour_()).inTimezone(tz_()).create();
+  ScriptApp.newTrigger('autoReceive').timeBased()
+    .everyDays(1).atHour(AUTO_RCV_HOUR).inTimezone(tz_()).create();
 }
 /** 最後提醒：截止那天、截止前約 3 小時（最早 7 點） */
 function lastCallHour_() { return Math.max(7, lockRule_().h - 3); }
@@ -4497,6 +4500,7 @@ function automationStatus_() {
     maintTrigger: handlers.indexOf('weeklyMaintenance') >= 0,
     remindTrigger: handlers.indexOf('remindTeachers') >= 0,
     lastCallTrigger: handlers.indexOf('remindLastCall') >= 0,
+    rcvTrigger: handlers.indexOf('autoReceive') >= 0, rcvHour: AUTO_RCV_HOUR, rcvTime: props.getProperty('LAST_AUTORCV_TIME') || '', rcvLast: props.getProperty('LAST_AUTORCV_MSG') || '',
     supa: props.getProperty('SUPA_OFF') ? 'off' : props.getProperty('SUPA_W') ? 'on' : 'wait',
     lastCallHour: lastCallHour_(),
     lastCallTime: props.getProperty('LAST_LASTCALL_TIME') || '',
@@ -4566,6 +4570,26 @@ function remindTeachers(e) {
 function remindLastCall(e) {
   if (!fromTrigger_(e)) throw new Error('這個功能只能由排程執行。');
   logged_('最後提醒', function () { runReminder_(true, true); });
+}
+/**
+ * 🤖 每天下午 5 點：請驗收網把「送貨日已經到了、還沒驗收」的進貨自動驗收（驗收網的程式在另一個專案，用網址叫它做）。
+ * 菜商、肉商、海鮮：最後一個送貨日 17:00 後；蛋、乾貨、飲調（一週一張）：那週星期五 17:00 後。
+ * 點到一半（暫存）的：保留已點的，其他當到齊。週末不做。
+ */
+function autoReceive(e) {
+  if (!fromTrigger_(e)) throw new Error('這個功能只能由排程執行。');
+  const wd = today_().getDay(); if (wd === 0 || wd === 6) return;
+  logged_('自動驗收', function () {
+    const props = PropertiesService.getScriptProperties(), url = props.getProperty('RECEIVE_URL');
+    if (!url) throw new Error('驗收網還沒部署（系統設定 →「⟳ 更新進貨驗收」）。');
+    const r = UrlFetchApp.fetch(url + (url.indexOf('?') >= 0 ? '&' : '?') + 'autorcv=1', { muteHttpExceptions: true, followRedirects: true });
+    let out = null; try { out = JSON.parse(r.getContentText()); } catch (err) {}
+    if (!out) throw new Error('驗收網沒有回應（HTTP ' + r.getResponseCode() + '）。請到系統設定按「⟳ 更新進貨驗收」，驗收網換成新版才有自動驗收。');
+    if (out.error) throw new Error('驗收網：' + out.error);
+    const done = out.done || [], failed = out.failed || [];
+    props.setProperties({ LAST_AUTORCV_TIME: fmtDateTime_(new Date()), LAST_AUTORCV_MSG: (done.length ? '自動驗收 ' + done.length + ' 張：' + done.join('、') : '沒有要自動驗收的') + (failed.length ? '；' + failed.length + ' 張失敗' : '') });
+    if (failed.length) throw new Error('自動驗收有 ' + failed.length + ' 張沒存成功：' + failed.join('；'));
+  });
 }
 
 // ---- 錯誤紀錄：老師在網站上遇到的錯誤、排程失敗，記到「錯誤紀錄」分頁，系統錯誤會放進每日摘要 ----
