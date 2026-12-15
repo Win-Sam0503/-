@@ -1,482 +1,350 @@
 <!DOCTYPE html>
-<html lang="zh-Hant-TW">
+<html lang="zh-Hant">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-  <!-- ===== SEO：Google 搜尋結果會顯示這裡的標題與描述 ===== -->
-  <title>煒程式工作室｜高雄 訂貨系統・排課系統・Excel 自動化・網站架設</title>
-  <meta name="description" content="高雄在地、全台線上服務。專門為小店家、補習班、工作室客製化管理系統：線上訂貨系統、排課系統、Excel 報表自動化整理，以及形象網站架設。免費諮詢、依需求報價，讓你少做重複工作、多賺時間。">
-  <meta name="keywords" content="訂貨系統,排課系統,Excel 自動化,Excel 整理,報表自動化,客製化系統,系統開發,小店家系統,補習班排課,Google 試算表,網站架設,形象網站,架站,SEO,高雄系統開發,高雄網站架設,高雄 Excel,進貨驗收,驗收系統,月結對帳">
-  <link rel="canonical" href="https://win-sam0503.github.io/-/">
-  <meta name="robots" content="index, follow">
-  <!-- Google Search Console 驗證 -->
-  <meta name="google-site-verification" content="alhT-YJgVflFrsJkcvtb5FunPNWKvR63CBZxcHQ44h8" />
-
-  <!-- 分享到 LINE / Facebook 時顯示的預覽 -->
-  <meta property="og:type" content="website">
-  <meta property="og:title" content="煒程式工作室｜高雄 訂貨系統・排課系統・Excel 自動化・網站架設">
-  <meta property="og:description" content="高雄在地、全台線上服務的客製化系統開發，免費諮詢、依需求報價。">
-  <meta property="og:url" content="https://win-sam0503.github.io/-/">
-  <meta property="og:locale" content="zh_TW">
-  <meta property="og:site_name" content="煒程式工作室">
-  <meta name="application-name" content="煒程式工作室">
-  <script type="application/ld+json">
-  {"@context": "https://schema.org", "@type": "WebSite", "name": "煒程式工作室", "alternateName": ["煒程式"], "url": "https://win-sam0503.github.io/-/"}
-  </script>
-
-  <!-- 結構化資料：幫助 Google 了解這是一個提供服務的商家 -->
-  <script type="application/ld+json">
-  {
-    "@context": "https://schema.org",
-    "@type": "ProfessionalService",
-    "name": "煒程式工作室",
-    "sameAs": ["https://www.instagram.com/wei.05_03/", "https://line.me/R/ti/p/@376yuevo"],
-    "description": "客製化訂貨系統、排課系統、Excel 自動化整理開發服務",
-    "url": "https://win-sam0503.github.io/-/",
-    "areaServed": [{"@type": "City", "name": "高雄市"}, {"@type": "Country", "name": "台灣"}],
-    "address": {"@type": "PostalAddress", "addressLocality": "高雄市", "addressCountry": "TW"},
-    "telephone": "+886-903-667-950",
-    "email": "win20040503@gmail.com",
-    "serviceType": ["訂貨系統開發", "排課系統開發", "Excel 自動化整理", "進貨驗收系統", "網站架設"]
-  }
-  </script>
-
-  <link rel="stylesheet" href="css/style.css">
-  <!-- Google Analytics -->
-  <script async src="https://www.googletagmanager.com/gtag/js?id=G-3XZR9GG8QR"></script>
-  <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-3XZR9GG8QR');</script>
-  <script src="js/track.js" defer></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>三信家商餐飲科</title>
+<meta name="description" content="三信家商餐飲科招生介紹：中餐、飲料調製、烘焙、餐服技術，還有日料專班。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* 版面：牛皮紙底；標題一律楷體，內文黑體；字級只有四種：特大(h1) 大(h2) 中(h3) 內文。手機優先 */
+:root{
+  --kraft:#c8a272; --paper:#f6ecd8; --ink:#2b1d12; --muted:#5a4330;
+  --red:#c2381f; --green:#2f5d46; --gold:#f0c987;
+  --kai:"LXGW WenKai TC","BiauKai","DFKai-SB","Kaiti TC",serif; --body:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;
+  --fs-h1:clamp(2.4rem,8vw,4rem); --fs-h2:clamp(1.7rem,5vw,2.2rem); --fs-h3:1.35rem; --fs-body:1.0625rem;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;color:var(--ink);font-family:var(--body);line-height:1.8;font-size:var(--fs-body);background-color:var(--kraft);
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='300' height='300'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .35  0 0 0 0 .22  0 0 0 0 .1  0 0 0 .5 0'/></filter><rect width='300' height='300' filter='url(%23n)'/></svg>")}
+h1,h2,h3{font-family:var(--kai);font-weight:700;line-height:1.35;margin:0;text-wrap:balance}
+h1{font-size:var(--fs-h1)} h2{font-size:var(--fs-h2)} h3{font-size:var(--fs-h3)}
+p{margin:0}
+a{color:var(--red)}
+a:focus-visible,button:focus-visible{outline:3px solid var(--green);outline-offset:3px}
+.wrap{max-width:1040px;margin:0 auto;padding:0 20px}
+header.top{position:sticky;top:0;z-index:5;background:var(--ink);color:var(--paper)}
+.bar{max-width:1040px;margin:0 auto;padding:10px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.logo{font-family:var(--kai);font-weight:700;font-size:var(--fs-h3);color:var(--paper);text-decoration:none}
+.bar .go{background:var(--red);color:var(--paper);padding:6px 16px;border-radius:20px;text-decoration:none;font-weight:700}
+.hero{padding:44px 0 28px;text-align:center}
+.hero h1{margin:0 0 14px}
+.hero h1 em{font-style:normal;background:var(--paper);padding:0 .2em;box-shadow:4px 4px 0 var(--red)}
+.hero .sub{color:var(--muted);margin:0 auto 24px;max-width:28em}
+.btn{display:inline-block;padding:12px 26px;background:var(--red);color:var(--paper);text-decoration:none;font-weight:700;font-size:var(--fs-body);font-family:var(--body);border:0;border-radius:4px;box-shadow:4px 4px 0 var(--ink);cursor:pointer}
+.btn.alt{background:var(--paper);color:var(--ink);margin-left:10px}
+.chips{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:24px}
+.chips span{background:var(--ink);color:var(--gold);padding:2px 16px;border-radius:20px;font-weight:500}
+section{padding:40px 0}
+.sec-title{text-align:center;margin-bottom:28px}
+.sec-title .tape{display:inline-block;background:rgba(240,225,170,.9);padding:2px 26px;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.sec-title p{margin-top:8px;color:var(--muted)}
+.hooks,.worry,.grid{display:grid;gap:16px}
+.hooks{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+.worry{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+.grid{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.hook,.q,.card{background:var(--paper);padding:22px;border-radius:3px;box-shadow:0 6px 14px rgba(60,35,10,.22)}
+.hook{outline:2px dashed var(--muted);outline-offset:-10px}
+.hook .no{display:inline-block;background:var(--red);color:var(--paper);font-weight:700;border-radius:50%;width:36px;height:36px;line-height:36px;text-align:center;margin-bottom:8px}
+.hook h3,.q h3,.card h3{margin-bottom:6px}
+.hook p,.q p,.card p{color:var(--muted)}
+.q{border-left:6px solid var(--green)}
+.card{border-top:5px solid var(--green)}
+.card:nth-child(even){border-top-color:var(--red)}
+.dark{background:var(--ink);color:var(--paper);padding:30px 24px;border-radius:3px;box-shadow:6px 6px 0 var(--red)}
+.dark h3{color:var(--gold);margin-bottom:6px}
+.tags{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0 0}
+.tags span{border:2px solid var(--gold);color:var(--gold);padding:2px 16px;border-radius:4px;font-weight:700}
+.day{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-top:18px}
+.day div{background:rgba(246,236,216,.1);border-left:4px solid var(--gold);padding:8px 14px}
+.day b{display:block;color:var(--gold);font-weight:500}
+.note{font-size:.9rem;margin-top:14px;opacity:.85}
+.quiz{background:var(--paper);padding:28px 22px;border-radius:3px;box-shadow:0 8px 18px rgba(60,35,10,.25);max-width:620px;margin:0 auto;text-align:center}
+.quiz .prog{color:var(--muted)}
+.quiz .qt{font-family:var(--kai);font-size:var(--fs-h3);font-weight:700;margin:10px 0 22px;min-height:3.4em}
+.quiz .opts{display:flex;gap:12px;justify-content:center}
+.quiz .opts button{flex:1;max-width:200px}
+.quiz .no2{background:var(--paper);color:var(--ink);border:2px solid var(--ink)}
+.result h3{color:var(--red);font-size:var(--fs-h2);margin-bottom:6px}
+.result p{margin-bottom:18px}
+.paper{background:var(--paper);padding:24px;border-radius:3px;box-shadow:0 8px 18px rgba(60,35,10,.25);outline:2px dashed var(--muted);outline-offset:-10px}
+.contact{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.fact{background:#fffaf0;padding:12px 16px;border:1px solid var(--muted)}
+.fact b{display:block;color:var(--muted);font-weight:500}
+.fact span{font-weight:700}
+.todo{color:var(--red)}
+.final{text-align:center;background:var(--red);color:var(--paper);padding:40px 20px;border-radius:3px;box-shadow:6px 6px 0 var(--ink)}
+.final h2{margin-bottom:16px}
+.final .btn{background:var(--paper);color:var(--ink)}
+footer{background:var(--ink);color:var(--paper);padding:22px 0;font-size:.9rem;margin-top:28px}
+.tabs{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0 0}
+.tab{border:2px solid var(--gold);background:transparent;color:var(--gold);padding:4px 16px;border-radius:4px;font-weight:700;font-family:var(--body);font-size:var(--fs-body);cursor:pointer}
+.tab[aria-selected="true"]{background:var(--gold);color:var(--ink)}
+.tabpanel{margin-top:14px;background:rgba(246,236,216,.1);padding:14px 18px;border-left:4px solid var(--gold);min-height:4.5em}
+details.q{padding:0;border-left:6px solid var(--green)}
+details.q summary{cursor:pointer;padding:18px 22px;font-family:var(--kai);font-weight:700;font-size:var(--fs-h3);list-style:none;display:flex;justify-content:space-between;gap:10px}
+details.q summary::-webkit-details-marker{display:none}
+details.q summary::after{content:"+";color:var(--red);font-family:var(--body)}
+details.q[open] summary::after{content:"−"}
+details.q p{padding:0 22px 18px;color:var(--muted)}
+.builder{background:var(--paper);padding:28px 22px;border-radius:3px;box-shadow:0 8px 18px rgba(60,35,10,.25);max-width:760px;margin:0 auto}
+.pick{margin-bottom:16px}
+.pick b{display:block;margin-bottom:6px}
+.opts2{display:flex;flex-wrap:wrap;gap:8px}
+.opt{border:2px solid var(--ink);background:var(--paper);color:var(--ink);padding:4px 16px;border-radius:20px;font-weight:700;font-family:var(--body);font-size:var(--fs-body);cursor:pointer}
+.opt[aria-pressed="true"]{background:var(--green);border-color:var(--green);color:var(--paper)}
+.dish{background:var(--ink);color:var(--paper);padding:20px;text-align:center;border-radius:3px;margin-top:8px}
+.dish h3{color:var(--gold);font-size:var(--fs-h2)}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+.form label{display:block;font-weight:700}
+.form input,.form select{display:block;width:100%;margin-top:4px;padding:10px 12px;font:inherit;font-weight:400;border:2px solid var(--ink);border-radius:4px;background:#fffaf0;color:var(--ink)}
+.form .full{grid-column:1/-1}
+.msg{margin-top:16px;background:#fffaf0;border:2px dashed var(--muted);padding:14px 18px;white-space:pre-wrap}
+.team{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px}
+.shot{padding:0;border:0;text-align:left;font:inherit;color:inherit;background:var(--paper);border-radius:3px;box-shadow:0 8px 18px rgba(60,35,10,.25);cursor:zoom-in;overflow:hidden;border-bottom:6px solid var(--red)}
+.shot:nth-child(even){border-bottom-color:var(--green)}
+.shot img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover}
+.shot span{display:block;padding:12px 16px}
+.shot b{display:block;font-family:var(--kai);font-size:var(--fs-h3)}
+.shot small{color:var(--muted);font-size:.9rem}
+.lb{position:fixed;inset:0;z-index:20;background:rgba(20,10,5,.88);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px}
+.lb[hidden]{display:none}
+.lb img{max-width:100%;max-height:78vh;border:6px solid var(--paper);border-radius:3px}
+.lb p{color:var(--paper);font-family:var(--kai);font-size:var(--fs-h3)}
+.jp{background:var(--paper);border:3px solid var(--red);border-radius:3px;padding:30px 24px;box-shadow:6px 6px 0 var(--ink);position:relative}
+.jp .badge{position:absolute;top:-16px;left:20px;background:var(--red);color:var(--paper);font-weight:700;padding:2px 18px;border-radius:20px}
+.jp h2{margin-bottom:8px}
+.jp .lead{color:var(--muted);margin-bottom:20px;max-width:34em}
+@media (max-width:640px){.btn.alt{margin:10px 0 0}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
 </head>
 <body>
-
-<header>
-  <div class="wrap nav">
-    <a href="./" class="logo">煒<span>程</span>式工作室</a>
-    <nav class="nav-links">
-      <a href="#services">服務項目</a>
-      <a href="#cases">作品案例</a>
-      <a href="#videos">操作影片</a>
-      <a href="#try">線上試玩</a>
-      <a href="articles/">教學文章</a>
-      <a href="#about">關於我</a>
-      <a href="#process">合作流程</a>
-      <a href="#faq">常見問題</a>
-      <a href="#contact" class="btn btn-primary">免費諮詢</a>
-    </nav>
+<header class="top">
+  <div class="bar">
+    <a class="logo" href="#top">三信家商 餐飲科</a>
+    <a class="go" href="#contact">來參觀</a>
   </div>
 </header>
 
-<main>
-  <!-- 主視覺 -->
-  <div class="wrap hero">
-    <div class="tag">📍 高雄在地・全台線上服務</div>
-    <h1>把每天重複的工作<br><em>交給系統</em>處理</h1>
-    <p>訂貨系統、排課系統、Excel 自動化整理、網站架設。依照你的工作流程量身打造，不用學複雜的軟體，打開就會用。</p>
-    <div class="actions">
-      <a href="#contact" class="btn btn-primary">我要免費諮詢</a>
-      <a href="#try" class="btn btn-ghost">🖐 線上試玩系統</a>
+<main id="top">
+  <div class="wrap">
+    <div class="hero">
+      <h1>愛吃的人，<br>來這裡<em>學煮菜</em></h1>
+      <p class="sub">三信家商餐飲科，上課就是動手做。你不用先會煮，我們從第一步教你。</p>
+      <a class="btn" href="#quiz">我適合嗎？測一下</a><a class="btn alt" href="#contact">來參觀</a>
+      <div class="chips"><span>動手做</span><span>考證照</span><span>能工作</span><span>能升學</span></div>
     </div>
   </div>
 
-  <!-- 痛點 -->
-  <section class="pain">
-    <div class="wrap">
-      <div class="section-title">
-        <h2>你是不是也有這些困擾？</h2>
+  <div class="wrap">
+    <section id="why">
+      <div class="sec-title"><h2><span class="tape">讀餐飲科有什麼好處？</span></h2></div>
+      <div class="hooks">
+        <div class="hook"><span class="no">1</span><h3>上課就是做菜</h3><p>在廚房練切菜、煮菜、做點心。做完還可以吃！</p></div>
+        <div class="hook"><span class="no">2</span><h3>可以考證照</h3><p>在學校就能準備餐飲相關證照，畢業時履歷更好看。</p></div>
+        <div class="hook"><span class="no">3</span><h3>想工作或升學都行</h3><p>可以直接去餐飲業上班，也可以繼續念科大。</p></div>
+        <div class="hook"><span class="no">4</span><h3>不會也沒關係</h3><p>老師和助理一步一步教，大家都是從零開始。</p></div>
       </div>
-      <div class="pain-list">
-        <div class="pain-item"><span>✕</span>客人用 LINE 訂貨，每天手動抄單、對單</div>
-        <div class="pain-item"><span>✕</span>老師、教室、學生時間喬到頭痛</div>
-        <div class="pain-item"><span>✕</span>每月花好幾天整理 Excel 報表</div>
-        <div class="pain-item"><span>✕</span>資料散在很多檔案，找不到也對不起來</div>
-        <div class="pain-item"><span>✕</span>沒有網站，客人在 Google 找不到你</div>
-      </div>
-    </div>
-  </section>
+    </section>
 
-  <!-- 服務項目 -->
-  <section id="services">
-    <div class="wrap">
-      <div class="section-title">
-        <h2>服務項目</h2>
-        <p>從小工具到完整系統，依你的需求和預算規劃</p>
+    <section id="learn">
+      <div class="dark">
+        <h3>你會學到這些</h3>
+        <p>從準備材料到端上桌，整個流程都會練到。</p>
+        <div class="tabs" role="tablist" id="tabs"></div>
+        <div class="tabpanel" id="tabpanel" role="tabpanel" aria-live="polite"></div>
+        <div class="day">
+          <div><b>早上</b>一般課程</div>
+          <div><b>實習課</b>切菜、煮菜</div>
+          <div><b>午餐</b>吃自己做的</div>
+          <div><b>下午</b>做點心、學服務</div>
+        </div>
+        <p class="note">※ 以上是舉例，實際課程以學校課表為準。</p>
       </div>
-      <div class="grid grid-4">
-        <article class="card">
-          <div class="icon">📦</div>
-          <h3>訂貨系統</h3>
-          <p>讓客戶自己線上下單，訂單自動彙整，不再手動抄單。</p>
-          <ul>
-            <li>線上訂貨表單／商品目錄</li>
-            <li>訂單自動彙整、出貨統計</li>
-            <li>庫存與對帳報表</li>
-            <li>手機、電腦都能用</li>
-          </ul>
-          <a class="more" href="order-system/">了解更多 →</a>
-        </article>
-        <article class="card">
-          <div class="icon">📅</div>
-          <h3>排課・排班系統</h3>
-          <p>補習班排課、餐廳門市排班，一鍵自動排好。</p>
-          <ul>
-            <li>老師／教室／班級課表</li>
-            <li>員工排班、人力需求</li>
-            <li>撞課、缺人、請假自動提醒</li>
-            <li>手機查課表、班表</li>
-          </ul>
-          <a class="more" href="scheduling-system/">了解更多 →</a>
-        </article>
-        <article class="card">
-          <div class="icon">📊</div>
-          <h3>Excel 系統與整理</h3>
-          <p>把雜亂的資料整理好，報表一鍵產出。</p>
-          <ul>
-            <li>Excel／Google 試算表自動化</li>
-            <li>函數、樞紐分析、VBA 巨集</li>
-            <li>多個檔案合併整理</li>
-            <li>客製化報表範本</li>
-          </ul>
-          <a class="more" href="excel-system/">了解更多 →</a>
-        </article>
-        <article class="card">
-          <div class="icon">✅</div>
-          <h3>進貨驗收系統</h3>
-          <p>貨到時用平板點貨，對帳不再頭痛。</p>
-          <ul>
-            <li>照叫貨單逐項點貨</li>
-            <li>少送、品質不好拍照留證</li>
-            <li>銷貨單拍照自動讀金額</li>
-            <li>月底自動對帳</li>
-          </ul>
-          <a class="more" href="receiving-system/">了解更多 →</a>
-        </article>
-        <article class="card">
-          <div class="icon">🌐</div>
-          <h3>網站架設</h3>
-          <p>讓客人在 Google 找得到你，一看就知道你在做什麼。</p>
-          <ul>
-            <li>形象官網、作品集、店家介紹</li>
-            <li>手機、電腦都好看</li>
-            <li>Google 搜尋設定（SEO）</li>
-            <li>LINE、電話、表單一鍵聯絡</li>
-          </ul>
-          <a class="more" href="website/">了解更多 →</a>
-        </article>
-      </div>
-    </div>
-  </section>
+    </section>
 
-  <!-- 線上試玩 -->
-  <section id="try" style="padding-top:0">
-    <div class="wrap">
-      <div class="section-title">
-        <h2>🖐 線上試玩</h2>
-        <p>不用註冊，手機打開就能玩。資料都是示範用，只存在你的瀏覽器。</p>
+    <section id="jp">
+      <div class="jp">
+        <span class="badge">學校特色</span>
+        <h2>日料專班</h2>
+        <p class="lead">喜歡壽司、丼飯、拉麵？來這裡把日本料理學起來。</p>
+        <div class="grid">
+          <div class="card"><h3>學日本料理</h3><p>從食材、刀工到擺盤，學會日式料理的基本功。</p></div>
+          <div class="card"><h3>少見的專班</h3><p>其他學校不一定有，特色課程讓你更有記憶點。</p></div>
+          <div class="card"><h3 class="todo">【填入課程內容】</h3><p>例如壽司、丼飯、日式炸物。</p></div>
+          <div class="card"><h3 class="todo">【填入招生名額】</h3><p>例如今年招幾班、幾人。</p></div>
+        </div>
+        <p class="note" style="color:var(--red)">※ 專班的課程與名額請以學校公告為準。</p>
+        <p style="margin-top:16px"><a class="btn" href="#book">我想了解日料專班</a></p>
       </div>
-      <div class="grid try-grid">
-        <a class="card try" href="demo/">
-          <div class="icon">📦</div>
-          <h3>訂貨系統</h3>
-          <p>用老師身分下單，再切換成管理者，看訂單自動彙整、公克換成斤兩、估算金額。</p>
-          <span class="try-btn">開始試玩 →</span>
-        </a>
-        <a class="card try" href="demo/receive/">
-          <div class="icon">✅</div>
-          <h3>進貨驗收系統</h3>
-          <p>照叫貨單點貨，少送、品質不好拍照留證，簽名完成，月底自動和發票對帳。</p>
-          <span class="try-btn">開始試玩 →</span>
-        </a>
-        <a class="card try" href="demo/shift/">
-          <div class="icon">👥</div>
-          <h3>排班系統</h3>
-          <p>以餐廳為例：缺人、請假、超時自動提醒，一鍵自動排班、工時平均。</p>
-          <span class="try-btn">開始試玩 →</span>
-        </a>
-        <a class="card try" href="demo/schedule/">
-          <div class="icon">📅</div>
-          <h3>排課系統</h3>
-          <p>老師、教室、班級撞課立刻標紅，一鍵自動排好整週課表、零衝堂。</p>
-          <span class="try-btn">開始試玩 →</span>
-        </a>
-      </div>
-    </div>
-  </section>
+    </section>
 
-  <!-- 作品案例 -->
-  <section id="cases" style="padding-top:0">
-    <div class="wrap">
-      <div class="section-title">
-        <h2>作品案例</h2>
-        <p>實際開發、正在使用中的系統（畫面為示範資料，點圖片可放大）</p>
+    <section>
+      <div class="sec-title"><h2><span class="tape">你可能會想問</span></h2></div>
+      <div class="worry">
+        <details class="q"><summary>我完全不會煮怎麼辦？</summary><p>沒問題，從最基本的開始學。老師和助理會一步一步教。</p></details>
+        <details class="q"><summary>讀技職會不會比較差？</summary><p>不會。有技術、有證照，畢業後選擇更多。</p></details>
+        <details class="q"><summary>男生女生都可以讀嗎？</summary><p>都可以，廚房比的是手藝和用心。</p></details>
+        <details class="q"><summary>可以先去看看嗎？</summary><p>可以，歡迎來參觀教室和實習課。往下填「預約參觀」就好。</p></details>
       </div>
-      <div class="grid grid-2">
-        <article class="card case">
-          <a class="shot" href="img/case-order.jpg" target="_blank"><img src="img/case-order-thumb.jpg" alt="訂貨系統畫面：老師的訂購清單，依廠商分類、自動估算金額" loading="lazy"></a>
-          <div class="who">訂貨系統｜高職餐飲科</div>
-          <h3>餐飲科食材訂貨系統</h3>
-          <p>全科老師用手機上網訂食材，系統自動彙整成每家廠商的叫貨單。</p>
-          <ul>
-            <li>每週自動鎖單，截止後不能再改</li>
-            <li>拍照或上傳 PDF 請料單，自動辨識食材</li>
-            <li>一鍵產生扣貨單、訂貨單、廠商叫貨單</li>
-            <li>LINE 官方帳號通知老師、提醒還沒訂的課</li>
-          </ul>
-          <div class="result">成果：從手抄、對單，變成一鍵產生各廠商叫貨單</div>
-          <a class="more" href="order-system/">看詳細介紹與影片 →</a>
-        </article>
-        <article class="card case">
-          <a class="shot" href="img/case-convert.jpg" target="_blank"><img src="img/case-convert-thumb.jpg" alt="單位換算畫面：老師訂的公克自動換算成斤兩，彙整成廠商扣貨單" loading="lazy"></a>
-          <div class="who">Excel 系統｜成本換算</div>
-          <h3>食材單位與成本換算</h3>
-          <p>老師用各種單位訂貨，系統自動換算成廠商要的單位，並估算成本。</p>
-          <ul>
-            <li>公克自動換成斤兩、公斤（1 斤＝600 g）</li>
-            <li>大匙、小匙換成公克，雞蛋重量換成顆數</li>
-            <li>單價表記錄最新價格，自動估算每家廠商金額</li>
-            <li>月結對帳：自動加總，和發票金額比對</li>
-          </ul>
-          <div class="result">成果：不用再拿計算機換算，成本一目了然</div>
-          <a class="more" href="excel-system/">看詳細介紹與影片 →</a>
-        </article>
-        <article class="card case">
-          <a class="shot" href="receiving-system/"><img src="img/case-receive-thumb.jpg" alt="進貨驗收畫面：洋蔥標記少送並填寫實到數量" loading="lazy"></a>
-          <div class="who">驗收系統｜平板點貨</div>
-          <h3>進貨驗收系統</h3>
-          <p>和訂貨系統資料互通，貨到時用平板直接點貨、留紀錄。</p>
-          <ul>
-            <li>少送、送錯、品質不好一鍵標記，可拍照留證</li>
-            <li>拍銷貨單，自動讀出品項、數量、金額</li>
-            <li>驗收人手寫簽名，存到雲端</li>
-          </ul>
-          <div class="result">成果：叫貨、驗收、對帳全部串在一起</div>
-          <a class="more" href="receiving-system/">看詳細介紹與影片 →</a>
-        </article>
-        <article class="card case">
-          <a class="shot" href="img/case-web.jpg" target="_blank"><img src="img/case-web-thumb.jpg" alt="網站架設作品：煒程式工作室官網首頁" loading="lazy"></a>
-          <div class="who">網站架設｜個人工作室</div>
-          <h3>煒程式工作室官網</h3>
-          <p>就是你現在看到的這個網站：從設計、撰寫內容到上線，全部自己完成。</p>
-          <ul>
-            <li>手機、電腦版面自動調整</li>
-            <li>Google 搜尋設定（SEO）、網站地圖</li>
-            <li>LINE 官方帳號、電話、需求表單</li>
-            <li>免費主機架設，之後可綁自己的網址</li>
-          </ul>
-          <div class="result">成果：一天內從零到上線，客人搜尋得到</div>
-          <a class="more" href="website/">看詳細介紹 →</a>
-        </article>
-      </div>
-    </div>
-  </section>
+    </section>
 
-  <!-- 操作影片 -->
-  <section id="videos" style="padding-top:0">
-    <div class="wrap">
-      <div class="section-title">
-        <h2>實際操作影片</h2>
-        <p>看看系統真正用起來的樣子（畫面為示範資料）｜想自己動手？<a href="#try" style="color:var(--brand);font-weight:700">🖐 到「線上試玩」玩玩看 →</a></p>
+    <section id="results">
+      <div class="sec-title"><h2><span class="tape">我們的校隊拿獎了</span></h2><p>點照片可以放大</p></div>
+      <div class="team">
+        <button class="shot" type="button" data-src="img/chinese.jpg" data-cap="中餐校隊"><img src="img/chinese.jpg" alt="中餐校隊的獎盃、獎牌和獎狀" loading="lazy"><span><b>中餐校隊</b><small>獎盃、獎牌、獎狀</small></span></button>
+        <button class="shot" type="button" data-src="img/drinks.jpg" data-cap="飲料調製校隊"><img src="img/drinks.jpg" alt="飲料調製校隊的獎牌、獎狀和感謝狀" loading="lazy"><span><b>飲料調製校隊</b><small>花式調酒、傳統調酒、咖啡</small></span></button>
+        <button class="shot" type="button" data-src="img/bakery.jpg" data-cap="烘焙校隊"><img src="img/bakery.jpg" alt="烘焙校隊的獎狀和作品" loading="lazy"><span><b>烘焙校隊</b><small>獎狀、點心作品</small></span></button>
+        <button class="shot" type="button" data-src="img/service.jpg" data-cap="餐服校隊"><img src="img/service.jpg" alt="餐服校隊的獎牌、獎狀和餐巾摺花" loading="lazy"><span><b>餐服校隊</b><small>獎牌、獎狀、餐巾摺花</small></span></button>
       </div>
-      <div class="vids">
-        <figure class="vid vid-tall">
-          <video src="video/demo-order.mp4" poster="video/demo-order.jpg" controls playsinline preload="none"></video>
-          <figcaption>▶ 老師用手機訂貨</figcaption>
-        </figure>
-        <figure class="vid vid-mid">
-          <video src="video/demo-receive.mp4" poster="video/demo-receive.jpg" controls playsinline preload="none"></video>
-          <figcaption>▶ 貨到了，用平板點貨驗收</figcaption>
-        </figure>
-        <figure class="vid vid-wide">
-          <video src="video/demo-vendor.mp4" poster="video/demo-vendor.jpg" controls playsinline preload="none"></video>
-          <figcaption>▶ 一鍵產生廠商單，公克自動換算成斤兩</figcaption>
-        </figure>
-        <figure class="vid vid-wide">
-          <video src="video/demo-schedule.mp4" poster="video/demo-schedule.jpg" controls playsinline preload="none"></video>
-          <figcaption>▶ 排課：撞課自動標紅，一鍵排完整週課表</figcaption>
-        </figure>
-        <figure class="vid vid-wide">
-          <video src="video/demo-shift.mp4" poster="video/demo-shift.jpg" controls playsinline preload="none"></video>
-          <figcaption>▶ 排班：缺人、請假自動提醒，一鍵排好整週班表</figcaption>
-        </figure>
-      </div>
-    </div>
-  </section>
+      <div class="lb" id="lb" role="dialog" aria-modal="true" aria-label="放大照片" hidden><img id="lbimg" alt=""><p id="lbcap"></p><button class="btn" id="lbclose" type="button">關閉</button></div>
+    </section>
 
-  <!-- 客戶推薦：收到第一則真實推薦後，把 hidden 拿掉並照下面的格式加卡片 -->
-  <section id="reviews" style="padding-top:0" hidden>
-    <div class="wrap">
-      <div class="section-title">
-        <h2>客戶推薦</h2>
-        <p>實際使用過系統的人怎麼說</p>
+    <section>
+      <div class="sec-title"><h2><span class="tape">還有其他科</span></h2><p>三信家商共有九個職業類科</p></div>
+      <div class="grid">
+        <div class="card"><h3>商業經營科</h3><p>學行銷、會計、開店。</p></div>
+        <div class="card"><h3>資料處理科</h3><p>學電腦和資料整理。</p></div>
+        <div class="card"><h3>電競專班</h3><p>跟業界合作的特色班。</p></div>
+        <div class="card"><h3>更多科別</h3><p>看<a href="https://www.sanhsin.edu.tw/sansin2017/index.html">學校官網</a></p></div>
       </div>
-      <div class="grid reviews">
-        <!--
-        <figure class="card review">
-          <div class="stars" aria-label="5 顆星">★★★★★</div>
-          <blockquote>推薦內容寫在這裡。</blockquote>
-          <figcaption>— 某某老師｜高職餐飲科</figcaption>
-        </figure>
-        -->
-      </div>
-    </div>
-  </section>
+    </section>
 
-  <!-- 關於我 -->
-  <section id="about" style="padding-top:0">
-    <div class="wrap">
-      <div class="card about">
-        <div class="avatar">煒<small><i>程</i>式工作室</small></div>
-        <div>
-          <h2>關於煒程式工作室 👋</h2>
-          <p>「煒程式工作室」的「<strong>煒</strong>」是光亮的意思，希望讓混亂的資料變得清楚；「<strong>程</strong>」就是每天在寫的<strong>程式</strong>。</p>
-          <p>我做過訂貨系統、排課系統，也常幫人把雜亂的 Excel 整理成一鍵就能產出的報表。我相信好的系統不用複雜，要讓你打開就會用、每天幫你省下時間。</p>
-          <div class="name-meaning">
-            <div><b>煒</b>光亮，讓資料一目了然</div>
-            <div><b>程</b>程式，幫你自動化</div>
-          </div>
-          <p style="margin-top:14px"><a href="https://www.instagram.com/wei.05_03/" target="_blank" rel="noopener" style="color:var(--brand);font-weight:700">📷 追蹤我的 Instagram @wei.05_03 →</a></p>
+    <section id="dish">
+      <div class="sec-title"><h2><span class="tape">設計你的招牌料理</span></h2><p>點一點，看看你會做出什麼</p></div>
+      <div class="builder">
+        <div class="pick"><b>1. 選主食</b><div class="opts2" data-g="0"></div></div>
+        <div class="pick"><b>2. 選主角</b><div class="opts2" data-g="1"></div></div>
+        <div class="pick"><b>3. 選醬汁</b><div class="opts2" data-g="2"></div></div>
+        <div class="dish" aria-live="polite"><p>你的招牌料理</p><h3 id="dishname"></h3><p>進餐飲科，把它真的做出來！</p></div>
+      </div>
+    </section>
+
+    <section id="quiz">
+      <div class="sec-title"><h2><span class="tape">你適合餐飲科嗎？</span></h2><p>5 題，30 秒</p></div>
+      <div class="quiz" id="quizbox" aria-live="polite"></div>
+    </section>
+
+    <section>
+      <div class="final">
+        <h2>名額有限，先來看看吧</h2>
+        <a class="btn" href="#contact">我要參觀</a>
+      </div>
+    </section>
+
+    <section id="book">
+      <div class="sec-title"><h2><span class="tape">預約參觀</span></h2><p>填好後複製訊息，傳給我就完成</p></div>
+      <div class="paper">
+        <form class="form" id="bookform">
+          <label for="f-name">你的名字<input id="f-name" type="text" required></label>
+          <label for="f-school">就讀國中<input id="f-school" type="text"></label>
+          <label for="f-grade">年級<select id="f-grade"><option>國三</option><option>國二</option><option>國一</option><option>家長代填</option></select></label>
+          <label for="f-time">方便的時間<input id="f-time" type="text" placeholder="例如：週三下午"></label>
+          <label class="full" for="f-ask">想問的事<input id="f-ask" type="text" placeholder="例如：想看實習課"></label>
+          <div class="full"><button class="btn" type="submit">產生預約訊息</button></div>
+        </form>
+        <div class="msg" id="bookmsg" hidden></div>
+        <button class="btn alt" id="copybtn" type="button" hidden style="margin:12px 0 0">複製訊息</button>
+        <p id="copystate" style="margin-top:8px"></p>
+      </div>
+    </section>
+
+    <section id="contact">
+      <div class="sec-title"><h2><span class="tape">有問題找我</span></h2><p>我是餐飲科助理</p></div>
+      <div class="paper">
+        <div class="contact">
+          <div class="fact"><b>姓名</b><span class="todo">【請填入姓名】</span></div>
+          <div class="fact"><b>職稱</b><span>餐飲科助理</span></div>
+          <div class="fact"><b>電話</b><span class="todo">【請填入電話】</span></div>
+          <div class="fact"><b>LINE</b><span class="todo">【請填入 LINE ID】</span></div>
+          <div class="fact"><b>學校地址</b><span>高雄市苓雅區三多一路186號</span></div>
+          <div class="fact"><b>學校官網</b><span><a href="https://www.sanhsin.edu.tw/sansin2017/index.html">sanhsin.edu.tw</a></span></div>
         </div>
       </div>
-    </div>
-  </section>
-
-  <!-- 合作流程 -->
-  <section id="process" style="padding-top:0">
-    <div class="wrap">
-      <div class="section-title">
-        <h2>合作流程</h2>
-        <p>簡單四步驟，清楚透明</p>
-      </div>
-      <div class="steps">
-        <div class="step"><h3>免費諮詢</h3><p>聊聊你現在的工作方式和遇到的問題。</p></div>
-        <div class="step"><h3>規劃報價</h3><p>提出功能規劃與報價，確認後才開始。</p></div>
-        <div class="step"><h3>開發測試</h3><p>過程中讓你試用，隨時調整。</p></div>
-        <div class="step"><h3>交付教學</h3><p>完成交付並教你使用，提供售後維護。</p></div>
-      </div>
-    </div>
-  </section>
-
-  <!-- 收費方式 -->
-  <section id="pricing" style="padding-top:0">
-    <div class="wrap">
-      <div class="section-title">
-        <h2>收費方式</h2>
-        <p>以下為參考起價，實際依功能與資料量報價。<b>免費諮詢、免費估價</b>，確認報價後才開始。</p>
-      </div>
-      <div class="offer">🎉 開幕優惠：前 3 位客戶享 <b>9 折</b></div>
-      <div class="er">
-        <div class="er-l"><div class="er-t">🩹 Excel 急診</div><div class="er-s">公式出錯、資料整理、做報表，一個問題就能問</div>
-          <div class="er-p"><span><b>小急診</b> NT$500</span><span><b>中急診</b> NT$1,000～1,500</span><span><b>大急診</b> 先估價</span></div>
-          <div class="er-n">先估價、同意才收費・含 1 次免費小修改・平日晚上回覆、1～2 天完成</div></div>
-        <a class="btn btn-line" href="https://line.me/R/oaMessage/@376yuevo/?Excel%E6%80%A5%E8%A8%BA" target="_blank" rel="noopener">傳 LINE 問問看 →</a>
-      </div>
-      <div class="grid price-grid">
-        <div class="card price"><div class="icon">⚙️</div><h3>Excel 自動化</h3><div class="amt">NT$5,000 <small>起</small></div><p>多檔合併、報表一鍵產出、成本換算</p></div>
-        <div class="card price"><div class="icon">🌐</div><h3>形象網站</h3><div class="amt">NT$8,000 <small>起</small></div><p>設計、內容、Google 搜尋設定，主機免費</p></div>
-        <div class="card price hl"><div class="icon">📦</div><h3>客製系統</h3><div class="amt">NT$20,000 <small>起</small></div><p>訂貨、排課・排班、進貨驗收，依功能與人數報價</p></div>
-      </div>
-      <ul class="pay">
-        <li>💬 免費諮詢、免費估價，報價確認後才開始</li>
-        <li>💳 訂金 50%，完成驗收後付尾款；大型系統可分期</li>
-        <li>🛠️ 交付後 1 個月內免費小幅修改，之後可按次或月費維護</li>
-      </ul>
-    </div>
-  </section>
-
-  <!-- 常見問題 -->
-  <section id="faq" style="padding-top:0">
-    <div class="wrap" style="max-width:760px">
-      <div class="section-title">
-        <h2>常見問題</h2>
-      </div>
-      <details>
-        <summary>做一套系統大概多少錢？</summary>
-        <p>參考起價：Excel 急診 NT$500 起、Excel 自動化 NT$5,000 起、形象網站 NT$8,000 起、客製系統 NT$20,000 起。實際依功能與資料量報價，歡迎先免費諮詢、免費估價。<a href="#pricing" style="color:var(--brand);font-weight:700">看收費方式 →</a></p>
-      </details>
-      <details>
-        <summary>只有一個 Excel 小問題，也可以找你嗎？</summary>
-        <p>可以！「Excel 急診」小問題 NT$500 起，把截圖或檔案傳到 LINE，先估價、你同意才開始，通常 1～2 天完成。<a href="https://line.me/R/oaMessage/@376yuevo/?Excel%E6%80%A5%E8%A8%BA" target="_blank" rel="noopener" style="color:var(--brand);font-weight:700">傳 LINE 問問看 →</a></p>
-      </details>
-      <details>
-        <summary>需要多久時間完成？</summary>
-        <p>簡單的 Excel 自動化通常幾天內完成；訂貨、排課系統依功能約 1–4 週。</p>
-      </details>
-      <details>
-        <summary>我不懂電腦，用得來嗎？</summary>
-        <p>可以！系統會依照你習慣的方式設計，交付時也會一步一步教學。</p>
-      </details>
-      <details>
-        <summary>不在高雄也可以合作嗎？</summary>
-        <p>可以！系統都是用網頁和 Google 試算表製作，用 LINE、視訊就能討論和教學，全台灣都能合作。在高雄的話也可以約面談。</p>
-      </details>
-      <details>
-        <summary>做完之後可以修改嗎？</summary>
-        <p>可以，交付後提供一段時間的免費小幅修改，之後也能依需求加功能。</p>
-      </details>
-    </div>
-  </section>
-
-  <!-- 聯絡 -->
-  <section id="contact" style="padding-top:0">
-    <div class="wrap">
-      <div class="contact">
-        <div class="section-title">
-          <h2>免費諮詢，聊聊你的需求</h2>
-          <p>💬 <b>建議優先加 LINE 留言</b>，上班時間也收得到，通常 24 小時內回覆｜高雄可約面談，全台線上服務</p>
-        </div>
-        <div class="contact-grid">
-          <div class="contact-ways">
-            <a class="btn btn-line" href="https://line.me/R/ti/p/@376yuevo" target="_blank" rel="noopener">加 LINE 諮詢（@376yuevo）・推薦</a>
-            <a class="btn btn-ig" href="https://www.instagram.com/wei.05_03/" target="_blank" rel="noopener">📷 Instagram：@wei.05_03</a>
-            <a class="btn btn-ghost" href="mailto:win20040503@gmail.com">Email：win20040503@gmail.com</a>
-            <a class="btn btn-ghost" href="tel:0903667950">電話：0903-667-950<br><small style="font-weight:500;opacity:.85">平日 18:00 後、週末 10:00–20:00</small></a>
-          </div>
-          <form id="inquiry">
-            <label>你的稱呼
-              <input name="name" required placeholder="例如：王小姐">
-            </label>
-            <label>聯絡方式（LINE / 電話 / Email）
-              <input name="contact" required>
-            </label>
-            <label>想做的系統
-              <select name="type">
-                <option>訂貨系統</option>
-                <option>排課・排班系統</option>
-                <option>Excel 系統／整理</option>
-                <option>進貨驗收系統</option>
-                <option>網站架設</option>
-                <option>其他／還不確定</option>
-              </select>
-            </label>
-            <label>簡單描述你的需求
-              <textarea name="msg" placeholder="例如：目前用 LINE 接單，每天大約 30 筆…"></textarea>
-            </label>
-            <button class="btn" type="submit">送出需求</button>
-          </form>
-        </div>
-      </div>
-    </div>
-  </section>
+    </section>
+  </div>
 </main>
 
 <footer>
-  © <span id="year"></span> 煒程式工作室｜訂貨系統・排課系統・Excel 自動化・網站架設
-｜<a href="privacy/">隱私權說明</a>｜<a href="https://www.instagram.com/wei.05_03/" target="_blank" rel="noopener">📷 Instagram</a></footer>
+  <div class="wrap">三信家商餐飲科介紹網頁。正式招生資訊請看學校官網公告。</div>
+</footer>
 
 <script>
-  document.getElementById('year').textContent = new Date().getFullYear();
-
-  // 表單送出：打開使用者的 Email 程式，自動帶入需求內容
-  const MY_EMAIL = 'win20040503@gmail.com';
-  document.getElementById('inquiry').addEventListener('submit', function (e) {
-    e.preventDefault();
-    const f = new FormData(this);
-    const subject = '系統諮詢：' + f.get('type') + '（' + f.get('name') + '）';
-    const body = '稱呼：' + f.get('name') + '\n聯絡方式：' + f.get('contact') +
-                 '\n想做的系統：' + f.get('type') + '\n\n需求：\n' + f.get('msg');
-    location.href = 'mailto:' + MY_EMAIL + '?subject=' + encodeURIComponent(subject) +
-                    '&body=' + encodeURIComponent(body);
+(function(){
+  var qs=["看到好吃的，你會想知道怎麼做？","你喜歡動手做，不喜歡一直坐著聽課？","你想早點學會一技之長？","你喜歡跟同學一起完成一件事？","做出東西被稱讚，你會很開心？"];
+  var box=document.getElementById("quizbox"), i=0, yes=0;
+  function ask(){
+    box.innerHTML='<div class="prog">第 '+(i+1)+' / '+qs.length+' 題</div><div class="qt"></div><div class="opts"><button class="btn" id="qy" type="button">是</button><button class="btn no2" id="qn" type="button">還好</button></div>';
+    box.querySelector(".qt").textContent=qs[i];
+    document.getElementById("qy").onclick=function(){yes++;next()};
+    document.getElementById("qn").onclick=next;
+  }
+  function next(){i++; if(i<qs.length){ask()}else{done()}}
+  function done(){
+    var t=yes>=4?"你超適合餐飲科！":yes>=2?"你有機會，來看看吧":"先來參觀，再決定也可以";
+    var d=yes>=4?"你的答案很像餐飲科的學生。":yes>=2?"有興趣的部分，進來可以越練越強。":"到現場看實習課，也許會有新發現。";
+    box.innerHTML='<div class="result"><h3></h3><p></p></div><a class="btn" href="#contact">我要參觀</a> <button class="btn no2" id="again" type="button">再測一次</button>';
+    box.querySelector("h3").textContent=t; box.querySelector("p").textContent="你答了 "+yes+" 個「是」。"+d;
+    document.getElementById("again").onclick=function(){i=0;yes=0;ask()};
+  }
+  ask();
+})();
+</script>
+<script>
+(function(){
+  /* 學習分頁 */
+  var data=[["中餐","練刀工，學炒、煮、蒸，做出一桌中式料理。"],["飲料調製","分成花式調酒、傳統調酒和咖啡三個方向，練習手法、搖動和沖煮。"],["烘焙","做麵包、餅乾、蛋糕等點心，還要學擺盤。"],["餐服技術","學接待客人、餐桌布置、摺餐巾和上菜。"]];
+  var tabs=document.getElementById("tabs"), panel=document.getElementById("tabpanel");
+  data.forEach(function(d,k){
+    var b=document.createElement("button");b.type="button";b.className="tab";b.setAttribute("role","tab");b.textContent=d[0];
+    b.onclick=function(){sel(k)};tabs.appendChild(b);
   });
+  function sel(k){
+    Array.prototype.forEach.call(tabs.children,function(b,j){b.setAttribute("aria-selected",j===k?"true":"false")});
+    panel.textContent=data[k][1];
+  }
+  sel(0);
+  /* 照片放大 */
+  var lb=document.getElementById("lb"), lbimg=document.getElementById("lbimg"), lbcap=document.getElementById("lbcap");
+  function closeLb(){lb.hidden=true}
+  document.querySelectorAll(".shot").forEach(function(s){
+    s.onclick=function(){lbimg.src=s.getAttribute("data-src");lbimg.alt=s.getAttribute("data-cap");lbcap.textContent=s.getAttribute("data-cap");lb.hidden=false;document.getElementById("lbclose").focus()};
+  });
+  document.getElementById("lbclose").onclick=closeLb;
+  lb.addEventListener("click",function(e){if(e.target===lb)closeLb()});
+  document.addEventListener("keydown",function(e){if(e.key==="Escape")closeLb()});
+  /* 招牌料理 */
+  var groups=[["飯","麵","吐司"],["雞腿","牛肉","蛋","鮮蔬"],["蒜香","茄汁","咖哩","奶油"]];
+  var chosen=[0,0,0], name=document.getElementById("dishname");
+  function show(){name.textContent=groups[2][chosen[2]]+groups[1][chosen[1]]+groups[0][chosen[0]]}
+  document.querySelectorAll(".opts2").forEach(function(box){
+    var g=+box.getAttribute("data-g");
+    groups[g].forEach(function(t,k){
+      var b=document.createElement("button");b.type="button";b.className="opt";b.textContent=t;
+      b.setAttribute("aria-pressed",k===0?"true":"false");
+      b.onclick=function(){chosen[g]=k;Array.prototype.forEach.call(box.children,function(c,j){c.setAttribute("aria-pressed",j===k?"true":"false")});show()};
+      box.appendChild(b);
+    });
+  });
+  show();
+  /* 預約訊息 */
+  var form=document.getElementById("bookform"), msg=document.getElementById("bookmsg"), cb=document.getElementById("copybtn"), st=document.getElementById("copystate");
+  form.addEventListener("submit",function(e){
+    e.preventDefault();
+    var v=function(id){return document.getElementById(id).value.trim()||"（未填）"};
+    msg.textContent="你好，我想預約參觀三信家商餐飲科。\n名字："+v("f-name")+"\n國中："+v("f-school")+"\n年級："+v("f-grade")+"\n方便時間："+v("f-time")+"\n想問："+v("f-ask");
+    msg.hidden=false;cb.hidden=false;st.textContent="";
+  });
+  cb.onclick=function(){
+    try{navigator.clipboard.writeText(msg.textContent).then(function(){st.textContent="已複製，貼到 LINE 傳給我。"},function(){st.textContent="複製失敗，請手動選取上面的文字。"})}
+    catch(err){st.textContent="複製失敗，請手動選取上面的文字。"}
+  };
+})();
 </script>
 </body>
 </html>
