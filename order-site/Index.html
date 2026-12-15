@@ -2069,17 +2069,21 @@
     return Promise.race([p, new Promise(function (r) { setTimeout(function () { r(null); }, 3000); })]);
   }
   function snapNote(x) { var d = new Date(x.at); return '⚡ 先顯示 ' + (d.getMonth() + 1) + '/' + d.getDate() + ' ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2) + ' 的內容，正在更新成最新的…'; }
+  // 錯誤紀錄只記「真的報錯」的：背景自己跑的（登入預讀、每隔一陣子問資料有沒有變）失敗了不記，使用者根本沒感覺；
+  // 自動重試、同時送兩次有一次成功的也不記，最後還是失敗才記一筆
+  var BG_CALL = false, BG_FN = /^(getDataVer|ping|speed|logClientError)$/;
   function call(fn) {
-    var args = arguments, tries = 0;
+    var args = arguments, tries = 0, quiet = BG_CALL || BG_FN.test(fn);
+    var rep = function (e) { if (!quiet) reportError(fn, e && (e.raw || e.message)); throw e; };
     if (RCACHE_FN.test(fn)) {
       var key = JSON.stringify(Array.prototype.slice.call(args)), hit = RCACHE[key];
       var copy = function (v) { return v == null ? v : JSON.parse(JSON.stringify(v)); };   // 每次給一份新的（畫面會在資料上加標記，不能共用同一份）
       // 訂單彙整（完整版）留 10 分鐘，畫面會在背景再拿最新的對一次；廠商訂貨單用的（精簡版、叫貨紀錄）只留 90 秒
       var ttl = fn === 'adminGetOrders' && !args[4] ? 600000 : RCACHE_MS;
-      if (hit && Date.now() - hit.t < ttl) { speedLog(fn + '（暫存）', 0, true); return hit.p.then(copy); }
+      if (hit && Date.now() - hit.t < ttl) { speedLog(fn + '（暫存）', 0, true); return hit.p.then(copy, rep); }
       var p0 = callRead(args).catch(function (e) { delete RCACHE[key]; throw e; });
       RCACHE[key] = { t: Date.now(), p: p0 };
-      return p0.then(copy);
+      return p0.then(copy, rep);
     }
     if (!READ_FN.test(fn) && !/^(logClientError|speed|ping|checkOrderQty|checkDuplicateOrders|foundEgg|gameClear|adminAchievements|adminBadgeFeed|adminScheduleTeachers|adminItemsAll|adminPrice|adminQtyCheckTrial|adminHolidayOrders|adminBatchReturnPreview|adminSlipItems|adminCrewRoster$|adminReceiveSite)/.test(fn)) rcacheClear();   // 寫入：清掉暫存（只讀不寫的不用清）
     var go = function () {
@@ -2088,7 +2092,7 @@
         throw e;
       });
     };
-    return go();
+    return go().catch(rep);
   }
   function call1(fn) {
     var args = Array.prototype.slice.call(arguments, 1), t0 = Date.now();
@@ -2109,8 +2113,9 @@
             reject(new Error('登入已逾時'));
             return;
           }
-          reportError(fn, msg);
-          reject(new Error(msg.replace(/^Error:\s*/, '').replace(/^Exception:\s*/, '')));
+          // 不在這裡記錯誤：同一個讀取可能還會自動重試、或另一次先成功，交給 call() 看最後結果再記
+          var er = new Error(msg.replace(/^Error:\s*/, '').replace(/^Exception:\s*/, '')); er.raw = msg;
+          reject(er);
         });
       if (typeof runner[fn] !== 'function') {
         // 網頁是新版、但 Apps Script 的 Code.gs 還是舊版（或沒部署新版本）時會發生
@@ -2553,7 +2558,9 @@
   function pfQueue(f) {
     pfQ = pfQ.then(function () {
       if (!data || !token || document.hidden) return;
-      try { return Promise.race([Promise.resolve(f()).catch(function () {}), new Promise(function (r) { setTimeout(r, 20000); })]); } catch (e) {}   // 卡住超過 20 秒就換下一個
+      var p; BG_CALL = true;
+      try { p = f(); } catch (e) {} finally { BG_CALL = false; }   // 這時送出去的都算背景，失敗不記錯誤
+      return Promise.race([Promise.resolve(p).catch(function () {}), new Promise(function (r) { setTimeout(r, 20000); })]);   // 卡住超過 20 秒就換下一個
     });
   }
   function prefetchPages() {
