@@ -13,7 +13,7 @@
 const SPREADSHEET_ID = '1qIQe4STafrhzQk4I7NLkZQxJGe5hozf0g04zvJ-qZ_I';   // 訂貨系統的試算表
 const SITE_TITLE = '三信家商餐飲科 進貨驗收';
 const PHOTO_FOLDER_NAME = '三信家商餐飲科進貨銷貨單';   // 銷貨單照片放在雲端硬碟這個資料夾（每週一個子資料夾）
-const SHEET = { purchase: '叫貨紀錄', checks: '驗收紀錄', lines: '驗收明細', slip: '銷貨單明細', prices: '單價表', items: '食材總表', drafts: '驗收暫存' };
+const SHEET = { purchase: '叫貨紀錄', purchaseHist: '歷史叫貨紀錄', checks: '驗收紀錄', lines: '驗收明細', slip: '銷貨單明細', prices: '單價表', items: '食材總表', drafts: '驗收暫存' };
 const DRAFT_HEADERS = ['驗收編號', '暫存時間', '內容'];
 const SLIP_REC = '銷貨單紀錄', SLIP_REC_HEADERS = ['驗收編號', '送貨日期（起）', '廠商', '送貨組別', '銷貨單照片', '銷貨單金額', '銷貨單合計', '備註', '更新時間', '更新人', '沒有銷貨單', '發票號碼', '發票日期', '發票金額', '經費編號', '發票經費編號', '發票照片'];   // 一張銷貨單可以有好幾張發票：一行一張   // 沒有銷貨單：颱風假、停課整張沒送時填原因
 const CHECK_HEADERS = ['驗收編號', '送貨日期（起）', '送貨日期（迄）', '廠商', '送貨組別', '驗收時間', '品項數', '問題數', '銷貨單照片', '備註', '驗收人', '銷貨單金額', '銷貨單合計', '簽名人', '驗收人簽名'];
@@ -304,8 +304,21 @@ function lastUnits_() {
 }
 
 /** 叫貨紀錄裡送貨日期在 f～t（'yyyy-MM-dd'）的 */
+/**
+ * 叫貨紀錄再加上「歷史叫貨紀錄」（訂貨網每週把送貨日期超過 30 天的搬過去）裡送貨日期在 since 以後的。
+ * 要查的日期都還在叫貨紀錄裡就不讀歷史。
+ */
+function purRowsSince_(since) {
+  const rows = readTable_(SHEET.purchase, ['送貨日期', '廠商', '食材名稱']).rows;
+  let min = '';
+  rows.forEach(function (r) { const d = purchaseDate_(r['送貨日期']); if (/^\d{4}-/.test(d) && (!min || d < min)) min = d; });
+  if (since && min && since >= min) return rows;
+  const sh = ss_().getSheetByName(SHEET.purchaseHist);
+  if (!sh || sh.getLastRow() < 2) return rows;
+  return rows.concat(readTable_(SHEET.purchaseHist, ['送貨日期']).rows.filter(function (r) { return !since || purchaseDate_(r['送貨日期']) >= since; }));
+}
 function purchaseRows_(f, t) {
-  return readTable_(SHEET.purchase, ['送貨日期', '廠商', '食材名稱']).rows.map(function (r) {
+  return purRowsSince_(f).map(function (r) {
     return {
       date: purchaseDate_(r['送貨日期']), group: String(r['送貨組別'] || '').trim(), vendor: String(r['廠商'] || '').trim(),
       className: String(r['上課班級'] || '').trim(), teacher: String(r['老師'] || '').trim(), name: String(r['食材名稱'] || '').trim(),
@@ -2015,7 +2028,7 @@ function hxGet_(vendor, ym) {
   list.forEach(function (x) { vendors[x.vendor] = true; });
   // 最近三個月有叫貨的廠商也列進選單
   const now = today_();
-  readTable_(SHEET.purchase, []).rows.forEach(function (r) {
+  purRowsSince_(dateStr_(addDays_(now, -100))).forEach(function (r) {
     const d = parseDate_(purchaseDate_(r['送貨日期']));
     if (!d || d < addDays_(now, -100)) return;
     const v = String(r['廠商'] || '').trim(), sv = SITE_VENDORS[v];

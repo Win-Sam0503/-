@@ -72,6 +72,7 @@ const LINE_BIND_MINUTES = 30;                // LINE 綁定碼有效時間
 const LINE_RESERVE = 20;                     // LINE 本月剩下的則數少於這個數字時，不再私訊老師（留給管理者通知）
 const REMIND_HOUR = 15;                     // 截止前一個上課日（截止週一＝週五）幾點用 LINE 提醒還沒訂貨的老師
 const MAINT_HOUR = 23;                       // 每週日幾點做每週維護（先備份、再封存舊訂單）
+const PUR_ARCHIVE_DAYS = 30;                // 送貨日期過了幾天的叫貨紀錄搬到「歷史叫貨紀錄」（驗收、成本、週報表常回頭看上個月，留久一點）
 const ARCHIVE_AFTER_DAYS = 14;               // 上課日期過了幾天的訂單搬到「歷史訂單」
 const BACKUP_KEEP = 4;                       // 試算表備份保留幾份（每週一份）
 const BACKUP_FOLDER_NAME = '三信家商餐飲科訂貨系統備份';
@@ -115,6 +116,7 @@ const SHEET = {
   edits: '修改紀錄',
   guoji: '國技排班',
   purchase: '叫貨紀錄',
+  purchaseHist: '歷史叫貨紀錄',
   prints: '列印紀錄',
   flags: '訂單異常',
   contacts: '廠商聯絡',
@@ -2894,6 +2896,61 @@ function purchaseDate_(v) {
   const d = toDate_(v);
   return d ? dateStr_(d) : String(v || '').trim();
 }
+/**
+ * 叫貨紀錄再加上「歷史叫貨紀錄」裡送貨日期在 since（'yyyy-MM-dd'）以後的列（標記 _archived，不能拿來改）。
+ * 要查的日期都還在叫貨紀錄裡（比裡面最早的送貨日期晚）就不讀歷史，省時間。since 空白＝全部。
+ */
+function purWithHist_(rows, since) {
+  if (since) {
+    let min = '';
+    rows.forEach(function (r) { const d = purchaseDate_(r['送貨日期']); if (/^\d{4}-/.test(d) && (!min || d < min)) min = d; });
+    if (min && since >= min) return rows;
+  }
+  const sh = ss_().getSheetByName(SHEET.purchaseHist);
+  if (!sh || sh.getLastRow() < 2) return rows;
+  const hist = readTable_(SHEET.purchaseHist, ['送貨日期']).rows.filter(function (r) { return !since || purchaseDate_(r['送貨日期']) >= since; });
+  hist.forEach(function (r) { r._archived = true; });
+  return rows.concat(hist);
+}
+/** 訂單編號 O20261015132142 → '2026-10-15'（送出那天；叫貨一定在這之後） */
+function orderNoDate_(no) { const m = String(no || '').match(/^\D*(\d{4})(\d{2})(\d{2})/); return m ? m[1] + '-' + m[2] + '-' + m[3] : ''; }
+/** 一批訂單最早的上課日期往前 14 天（叫貨送貨日一定在這之後） */
+function ordersPurSince_(orders) {
+  let min = null;
+  (orders || []).forEach(function (o) { const d = parseDate_(o.useDate); if (d && (!min || d < min)) min = d; });
+  return min ? dateStr_(addDays_(min, -14)) : '';
+}
+/** 送貨日期早於 (今天 − PUR_ARCHIVE_DAYS) 的叫貨紀錄搬到「歷史叫貨紀錄」 */
+function archiveOldPurchases_() {
+  const before = dateStr_(addDays_(today_(), -PUR_ARCHIVE_DAYS));
+  if (!ss_().getSheetByName(SHEET.purchase)) return { rows: 0, before: before };
+  const lock = scriptLock_();
+  lock.waitLock(30000);
+  try {
+    const t = readTable_(SHEET.purchase, ['送貨日期', '廠商']);
+    const old = t.rows.filter(function (r) { const d = purchaseDate_(r['送貨日期']); return /^\d{4}-\d{2}-\d{2}$/.test(d) && d < before; });
+    if (!old.length) return { rows: 0, before: before };
+    const keys = t.sheet.getRange(1, 1, 1, Math.max(t.sheet.getLastColumn(), 1)).getValues()[0].map(function (h) { return String(h).trim(); }).filter(Boolean);
+    const hsh = ensureSheet_(SHEET.purchaseHist, PURCHASE_HEADERS);
+    ensureHeaders_(hsh, keys);
+    // 上次搬到一半（已寫進歷史、還沒刪）的不重複寫
+    const sig = function (r) { return keys.map(function (k) { const v = r[k]; return v instanceof Date ? v.getTime() : String(v == null ? '' : v); }).join('\u0001'); };
+    const have = {};
+    if (hsh.getLastRow() >= 2) readTable_(SHEET.purchaseHist, ['送貨日期']).rows.forEach(function (r) { have[sig(r)] = (have[sig(r)] || 0) + 1; });
+    const toWrite = [];
+    old.forEach(function (r) {
+      const k = sig(r);
+      if (have[k]) { have[k]--; return; }
+      const o = {}; keys.forEach(function (c) { o[c] = r[c]; }); toWrite.push(o);
+    });
+    if (toWrite.length) appendRows_(SHEET.purchaseHist, toWrite, { '確定時間': 'yyyy/MM/dd HH:mm' });
+    SpreadsheetApp.flush();
+    deleteRows_(t.sheet, old.map(function (r) { return r._row; }));
+    SpreadsheetApp.flush();
+    PropertiesService.getScriptProperties().setProperty('PUR_ARCH_BEFORE', before);
+    return { rows: old.length, before: before };
+  } finally { lock.releaseLock(); }
+}
 
 /** 讀這段期間的叫貨（草稿和已確定）：[{ date, group, vendor, orderNo, className, teacher, name, id, need, needUnit, qty, unit, kind, note, status, time, by }] */
 function adminGetPurchase(token, from, to) {
@@ -2901,7 +2958,7 @@ function adminGetPurchase(token, from, to) {
   const r = purchaseRange_(from, to);
   const sh = ss_().getSheetByName(SHEET.purchase);
   if (!sh || sh.getLastRow() < 2) return [];
-  return readTable_(SHEET.purchase, ['送貨日期', '廠商', '食材名稱', '叫貨量']).rows.filter(function (x) {
+  return purWithHist_(readTable_(SHEET.purchase, ['送貨日期', '廠商', '食材名稱', '叫貨量']).rows, r.from).filter(function (x) {
     const d = purchaseDate_(x['送貨日期']);
     return d >= r.from && d <= r.to;
   }).map(function (x) {
@@ -2934,6 +2991,8 @@ function adminSavePurchase(token, from, to, vendor, rows, confirm, quiet, mailVe
   if (!Array.isArray(rows)) throw new Error('叫貨資料不正確。');
   if (rows.length > PURCHASE_MAX_ROWS) throw new Error('品項太多，請縮短日期範圍。');
   const status = confirm ? '已確定' : '草稿';
+  const archBefore = PropertiesService.getScriptProperties().getProperty('PUR_ARCH_BEFORE') || '';
+  if (archBefore && r.from < archBefore) throw new Error(archBefore + ' 以前的叫貨紀錄已經搬到「' + SHEET.purchaseHist + '」，不能再改。');
   const now = new Date();
   const out = rows.map(function (x, i) {
     const date = String(x && x.date || '');
@@ -5139,6 +5198,13 @@ function runMaintenance_() {
   }
   if (!out.error) {
     try {
+      out.purArchived = archiveOldPurchases_();
+    } catch (e) {
+      out.purError = '叫貨紀錄封存失敗：' + e.message;   // 不影響其他維護
+    }
+  }
+  if (!out.error) {
+    try {
       out.pendArchived = archivePendingReviews_();
     } catch (e) {
       out.pendError = '待審核食材紀錄封存失敗：' + e.message;   // 不影響其他維護
@@ -5154,6 +5220,8 @@ function runMaintenance_() {
   const lines = [];
   if (out.backup) lines.push('已備份試算表（保留最近 ' + BACKUP_KEEP + ' 份' + (out.backup.removed ? '，刪除 ' + out.backup.removed + ' 份舊備份' : '') + '）');
   if (!out.error) lines.push(out.orders ? '已把 ' + out.orders + ' 張舊訂單（上課日期 ' + out.before + ' 以前）搬到「' + SHEET.history + '」' : '沒有需要封存的舊訂單');
+  if (out.purArchived && out.purArchived.rows) lines.push('已把 ' + out.purArchived.rows + ' 筆舊叫貨紀錄（送貨日期 ' + out.purArchived.before + ' 以前）搬到「' + SHEET.purchaseHist + '」');
+  if (out.purError) lines.push('⚠ ' + out.purError);
   if (out.pendArchived) lines.push('已把 ' + out.pendArchived.rows + ' 筆審核完超過 ' + PENDING_KEEP_DAYS + ' 天的「待審核食材」紀錄搬到雲端硬碟「' + HISTORY_FOLDER_NAME + '」的「' + PENDING_ARCHIVE_NAME + '」');
   if (out.pendError) lines.push('⚠ ' + out.pendError);
   if (out.history) lines.push.apply(lines, historyLines_(out.history));
@@ -6293,7 +6361,7 @@ function adminWeekReport(token, from, to) {
   }).sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : SESSIONS.indexOf(a.session) - SESSIONS.indexOf(b.session) || String(a.room).localeCompare(String(b.room)); });
   // 2. 確定叫貨（一家廠商一個送貨組別一張）
   const pur = {};
-  if (has(SHEET.purchase)) readTable_(SHEET.purchase, ['送貨日期', '廠商']).rows.forEach(function (x) {
+  if (has(SHEET.purchase)) purWithHist_(readTable_(SHEET.purchase, ['送貨日期', '廠商']).rows, dateStr_(f)).forEach(function (x) {
     const d = purchaseDate_(x['送貨日期']); if (!d || d < dateStr_(f) || d > dateStr_(t)) return;
     if (String(x['狀態'] || '').trim() === '草稿') return;
     const vg = rcvVendor_(x['廠商'], x['送貨組別']), v = vg[0], g = vg[1], k = v + '|' + g;
@@ -6442,7 +6510,7 @@ function adminStormPreview(token, from, to) {
     o.n++;
   });
   const vend = {};
-  if (ss_().getSheetByName(SHEET.purchase)) readTable_(SHEET.purchase, ['送貨日期', '廠商']).rows.forEach(function (r) {
+  if (ss_().getSheetByName(SHEET.purchase)) purWithHist_(readTable_(SHEET.purchase, ['送貨日期', '廠商']).rows, fa).forEach(function (r) {
     const d = toDate_(r['送貨日期']); if (!d) return;
     const ds = dateStr_(d); if (ds < fa || ds > fb) return;
     const v = String(r['廠商'] || '').trim(); if (!v) return;
@@ -8356,7 +8424,7 @@ function linePurchaseMsgs_(d) {
   const ds = dateStr_(d);
   const qr = { items: [['◀ 前一天', '叫貨單 ' + dateStr_(addDays_(d, -1))], ['後一天 ▶', '叫貨單 ' + dateStr_(addDays_(d, 1))], ['這天料單', '料單 ' + ds], ['這天課表', '課表 ' + ds]].map(function (x) { return { type: 'action', action: { type: 'message', label: x[0], text: x[1] } }; }) };
   let rows = [];
-  try { if (ss_().getSheetByName(SHEET.purchase)) rows = readTable_(SHEET.purchase, ['送貨日期', '廠商', '食材名稱']).rows; } catch (e) { rows = []; }
+  try { if (ss_().getSheetByName(SHEET.purchase)) rows = purWithHist_(readTable_(SHEET.purchase, ['送貨日期', '廠商', '食材名稱']).rows, ds); } catch (e) { rows = []; }
   rows = rows.filter(function (r) { const x = r['送貨日期'] instanceof Date ? r['送貨日期'] : parseDate_(String(r['送貨日期'] || '').replace(/^'/, '')); return x && dateStr_(x) === ds && Number(r['叫貨量']) > 0; });
   if (!rows.length) return [Object.assign({ type: 'text', text: shortDateTw_(d) + ' 沒有要送貨的叫貨單（或還沒產生／還沒確定）。' }, { quickReply: qr })];
   const by = {}, order = [];
@@ -8639,7 +8707,7 @@ function adminSetCareer(token, orderNo, on) {
     PropertiesService.getScriptProperties().setProperty('CAREER_ORDERS', JSON.stringify(m));
   } finally { lock.releaseLock(); }
   let purchased = 0;
-  if (ss_().getSheetByName(SHEET.purchase)) readTable_(SHEET.purchase, ['訂單編號']).rows.forEach(function (r) { if (String(r['訂單編號']).trim() === orderNo && String(r['狀態'] || '').trim() !== '草稿') purchased++; });
+  if (ss_().getSheetByName(SHEET.purchase)) purWithHist_(readTable_(SHEET.purchase, ['訂單編號']).rows, orderNoDate_(orderNo)).forEach(function (r) { if (String(r['訂單編號']).trim() === orderNo && String(r['狀態'] || '').trim() !== '草稿') purchased++; });
   return { on: !!on, purchased: purchased };
 }
 
@@ -9320,7 +9388,7 @@ function deductNotes_(orders) {
   const sh = ss_().getSheetByName(SHEET.purchase);
   if (!sh || sh.getLastRow() < 2 || !Object.keys(want).length) return out;
   const sum = {};
-  readTable_(SHEET.purchase, ['訂單編號', '食材名稱', '叫貨量']).rows.forEach(function (r) {
+  purWithHist_(readTable_(SHEET.purchase, ['訂單編號', '食材名稱', '叫貨量']).rows, ordersPurSince_(orders)).forEach(function (r) {
     const no = String(r['訂單編號'] || '').trim();
     if (!want[no] || String(r['類型'] || '訂單').trim() !== '訂單') return;
     const k = no + '|' + String(r['食材名稱'] || '').trim();   // 單位不比（乾貨的需求會換成克）
@@ -9360,7 +9428,7 @@ function attachShort_(list) {
   const fd = function (v) { const d = toDate_(v); return d ? dateStr_(d) : ''; };
   const want = {}; list.forEach(function (o) { want[o.orderNo] = true; });
   const pur = {};
-  readTable_(SHEET.purchase, ['訂單編號', '食材名稱']).rows.forEach(function (r) {
+  purWithHist_(readTable_(SHEET.purchase, ['訂單編號', '食材名稱']).rows, ordersPurSince_(list)).forEach(function (r) {
     const no = String(r['訂單編號'] || '').trim();
     if (!want[no] || String(r['類型'] || '訂單').trim() !== '訂單') return;
     pur[no + '|' + String(r['食材名稱'] || '').trim()] = { date: fd(r['送貨日期']), vendor: String(r['廠商'] || '').trim() };
@@ -9497,7 +9565,7 @@ function lineWeekProgressMsgs_(later) {
   const vs = {};
   try {
     const sh = ss_().getSheetByName(SHEET.purchase);
-    if (sh && sh.getLastRow() > 1) readTable_(SHEET.purchase, ['送貨日期', '廠商']).rows.forEach(function (r) {
+    if (sh && sh.getLastRow() > 1) purWithHist_(readTable_(SHEET.purchase, ['送貨日期', '廠商']).rows, dateStr_(addDays_(w.mon, -4))).forEach(function (r) {
       const d = toDate_(r['送貨日期']); if (!d || d < addDays_(w.mon, -4) || d > w.fri) return;
       const v = String(r['廠商'] || '').trim(); if (!v) return;
       if (String(r['狀態'] || '').trim() === '草稿') vs[v] = vs[v] || '草稿'; else vs[v] = '確定';

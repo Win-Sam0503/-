@@ -11830,7 +11830,7 @@
       '每週' + st.lockDay + ' ' + st.vendorHour + ':00 產生下週廠商訂貨單：' + yes(st.vendorTrigger, '已啟用', '未啟用') + '<br>' +
       '每天 ' + st.digestHour + ':00 寄每日摘要：' + yes(st.digestTrigger, '已啟用', '未啟用') + '（沒有新訂單、沒有待審核時不寄）<br>' +
       '每週日 ' + st.maintHour + ':00 備份試算表＋封存舊訂單：' + yes(st.maintTrigger, '已啟用', '未啟用') +
-        '（備份保留 ' + st.backupKeep + ' 份；上課日期過了 ' + st.archiveDays + ' 天的訂單搬到「歷史訂單」分頁）<br>' +
+        '（備份保留 ' + st.backupKeep + ' 份；上課日期過了 ' + st.archiveDays + ' 天的訂單搬到「歷史訂單」分頁；送貨日期過了 30 天的叫貨紀錄搬到「歷史叫貨紀錄」）<br>' +
       (st.lastMaintTime ? '上次維護：' + esc(st.lastMaintTime) + '　' + esc(st.lastMaintText) + '<br>' : '') +
       '歷史訂單：每個月存成一個檔案（已存 ' + st.historyMonths + ' 個月）' +
         (st.historyFolderUrl ? '　<a href="' + esc(st.historyFolderUrl) + '" target="_blank" rel="noopener">打開資料夾</a>' : '') +
