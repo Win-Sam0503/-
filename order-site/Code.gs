@@ -8291,7 +8291,30 @@ function lineSetupCrewMenu_(png) {
   Object.keys(all).forEach(function (k) { if (k.indexOf('CL:') === 0) lineLinkMenu_(k.slice(3), 'CREW_RICH_MENU_ID'); });
 }
 /** 管理者專用選單（2×3）：補訂貨、訂貨系統、驗收系統／查看課表、查看料單、查看叫貨單。圖片在瀏覽器畫好傳上來 */
+const ADMIN_TABS = ['admin-today', 'admin-nag', 'admin-sys'];
+/** 管理者分頁選單（今天｜催料｜系統，每頁 2×3）：pngs = 三張圖。設好後已綁定的管理者換成第一頁 */
+function lineSetupAdminTabs_(pngs) {
+  const props = PropertiesService.getScriptProperties(), auth = { Authorization: 'Bearer ' + props.getProperty('LINE_TOKEN') };
+  const m = function (label, text) { return { type: 'message', label: label, text: text || label }; };
+  const pages = [
+    [m('今天課表'), m('今天料單'), m('今天叫貨單'), m('明天料單'), m('明天叫貨單'), m('補訂貨')],
+    [m('還沒叫料'), m('訂貨進度'), m('名單文字版', '還沒叫料文字版'), m('下下週未叫料', '還沒叫料 下下週'), m('查老師'), m('本週未叫料', '還沒叫料文字版 本週')],
+    [m('訂貨網', '訂貨系統'), m('驗收網', '驗收系統'), m('驗證碼'), m('明天課表'), m('管理者說明'),
+      props.getProperty('RICH_MENU_ID_B') ? { type: 'richmenuswitch', label: '老師選單', richMenuAliasId: TEACHER_TAB_A, data: 'tab=teacher' } : m('管理者說明')],
+  ];
+  const tabs = [['今天', 'today'], ['催料', 'nag'], ['系統', 'sys']].map(function (x, i) { return { type: 'richmenuswitch', label: x[0], richMenuAliasId: ADMIN_TABS[i], data: 'admin=' + x[1] }; });
+  const ids = pages.map(function (btns, i) { return lineMakeMenu_(auth, '管理者選單（' + tabs[i].label + '）', '管理者選單', lineTabAreas_(tabs, btns, 3), pngs[i]); });
+  ids.forEach(function (id, i) { lineAlias_(auth, ADMIN_TABS[i], id); });
+  [['ADMIN_RICH_MENU_ID', ids[0]], ['ADMIN_RICH_MENU_ID_B', ids[1]], ['ADMIN_RICH_MENU_ID_C', ids[2]]].forEach(function (x) {
+    const old = props.getProperty(x[0]);
+    if (old && ids.indexOf(old) < 0) UrlFetchApp.fetch('https://api.line.me/v2/bot/richmenu/' + old, { method: 'delete', muteHttpExceptions: true, headers: auth });
+    props.setProperty(x[0], x[1]);
+  });
+  const all = props.getProperties();
+  Object.keys(all).forEach(function (k) { if (k.indexOf('LU:') === 0 && isAdmin_(k.slice(3))) lineLinkAdminMenu_(all[k]); });
+}
 function lineSetupAdminMenu_(png) {
+  if (Array.isArray(png)) { if (png.length === 3 && png.every(lineImg_) && PropertiesService.getScriptProperties().getProperty('LINE_TOKEN')) lineSetupAdminTabs_(png); return; }
   const props = PropertiesService.getScriptProperties(), lineToken = props.getProperty('LINE_TOKEN');
   const b64 = String(png || '').replace(/^data:image\/(png|jpeg);base64,/, ''), mime = /^data:image\/jpeg/.test(String(png || '')) ? 'image/jpeg' : 'image/png';   // 七彩的用 JPG（LINE 選單圖片最大 1 MB）
   if (!lineToken || b64.length < 1000 || b64.length > 1300000) return;
@@ -8314,6 +8337,7 @@ function lineSetupAdminMenu_(png) {
   const old = props.getProperty('ADMIN_RICH_MENU_ID');
   if (old && old !== id) UrlFetchApp.fetch('https://api.line.me/v2/bot/richmenu/' + old, { method: 'delete', muteHttpExceptions: true, headers: auth });
   props.setProperty('ADMIN_RICH_MENU_ID', id);
+  ['ADMIN_RICH_MENU_ID_B', 'ADMIN_RICH_MENU_ID_C'].forEach(function (k) { const o = props.getProperty(k); if (o) UrlFetchApp.fetch('https://api.line.me/v2/bot/richmenu/' + o, { method: 'delete', muteHttpExceptions: true, headers: auth }); props.deleteProperty(k); });
   // 已經綁定 LINE 的管理者，選單換成管理者版
   const all = props.getProperties();
   Object.keys(all).forEach(function (k) { if (k.indexOf('LU:') === 0 && isAdmin_(k.slice(3))) lineLinkAdminMenu_(all[k]); });
@@ -8401,6 +8425,8 @@ function lineTeacherMsgs_(q) {
 }
 function lineAdminReply_(text, userId) {
   const t = String(text || '').trim();
+  // 從「老師選單」切回來
+  if (/^管理者選單$/.test(t) && isAdmin_(lineAccountOf_(userId))) { lineLinkAdminMenu_(userId); return [{ type: 'text', text: '選單換回管理者版了（沒換的話，關掉聊天室再打開）。' }]; }
   if (/^(📋\s*)?(還沒叫料|未叫料)(名單)?\s*文字(版)?(\s*(下下週|本週))?(\s*簡短)?$/.test(t) && isAdmin_(lineAccountOf_(userId))) return [{ type: 'text', text: todoTeachersText_(/本週/.test(t) ? 'this' : /下下週/.test(t), /簡短/.test(t)).text.slice(0, 4900) }];
   if (/^(❗\s*)?(還沒叫料|未叫料|還沒訂貨|沒叫料的老師|還沒叫料的老師)(\s*下下週)?$/.test(t) && isAdmin_(lineAccountOf_(userId))) return lineTodoTeachersMsgs_(/下下週/.test(t));
   if (/^(📊\s*)?(下週)?訂貨進度(\s*下下週)?$/.test(t) && isAdmin_(lineAccountOf_(userId))) return lineWeekProgressMsgs_(/下下週/.test(t));
