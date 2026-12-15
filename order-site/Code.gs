@@ -2345,6 +2345,7 @@ function adminGetOrders(token, from, to, lite) { return prof_('adminGetOrders', 
 function adminGetOrders0_(token, from, to, lite) {
   fastReads_();
   auth_(token, true);
+  if (!lite) prefetchTables_([SHEET.orders, SHEET.purchase, SHEET.prints, '銷貨單明細', SHEET.items, SHEET.flags, '驗收扣除']);
   let start = parseDate_(from);
   let end = parseDate_(to) || start;
   if (!start) throw new Error('請選擇日期。');
@@ -8849,7 +8850,7 @@ function sheet_(name) {
 // 課表、老師課表、國技排班：同一次執行讀一次就好（「我的課」一次要用好幾遍）；網站寫入任何分頁時清掉
 let MEMO_ = {};
 function memo_(key, fn) { return MEMO_.hasOwnProperty(key) ? MEMO_[key] : (MEMO_[key] = fn()); }
-function memoClear_() { MEMO_ = {}; TABLE_RAW_ = {}; }
+function memoClear_() { MEMO_ = {}; TABLE_RAW_ = {}; TABLE_BATCH_ = {}; }
 // 只讀的查詢（訂單彙整、我的課、總課表、基本資料…）：同一次執行裡同一張表只跟 Google 讀一次（每讀一次整張表要 1～3 秒）。
 // 寫入的工具（appendRows_、setCell_、deleteRows_…）都會 memoClear_() 清掉，所以不會讀到舊的
 var TABLE_RAW_ = {}, TABLE_MEMO_ON_ = false;
@@ -8964,6 +8965,93 @@ function supaFlush(token) {
   });
   return sent;
 }
+// ---- 📦 一次讀完好幾張表：以前一張一張排隊跟 Google 讀（每張 0.3～1.3 秒），改成一次連線全部拿回來 ----
+// 用試算表 API 的 batchGet：一份拿「原始值」、一份拿「畫面上的字」，同時送出；日期靠「畫面上的字長得像日期」認出來，換回跟 getValues 一樣的日期。
+// 每天第一次用會跟舊讀法逐格比對一次，對不上就自動停用、記錯誤，回到一張一張讀，不會讀錯資料。關掉：指令碼屬性設 BATCH_OFF。
+var TABLE_BATCH_ = {};
+const BATCH_VER_ = '1';
+function prefetchTables_(names) {
+  try {
+    if (!TABLE_MEMO_ON_) return;
+    const props = PropertiesService.getScriptProperties();
+    if (props.getProperty('BATCH_OFF')) return;
+    const need = names.filter(function (n) { return !TABLE_RAW_[n] && !tblCacheOk_(n) && ss_().getSheetByName(n); });
+    if (need.length < 2) return;
+    const t0 = Date.now(), got = batchValues_(need);
+    if (!got) { profStep_('📦 一次讀完失敗，改一張一張讀', Date.now() - t0); return; }
+    const okKey = BATCH_VER_ + '|' + dateStr_(today_());   // 每天第一次再逐格比對一次（資料可能多了新格式）
+    if (props.getProperty('BATCH_OK') !== okKey) {
+      const bad = batchCompare_(need, got);
+      if (bad) {
+        props.setProperty('BATCH_OFF', bad.slice(0, 300));
+        logError_('（系統）', '一次讀完多張表', '系統錯誤', '跟舊讀法比對不符，已自動停用：' + bad, '');
+        profStep_('📦 一次讀完：比對不符，已停用', Date.now() - t0);
+        return;
+      }
+      props.setProperty('BATCH_OK', okKey);
+      profStep_('📦 一次讀完：今天第一次逐格比對通過', Date.now() - t0);
+    }
+    need.forEach(function (n) { TABLE_RAW_[n] = got[n]; TABLE_BATCH_[n] = true; });
+    profStep_('📦 一次讀完 ' + need.length + ' 張表', Date.now() - t0);
+  } catch (e) { console.error('prefetchTables_ ' + e.message); }
+}
+/** 回傳 {分頁: 二維陣列（跟 getDataRange().getValues() 一樣）}，失敗回 null */
+function batchValues_(names) {
+  const ss = ss_(), id = ss.getId(), tz = ss.getSpreadsheetTimeZone();
+  const q = names.map(function (n) { return 'ranges=' + encodeURIComponent("'" + n.replace(/'/g, "''") + "'"); }).join('&');
+  const base = 'https://sheets.googleapis.com/v4/spreadsheets/' + id + '/values:batchGet?majorDimension=ROWS&' + q;
+  const head = { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() };
+  const rs = UrlFetchApp.fetchAll([
+    { url: base + '&valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=SERIAL_NUMBER', headers: head, muteHttpExceptions: true },
+    { url: base + '&valueRenderOption=FORMATTED_VALUE', headers: head, muteHttpExceptions: true }]);
+  if (rs[0].getResponseCode() !== 200 || rs[1].getResponseCode() !== 200) return null;
+  const raw = JSON.parse(rs[0].getContentText()).valueRanges, fmt = JSON.parse(rs[1].getContentText()).valueRanges;
+  if (!raw || !fmt || raw.length !== names.length || fmt.length !== names.length) return null;
+  const offs = {};
+  const toD = function (serial) {
+    const ms = Math.round((serial - 25569) * 86400000);   // 當成 UTC 的「試算表當地時間」
+    const yk = Math.floor(serial / 30);
+    if (offs[yk] === undefined) {
+      const z = Utilities.formatDate(new Date(ms), tz, 'Z');   // 例如 +0800
+      offs[yk] = (z[0] === '-' ? -1 : 1) * (Number(z.slice(1, 3)) * 60 + Number(z.slice(3, 5))) * 60000;
+    }
+    return new Date(ms - offs[yk]);
+  };
+  const DATE_RE = /^\d{1,4}[\/\-年]\d{1,2}|^\d{1,2}:\d{2}|上午|下午|AM|PM/i;
+  const out = {};
+  names.forEach(function (n, k) {
+    const rv = raw[k].values || [], fv = fmt[k].values || [];
+    let w = 0; rv.forEach(function (r) { if (r.length > w) w = r.length; });
+    out[n] = rv.map(function (r, i) {
+      const fr = fv[i] || [], row = new Array(w);
+      for (let j = 0; j < w; j++) {
+        let v = j < r.length ? r[j] : '';
+        if (v === null || v === undefined) v = '';
+        if (typeof v === 'number' && DATE_RE.test(String(fr[j] == null ? '' : fr[j]))) v = toD(v);
+        row[j] = v;
+      }
+      return row;
+    });
+    if (!out[n].length) out[n] = [['']];
+  });
+  return out;
+}
+/** 跟舊讀法逐格比對，一樣回 ''，不一樣回說明 */
+function batchCompare_(names, got) {
+  for (let k = 0; k < names.length; k++) {
+    const n = names[k], a = sheet_(n).getDataRange().getValues(), b = got[n];
+    if (a.length !== b.length) return n + ' 列數 ' + a.length + '≠' + b.length;
+    for (let i = 0; i < a.length; i++) {
+      if (a[i].length !== b[i].length) return n + ' 第' + (i + 1) + '列 欄數 ' + a[i].length + '≠' + b[i].length;
+      for (let j = 0; j < a[i].length; j++) {
+        const x = a[i][j], y = b[i][j];
+        const same = x instanceof Date ? (y instanceof Date && x.getTime() === y.getTime()) : x === y;
+        if (!same) return n + ' 第' + (i + 1) + '列第' + (j + 1) + '欄 「' + String(x).slice(0, 40) + '」≠「' + String(y).slice(0, 40) + '」';
+      }
+    }
+  }
+  return '';
+}
 function profRead_(name, src, ms, rows) { if (PROF_) PROF_.steps.push({ n: name, src: src, ms: ms, r: rows }); }
 function profStep_(label, ms) { if (PROF_) PROF_.steps.push({ n: label, src: 'step', ms: ms }); }
 /** 管理者：看最近的主機明細（新的在前） */
@@ -8979,6 +9067,7 @@ function readTable_(name, required) {
   // 一次讀完（以前是先問最後一列、最後一欄再讀，要連 Google 三次）
   const pt = Date.now(); let src = 'memo';
   let values = TABLE_MEMO_ON_ && TABLE_RAW_[name];
+  if (values && TABLE_BATCH_[name]) { src = 'batch'; delete TABLE_BATCH_[name]; }
   if (!values) { src = 'cache'; values = tblCacheGet_(name); }
   if (!values) { src = 'sheet'; values = retry_(function () { return sh.getDataRange().getValues(); }); tblCachePut_(name, values); }
   profRead_(name, src, Date.now() - pt, values.length);

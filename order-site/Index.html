@@ -12100,7 +12100,7 @@
   $('spReload').addEventListener('click', renderSpeed);
   // 🔍 主機明細：所有人最近 40 次慢的動作（登入、我的課、訂單彙整），主機上讀了哪些分頁、各幾秒。
   // 「試算表」＝直接讀 Google 試算表（慢）；「暫存」＝讀 5 分鐘暫存；「這次讀過」＝同一次已經讀過，不花時間
-  var PROF_SRC = { sheet: '試算表', cache: '暫存', memo: '這次讀過', step: '' };
+  var PROF_SRC = { sheet: '試算表', cache: '暫存', memo: '這次讀過', batch: '一次讀完', step: '' };
   $('spProf').addEventListener('click', function () {
     $('spBox').innerHTML = '<span class="muted">讀取中…</span>';
     call('adminGetProf', token).then(function (q) {
