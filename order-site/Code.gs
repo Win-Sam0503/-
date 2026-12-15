@@ -4449,7 +4449,7 @@ function saveBingji(token, list, remove) {
 // 第一次使用：在 Apps Script 編輯器選函式「setupAutomation」按「執行」並授權，
 // 之後就會在訂貨截止那天、每天早上自動執行。也可以在網站「系統設定」頁管理。
 
-const AUTO_HANDLERS = ['autoVendorOrders', 'dailyDigest', 'weeklyMaintenance', 'remindTeachers'];
+const AUTO_HANDLERS = ['autoVendorOrders', 'dailyDigest', 'weeklyMaintenance', 'remindTeachers', 'remindLastCall'];
 
 /**
  * 授權跳不出來、或出現「你沒有呼叫 ○○ 的權限」時：在 Apps Script 編輯器選這個函式按「執行」。
@@ -4481,7 +4481,11 @@ function setTriggers_(enabled) {
     .onWeekDay(ScriptApp.WeekDay.SUNDAY).atHour(MAINT_HOUR).inTimezone(tz_()).create();
   ScriptApp.newTrigger('remindTeachers').timeBased()
     .onWeekDay(days[remindWeekday_()]).atHour(REMIND_HOUR).inTimezone(tz_()).create();
+  ScriptApp.newTrigger('remindLastCall').timeBased()
+    .onWeekDay(days[lockRule_().wd]).atHour(lastCallHour_()).inTimezone(tz_()).create();
 }
+/** 最後提醒：截止那天、截止前約 3 小時（最早 7 點） */
+function lastCallHour_() { return Math.max(7, lockRule_().h - 3); }
 
 function automationStatus_() {
   const handlers = ScriptApp.getProjectTriggers().map(function (t) { return t.getHandlerFunction(); });
@@ -4491,6 +4495,9 @@ function automationStatus_() {
     digestTrigger: handlers.indexOf('dailyDigest') >= 0,
     maintTrigger: handlers.indexOf('weeklyMaintenance') >= 0,
     remindTrigger: handlers.indexOf('remindTeachers') >= 0,
+    lastCallTrigger: handlers.indexOf('remindLastCall') >= 0,
+    lastCallHour: lastCallHour_(),
+    lastCallTime: props.getProperty('LAST_LASTCALL_TIME') || '',
     line: lineStatus_(),
     remindHour: REMIND_HOUR,
     remindDay: WEEKDAY[remindWeekday_()],
@@ -4552,6 +4559,11 @@ function weeklyMaintenance(e) {
 function remindTeachers(e) {
   if (!fromTrigger_(e)) throw new Error('這個功能只能由排程執行。');
   logged_('訂貨提醒', function () { runReminder_(true); });
+}
+// 排程：截止那天早上，再私訊一次還沒訂的老師（最後提醒）
+function remindLastCall(e) {
+  if (!fromTrigger_(e)) throw new Error('這個功能只能由排程執行。');
+  logged_('最後提醒', function () { runReminder_(true, true); });
 }
 
 // ---- 錯誤紀錄：老師在網站上遇到的錯誤、排程失敗，記到「錯誤紀錄」分頁，系統錯誤會放進每日摘要 ----
@@ -7720,7 +7732,7 @@ function scheduleCount_() {
  * 找出下週（週一～週五）課表上有課、但還沒有訂單的老師。
  * 有訂單 = 同一位老師（代訂的算被代訂的老師）、同一天、同一個上午／下午，而且沒有取消。
  */
-function runReminder_(send) {
+function runReminder_(send, last) {
   if (!readSchedule_().length && !readMyLessonRows_().length) throw new Error('「課表」分頁沒有資料。');
   // 提醒的是「下一個截止」管的那一週：例如週五 10/16 提醒的是 10/26～10/30（10/19 週一中午截止）
   const now = new Date();
@@ -7740,7 +7752,7 @@ function runReminder_(send) {
   const dl = shortDateTw_(deadline) + ' ' + lockTime_();
   const link = lineUrl_('lessons');
   const personal = function (t) {
-    return '【訂貨提醒】' + t + ' 老師您好，' + range + ' 還有 ' + missing[t].length + ' 堂課沒訂貨：\n' +
+    return (last ? '⏰【最後提醒】' + t + ' 老師您好，今天 ' + lockTime_() + ' 截止！' : '【訂貨提醒】' + t + ' 老師您好，') + range + ' 還有 ' + missing[t].length + ' 堂課沒訂貨：\n' +
       missing[t].map(function (x) { return '・' + x; }).join('\n') +
       '\n\n請在 ' + dl + ' 前上網訂貨；不用訂貨的課請在「我的課」按「不用訂貨」。' + (link ? '\n' + link : '');
   };
@@ -7748,9 +7760,9 @@ function runReminder_(send) {
   const unbound = teachers.filter(function (t) { return !lineUserOf_(t); });
   const summaryOf = function (verb, list) {
     return teachers.length
-      ? '【訂貨提醒】' + range + ' 還沒訂貨：' + teachers.length + ' 位老師、' + total + ' 堂課（' + dl + ' 截止）。\n' +
+      ? (last ? '⏰【最後提醒】' : '【訂貨提醒】') + range + ' 還沒訂貨：' + teachers.length + ' 位老師、' + total + ' 堂課（' + dl + ' 截止）。\n' +
         verb + '：' + (list.join('、') || '（無）') + '\n未綁定 LINE：' + (unbound.join('、') || '（無）')
-      : '【訂貨提醒】' + range + ' 課表上的課都已經訂貨或標記不用訂貨了。';
+      : (last ? '⏰【最後提醒】' : '【訂貨提醒】') + range + ' 課表上的課都已經訂貨或標記不用訂貨了。';
   };
   const out = { text: summaryOf('會私訊', bound), teachers: teachers.length, lessons: total, sent: false, to: '', preview: bound.length ? personal(bound[0]) : (teachers.length ? personal(teachers[0]) : ''), bound: bound, unbound: unbound };
   if (!send) return out;
@@ -7769,7 +7781,7 @@ function runReminder_(send) {
   if (skipped.length) adminText += '\n⚠ 本月 LINE 則數快用完（或傳送失敗），沒有私訊：' + skipped.join('、') + '，請請他們看網站「我的課」。';
   if (q && q.limit) adminText += '\n本月 LINE 已用約 ' + (q.used + sentTo.length + 1) + '／' + q.limit + ' 則。';
   if (props.getProperty('LINE_TO')) linePush_(props.getProperty('LINE_TO'), adminText);
-  props.setProperty('LAST_REMIND_TIME', fmtDateTime_(new Date()));
+  props.setProperty(last ? 'LAST_LASTCALL_TIME' : 'LAST_REMIND_TIME', fmtDateTime_(new Date()));
   out.text = adminText;
   out.sent = true;
   out.to = sentTo.length + ' 位老師';
