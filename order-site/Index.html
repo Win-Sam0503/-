@@ -12089,15 +12089,35 @@
     call('adminGetProf', token).then(function (q) {
       if (!q || !q.length) { $('spBox').innerHTML = '<span class="muted">還沒有主機明細。上傳更新後，用一陣子（登入、打開我的課、訂單彙整）再來按。</span>'; return; }
       var sec = function (ms) { return (ms / 1000).toFixed(1) + ' 秒'; };
-      $('spBox').innerHTML = '<div class="muted small" style="margin-bottom:6px">主機上真正做事的時間（不含網路來回）。每一筆點開看讀了哪些分頁；截圖給 Claude 看。</div>' + q.map(function (x) {
+      profQ = q;
+      $('spBox').innerHTML = '<div class="muted small" style="margin-bottom:6px">主機上真正做事的時間（不含網路來回）。每一筆點開看讀了哪些分頁；按 📋 複製文字貼給 Claude 看。</div>' +
+        '<div style="margin-bottom:6px"><button type="button" class="btn ghost small" data-profcp="all">📋 複製全部（含明細）</button></div>' + q.map(function (x, i) {
         var steps = (x.s || []).filter(function (t) { return t.ms >= 50; }).sort(function (a, b) { return b.ms - a.ms; });
         return '<details style="margin:4px 0"><summary>' + esc(x.at) + '　<b>' + esc(SPEED_NAMES[x.f] || x.f) + '</b>　' +
-          '<span style="' + (x.ms > 4000 ? 'color:var(--bad);font-weight:700' : '') + '">' + sec(x.ms) + '</span>' + (x.ok ? '' : ' ⚠ 失敗') + '</summary>' +
+          '<span style="' + (x.ms > 4000 ? 'color:var(--bad);font-weight:700' : '') + '">' + sec(x.ms) + '</span>' + (x.ok ? '' : ' ⚠ 失敗') +
+          ' <button type="button" class="btn ghost small" data-profcp="' + i + '" title="複製這一筆（含明細）" style="padding:0 6px;min-height:0">📋</button></summary>' +
           '<div class="small" style="padding:4px 0 6px 16px">' + (steps.length ? steps.map(function (t) {
             return esc(t.n) + '　' + sec(t.ms) + (PROF_SRC[t.src] ? '（' + PROF_SRC[t.src] + (t.r ? '，' + t.r + ' 列' : '') + '）' : '');
           }).join('<br>') : '<span class="muted">每一步都很快（都不到 0.05 秒）</span>') + '</div></details>';
       }).join('');
     }).catch(function (e) { $('spBox').innerHTML = '<span class="bad">' + esc(e.message) + '</span>'; });
+  });
+  // 📋 主機明細複製成文字（整筆含每一步），直接貼給 Claude
+  var profQ = [];
+  function profText(x) {
+    var sec = function (ms) { return (ms / 1000).toFixed(1) + ' 秒'; };
+    var steps = (x.s || []).filter(function (t) { return t.ms >= 50; }).sort(function (a, b) { return b.ms - a.ms; });
+    return x.at + '　' + (SPEED_NAMES[x.f] || x.f) + '　' + sec(x.ms) + (x.ok ? '' : '　⚠ 失敗') + steps.map(function (t) {
+      return '\n  ' + t.n + '　' + sec(t.ms) + (PROF_SRC[t.src] ? '（' + PROF_SRC[t.src] + (t.r ? '，' + t.r + ' 列' : '') + '）' : '');
+    }).join('');
+  }
+  $('spBox').addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-profcp]'); if (!b) return;
+    e.preventDefault(); e.stopPropagation();   // 按鈕在 summary 裡：不要順便展開／收起
+    var k = b.getAttribute('data-profcp');
+    var txt = k === 'all' ? profQ.map(profText).join('\n\n') : (profQ[Number(k)] ? profText(profQ[Number(k)]) : '');
+    if (!txt) return;
+    copyText(txt).then(function () { toast(k === 'all' ? '已複製 ' + profQ.length + ' 筆，貼給 Claude 就好' : '已複製這一筆'); }, function () { window.prompt('請複製：', txt); });
   });
   $('spClear').addEventListener('click', function () { try { localStorage.removeItem('ckOrder.speed'); } catch (e) {} renderSpeed(); });
   var autoShown = false;   // 這次登入已經顯示過最新的自動化狀態（重新整理就不用再先放快照）
