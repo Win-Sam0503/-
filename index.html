@@ -127,7 +127,7 @@ details.q p{padding:0 22px 18px;color:var(--muted)}
 <header class="top">
   <div class="bar">
     <a class="logo" href="#top">三信家商 餐飲科</a>
-    <a class="go" href="#contact">來參觀</a>
+    <a class="go" href="#book">留下報名資訊</a>
   </div>
 </header>
 
@@ -136,7 +136,7 @@ details.q p{padding:0 22px 18px;color:var(--muted)}
     <div class="hero">
       <h1>愛吃的人，<br>來這裡<em>學煮菜</em></h1>
       <p class="sub">三信家商餐飲科，上課就是動手做。你不用先會煮，我們從第一步教你。</p>
-      <a class="btn" href="#quiz">我適合嗎？測一下</a><a class="btn alt" href="#contact">來參觀</a>
+      <a class="btn" href="#quiz">我適合嗎？測一下</a><a class="btn alt" href="#book">留下報名資訊</a>
       <div class="chips"><span>動手做</span><span>考證照</span><span>能工作</span><span>能升學</span></div>
     </div>
   </div>
@@ -190,7 +190,7 @@ details.q p{padding:0 22px 18px;color:var(--muted)}
         <details class="q"><summary>我完全不會煮怎麼辦？</summary><p>沒問題，從最基本的開始學。老師和助理會一步一步教。</p></details>
         <details class="q"><summary>讀技職會不會比較差？</summary><p>不會。有技術、有證照，畢業後選擇更多。</p></details>
         <details class="q"><summary>男生女生都可以讀嗎？</summary><p>都可以，廚房比的是手藝和用心。</p></details>
-        <details class="q"><summary>可以先去看看嗎？</summary><p>可以，歡迎來參觀教室和實習課。往下填「預約參觀」就好。</p></details>
+        <details class="q"><summary>可以先去看看嗎？</summary><p>可以，歡迎來參觀教室和實習課。往下「留下報名資訊」就好。</p></details>
       </div>
     </section>
 
@@ -233,24 +233,27 @@ details.q p{padding:0 22px 18px;color:var(--muted)}
     <section>
       <div class="final">
         <h2>名額有限，先來看看吧</h2>
-        <a class="btn" href="#contact">我要參觀</a>
+        <a class="btn" href="#book">我有意願，留下資料</a>
       </div>
     </section>
 
     <section id="book">
-      <div class="sec-title"><h2><span class="tape">預約參觀</span></h2><p>填好後複製訊息，傳給我就完成</p></div>
+      <div class="sec-title"><h2><span class="tape">留下報名資訊</span></h2><p>有就讀意願，請填寫資料，我們會再聯絡你</p></div>
       <div class="paper">
         <form class="form" id="bookform">
-          <label for="f-name">你的名字<input id="f-name" type="text" required></label>
-          <label for="f-school">就讀國中<input id="f-school" type="text"></label>
-          <label for="f-grade">年級<select id="f-grade"><option>國三</option><option>國二</option><option>國一</option><option>家長代填</option></select></label>
-          <label for="f-time">方便的時間<input id="f-time" type="text" placeholder="例如：週三下午"></label>
-          <label class="full" for="f-ask">想問的事<input id="f-ask" type="text" placeholder="例如：想看實習課"></label>
-          <div class="full"><button class="btn" type="submit">產生預約訊息</button></div>
+          <label for="f-name">姓名<input id="f-name" type="text" autocomplete="name" required></label>
+          <label for="f-birth">生日<input id="f-birth" type="date"></label>
+          <label for="f-school">就讀學校<input id="f-school" type="text" placeholder="例如：○○國中"></label>
+          <label for="f-class">年級班級<input id="f-class" type="text" placeholder="例如：國三 5 班"></label>
+          <label for="f-phone">手機號碼<input id="f-phone" type="tel" inputmode="tel" autocomplete="tel" required></label>
+          <label for="f-type">聯絡方式<select id="f-type"><option>LINE ID</option><option>IG</option></select></label>
+          <label class="full" for="f-id">LINE ID 或 IG 帳號<input id="f-id" type="text"></label>
+          <div class="full"><button class="btn" type="submit">產生報名資料</button></div>
         </form>
         <div class="msg" id="bookmsg" hidden></div>
-        <button class="btn alt" id="copybtn" type="button" hidden style="margin:12px 0 0">複製訊息</button>
+        <button class="btn alt" id="copybtn" type="button" hidden style="margin:12px 0 0">複製資料</button>
         <p id="copystate" style="margin-top:8px"></p>
+        <p class="note" style="color:var(--muted);margin-top:10px">這個網頁不會儲存或送出你的資料。產生後請複製，再傳給餐飲科。資料只用於招生聯絡。</p>
       </div>
     </section>
 
@@ -288,7 +291,7 @@ details.q p{padding:0 22px 18px;color:var(--muted)}
   function done(){
     var t=yes>=4?"你超適合餐飲科！":yes>=2?"你有機會，來看看吧":"先來參觀，再決定也可以";
     var d=yes>=4?"你的答案很像餐飲科的學生。":yes>=2?"有興趣的部分，進來可以越練越強。":"到現場看實習課，也許會有新發現。";
-    box.innerHTML='<div class="result"><h3></h3><p></p></div><a class="btn" href="#contact">我要參觀</a> <button class="btn no2" id="again" type="button">再測一次</button>';
+    box.innerHTML='<div class="result"><h3></h3><p></p></div><a class="btn" href="#book">我有意願，留下資料</a> <button class="btn no2" id="again" type="button">再測一次</button>';
     box.querySelector("h3").textContent=t; box.querySelector("p").textContent="你答了 "+yes+" 個「是」。"+d;
     document.getElementById("again").onclick=function(){i=0;yes=0;ask()};
   }
@@ -332,16 +335,16 @@ details.q p{padding:0 22px 18px;color:var(--muted)}
     });
   });
   show();
-  /* 預約訊息 */
+  /* 報名資料 */
   var form=document.getElementById("bookform"), msg=document.getElementById("bookmsg"), cb=document.getElementById("copybtn"), st=document.getElementById("copystate");
   form.addEventListener("submit",function(e){
     e.preventDefault();
     var v=function(id){return document.getElementById(id).value.trim()||"（未填）"};
-    msg.textContent="你好，我想預約參觀三信家商餐飲科。\n名字："+v("f-name")+"\n國中："+v("f-school")+"\n年級："+v("f-grade")+"\n方便時間："+v("f-time")+"\n想問："+v("f-ask");
+    msg.textContent="三信家商餐飲科 就讀意願報名\n姓名："+v("f-name")+"\n生日："+v("f-birth")+"\n就讀學校："+v("f-school")+"\n年級班級："+v("f-class")+"\n手機號碼："+v("f-phone")+"\n"+document.getElementById("f-type").value+"："+v("f-id");
     msg.hidden=false;cb.hidden=false;st.textContent="";
   });
   cb.onclick=function(){
-    try{navigator.clipboard.writeText(msg.textContent).then(function(){st.textContent="已複製，貼到 LINE 傳給我。"},function(){st.textContent="複製失敗，請手動選取上面的文字。"})}
+    try{navigator.clipboard.writeText(msg.textContent).then(function(){st.textContent="已複製，請傳給餐飲科。"},function(){st.textContent="複製失敗，請手動選取上面的文字。"})}
     catch(err){st.textContent="複製失敗，請手動選取上面的文字。"}
   };
 })();
