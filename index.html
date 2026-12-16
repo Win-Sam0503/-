@@ -192,7 +192,7 @@ details.q p{padding:0 22px 18px;color:var(--muted)}
         <details class="q"><summary>我完全不會煮怎麼辦？</summary><p>沒問題，從最基本的開始學。老師和助理會一步一步教。</p></details>
         <details class="q"><summary>讀技職會不會比較差？</summary><p>不會。有技術、有證照，畢業後選擇更多。</p></details>
         <details class="q"><summary>男生女生都可以讀嗎？</summary><p>都可以，廚房比的是手藝和用心。</p></details>
-        <details class="q"><summary>可以先去看看嗎？</summary><p>可以，歡迎來參觀教室和實習課。往下「留下報名資訊」就好。</p></details>
+        <details class="q"><summary>可以先去看看嗎？</summary><p>可以，歡迎來參觀教室和實習課。往下填「報名資訊與預約參觀」，選「我想預約參觀」就好。</p></details>
       </div>
     </section>
 
@@ -240,7 +240,7 @@ details.q p{padding:0 22px 18px;color:var(--muted)}
     </section>
 
     <section id="book">
-      <div class="sec-title"><h2><span class="tape">留下報名資訊</span></h2><p>有就讀意願，請填寫資料，我們會再聯絡你</p></div>
+      <div class="sec-title"><h2><span class="tape">報名資訊與預約參觀</span></h2><p>有就讀意願或想預約參觀，請填寫資料，我們會再聯絡你</p></div>
       <div class="paper">
         <form class="form" id="bookform">
           <label for="f-name">姓名<input id="f-name" type="text" autocomplete="name" required></label>
@@ -250,6 +250,8 @@ details.q p{padding:0 22px 18px;color:var(--muted)}
           <label for="f-phone">手機號碼<input id="f-phone" type="tel" inputmode="tel" autocomplete="tel" required></label>
           <label for="f-type">聯絡方式<select id="f-type"><option>LINE ID</option><option>IG</option></select></label>
           <label class="full" for="f-id">LINE ID 或 IG 帳號<input id="f-id" type="text"></label>
+          <label for="f-visit">預約參觀<select id="f-visit"><option>不需要</option><option>我想預約參觀</option></select></label>
+          <label for="f-time">方便參觀的時間<input id="f-time" type="text" placeholder="例如：週三下午"></label>
           <div class="full"><button class="btn" type="submit">產生報名資料</button></div>
         </form>
         <div class="msg" id="bookmsg" hidden></div>
@@ -344,7 +346,7 @@ details.q p{padding:0 22px 18px;color:var(--muted)}
   form.addEventListener("submit",function(e){
     e.preventDefault();
     var v=function(id){return document.getElementById(id).value.trim()||"（未填）"};
-    msg.textContent="三信家商餐飲科 就讀意願報名\n姓名："+v("f-name")+"\n生日："+v("f-birth")+"\n就讀學校："+v("f-school")+"\n年級班級："+v("f-class")+"\n手機號碼："+v("f-phone")+"\n"+document.getElementById("f-type").value+"："+v("f-id");
+    msg.textContent="三信家商餐飲科 報名與預約參觀\n姓名："+v("f-name")+"\n生日："+v("f-birth")+"\n就讀學校："+v("f-school")+"\n年級班級："+v("f-class")+"\n手機號碼："+v("f-phone")+"\n"+document.getElementById("f-type").value+"："+v("f-id")+"\n預約參觀："+document.getElementById("f-visit").value+"\n方便參觀時間："+v("f-time");
     msg.hidden=false;cb.hidden=false;st.textContent="";
   });
   cb.onclick=function(){
