@@ -28,7 +28,7 @@ a{color:var(--red)}
 a:focus-visible,button:focus-visible{outline:3px solid var(--green);outline-offset:3px}
 .wrap{max-width:1040px;margin:0 auto;padding:0 20px}
 .logo{display:inline-flex;align-items:center;gap:10px}
-.logo img{width:44px;height:44px;border-radius:8px;object-fit:cover}
+.mark{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:50%;background:var(--gold);color:var(--ink);font-family:var(--kai);font-size:1.5rem;line-height:1;box-shadow:0 0 0 3px var(--ink),0 0 0 5px var(--gold)}
 header.top{position:sticky;top:0;z-index:5;background:var(--ink);color:var(--paper)}
 .bar{max-width:1040px;margin:0 auto;padding:10px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px}
 .logo{font-family:var(--kai);font-weight:700;font-size:var(--fs-h3);color:var(--paper);text-decoration:none}
@@ -128,7 +128,7 @@ details.q p{padding:0 22px 18px;color:var(--muted)}
 .jp .badge{position:absolute;top:-16px;left:20px;background:var(--red);color:var(--paper);font-weight:700;padding:2px 18px;border-radius:20px}
 .jp h2{margin-bottom:8px}
 .jp .lead{color:var(--muted);margin-bottom:20px;max-width:34em}
-@media (max-width:640px){.btn.alt{margin:10px 0 0}.btn.big{display:block;max-width:320px;margin:0 auto}.logo{font-size:1.05rem}.logo img{width:36px;height:36px}.bar .go{padding:6px 12px;font-size:.9rem}}
+@media (max-width:640px){.btn.alt{margin:10px 0 0}.btn.big{display:block;max-width:320px;margin:0 auto}.logo{font-size:1.05rem}.mark{width:34px;height:34px;font-size:1.25rem}.bar .go{padding:6px 12px;font-size:.9rem}}
 .logo,.bar .go{white-space:nowrap}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
@@ -136,7 +136,7 @@ details.q p{padding:0 22px 18px;color:var(--muted)}
 <body>
 <header class="top">
   <div class="bar">
-    <a class="logo" href="#top"><img src="img/dfbm-logo.png" alt="餐飲管理科 Logo" width="44" height="44">三信家商 餐飲科</a>
+    <a class="logo" href="#top"><span class="mark" aria-hidden="true">餐</span>三信家商 餐飲科</a>
     <a class="go" href="#book">留下報名資訊</a>
   </div>
 </header>
