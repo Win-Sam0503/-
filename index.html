@@ -345,7 +345,7 @@ details.q p{padding:0 22px 18px;color:var(--muted)}
   /* 報名資料 */
   var form=document.getElementById("bookform"), msg=document.getElementById("bookmsg"), cb=document.getElementById("copybtn"), st=document.getElementById("copystate");
   /* 把 Apps Script 網址貼在下面引號內，學生按「送出報名」就會存進你的試算表；留空則只產生可複製的文字 */
-  var ENDPOINT="";
+  var ENDPOINT="https://script.google.com/macros/s/AKfycbzfEVobElL3Nm-P_JVaC6WWIj2b4ryjqnWUzrt0Q5qKtKq1q8pF52JtYrQLAU6HVf94/exec";
   var sendBtn=form.querySelector('button[type=submit]');
   if(!ENDPOINT){sendBtn.textContent="產生報名資料";var nt=document.createElement("p");nt.className="note";nt.style.color="var(--muted)";nt.textContent="產生後請複製，再傳給餐飲科。";form.parentNode.insertBefore(nt,form.nextSibling)}
   form.addEventListener("submit",function(e){
