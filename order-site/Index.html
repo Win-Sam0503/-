@@ -1852,6 +1852,7 @@
           <button type="button" class="btn ghost small" id="aDigestNow">立即寄每日摘要</button>
           <button type="button" class="btn ghost small" id="aMaintNow">立即備份＋封存</button>
           <button type="button" class="btn ghost small" id="aHistNow">立即整理歷史訂單</button>
+          <button type="button" class="btn ghost small" id="aMirrorNow">🗄 同步到 Supabase</button>
           <button type="button" class="btn ghost small" id="aRemindPreview">預覽訂貨提醒</button>
           <button type="button" class="btn ghost small" id="aRemindNow">立即傳訂貨提醒</button>
           <button type="button" class="btn ghost small" id="aTest">傳送測試通知</button>
@@ -12183,6 +12184,10 @@
   $('aMaintNow').addEventListener('click', function () {
     if (!safeConfirm('現在就備份試算表，並把上課日期過了 2 週的訂單搬到「歷史訂單」？')) return;
     autoCall(this, 'adminRunMaintenanceNow', function (r) { return (r.error ? '⚠ ' : '') + r.text + notifyText(r.notify); });
+  });
+  $('aMirrorNow').addEventListener('click', function () {
+    if (!safeConfirm('把試算表全部分頁存一份到 Supabase（搬家第一階段），完成後自動核對列數？第一次大約要 1～3 分鐘。')) return;
+    autoCall(this, 'adminMirrorSync', function (r) { return (r.error ? '⚠ ' : '') + r.text; });
   });
   $('aHistNow').addEventListener('click', function () {
     if (!safeConfirm('現在就把已經結束的月份存成檔案，放到雲端硬碟「三信家商餐飲科歷史訂單」資料夾？')) return;

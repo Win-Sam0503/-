@@ -9052,6 +9052,66 @@ function batchCompare_(names, got) {
   }
   return '';
 }
+// ---- 🗄 Supabase 搬家（第一階段）：試算表每張分頁原封不動存一份到 Supabase（sh_meta、sh_rows），只同步、網站還沒用它讀 ----
+// 只有這個程式（有寫入密碼 SUPA_W）能寫能讀；網頁用公開金鑰讀不到。帳號密碼、LINE 綁定碼這類分頁不同步。
+const MIRROR_SKIP_ = ['帳號設定', 'LINE登入碼', '簽核LINE', '驗收暫存'];
+const MIRROR_BATCH_ = 1500;
+function mirrorVal_(v) { return v instanceof Date ? { $d: v.getTime() } : v; }
+/** 把試算表同步到 Supabase；沒變的分頁跳過。快 5 分鐘就先停，再按一次會接著做 */
+function mirrorSync_(onlySheets) {
+  const w = supaW_(); if (!w) throw new Error('Supabase 還沒連上（沒有寫入密碼），沒辦法同步。');
+  const t0 = Date.now(), out = { done: [], same: [], fail: [], left: [] };
+  const st = supaRpc_('sync_status', { s: w });
+  if (!st || typeof st !== 'object') throw new Error('連不上 Supabase（或寫入密碼不對），沒辦法同步。');
+  const sheets = ss_().getSheets().filter(function (sh) {
+    const n = sh.getName();
+    return MIRROR_SKIP_.indexOf(n) < 0 && (!onlySheets || onlySheets.indexOf(n) >= 0);
+  });
+  sheets.forEach(function (sh) {
+    const name = sh.getName();
+    if (Date.now() - t0 > 270000) { out.left.push(name); return; }
+    try {
+      const values = retry_(function () { return sh.getDataRange().getValues(); });
+      const header = (values[0] || []).map(mirrorVal_);
+      const rows = values.slice(1).map(function (r) { return r.map(mirrorVal_); });
+      const hash = supaHash_(JSON.stringify([header, rows]));
+      const m = st[name];
+      if (m && m.hash === hash && Number(m.rows) === rows.length) { out.same.push(name); return; }
+      let i = 0;
+      do {
+        const part = rows.slice(i, i + MIRROR_BATCH_), last = i + MIRROR_BATCH_ >= rows.length;
+        const k = supaRpc_('sync_rows', { s: w, sheet: name, header: header, start_rn: i + 2, rows: part, reset: i === 0, total: rows.length, hash: hash, done: last });
+        if (typeof k !== 'number' || k < 0) throw new Error('Supabase 沒收到（第 ' + (i + 2) + ' 列起）');
+        i += MIRROR_BATCH_;
+      } while (i < rows.length);
+      out.done.push(name + '（' + rows.length + ' 列）');
+    } catch (e) { out.fail.push(name + '：' + e.message); }
+  });
+  out.ms = Date.now() - t0;
+  PropertiesService.getScriptProperties().setProperty('MIRROR_LAST', JSON.stringify({ at: new Date().getTime(), done: out.done.length, same: out.same.length, fail: out.fail.length, left: out.left.length }));
+  return out;
+}
+/** 核對：每張分頁試算表的列數 vs Supabase 的列數 */
+function mirrorCheck_() {
+  const w = supaW_(); if (!w) throw new Error('Supabase 還沒連上。');
+  const st = supaRpc_('sync_status', { s: w }) || {};
+  return ss_().getSheets().filter(function (sh) { return MIRROR_SKIP_.indexOf(sh.getName()) < 0; }).map(function (sh) {
+    const name = sh.getName(), n = Math.max(sh.getLastRow() - 1, 0), m = st[name];
+    return { sheet: name, sheetRows: n, supaRows: m ? Number(m.rows) : null, at: m ? m.at : '', ok: !!m && Number(m.rows) === n && Number(m.n) === n };
+  });
+}
+/** 管理者：🗄 同步到 Supabase（同步完順便核對） */
+function adminMirrorSync(token) {
+  auth_(token, true);
+  const r = mirrorSync_(null), chk = mirrorCheck_();
+  const bad = chk.filter(function (x) { return !x.ok; });
+  const lines = ['同步 ' + r.done.length + ' 張、沒變 ' + r.same.length + ' 張，花 ' + Math.round(r.ms / 1000) + ' 秒。'];
+  if (r.left.length) lines.push('⏳ 時間不夠，還有 ' + r.left.length + ' 張沒做：再按一次會接著做。');
+  if (r.fail.length) lines.push('⚠ 失敗：\n' + r.fail.join('\n'));
+  lines.push(bad.length ? '🔍 核對：' + bad.length + ' 張列數對不上：\n' + bad.map(function (x) { return x.sheet + '：試算表 ' + x.sheetRows + '、Supabase ' + (x.supaRows == null ? '沒有' : x.supaRows); }).join('\n')
+    : '🔍 核對：' + chk.length + ' 張分頁的列數全部一致 ✅');
+  return { text: lines.join('\n'), error: !!(r.fail.length || bad.length) };
+}
 function profRead_(name, src, ms, rows) { if (PROF_) PROF_.steps.push({ n: name, src: src, ms: ms, r: rows }); }
 function profStep_(label, ms) { if (PROF_) PROF_.steps.push({ n: label, src: 'step', ms: ms }); }
 /** 管理者：看最近的主機明細（新的在前） */
