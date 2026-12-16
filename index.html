@@ -77,6 +77,9 @@ section{padding:40px 0}
 .fact b{display:block;color:var(--muted);font-weight:500}
 .fact span{font-weight:700}
 .todo{color:var(--red)}
+.people{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px;align-items:start}
+.person{display:grid;gap:12px}
+.person .role{color:var(--muted);margin-top:-8px}
 .igqr{display:flex;align-items:center;gap:16px;margin-top:16px}
 .igqr img{width:140px;height:140px;border-radius:8px;border:2px solid var(--ink);background:#fff}
 .final{text-align:center;background:var(--red);color:var(--paper);padding:40px 20px;border-radius:3px;box-shadow:6px 6px 0 var(--ink)}
@@ -263,18 +266,20 @@ details.q p{padding:0 22px 18px;color:var(--muted)}
     </section>
 
     <section id="contact">
-      <div class="sec-title"><h2><span class="tape">有問題找我</span></h2><p>我是餐旅群行政</p></div>
-      <div class="paper">
-        <div class="contact">
-          <div class="fact"><b>姓名</b><span>翁煒程</span></div>
-          <div class="fact"><b>職稱</b><span>餐旅群行政</span></div>
+      <div class="sec-title"><h2><span class="tape">有問題找餐旅群</span></h2><p>兩位老師都可以聯絡</p></div>
+      <div class="people">
+        <div class="paper person">
+          <h3>翁煒程</h3><p class="role">餐旅群行政</p>
           <div class="fact"><b>手機</b><span><a href="tel:0903667950">0903-667-950</a></span></div>
           <div class="fact"><b>LINE ID</b><span>xjp990211</span></div>
           <div class="fact"><b>IG</b><span><a href="https://www.instagram.com/wei.05_03/">@wei.05_03</a></span></div>
-          <div class="fact"><b>學校地址</b><span>高雄市苓雅區三多一路186號</span></div>
-          <div class="fact"><b>學校官網</b><span><a href="https://www.sanhsin.edu.tw/sansin2017/index.html">sanhsin.edu.tw</a></span></div>
+          <div class="igqr"><img src="img/ig-qr.png" alt="IG @wei.05_03 的 QR Code" width="160" height="160"><p>掃描加 IG<br><b>@wei.05_03</b></p></div>
         </div>
-        <div class="igqr"><img src="img/ig-qr.png" alt="IG @wei.05_03 的 QR Code" width="160" height="160"><p>掃描加我 IG<br><b>@wei.05_03</b></p></div>
+        <div class="paper person">
+          <h3>藍一品</h3><p class="role">餐旅群主任</p>
+          <div class="fact"><b>手機</b><span><a href="tel:0922836155">0922-836-155</a></span></div>
+          <div class="fact"><b>LINE ID</b><span>0922836155</span></div>
+        </div>
       </div>
     </section>
   </div>
