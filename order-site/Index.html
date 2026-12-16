@@ -790,6 +790,11 @@
   details.mine-past[open] > summary::before { content: '▾ '; }
   details.mine-past .when-open, details.mine-past[open] .when-closed { display: none; }
   details.mine-past[open] .when-open { display: inline; }
+  details.mine-folder { border: 1px solid var(--line); border-radius: 10px; margin: 0 0 8px; background: var(--card, #fff); }
+  details.mine-folder > summary { cursor: pointer; list-style: none; padding: 12px 14px; font-weight: 700; }
+  details.mine-folder > summary::-webkit-details-marker { display: none; }
+  details.mine-folder[open] > summary { border-bottom: 1px dashed var(--line); }
+  details.mine-folder > .mine-folder-body { padding: 10px 10px 2px; }
   .lpick-bar { position: sticky; bottom: 0; z-index: 20; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
     background: var(--card); border: 2px solid var(--brand); border-radius: 12px; padding: 10px 14px; margin-top: 8px; box-shadow: 0 -4px 14px rgba(0,0,0,.12); }
   .lesson-table label.lpick { margin: 0; font-size: 14px; white-space: nowrap; }
@@ -6429,7 +6434,10 @@
     draft = emptyDraft(); saveDraft(); writeInfo(); renderCart(); renderResults(); updateDateHint();
     msg('orderMsg', '', '');
   });
-  var mineDays = 60;   // 按「顯示更早的訂單」後改成一年
+  // 我的訂單兩種看法：清單、資料夾（照實作項目分，方便找過去的訂單再訂一次）
+  function mineMode() { try { return localStorage.getItem('ckOrder.mineMode') === 'folder' ? 'folder' : 'list'; } catch (e) { return 'list'; } }
+  var mineFolderOpen = {};   // 這次登入打開過的資料夾
+  var mineDays = mineMode() === 'folder' ? 400 : 60;   // 按「顯示更早的訂單」或切到資料夾後改成一年
   // 排序：date＝上課日期近→遠（還沒上的課最近的在最上面，再來是上過的、最近上過的在前）；sent＝送出時間新→舊（以前的排法）
   // 排序：date 上課日期近→遠（上過的收起來）、datedesc 遠→近、sent 送出時間新→舊、sentasc 舊→新
   var MINE_SORTS = ['date', 'datedesc', 'sent', 'sentasc'];
@@ -6448,8 +6456,30 @@
     return kw.every(function (k) { return hay.indexOf(k) >= 0; });
   }
   function renderMine() {
-    var all = mineCache.slice(), list = all.filter(mineMatch), by = mineSort(), today = isoDate(new Date()), html = '';
-    if (by === 'date') {
+    var all = mineCache.slice(), list = all.filter(mineMatch), by = mineSort(), today = isoDate(new Date()), html = '', mode = mineMode();
+    var modeBar = all.length ? '<div class="status-chips" id="mineModeBar" style="margin:0 0 10px;align-items:center"><span class="muted small">看法：</span>' +
+      [['list', '📋 清單'], ['folder', '📁 資料夾（照實作項目）']].map(function (x) {
+        return '<button type="button" data-mmode="' + x[0] + '" class="' + (mode === x[0] ? 'on' : '') + '">' + x[1] + '</button>';
+      }).join('') + '</div>' : '';
+    if (mode === 'folder') {
+      var groups = {}, keys = [];
+      list.filter(function (o) { return o.status !== '已取消'; }).forEach(function (o) {
+        var k = String(o.project || '').trim() || '（沒寫實作項目）';
+        if (!groups[k]) { groups[k] = []; keys.push(k); }
+        groups[k].push(o);
+      });
+      keys.forEach(function (k) { groups[k].sort(function (a, b) { return a.useDate > b.useDate ? -1 : a.useDate < b.useDate ? 1 : (a.classTime < b.classTime ? -1 : 1); }); });
+      keys.sort(function (a, b) { var x = groups[a][0].useDate, y = groups[b][0].useDate; return x > y ? -1 : x < y ? 1 : a.localeCompare(b, 'zh-Hant'); });
+      var openAll = !!(mineQ.trim() || mineDated()) && keys.length <= 5;
+      html = '<div class="muted small" style="margin:0 0 8px">每個資料夾是一個實作項目，點開看過去每次訂了什麼，要再訂就按那張的「再訂一次」。</div>' +
+        keys.map(function (k) {
+          var g = groups[k], last = g[0], classes = [];
+          g.forEach(function (o) { if (o.className && classes.indexOf(o.className) < 0) classes.push(o.className); });
+          return '<details class="mine-folder" data-fk="' + esc(k) + '"' + (openAll || mineFolderOpen[k] ? ' open' : '') + '><summary>📁 ' + esc(k) +
+            ' <span class="muted small" style="font-weight:normal">（' + g.length + ' 次・最近 ' + esc(shortDate(last.useDate)) + (classes.length ? '・' + esc(classes.slice(0, 3).join('、')) + (classes.length > 3 ? '…' : '') : '') + '）</span></summary>' +
+            '<div class="mine-folder-body">' + (openAll || mineFolderOpen[k] ? g.map(function (o) { return orderCard(o, { mine: true }); }).join('') : '') + '</div></details>';
+        }).join('');
+    } else if (by === 'date') {
       var soon = list.filter(function (o) { return o.useDate >= today; }).sort(function (a, b) { return a.useDate < b.useDate ? -1 : a.useDate > b.useDate ? 1 : (a.classTime < b.classTime ? -1 : 1); });
       var past = list.filter(function (o) { return o.useDate < today; }).sort(function (a, b) { return a.useDate > b.useDate ? -1 : a.useDate < b.useDate ? 1 : (a.classTime < b.classTime ? -1 : 1); });
       html = soon.map(function (o) { return orderCard(o, { mine: true }); }).join('') +
@@ -6465,7 +6495,7 @@
     var nCancel = all.filter(function (o) { return o.status === '已取消' && !o.archived; }).length;
     $('mineList').innerHTML = (nCancel ? '<div style="margin:0 0 8px"><button type="button" class="btn ghost small" id="mineClearCancel">🗑 清除已取消的訂單（' + nCancel + ' 張）</button></div>' : '') +
       ((mineQ || mineDated()) && !list.length ? '<div class="msg info">找不到符合' + (mineQ ? '「' + esc(mineQ) + '」' : '') + (mineDated() ? '（上課日期 ' + esc(($('mineFrom').value ? shortDate($('mineFrom').value) : '') + '～' + ($('mineTo').value ? shortDate($('mineTo').value) : '')) + '）' : '') + '的訂單。</div>' : '') +
-      (list.length ? '<div class="status-chips" id="mineSortBar" style="margin:0 0 10px;align-items:center"><span class="muted small">排序：</span>' +
+      modeBar + (list.length && mode !== 'folder' ? '<div class="status-chips" id="mineSortBar" style="margin:0 0 10px;align-items:center"><span class="muted small">排序：</span>' +
         [['date', '上課日期（近→遠）'], ['datedesc', '上課日期（遠→近）'], ['sent', '送出時間（新→舊）'], ['sentasc', '送出時間（舊→新）']].map(function (x) {
           return '<button type="button" data-msort="' + x[0] + '" class="' + (by === x[0] ? 'on' : '') + '">' + x[1] + '</button>';
         }).join('') + '</div>' : '') + html +
@@ -6487,6 +6517,19 @@
   ['mineFrom', 'mineTo'].forEach(function (id) { $(id).addEventListener('change', mineDateRun); });
   $('mineDateClr').addEventListener('click', function () { $('mineFrom').value = ''; $('mineTo').value = ''; renderMine(); });
   $('mineList').addEventListener('toggle', function (e) { if (e.target.classList && e.target.classList.contains('mine-past') && !mineQ.trim()) minePastOpen = e.target.open; }, true);
+  // 資料夾：打開時才畫裡面的訂單（一年份的訂單很多，全部先畫會慢）
+  $('mineList').addEventListener('toggle', function (e) {
+    var d = e.target;
+    if (!d.classList || !d.classList.contains('mine-folder')) return;
+    var k = d.getAttribute('data-fk');
+    if (d.open) mineFolderOpen[k] = true; else delete mineFolderOpen[k];
+    var body = d.querySelector('.mine-folder-body');
+    if (d.open && body && !body.children.length) {
+      body.innerHTML = mineCache.filter(function (o) { return o.status !== '已取消' && (String(o.project || '').trim() || '（沒寫實作項目）') === k && mineMatch(o); })
+        .sort(function (a, b) { return a.useDate > b.useDate ? -1 : a.useDate < b.useDate ? 1 : (a.classTime < b.classTime ? -1 : 1); })
+        .map(function (o) { return orderCard(o, { mine: true }); }).join('');
+    }
+  }, true);
   var mineLoadedDays = 0;   // 這次登入已經載入過的天數（再回來「我的訂單」先顯示上次的，背景更新）
   function loadMine(note) {
     var quick = !note && mineLoadedDays === mineDays && mineCache.length;
@@ -6518,6 +6561,12 @@
           .catch(function (err) { msg('mineMsg', 'error', '清除失敗：' + err.message); setBusy(cc, false); });
       });
       return;
+    }
+    var mb = e.target.closest('[data-mmode]');
+    if (mb) {
+      try { localStorage.setItem('ckOrder.mineMode', mb.getAttribute('data-mmode')); } catch (e2) {}
+      if (mb.getAttribute('data-mmode') === 'folder' && mineDays <= 60) { mineDays = 400; loadMine(); return; }   // 資料夾要看一年份才有用
+      renderMine(); return;
     }
     var sb = e.target.closest('[data-msort]');
     if (sb) { try { localStorage.setItem('ckOrder.mineSort', sb.getAttribute('data-msort')); } catch (e2) {} renderMine(); return; }
