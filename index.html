@@ -252,12 +252,13 @@ details.q p{padding:0 22px 18px;color:var(--muted)}
           <label class="full" for="f-id">LINE ID 或 IG 帳號<input id="f-id" type="text"></label>
           <label for="f-visit">預約參觀<select id="f-visit"><option>不需要</option><option>我想預約參觀</option></select></label>
           <label for="f-time">方便參觀的時間<input id="f-time" type="text" placeholder="例如：週三下午"></label>
-          <div class="full"><button class="btn" type="submit">產生報名資料</button></div>
+          <input id="f-hp" type="text" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px">
+          <div class="full"><button class="btn" type="submit">送出報名</button></div>
         </form>
         <div class="msg" id="bookmsg" hidden></div>
         <button class="btn alt" id="copybtn" type="button" hidden style="margin:12px 0 0">複製資料</button>
         <p id="copystate" style="margin-top:8px"></p>
-        <p class="note" style="color:var(--muted);margin-top:10px">這個網頁不會儲存或送出你的資料。產生後請複製，再傳給餐飲科。資料只用於招生聯絡。</p>
+        <p class="note" style="color:var(--muted);margin-top:10px">資料只用於招生聯絡。</p>
       </div>
     </section>
 
@@ -343,11 +344,25 @@ details.q p{padding:0 22px 18px;color:var(--muted)}
   show();
   /* 報名資料 */
   var form=document.getElementById("bookform"), msg=document.getElementById("bookmsg"), cb=document.getElementById("copybtn"), st=document.getElementById("copystate");
+  /* 把 Apps Script 網址貼在下面引號內，學生按「送出報名」就會存進你的試算表；留空則只產生可複製的文字 */
+  var ENDPOINT="";
+  var sendBtn=form.querySelector('button[type=submit]');
+  if(!ENDPOINT){sendBtn.textContent="產生報名資料";var nt=document.createElement("p");nt.className="note";nt.style.color="var(--muted)";nt.textContent="產生後請複製，再傳給餐飲科。";form.parentNode.insertBefore(nt,form.nextSibling)}
   form.addEventListener("submit",function(e){
     e.preventDefault();
-    var v=function(id){return document.getElementById(id).value.trim()||"（未填）"};
-    msg.textContent="三信家商餐飲科 報名與預約參觀\n姓名："+v("f-name")+"\n生日："+v("f-birth")+"\n就讀學校："+v("f-school")+"\n年級班級："+v("f-class")+"\n手機號碼："+v("f-phone")+"\n"+document.getElementById("f-type").value+"："+v("f-id")+"\n預約參觀："+document.getElementById("f-visit").value+"\n方便參觀時間："+v("f-time");
-    msg.hidden=false;cb.hidden=false;st.textContent="";
+    if(document.getElementById("f-hp").value){return}
+    var g=function(id){return document.getElementById(id).value.trim()};
+    var v=function(id){return g(id)||"（未填）"};
+    var text="三信家商餐飲科 報名與預約參觀\n姓名："+v("f-name")+"\n生日："+v("f-birth")+"\n就讀學校："+v("f-school")+"\n年級班級："+v("f-class")+"\n手機號碼："+v("f-phone")+"\n"+document.getElementById("f-type").value+"："+v("f-id")+"\n預約參觀："+document.getElementById("f-visit").value+"\n方便參觀時間："+v("f-time");
+    function showCopy(note){msg.textContent=text;msg.hidden=false;cb.hidden=false;st.textContent=note||""}
+    if(!ENDPOINT){showCopy();return}
+    sendBtn.disabled=true;sendBtn.textContent="送出中…";
+    var data={name:g("f-name"),birth:g("f-birth"),school:g("f-school"),cls:g("f-class"),phone:g("f-phone"),type:document.getElementById("f-type").value,id:g("f-id"),visit:document.getElementById("f-visit").value,time:g("f-time")};
+    fetch(ENDPOINT,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(data)}).then(function(){
+      form.hidden=true;msg.textContent="已送出，謝謝你！我們會再跟你聯絡。";msg.hidden=false;cb.hidden=true;st.textContent="";
+    }).catch(function(){
+      sendBtn.disabled=false;sendBtn.textContent="送出報名";showCopy("送出失敗，請複製資料傳給我們。");
+    });
   });
   cb.onclick=function(){
     try{navigator.clipboard.writeText(msg.textContent).then(function(){st.textContent="已複製，請傳給餐飲科。"},function(){st.textContent="複製失敗，請手動選取上面的文字。"})}
