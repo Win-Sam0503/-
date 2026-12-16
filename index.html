@@ -38,6 +38,7 @@ header.top{position:sticky;top:0;z-index:5;background:var(--ink);color:var(--pap
 .hero h1 em{font-style:normal;background:var(--paper);padding:0 .2em;box-shadow:4px 4px 0 var(--red)}
 .hero .sub{color:var(--muted);margin:0 auto 24px;max-width:28em}
 .btn{display:inline-block;padding:12px 26px;background:var(--red);color:var(--paper);text-decoration:none;font-weight:700;font-size:var(--fs-body);font-family:var(--body);border:0;border-radius:4px;box-shadow:4px 4px 0 var(--ink);cursor:pointer}
+.btn.big{font-size:var(--fs-h3);padding:14px 32px;box-shadow:4px 4px 0 var(--ink)}
 .btn.alt{background:var(--paper);color:var(--ink);margin-left:10px}
 .chips{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:24px}
 .chips span{background:var(--ink);color:var(--gold);padding:2px 16px;border-radius:20px;font-weight:500}
@@ -127,7 +128,8 @@ details.q p{padding:0 22px 18px;color:var(--muted)}
 .jp .badge{position:absolute;top:-16px;left:20px;background:var(--red);color:var(--paper);font-weight:700;padding:2px 18px;border-radius:20px}
 .jp h2{margin-bottom:8px}
 .jp .lead{color:var(--muted);margin-bottom:20px;max-width:34em}
-@media (max-width:640px){.btn.alt{margin:10px 0 0}}
+@media (max-width:640px){.btn.alt{margin:10px 0 0}.btn.big{display:block;max-width:320px;margin:0 auto}.logo{font-size:1.05rem}.logo img{width:36px;height:36px}.bar .go{padding:6px 12px;font-size:.9rem}}
+.logo,.bar .go{white-space:nowrap}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
 </head>
@@ -144,7 +146,7 @@ details.q p{padding:0 22px 18px;color:var(--muted)}
     <div class="hero">
       <h1>愛吃的人，<br>來這裡<em>學煮菜</em></h1>
       <p class="sub">三信家商餐飲科，上課就是動手做。你不用先會煮，我們從第一步教你。</p>
-      <a class="btn" href="#quiz">我適合嗎？測一下</a><a class="btn alt" href="#book">留下報名資訊</a>
+      <a class="btn big" href="#book">留下資料，預約參觀</a><a class="btn alt" href="#quiz">我適合嗎？測一下</a>
       <div class="chips"><span>動手做</span><span>考證照</span><span>能工作</span><span>能升學</span></div>
     </div>
   </div>
@@ -176,6 +178,17 @@ details.q p{padding:0 22px 18px;color:var(--muted)}
       </div>
     </section>
 
+    <section id="future">
+      <div class="sec-title"><h2><span class="tape">畢業之後可以去哪？</span></h2><p>想工作、想升學，兩條路都走得通</p></div>
+      <div class="grid">
+        <div class="card"><h3>考證照</h3><p>在學期間可準備中餐、烘焙、飲料調製、餐飲服務等相關技術士證照。</p></div>
+        <div class="card"><h3>直接工作</h3><p>餐廳、飯店、烘焙坊、飲料店、咖啡廳，都是常見的去處。</p></div>
+        <div class="card"><h3>繼續升學</h3><p>可報考科技大學餐旅、餐飲、烘焙相關系所，用技術加分。</p></div>
+        <div class="card"><h3>自己開店</h3><p>先累積技術和經驗，將來開餐廳、甜點店、咖啡店都有機會。</p></div>
+      </div>
+      <p class="note" style="color:var(--muted)">※ 實際可考證照與升學管道以學校輔導公告為準。</p>
+    </section>
+
     <section id="jp">
       <div class="jp">
         <span class="badge">學校特色</span>
@@ -187,6 +200,7 @@ details.q p{padding:0 22px 18px;color:var(--muted)}
           <div class="card"><h3 class="todo">【填入課程內容】</h3><p>例如壽司、丼飯、日式炸物。</p></div>
           <div class="card"><h3 class="todo">【填入招生名額】</h3><p>例如今年招幾班、幾人。</p></div>
         </div>
+        <div class="tags"><span style="border-color:var(--red);color:var(--red)">愛吃壽司丼飯</span><span style="border-color:var(--red);color:var(--red)">想學刀工</span><span style="border-color:var(--red);color:var(--red)">想要特別的技能</span></div>
         <p class="note" style="color:var(--red)">※ 專班的課程與名額請以學校公告為準。</p>
         <p style="margin-top:16px"><a class="btn" href="#book">我想了解日料專班</a></p>
       </div>
@@ -242,6 +256,7 @@ details.q p{padding:0 22px 18px;color:var(--muted)}
       <div class="final">
         <h2>名額有限，先來看看吧</h2>
         <a class="btn" href="#book">我有意願，留下資料</a>
+        <p style="margin-top:16px">想看日常？<a href="https://www.instagram.com/wei.05_03/" target="_blank" rel="noopener" style="color:var(--paper);font-weight:700">追蹤 IG @wei.05_03</a></p>
       </div>
     </section>
 
