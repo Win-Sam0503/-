@@ -71,6 +71,11 @@ section{padding:40px 0}
 .quiz .qt{font-family:var(--kai);font-size:var(--fs-h3);font-weight:700;margin:10px 0 22px;min-height:3.4em}
 .quiz .opts{display:flex;gap:12px;justify-content:center}
 .quiz .opts button{flex:1;max-width:200px}
+.quiz .qopts{display:flex;flex-direction:column;gap:8px}
+.quiz .qopts.col{flex-direction:column;align-items:stretch}
+.quiz .qopts .opt{width:100%;padding:12px 18px;font-size:var(--fs-body)}
+.quiz .result .who{font-family:var(--kai);font-size:var(--fs-h3);margin-bottom:6px;color:var(--ink)}
+.quiz .result .desc{color:var(--muted);margin-bottom:18px}
 .quiz .no2{background:var(--paper);color:var(--ink);border:2px solid var(--ink)}
 .result h3{color:var(--red);font-size:var(--fs-h2);margin-bottom:6px}
 .result p{margin-bottom:18px}
@@ -146,7 +151,7 @@ details.q p{padding:0 22px 18px;color:var(--muted)}
     <div class="hero">
       <h1>愛吃的人，<br>來這裡<em>學煮菜</em></h1>
       <p class="sub">三信家商餐飲科，上課就是動手做。你不用先會煮，我們從第一步教你。</p>
-      <a class="btn big" href="#book">留下資料，預約參觀</a><a class="btn alt" href="#quiz">我適合嗎？測一下</a>
+      <a class="btn big" href="#book">留下資料，預約參觀</a><a class="btn alt" href="#quiz">測測你適合哪一隊</a>
       <div class="chips"><span>動手做</span><span>考證照</span><span>能工作</span><span>能升學</span></div>
     </div>
   </div>
@@ -248,7 +253,7 @@ details.q p{padding:0 22px 18px;color:var(--muted)}
     </section>
 
     <section id="quiz">
-      <div class="sec-title"><h2><span class="tape">你適合餐飲科嗎？</span></h2><p>5 題，30 秒</p></div>
+      <div class="sec-title"><h2><span class="tape">你是哪一種餐飲人？</span></h2><p>6 題，30 秒，測出適合你的校隊</p></div>
       <div class="quiz" id="quizbox" aria-live="polite"></div>
     </section>
 
@@ -314,21 +319,40 @@ details.q p{padding:0 22px 18px;color:var(--muted)}
 
 <script>
 (function(){
-  var qs=["看到好吃的，你會想知道怎麼做？","你喜歡動手做，不喜歡一直坐著聽課？","你想早點學會一技之長？","你喜歡跟同學一起完成一件事？","做出東西被稱讚，你會很開心？"];
-  var box=document.getElementById("quizbox"), i=0, yes=0;
+  /* 性格測驗：測出適合的校隊 */
+  var qs=[
+    ["週末在家，你最可能在做什麼？",[["在廚房亂做吃的","c"],["調一杯特調或沖咖啡","d"],["烤餅乾、做蛋糕","b"],["約朋友出門，招待大家","s"]]],
+    ["朋友聚餐，你通常是？",[["負責煮、大家吃","c"],["負責飲料，每個人口味都記得","d"],["帶自己做的甜點","b"],["負責訂位、點餐、照顧大家","s"]]],
+    ["你最想擁有的超能力是？",[["刀工像閃電一樣快","c"],["一秒調出最好喝的飲料","d"],["做出最漂亮的蛋糕","b"],["一眼看出誰需要什麼","s"]]],
+    ["你的個性比較像？",[["很有耐心，愛研究","c"],["有創意，愛表演","d"],["細心，愛慢慢做","b"],["親切，愛跟人聊天","s"]]],
+    ["做完東西，最爽的是？",[["大家說「這道好好吃」","c"],["有人拍照說「好帥」","d"],["看到成品超漂亮","b"],["客人笑著說「謝謝」","s"]]],
+    ["如果開一間店，你想當？",[["主廚","c"],["吧台手","d"],["甜點師","b"],["店長","s"]]]
+  ];
+  var res={
+    c:["中餐隊","你是「主廚型」！","愛動手、有耐心，刀工和火候會越練越強。來中餐隊，從切菜練到做出一桌好菜。"],
+    d:["飲料調製隊","你是「吧台型」！","有創意又愛表演。花式調酒、傳統調酒、咖啡，三個方向任你選。"],
+    b:["烘焙隊","你是「甜點師型」！","細心又愛漂亮的東西。麵包、蛋糕、點心與擺盤，都是你的舞台。"],
+    s:["餐服技術隊","你是「店長型」！","親切又會照顧人。接待、餐桌布置、摺餐巾、上菜，學會就是服務高手。"]
+  };
+  var box=document.getElementById("quizbox"), i=0, score={c:0,d:0,b:0,s:0};
   function ask(){
-    box.innerHTML='<div class="prog">第 '+(i+1)+' / '+qs.length+' 題</div><div class="qt"></div><div class="opts"><button class="btn" id="qy" type="button">是</button><button class="btn no2" id="qn" type="button">還好</button></div>';
-    box.querySelector(".qt").textContent=qs[i];
-    document.getElementById("qy").onclick=function(){yes++;next()};
-    document.getElementById("qn").onclick=next;
+    var q=qs[i], h='<div class="prog">第 '+(i+1)+' / '+qs.length+' 題</div><div class="qt"></div><div class="qopts col"></div>';
+    box.innerHTML=h; box.querySelector(".qt").textContent=q[0];
+    var wrap=box.querySelector(".qopts");
+    q[1].forEach(function(o){
+      var b=document.createElement("button");b.type="button";b.className="opt";b.textContent=o[0];
+      b.onclick=function(){score[o[1]]++;i++;if(i<qs.length){ask()}else{done()}};
+      wrap.appendChild(b);
+    });
   }
-  function next(){i++; if(i<qs.length){ask()}else{done()}}
   function done(){
-    var t=yes>=4?"你超適合餐飲科！":yes>=2?"你有機會，來看看吧":"先來參觀，再決定也可以";
-    var d=yes>=4?"你的答案很像餐飲科的學生。":yes>=2?"有興趣的部分，進來可以越練越強。":"到現場看實習課，也許會有新發現。";
-    box.innerHTML='<div class="result"><h3></h3><p></p></div><a class="btn" href="#book">我有意願，留下資料</a> <button class="btn no2" id="again" type="button">再測一次</button>';
-    box.querySelector("h3").textContent=t; box.querySelector("p").textContent="你答了 "+yes+" 個「是」。"+d;
-    document.getElementById("again").onclick=function(){i=0;yes=0;ask()};
+    var k="c";["c","d","b","s"].forEach(function(x){if(score[x]>score[k])k=x});
+    var r=res[k];
+    box.innerHTML='<div class="result"><p class="prog">你最適合的校隊是</p><h3></h3><p class="who"></p><p class="desc"></p></div><a class="btn" href="#book">我想加入，留下資料</a> <button class="btn no2" id="again" type="button">再測一次</button>';
+    box.querySelector("h3").textContent=r[0];
+    box.querySelector(".who").textContent=r[1];
+    box.querySelector(".desc").textContent=r[2];
+    document.getElementById("again").onclick=function(){i=0;score={c:0,d:0,b:0,s:0};ask()};
   }
   ask();
 })();
