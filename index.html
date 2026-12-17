@@ -257,7 +257,7 @@ details.q p{padding:0 22px 18px;color:var(--muted)}
     </section>
 
     <section id="quiz">
-      <div class="sec-title"><h2><span class="tape">你是哪一種餐飲人？</span></h2><p>8 題，1 分鐘，看你的個性適合哪一隊</p></div>
+      <div class="sec-title"><h2><span class="tape">你是哪一種餐飲人？</span></h2><p>8 題，1 分鐘，看你的個性適合哪一隊或日料專班</p></div>
       <div class="quiz" id="quizbox" aria-live="polite"></div>
     </section>
 
@@ -324,26 +324,27 @@ details.q p{padding:0 22px 18px;color:var(--muted)}
 <script>
 (function(){
   /* 性格測驗：選項不直接寫校隊，用加權分數算出主要與次要傾向 */
-  var K={c:"中餐隊",d:"飲料調製隊",b:"烘焙隊",s:"餐服技術隊"};
+  var K={c:"中餐隊",d:"飲料調製隊",b:"烘焙隊",s:"餐服技術隊",j:"日料專班"};
   var qs=[
-    ["老師發下一份很複雜的作業，你會？",[["先把步驟列清楚，一步步做完","b2c1"],["先找同學討論，分好工","s2d1"],["想一個很特別的做法交出去","d2b1"],["直接開始，邊做邊修","c2d1"]]],
-    ["下面哪一件事，你最受不了？",[["只差一點點沒做好","b2c1"],["場面冷掉，沒人說話","d2s1"],["有人被冷落在旁邊","s2b1"],["一直重做，效率很差","c2s1"]]],
-    ["班上辦活動，你比較常被找去做什麼？",[["佈置場地、把細節弄漂亮","b2d1"],["當主持、帶氣氛","d2s1"],["接待、協調大家","s2c1"],["搞定後勤、把事情做完","c2b1"]]],
-    ["活動中突然出狀況（例如麥克風壞了），你的第一反應？",[["冷靜找原因，把它修好","c2b1"],["用幽默先撐場","d2s1"],["先安撫大家、分配人手","s2c1"],["想有沒有備案，照計畫換","b2s1"]]],
-    ["哪一種「成就感」你最有感？",[["一個人安靜把東西做到完美","b2c1"],["被很多人看見、拍手","d2s1"],["有人說「有你在真好」","s2d1"],["搞懂一個很難的東西","c2b1"]]],
-    ["朋友通常怎麼形容你？",[["很穩、很可靠","c2s1"],["很有梗、很好玩","d2s1"],["很細心、很溫柔","b2s1"],["很會照顧人、很會講話","s2d1"]]],
-    ["長時間站著做同一件事，你的感覺是？",[["還好，我可以很專注","c2b1"],["會無聊，我需要一點變化","d2s1"],["只要成品漂亮就值得","b2c1"],["有人跟我互動就不累","s2d1"]]],
-    ["團隊分工，你最想當？",[["默默把核心任務做好的人","c2b1"],["帶動氣氛的人","d2s1"],["讓成品最精緻的人","b2c1"],["讓大家合作順暢的人","s2c1"]]]
+    ["老師發下一份很複雜的作業，你會？",[["先把步驟列清楚，一步步做完","b2c1"],["先找同學討論，分好工","s2d1"],["想一個很特別的做法交出去","d3b1"],["直接開始，邊做邊修","c2d1"],["先研究別人怎麼做，找到最標準的做法再開始","j3b1"]]],
+    ["下面哪一件事，你最受不了？",[["只差一點點沒做好","b2c1"],["場面冷掉，沒人說話","d2s1"],["有人被冷落在旁邊","s2b1"],["一直重做，效率很差","c2s1"],["做事馬馬虎虎、沒有一點講究","j3c1"]]],
+    ["班上辦活動，你比較常被找去做什麼？",[["佈置場地、把細節弄漂亮","b2d1"],["當主持、帶氣氛","d3s1"],["接待、協調大家","s2c1"],["搞定後勤、把事情做完","c2b1"],["負責最講究、不能出錯的部分","j3c1"]]],
+    ["活動中突然出狀況（例如麥克風壞了），你的第一反應？",[["冷靜找原因，把它修好","c2b1"],["用幽默先撐場","d2s1"],["先安撫大家、分配人手","s2c1"],["想有沒有備案，照計畫換","b2s1"],["先深呼吸，照流程一步步處理","j3c1"]]],
+    ["哪一種「成就感」你最有感？",[["一個人安靜把東西做到完美","b2c1"],["被很多人看見、拍手","d3s1"],["有人說「有你在真好」","s2d1"],["搞懂一個很難的東西","c2b1"],["把一件事練到很熟、很穩","j3c1"]]],
+    ["朋友通常怎麼形容你？",[["很穩、很可靠","c2s1"],["很有梗、很好玩","d2s1"],["很細心、很溫柔","b2s1"],["很會照顧人、很會講話","s2d1"],["很專心、很有耐心","j3b1"]]],
+    ["長時間站著做同一件事，你的感覺是？",[["還好，我可以很專注","c2b1"],["會無聊，我需要一點變化","d3s1"],["只要成品漂亮就值得","b2c1"],["有人跟我互動就不累","s2d1"],["再久也可以，我想把一個技術練到很精準","j3b1"]]],
+    ["團隊分工，你最想當？",[["默默把核心任務做好的人","c2b1"],["帶動氣氛的人","d2s1"],["讓成品最精緻的人","b2c1"],["讓大家合作順暢的人","s2c1"],["把一項技術練到最專業的人","j3c1"]]]
   ];
   var res={
     c:["你是「主廚型」","穩、耐得住、愛解決問題。火候、刀工這些要反覆練的事，你越做越上手。中餐隊會從切菜一路練到做出一桌好菜。"],
     d:["你是「吧台型」","有創意、有舞台魅力，也很會即興。花式調酒、傳統調酒、咖啡三個方向，都能讓你發揮。"],
     b:["你是「甜點師型」","細心、要求完美、有美感。麵包、蛋糕、點心與擺盤，需要的就是你這種安靜的專注。"],
+    j:["你是「職人型」","講究細節、沉穩、愛把一件事練到很精。日料專班就是從食材、刀工到擺盤，一步一步把基本功練好，很適合你。（課程內容以學校公告為準）"],
     s:["你是「店長型」","觀察力強、體貼、能讓大家順利合作。接待、餐桌布置、摺餐巾、上菜，學會就是服務高手。"]
   };
   var box=document.getElementById("quizbox"), i=0, sc, order;
   function shuffle(a){a=a.slice();for(var x=a.length-1;x>0;x--){var y=Math.floor(Math.random()*(x+1)),t=a[x];a[x]=a[y];a[y]=t}return a}
-  function reset(){i=0;sc={c:0,d:0,b:0,s:0};order=shuffle(qs)}
+  function reset(){i=0;sc={c:0,d:0,b:0,s:0,j:0};order=shuffle(qs)}
   function ask(){
     var q=order[i];
     box.innerHTML='<div class="prog">第 '+(i+1)+' / '+order.length+' 題</div><div class="qt"></div><div class="qopts col"></div>';
@@ -352,23 +353,23 @@ details.q p{padding:0 22px 18px;color:var(--muted)}
     shuffle(q[1]).forEach(function(o){
       var b=document.createElement("button");b.type="button";b.className="opt";b.textContent=o[0];
       b.onclick=function(){
-        sc[o[1].charAt(0)]+=+o[1].charAt(1); sc[o[1].charAt(2)]+=+o[1].charAt(3);
+        for(var z=0;z<o[1].length;z+=2){sc[o[1].charAt(z)]+=+o[1].charAt(z+1)}
         i++; if(i<order.length){ask()}else{done()}
       };
       wrap.appendChild(b);
     });
   }
   function done(){
-    var ks=["c","d","b","s"].sort(function(a,b){return sc[b]-sc[a]});
+    var ks=["c","d","b","s","j"].sort(function(a,b){return sc[b]-sc[a]});
     var top=ks[0], sec=ks[1], max=sc[top]||1;
     var bars="";
     ks.forEach(function(k){bars+='<div class="bar"><span>'+K[k]+'</span><i style="width:'+Math.round(sc[k]/max*100)+'%"></i></div>'});
-    box.innerHTML='<div class="result"><p class="prog">你最適合的校隊是</p><h3></h3><p class="who"></p><p class="desc"></p><div class="bars"></div><p class="sec"></p></div><a class="btn" href="#book">我想加入，留下資料</a> <button class="btn no2" id="again" type="button">再測一次</button>';
+    box.innerHTML='<div class="result"><p class="prog">你最適合的是</p><h3></h3><p class="who"></p><p class="desc"></p><div class="bars"></div><p class="sec"></p></div><a class="btn" href="#book">我想加入，留下資料</a> <button class="btn no2" id="again" type="button">再測一次</button>';
     box.querySelector("h3").textContent=K[top];
     box.querySelector(".who").textContent=res[top][0];
     box.querySelector(".desc").textContent=res[top][1];
     box.querySelector(".bars").innerHTML=bars;
-    box.querySelector(".sec").textContent="你的第二傾向是「"+K[sec]+"」。每一隊都需要不同個性的人，進來之後也可以慢慢找到最適合的位置。";
+    box.querySelector(".sec").textContent="你的第二傾向是「"+K[sec]+"」。每一個方向都需要不同個性的人，進來之後也可以慢慢找到最適合的位置。";
     document.getElementById("again").onclick=function(){reset();ask()};
   }
   reset(); ask();
