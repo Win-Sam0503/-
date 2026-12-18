@@ -4580,7 +4580,7 @@ function logClientError(token, fn, message, view) {
   const msg = String(message || '');
   if (!msg || /SESSION_EXPIRED|MUST_CHANGE_PASSWORD/.test(msg)) return false;
   const stu = token ? CacheService.getScriptCache().get('sessstu:' + token) : '';
-  logError_(account, String(fn || ''), fn === '料單沒送出' ? '操作紀錄' : errorType_(msg), (stu ? '［' + stu + '］' : '') + msg, String(view || ''));   // 沒送出的料單不算系統錯誤
+  logError_(account, String(fn || ''), fn === '料單沒送出' ? '操作紀錄' : fn === '輸入被打斷' ? '偵錯紀錄' : errorType_(msg), (stu ? '［' + stu + '］' : '') + msg, String(view || ''));   // 沒送出的料單不算系統錯誤
   return true;
 }
 

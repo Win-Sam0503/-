@@ -2110,7 +2110,7 @@
         throw e;
       });
     };
-    return go().catch(rep);
+    return go().then(function (v) { typeWatchCall(fn); return v; }, function (e) { typeWatchCall(fn); return rep(e); });
   }
   // ⚡ 快照改成「先回給畫面、再背景存」：主機把要存的快照先放暫存，畫面拿到資料後 1.5 秒再叫 supaFlush 送到 Supabase（Supabase 偶爾要 10 秒，不能讓人等）
   var SNAP_FN = /^(adminGetOrders|getMyLessons|getMyOrders|adminGetSchedule|getTodayOrders|adminGetAutomation)$/, supaFlushT = null;
@@ -2164,6 +2164,50 @@
   window.addEventListener('error', function (e) {
     reportError('網頁', '網頁錯誤：' + (e.message || '') + (e.lineno ? '（第 ' + e.lineno + ' 行）' : ''));
   });
+  // 🔍 手機、平板打字（注音）打到一半鍵盤不見：記下當時發生什麼事（失去焦點、輸入框被換掉、剛好哪個主機回覆、哪一塊畫面重畫），找原因用。每次開網頁最多記 3 筆
+  var TW = { el: null, comp: false, inAt: 0, gest: 0, n: 0, calls: [], muts: [] };
+  function typeWatchCall(fn) { if (TW.el) { TW.calls.push([fn, Date.now()]); if (TW.calls.length > 8) TW.calls.shift(); } }
+  (function typeWatch() {
+    if (!/iPhone|iPad|Android|Mobile/.test(navigator.userAgent) && !(/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)) return;   // 只看手機、平板（新的 iPad 假裝是 Mac）
+    var txt = function (t) { return t && /^(INPUT|TEXTAREA)$/.test(t.tagName) && !/^(checkbox|radio|file|button|submit|date|number)$/.test(t.type || ''); };
+    var desc = function (t) { if (!t || !t.tagName) return '（無）'; var sec = t.closest && t.closest('section[id]'); return t.tagName.toLowerCase() + (t.id ? '#' + t.id : '') + (t.getAttribute('data-f') ? '[' + t.getAttribute('data-f') + ']' : '') + (t.placeholder ? '「' + t.placeholder.slice(0, 12) + '」' : '') + (sec ? '@' + sec.id : ''); };
+    var gesture = function () { TW.gest = Date.now(); };
+    ['pointerdown', 'touchstart'].forEach(function (ev) { document.addEventListener(ev, gesture, true); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === 'Tab' || e.key === 'Escape') gesture(); }, true);
+    document.addEventListener('focusin', function (e) { if (txt(e.target)) { TW.el = e.target; TW.comp = false; TW.calls = []; TW.muts = []; } }, true);
+    document.addEventListener('compositionstart', function (e) { if (e.target === TW.el) TW.comp = true; }, true);
+    document.addEventListener('compositionend', function (e) { if (e.target === TW.el) TW.comp = false; }, true);
+    document.addEventListener('input', function (e) { if (e.target === TW.el) TW.inAt = Date.now(); }, true);
+    var log = function (how, el) {
+      el = el || TW.el; var now = Date.now();
+      if (!el || el._twDone || TW.n >= 3 || document.hidden || now - TW.gest < 700) return;   // 自己點別的地方、按 Enter／Tab 不算
+      if (!TW.comp && now - TW.inAt > 1500) return;   // 沒在打字（只是點進去沒打）不算
+      TW.n++; el._twDone = 1;
+      var calls = TW.calls.filter(function (c) { return now - c[1] < 2500; }).map(function (c) { return c[0] + '（' + ((now - c[1]) / 1000).toFixed(1) + ' 秒前）'; });
+      var muts = TW.muts.filter(function (m) { return now - m[1] < 2500; }).map(function (m) { return m[0]; }).filter(function (x, i, a) { return a.indexOf(x) === i; }).slice(0, 5);
+      setTimeout(function () {
+        reportError('輸入被打斷', '輸入被打斷：' + how + '｜欄位 ' + desc(el) + (TW.comp ? '｜注音選字中' : '') + '｜焦點跑到 ' + desc(document.activeElement) +
+          '｜剛回覆：' + (calls.join('、') || '無') + '｜剛重畫：' + (muts.join('、') || '無') + '｜畫面高 ' + window.innerHeight);
+      }, 0);
+      TW.el = null;
+    };
+    document.addEventListener('focusout', function (e) {
+      var el = e.target; if (el !== TW.el) return;
+      var comp = TW.comp, g = TW.gest, at = TW.inAt;
+      setTimeout(function () {   // 等畫面變動記下來，才分得出是「被換掉」還是單純失去焦點
+        if (TW.el !== el && TW.el) return;   // 已經點到別的輸入框
+        TW.el = el; TW.comp = comp; TW.gest = g; TW.inAt = at;
+        log(el.isConnected ? '鍵盤收起來（失去焦點）' : '輸入框被換掉（畫面重畫）', el);
+      }, 0);
+    }, true);
+    try {
+      new MutationObserver(function (list) {
+        if (!TW.el || Date.now() - TW.inAt > 3000 && !TW.comp) return;
+        list.forEach(function (m) { var h = m.target && m.target.closest ? m.target.closest('[id]') : null; if (h && h.id !== 'snow' && h.id !== 'xmasLights') { TW.muts.push([h.id, Date.now()]); if (TW.muts.length > 20) TW.muts.shift(); } });
+        if (!TW.el.isConnected) log('輸入框被換掉（畫面重畫）');
+      }).observe(document.body, { childList: true, subtree: true });
+    } catch (e) {}
+  })();
   // 料單填了沒送出：離開網頁（關掉、切到別的 App）或下次打開時記一筆，「📜 老師操作紀錄」看得到
   function draftUnsentText() {
     if (!data || data.cview || data.isCrew || !draft || !((draft.cart || []).length + (draft.tools || []).length)) return '';
