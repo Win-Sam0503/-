@@ -2893,6 +2893,14 @@ function purchaseRange_(from, to) {
   return { from: dateStr_(start), to: dateStr_(end) };
 }
 
+/** 期間是不是剛好一整週：起日星期一、迄日同一週的星期五～日 */
+function purchaseFullWeek_(from, to) {
+  const a = parseDate_(from), b = parseDate_(to);
+  if (!a || !b || a.getDay() !== 1) return false;
+  const days = Math.round((b - a) / 86400000);
+  return days >= 4 && days <= 6;
+}
+
 function purchaseDate_(v) {
   const d = toDate_(v);
   return d ? dateStr_(d) : String(v || '').trim();
@@ -2989,6 +2997,10 @@ function adminSavePurchase(token, from, to, vendor, rows, confirm, quiet, mailVe
   const r = purchaseRange_(from, to);
   vendor = clean_(vendor, 30);
   if (!vendor) throw new Error('缺少廠商。');
+  // 防呆：菜商、肉商、海鮮（廠商設定有分送貨組別）可以只叫一二或三四五；其他廠商一次要叫整週（星期一～五），
+  // 不然只叫半週會把這週其他天的叫貨紀錄蓋掉
+  if (!purchaseFullWeek_(r.from, r.to) && !(readVendorGroups_()[vendor] || []).length)
+    throw new Error(vendor + ' 不分送貨組別，只能整週叫貨：請在廠商訂貨單選「全部（一～五）」（星期一到星期五）再存。');
   if (!Array.isArray(rows)) throw new Error('叫貨資料不正確。');
   if (rows.length > PURCHASE_MAX_ROWS) throw new Error('品項太多，請縮短日期範圍。');
   const status = confirm ? '已確定' : '草稿';

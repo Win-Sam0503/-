@@ -9799,8 +9799,17 @@
     var fetch = kind === 'deduct' || kind === 'labels' ? Promise.all([call('adminGetOrders', token, from, to, true)])
       : kind === 'pickup' ? Promise.all([call('adminGetOrders', token, from, to, true), call('adminGetPickups', token, from, to)])
       : Promise.all([call('adminGetOrders', token, from, to, true), call('adminGetPurchase', token, from, to)]);
+    // 防呆：只選星期一二、三四五（或不是剛好一整週）時，只有菜商、肉商、海鮮（有分送貨組別的）可以叫；其他廠商一定要整週
+    var half = ['deduct', 'order', 'purchase'].indexOf(kind) >= 0 && !vendorFullWeek(from, to), halfHid = {};
+    var hasBatch = function (g) { return !!String(g || '').replace(/生涯$/, ''); };
     var job = fetch.then(function (res) {
       var orders = res[0], pur = res[1];
+      if (half) {
+        orders = orders.map(function (o) {
+          return Object.assign({}, o, { items: (o.items || []).filter(function (it) { if (hasBatch(it.group)) return true; if (it.vendor) halfHid[it.vendor] = true; return false; }) });
+        }).filter(function (o) { return o.items.length; });
+        pur = (pur || []).filter(function (r) { return hasBatch(r.group); });
+      }
       if (kind === 'labels') { lastSheet = { fn: labelSheets, args: [orders, only] }; return labelSheets(orders, only); }
       if (kind === 'pickup') { lastSheet = { fn: pickupSheets, args: [orders, from, to, only, res[1] || []] }; return pickupSheets.apply(null, lastSheet.args); }
       return pendingGate(orders, only, kind).then(function (go) {
@@ -9840,6 +9849,9 @@
       if (vKeepMsg) { $('vendorMsg').innerHTML = vKeepMsg; vKeepMsg = ''; } else msg('vendorMsg', html ? '' : 'info', html ? '' : kind === 'purchase' ? '這段期間還沒有確定的叫貨，請先到「② 訂貨單」改好數量後按「確定叫貨」。' :
         '這段期間沒有需要叫貨的品項。');
       $('vPrint').disabled = $('vPdf').disabled = !html;
+      var hid = Object.keys(halfHid);
+      if (half && hid.length) $('vendorMsg').insertAdjacentHTML('afterbegin', '<div class="msg warn">⚠ 現在只選了半週，只列菜商、肉商、海鮮（分「一二／三四五」送的）。' +
+        esc(hid.join('、')) + ' 一次要叫整週，請按上面「全部（一～五）」再產生。</div>');
     }).catch(function (e) { msg('vendorMsg', 'error', '載入失敗：' + e.message); })
       .then(function () { setBusy(btn, false); });
   });
@@ -9868,6 +9880,13 @@
     Array.prototype.forEach.call($('vWeeks').querySelectorAll('button'), function (b) {
       b.classList.toggle('on', b.hasAttribute('data-vw') ? Number(b.getAttribute('data-vw')) === n : b.getAttribute('data-vd') === vDays);   // 「全部」＝data-vd 空白
     });
+  }
+  // 期間是不是剛好一整週（起日星期一、迄日同一週的星期五～日）
+  function vendorFullWeek(from, to) {
+    var a = parseDate(from), b = parseDate(to);
+    if (!a || !b || a.getDay() !== 1) return false;
+    var n = Math.round((b - a) / 86400000);
+    return n >= 4 && n <= 6;
   }
   // 起日在哪一週（本週＝0）；沒填就用本週
   function vendorWeekOfFrom() {
