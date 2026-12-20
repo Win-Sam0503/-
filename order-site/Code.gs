@@ -496,6 +496,7 @@ function orderPrices_() {
 
 function bootDirty_(name) {
   tblCacheDrop_(name);
+  mirrorDirty_(name);
   if (DATA_VER_SHEETS_.indexOf(String(name)) >= 0) dataBump_();
   if (BOOT_SHEETS.indexOf(String(name)) < 0) return;
   try { CacheService.getScriptCache().remove(BOOT_CACHE_KEY); } catch (e) {}
@@ -4397,7 +4398,7 @@ function saveBingji(token, list, remove) {
 // 第一次使用：在 Apps Script 編輯器選函式「setupAutomation」按「執行」並授權，
 // 之後就會在訂貨截止那天、每天早上自動執行。也可以在網站「系統設定」頁管理。
 
-const AUTO_HANDLERS = ['autoVendorOrders', 'dailyDigest', 'weeklyMaintenance', 'remindTeachers', 'remindLastCall', 'autoReceive'];
+const AUTO_HANDLERS = ['autoVendorOrders', 'dailyDigest', 'weeklyMaintenance', 'remindTeachers', 'remindLastCall', 'autoReceive', 'mirrorHourly'];
 const AUTO_RCV_HOUR = 17;   // 🤖 下午 5 點後還沒驗收的進貨：驗收網自動驗收
 
 /**
@@ -4434,6 +4435,7 @@ function setTriggers_(enabled) {
     .onWeekDay(days[lockRule_().wd]).atHour(lastCallHour_()).inTimezone(tz_()).create();
   ScriptApp.newTrigger('autoReceive').timeBased()
     .everyDays(1).atHour(AUTO_RCV_HOUR).inTimezone(tz_()).create();
+  if (PropertiesService.getScriptProperties().getProperty('MIRROR_AUTO')) ScriptApp.newTrigger('mirrorHourly').timeBased().everyHours(1).create();
 }
 /** 最後提醒：截止那天、截止前約 3 小時（最早 7 點） */
 function lastCallHour_() { return Math.max(7, lockRule_().h - 3); }
@@ -9122,7 +9124,73 @@ function adminMirrorSync(token) {
   if (r.fail.length) lines.push('⚠ 失敗：\n' + r.fail.join('\n'));
   lines.push(bad.length ? '🔍 核對：' + bad.length + ' 張列數對不上：\n' + bad.map(function (x) { return x.sheet + '：試算表 ' + x.sheetRows + '、Supabase ' + (x.supaRows == null ? '沒有' : x.supaRows); }).join('\n')
     : '🔍 核對：' + chk.length + ' 張分頁的列數全部一致 ✅');
+  const auto = mirrorAutoOn_();
+  lines.push(auto ? '⚡ 自動同步：已開啟（有人存檔後約 1 分鐘內同步改到的分頁；另外每小時 6～23 點全部核對一次）' : '⚠ 自動同步沒開成功（建立排程失敗），先用這個按鈕手動同步。');
   return { text: lines.join('\n'), error: !!(r.fail.length || bad.length) };
+}
+// ---- ⚡ 改了馬上同步：寫入試算表時記下改了哪張分頁（bootDirty_），網頁存檔後在背景叫 mirrorFlush 只同步那幾張；每小時再全部核對補漏 ----
+let MIRROR_DIRTY_SEEN_ = {};
+function mirrorDirty_(name) {
+  try {
+    name = String(name || '');
+    if (!name || MIRROR_DIRTY_SEEN_[name] || MIRROR_SKIP_.indexOf(name) >= 0) return;
+    MIRROR_DIRTY_SEEN_[name] = 1;
+    const props = PropertiesService.getScriptProperties();
+    if (!props.getProperty('MIRROR_AUTO')) return;
+    const c = CacheService.getScriptCache();
+    let list = []; try { list = JSON.parse(c.get('mirdirty') || '[]'); } catch (e) {}
+    if (list.indexOf(name) < 0) { list.push(name); c.put('mirdirty', JSON.stringify(list), 21600); }
+  } catch (e) {}
+}
+/** 第一次按「🗄 同步到 Supabase」成功後開啟自動同步（建立每小時排程）；回傳有沒有開 */
+function mirrorAutoOn_() {
+  try {
+    const props = PropertiesService.getScriptProperties();
+    props.setProperty('MIRROR_AUTO', '1');
+    if (!ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'mirrorHourly'; }))
+      ScriptApp.newTrigger('mirrorHourly').timeBased().everyHours(1).create();
+    return true;
+  } catch (e) { return false; }
+}
+/** 同步「剛改過的分頁」；同時只跑一個、至少隔 45 秒（沒跑到的留著下次） */
+function mirrorRunDirty_() {
+  const c = CacheService.getScriptCache();
+  if (c.get('mirrun')) return { pending: true };
+  let list = []; try { list = JSON.parse(c.get('mirdirty') || '[]'); } catch (e) {}
+  if (!list.length) return { none: true };
+  c.put('mirrun', '1', 45);
+  c.remove('mirdirty');
+  const r = mirrorSync_(list);
+  const again = r.left.concat(r.fail.map(function (x) { return x.split('：')[0]; }));
+  if (again.length) {   // 失敗的放回去，下次再試
+    let now = []; try { now = JSON.parse(c.get('mirdirty') || '[]'); } catch (e) {}
+    again.forEach(function (n) { if (now.indexOf(n) < 0) now.push(n); });
+    c.put('mirdirty', JSON.stringify(now), 21600);
+  }
+  if (r.fail.length) logError_('（系統）', 'Supabase 自動同步', '系統錯誤', '同步失敗：' + r.fail.join('；').slice(0, 250), '');
+  return { done: r.done.length, fail: r.fail.length, pending: !!c.get('mirdirty') };
+}
+/** 網頁存檔後背景呼叫（不用等） */
+function mirrorFlush(token) {
+  auth_(token, false, true, true);
+  if (!PropertiesService.getScriptProperties().getProperty('MIRROR_AUTO')) return { off: true };
+  return mirrorRunDirty_();
+}
+/** 排程：每小時（6～23 點）全部核對一次，沒變的分頁跳過；列數對不上記在錯誤紀錄 */
+function mirrorHourly(e) {
+  if (!fromTrigger_(e)) throw new Error('這個功能只能由排程執行。');
+  const h = Number(Utilities.formatDate(new Date(), tz_(), 'H'));
+  if (h < 6 || h > 23) return;
+  if (!PropertiesService.getScriptProperties().getProperty('MIRROR_AUTO') || !supaW_()) return;
+  logged_('Supabase 每小時同步', function () {
+    CacheService.getScriptCache().remove('mirdirty');
+    const r = mirrorSync_(null);
+    if (r.fail.length) logError_('（排程）', 'Supabase 每小時同步', '系統錯誤', '同步失敗：' + r.fail.join('；').slice(0, 250), '');
+    if (!r.left.length) {
+      const bad = mirrorCheck_().filter(function (x) { return !x.ok; });
+      if (bad.length) logError_('（排程）', 'Supabase 每小時同步', '系統錯誤', '列數對不上：' + bad.map(function (x) { return x.sheet + '（試算表 ' + x.sheetRows + '、Supabase ' + (x.supaRows == null ? '沒有' : x.supaRows) + '）'; }).join('、').slice(0, 250), '');
+    }
+  });
 }
 function profRead_(name, src, ms, rows) { if (PROF_) PROF_.steps.push({ n: name, src: src, ms: ms, r: rows }); }
 function profStep_(label, ms) { if (PROF_) PROF_.steps.push({ n: label, src: 'step', ms: ms }); }

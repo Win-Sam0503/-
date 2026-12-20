@@ -2089,7 +2089,7 @@
   function snapNote(x) { var d = new Date(x.at); return '⚡ 先顯示 ' + (d.getMonth() + 1) + '/' + d.getDate() + ' ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2) + ' 的內容，正在更新成最新的…'; }
   // 錯誤紀錄只記「真的報錯」的：背景自己跑的（登入預讀、每隔一陣子問資料有沒有變）失敗了不記，使用者根本沒感覺；
   // 自動重試、同時送兩次有一次成功的也不記，最後還是失敗才記一筆
-  var BG_CALL = false, BG_FN = /^(getDataVer|ping|speed|logClientError|supaReg|supaFlush)$/;
+  var BG_CALL = false, BG_FN = /^(getDataVer|ping|speed|logClientError|supaReg|supaFlush|mirrorFlush)$/;
   function call(fn) {
     var args = arguments, tries = 0, quiet = BG_CALL || BG_FN.test(fn);
     var rep = function (e) { if (!quiet) reportError(fn, e && (e.raw || e.message)); throw e; };
@@ -2103,14 +2103,25 @@
       RCACHE[key] = { t: Date.now(), p: p0 };
       return p0.then(copy, rep);
     }
-    if (!READ_FN.test(fn) && !/^(supaReg$|supaFlush$|logClientError|speed|ping|checkOrderQty|checkDuplicateOrders|foundEgg|gameClear|adminAchievements|adminBadgeFeed|adminScheduleTeachers|adminItemsAll|adminPrice|adminQtyCheckTrial|adminHolidayOrders|adminBatchReturnPreview|adminSlipItems|adminCrewRoster$|adminReceiveSite)/.test(fn)) rcacheClear();   // 寫入：清掉暫存（只讀不寫的不用清）
+    if (!READ_FN.test(fn) && !/^(supaReg$|supaFlush$|mirrorFlush$|logClientError|speed|ping|checkOrderQty|checkDuplicateOrders|foundEgg|gameClear|adminAchievements|adminBadgeFeed|adminScheduleTeachers|adminItemsAll|adminPrice|adminQtyCheckTrial|adminHolidayOrders|adminBatchReturnPreview|adminSlipItems|adminCrewRoster$|adminReceiveSite)/.test(fn)) rcacheClear();   // 寫入：清掉暫存（只讀不寫的不用清）
     var go = function () {
       return (READ_FN.test(fn) ? callRead(args) : call1.apply(null, args)).catch(function (e) {
         if (/RESOURCE_EXHAUSTED|儲存空間時發生伺服器錯誤|INTERNAL/i.test(e.message) && tries++ < 1) return new Promise(function (r) { setTimeout(r, 2000); }).then(go);
         throw e;
       });
     };
-    return go().then(function (v) { typeWatchCall(fn); return v; }, function (e) { typeWatchCall(fn); return rep(e); });
+    return go().then(function (v) { typeWatchCall(fn); if (!READ_FN.test(fn) && !BG_FN.test(fn)) mirrorFlushSoon(); return v; }, function (e) { typeWatchCall(fn); return rep(e); });
+  }
+  // ⚡ 存檔後 3 秒在背景叫主機把剛改的分頁同步到 Supabase（主機自己會判斷有沒有開自動同步、多久跑一次）
+  var mirrorFlushT = null;
+  function mirrorFlushSoon() {
+    if (!data || !data.supa || !token) return;
+    clearTimeout(mirrorFlushT);
+    mirrorFlushT = setTimeout(function () {
+      call('mirrorFlush', token).then(function (r) {   // 別人正在同步、或同步時又有新的改動：50 秒後再叫一次
+        if (r && r.pending) { clearTimeout(mirrorFlushT); mirrorFlushT = setTimeout(function () { call('mirrorFlush', token).catch(function () {}); }, 50000); }
+      }).catch(function () {});
+    }, 3000);
   }
   // ⚡ 快照改成「先回給畫面、再背景存」：主機把要存的快照先放暫存，畫面拿到資料後 1.5 秒再叫 supaFlush 送到 Supabase（Supabase 偶爾要 10 秒，不能讓人等）
   var SNAP_FN = /^(adminGetOrders|getMyLessons|getMyOrders|adminGetSchedule|getTodayOrders|adminGetAutomation)$/, supaFlushT = null;
