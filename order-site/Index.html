@@ -11202,6 +11202,7 @@
     saved.forEach(function (r) {
       var v = vstate[r.vendor] = vstate[r.vendor] || { status: r.status, time: r.time, by: r.by };
       if (r.status === '草稿') v.status = '草稿';
+      if (String(r.time || '') > String(v.time || '')) { v.time = r.time; v.by = r.by; }   // 顯示最後一次儲存的時間
       if (r.kind !== '補庫存' && r.orderNo) savedMap[pKey(r)] = r;
     });
     demandLines(orders).forEach(function (d) {
@@ -11366,7 +11367,7 @@
     var s = pState.vstate[v];
     var base = !s ? '<span class="badge">還沒儲存</span>'
       : s.status === '草稿' ? '<span class="badge warn">草稿</span> <span class="muted small">' + esc(s.time) + ' ' + esc(s.by) + ' 儲存</span>'
-      : '<span class="badge ok">已確定叫貨</span> <span class="muted small">' + esc(s.time) + ' ' + esc(s.by) + ' 確定</span>';
+      : '<span class="badge ok">✅ 已確定叫貨</span> <b style="color:#15803d">' + esc(s.time) + '</b> <span class="muted small">' + esc(s.by) + ' 確定</span>';
     return base + vSeenText(v) + (pState.dirty[v] ? ' <span class="badge" style="background:#fde2e1;color:#b42318">有修改還沒儲存</span>' : '');
   }
   function renderPurchase() {
@@ -11877,17 +11878,19 @@
     var go = function () {
       setBusy(btn, true, '儲存中…');
       call('adminSavePurchase', token, pState.from, pState.to, v, rows, confirm, false, mail).then(function (res) {
-        pState.vstate[v] = { status: res.status, time: '剛剛', by: data.account };
+        var nw = new Date(), p2 = function (x) { return ('0' + x).slice(-2); };
+        var tstr = nw.getFullYear() + '/' + p2(nw.getMonth() + 1) + '/' + p2(nw.getDate()) + ' ' + p2(nw.getHours()) + ':' + p2(nw.getMinutes());
+        pState.vstate[v] = { status: res.status, time: tstr, by: data.account };
         pState.dirty[v] = false;
         pDraftSave();   // 這家存好了：暫存裡拿掉（全部都存好就整個清掉）
         delete pState.gone[v];
         pState.rows.forEach(function (r) { if (r.vendor === v) delete r.flag; });
         renderPurchase();
         msg('vendorMsg', 'ok', confirm
-          ? v + ' 已確定叫貨（' + res.saved + ' 筆）。' + (res.orders ? res.orders + ' 張訂單的廠商都確定了，改成「已叫貨」。' : '') +
+          ? '✅ ' + v + ' 已確定叫貨（' + res.saved + ' 筆，' + tstr + ' 存好）。' + (res.orders ? res.orders + ' 張訂單的廠商都確定了，改成「已叫貨」。' : '') +
             (res.notify ? '　LINE：' + res.notify.line : '') +
             (mail && res.mailed ? (/^已 Email/.test(res.mailed) ? '\n📧 ' + res.mailed + '。' : '\n⚠️ ' + res.mailed + '，請改用傳真。') : '') + '\n要給廠商的單子：「要產生」選「叫貨單」→「產生」。'
-          : v + ' 已先儲存（草稿），訂單狀態沒有改，也沒有通知。改完再按「確定 ' + v + ' 叫貨」。');
+          : v + ' 已先儲存（草稿，' + tstr + '），訂單狀態沒有改，也沒有通知。改完再按「確定 ' + v + ' 叫貨」。');
       }).catch(function (e) { msg('vendorMsg', 'error', '儲存失敗：' + e.message); setBusy(btn, false); });
     };
     if (!confirm) { go(); return; }
