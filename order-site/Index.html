@@ -2572,6 +2572,7 @@
     try { sessionStorage.removeItem(TOKEN_KEY); } catch (e) {}
     $('app').classList.add('hidden');
     $('viewLogin').classList.remove('hidden');
+    ['lAccount', 'lPassword', 'loginBtn'].forEach(function (id) { $(id).disabled = false; });
     msg('loginMsg', 'error', text || '');
     $('lPassword').value = '';
   }
@@ -15074,6 +15075,8 @@
       google.script.url.getLocation(function (loc) {
         var lt = loc && loc.parameter && loc.parameter.lt, cv = loc && loc.parameter && loc.parameter.cv;
         var co = loc && loc.parameter && loc.parameter.co;
+        // 用 LINE 連結自動登入時，先把帳號密碼欄鎖住：不然老師開始打帳號，登入一完成畫面就換掉、手機鍵盤被收掉
+        if (co || cv || (loc && loc.parameter && loc.parameter.rp) || lt) { ['lAccount', 'lPassword', 'loginBtn'].forEach(function (id) { $(id).disabled = true; }); msg('loginMsg', 'info', '🔄 正在用 LINE 連結登入，請稍等，不用輸入帳號密碼…'); }
         if (co) {   // LINE 校隊「🛒 校隊訂貨」：登入組別共用帳號（中餐校隊…），訂單記學生名字
           call('loginByCrewLink', co).then(function (res) {
             token = res.token;
