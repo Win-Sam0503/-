@@ -8538,7 +8538,8 @@
   var EGG_BASKET = 190;
   // 奶油（G桶清）：10 公斤＝1 箱，不足一箱進位
   var BUTTER_BOX = 10;
-  function isButter(name) { name = String(name || '').trim(); return /奶油/.test(name) && !/鮮|乳酪|起司|球/.test(name); }
+  // 只有羅亞人造奶油（G統清）是 10 公斤一箱；安佳無鹽／有鹽奶油、無水奶油、發酵奶油是一塊一塊叫，不換成箱
+  function isButter(name) { name = String(name || '').trim(); return /奶油/.test(name) && /羅亞|人造/.test(name) && !/鮮|乳酪|起司|球/.test(name); }
   function isLiquidEgg(name) { return /^(蛋白液|蛋黃液|全蛋液|蛋液)$/.test(String(name || '').trim()); }
   function fmtTotal(qty, unit, name, forVendor) {
     if (forVendor && qty > 0) {
