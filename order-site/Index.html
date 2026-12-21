@@ -11017,15 +11017,26 @@
         '<div class="noprint" style="text-align:right;margin-bottom:6px"><button type="button" class="btn secondary small" data-pcopy="' + esc(v) + '">複製叫貨文字</button></div>' +
         Object.keys(by[v]).sort().map(function (dk) {
           var real = fromPage(v, dk), tot = purchaseTotals(rows, real.v, real.dk), mixed = mixedNames(tot);
-          return '<h3>' + esc(batchLabel(dk)) + '</h3><table><thead><tr><th>食材</th><th style="width:20%">叫貨合計</th><th style="width:28%">備註</th><th class="noprint" style="width:150px"></th></tr></thead><tbody>' +
+          // 需求合計（老師訂的，跟扣貨單一樣的單位）：只在畫面上參考，不印、不給廠商；給廠商的是「叫貨合計」
+          var needBy = {}, needNames = [];
+          sumLines(rows.filter(function (r) { return r.vendor === real.v && (r.group || '') === real.dk && r.kind !== '合計' && r.kind !== '補庫存'; }), 'need', 'needUnit', true).forEach(function (t) {
+            if (!needBy[t.name]) { needBy[t.name] = []; needNames.push(t.name); }
+            needBy[t.name].push(fmtTotal(t.qty, t.unit, t.name));
+          });
+          var needTd = function (name) { return '<td class="noprint num" style="color:#667085;font-size:13px;text-align:right;white-space:nowrap">' + (needBy[name] ? esc(needBy[name].join('＋')) : '—') + '</td>'; };
+          var shownNames = {}; tot.forEach(function (t) { shownNames[t.name] = true; });
+          var notOrdered = needNames.filter(function (n) { return !shownNames[n]; }).sort();
+          return '<h3>' + esc(batchLabel(dk)) + '</h3><table><thead><tr><th>食材</th><th style="width:20%">叫貨合計</th><th class="noprint" style="width:16%;color:#667085;font-weight:normal" title="老師訂的加起來，只是參考，叫貨以左邊「叫貨合計」為準">需求合計（參考）</th><th style="width:28%">備註</th><th class="noprint" style="width:150px"></th></tr></thead><tbody>' +
             tot.map(function (t) {
               var key = esc(real.v + '|' + real.dk + '|' + t.name);
               return '<tr' + (t.deleted ? ' class="noprint" style="color:var(--muted);text-decoration:line-through"' : '') + '><td>' + esc(t.name) + unitBadges(t, mixed) +
                 (t.ovr ? ' <span class="badge warn noprint" title="在叫貨單直接改過">已改（原本 ' + esc(t.orig) + '）</span>' : '') + '</td>' +
-                '<td class="vq" style="text-align:right">' + (t.deleted ? '不叫' : esc(fmtTotal(t.qty, t.unit, t.name, true))) + '</td>' +
+                '<td class="vq" style="text-align:right">' + (t.deleted ? '不叫' : esc(fmtTotal(t.qty, t.unit, t.name, true))) + '</td>' + needTd(t.name) +
                 '<td style="font-size:13px">' + (t.deleted ? '' : esc(purchaseNotes(rows, real.v, real.dk, t.name))) + '</td>' +
                 '<td class="noprint" style="white-space:nowrap">' + (t.deleted ? '' : '<button type="button" class="btn ghost small" data-tedit="' + key + '">改量</button><button type="button" class="btn ghost small" data-tdel="' + key + '">刪除</button>') +
                 (t.ovr ? '<button type="button" class="btn ghost small" data-treset="' + key + '">恢復</button>' : '') + '</td></tr>';
+            }).join('') + notOrdered.map(function (n) {   // 老師有訂、實際叫貨填 0（不叫）的：畫面上灰色列出來對照
+              return '<tr class="noprint" style="color:var(--muted)"><td>' + esc(n) + '</td><td style="text-align:right">不叫</td>' + needTd(n) + '<td></td><td></td></tr>';
             }).join('') + '</tbody></table>';
         }).join('') + siteTotalHtml(rows, v, Object.keys(by[v])) + '</div>';
       var detailPage = head('叫貨明細（各班）') +
