@@ -9894,10 +9894,14 @@ function versionLimitError_(e, which) {
 // 每一節的上下課時間（夜間部「晚上」整段算）
 const BOARD_PERIODS = { 1: ['08:10', '09:00'], 2: ['09:10', '10:00'], 3: ['10:10', '11:00'], 4: ['11:10', '12:00'], 5: ['13:10', '14:00'], 6: ['14:10', '15:00'], 7: ['15:10', '16:00'], 8: ['16:10', '17:00'] };
 const BOARD_SESSION_TIME = { '上午': ['08:10', '12:00'], '下午': ['13:10', '16:00'], '晚上': ['18:00', '21:30'] };
-const BOARD_ROOM_ORDER = ['中一', '中二', '中三', '廚一', '廚二', '廚三', '烘一', '烘二', '西餐', '調一', '調二', '迦咖啡', '丹日料'];
+const BOARD_ROOM_ORDER = ['中一', '中二', '中三', '餐四', '廚一', '廚二', '廚三', '烘一', '烘二', '西餐', '調一', '調二', '迦咖啡', '丹日料'];
 const BOARD_ROOM_ALIAS = { '中餐一': '中一', '中ㄧ': '中一', '中一教室': '中一', '中餐二': '中二', '餐二': '中二', '中餐三': '中三', '中餐(三)': '中三', '中餐（三）': '中三', '中餐3': '中三', '餐三': '中三', '中餐教室三': '中三', '中餐三教室': '中三',
   '廚藝教室一': '廚一', '廚藝一': '廚一', '廚ㄧ': '廚一', '廚藝教室二': '廚二', '廚藝二': '廚二', '廚藝教室(三)': '廚三', '廚藝教室三': '廚三', '廚藝三': '廚三', '廚藝3': '廚三', '廚3': '廚三',
-  '烘焙教室一': '烘一', '烘焙教室(一)': '烘一', '烘焙教室二': '烘二', '烘焙教室(二)': '烘二', '調1': '調一', '調ㄧ': '調一', '飲調1': '調一', '飲一': '調一', '調2': '調二', '調酒教室二': '調二', '西餐教室': '西餐', '日料教室': '丹日料' };
+  '烘焙教室一': '烘一', '烘焙教室(一)': '烘一', '烘焙教室二': '烘二', '烘焙教室(二)': '烘二', '調1': '調一', '調ㄧ': '調一', '飲調1': '調一', '飲一': '調一', '調2': '調二', '調酒教室二': '調二', '西餐教室': '西餐', '日料教室': '丹日料',
+  '飲調教室': '調一', '餐4': '餐四', '餐四教室': '餐四', '中餐四': '餐四',
+  '調一二教室': '調一+調二', '調一二': '調一+調二', '調一、二': '調一+調二', '調一調二': '調一+調二', '調一、調二': '調一+調二', '調12': '調一+調二' };   // 兩間一起用：用「+」連起來，兩間都亮
+/** 是不是看板上的專業教室（「調一+調二」這種兩間一起用的，每一間都要是） */
+function boardOk_(room) { return !!room && String(room).split('+').every(function (x) { return BOARD_ROOM_ORDER.indexOf(x) >= 0; }); }
 function boardRoom_(r) {
   r = String(r || '').trim().replace(/\s/g, '');
   r = BOARD_ROOM_ALIAS[r] || r;
@@ -9914,7 +9918,7 @@ function boardRoomGuess_() {
     sh.getRange(2, 1, sh.getLastRow() - 1, 10).getValues().forEach(function (r) {
       const no = String(r[0] || '').trim(); if (!no || seen[no]) return; seen[no] = 1;
       const teacher = String(r[5] || r[4] || '').trim(), wd = String(r[3] || '').replace(/星期|週/g, '').trim();
-      const ses = SESSIONS.find(function (x) { return String(r[7] || '').indexOf(x) >= 0; }), room = BOARD_ROOM_ORDER.indexOf(boardRoom_(r[8])) >= 0 ? boardRoom_(r[8]) : '';
+      const ses = SESSIONS.find(function (x) { return String(r[7] || '').indexOf(x) >= 0; }), room = boardOk_(boardRoom_(r[8])) ? boardRoom_(r[8]) : '';
       if (!teacher || ADMIN_ACCOUNTS.indexOf(teacher) >= 0 || !wd || !ses || !room) return;
       const k = teacher + '|' + wd + '|' + ses; (cnt[k] = cnt[k] || {})[room] = (cnt[k][room] || 0) + 1;
     });
@@ -9945,7 +9949,7 @@ function getBoardData() {
     if (String(r['狀態']).trim() === '已取消' || isReturn_(String(r['實作項目'] || ''))) return;   // 取消的、還料單不算
     const dt = toDate_(r['使用日期']); if (!dt || dt < mon || dt > fri) return;
     const teacher = String(r['代訂對象老師'] || '').trim() || String(r['操作老師'] || '').trim(), ses = sessionOf_(r['上課時間']), room = boardRoom_(r['上課教室']);
-    if (!teacher || BOARD_ROOM_ORDER.indexOf(room) < 0 || SESSIONS.indexOf(ses) < 0 || ADMIN_ACCOUNTS.indexOf(teacher) >= 0) return;   // 看不出是哪間專業教室的不算
+    if (!teacher || !boardOk_(room) || SESSIONS.indexOf(ses) < 0 || ADMIN_ACCOUNTS.indexOf(teacher) >= 0) return;   // 看不出是哪間專業教室的不算
     const k = teacher + '|' + dateStr_(dt) + '|' + ses;
     if (!ord[k]) ord[k] = { teacher: teacher, date: dateStr_(dt), session: ses, room: room, className: String(r['上課班級'] || '').trim(), course: '', projects: [] };
     const pj = String(r['實作項目'] || '').trim();
@@ -9967,14 +9971,13 @@ function getBoardData() {
       if (g && g !== room) room = g;
     }
     if (!room || day < 1) return;
-    rooms[room] = 1;
     const m = String(x.period || '').match(/(\d+)\s*[-~～－]\s*(\d+)/), one = String(x.period || '').match(/^\D*(\d+)\D*$/);
     let a = m ? Number(m[1]) : one ? Number(one[1]) : 0, b = m ? Number(m[2]) : a;
     if (x.session !== '晚上' && !(BOARD_PERIODS[a] && BOARD_PERIODS[b])) { a = x.session === '上午' ? 1 : 5; b = x.session === '上午' ? 4 : 7; }   // 沒寫節次：整個上午／下午
     const periods = [];
     if (x.session !== '晚上') for (let p = a; p <= b; p++) periods.push(p);
     const t = x.session === '晚上' ? BOARD_SESSION_TIME['晚上'] : [BOARD_PERIODS[a][0], BOARD_PERIODS[b][1]];
-    out.lessons.push({ room: room, day: day, session: x.session, periods: periods, course: x.course, project: x.project || '', className: x.className, teacher: x.teacher, period: x.period || '', from: t[0], to: t[1], src: x.src || '課表' });
+    room.split('+').forEach(function (rm) { rooms[rm] = 1; out.lessons.push({ room: rm, day: day, session: x.session, periods: periods, course: x.course, project: x.project || '', className: x.className, teacher: x.teacher, period: x.period || '', from: t[0], to: t[1], src: x.src || '課表' }); });
   });
   out.rooms = Object.keys(rooms).sort(function (a, b) {
     const ia = BOARD_ROOM_ORDER.indexOf(a), ib = BOARD_ROOM_ORDER.indexOf(b);
