@@ -530,6 +530,7 @@ function getBootstrap0_(token) {
     crewOrder: !isAdmin && crewCanOrder_(account),
     student: (token && CacheService.getScriptCache().get('sessstu:' + token)) || '',
     isOwner: ADMIN_ACCOUNTS.indexOf(account) >= 0,
+    boardUrl: webAppUrl_() ? webAppUrl_() + '?board=1' : '',   // 🏫 教室看板（不用登入）
     items: items,
     vendors: vendors,
     vendorSplit: VENDOR_SPLIT,

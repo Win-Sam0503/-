@@ -1063,6 +1063,7 @@
         <button type="button" data-view="viewLessons">📅 我的課<span id="lessonCount" class="badge-count hidden"></span></button>
         <button type="button" id="todayNav" class="admin-only hidden">📌 今天<span id="todayCount" class="badge-count hidden"></span></button>
         <button type="button" data-view="viewCrewLook" class="crew-only hidden">🏅 課表料單</button>
+        <button type="button" id="boardNav" class="hidden" title="專業教室使用狀態（另開分頁，不用登入；網址可以傳到平板）">🏫 教室看板</button>
         <div class="ngrp"><button type="button" class="ngrp-h">🗂 訂單 ▾</button><div class="ngrp-m">
           <button type="button" data-view="viewSummary" class="admin-only hidden">📊 訂單彙整</button>
           <button type="button" data-view="viewVendor" class="admin-only hidden">🚚 廠商訂貨單</button>
@@ -2671,6 +2672,7 @@
     });
     syncPlaceNav();
     var pwb = document.querySelector('#nav button[data-view="viewPassword"]'); if (pwb) pwb.classList.toggle('hidden', !!data.student);
+    $('boardNav').classList.toggle('hidden', !data.boardUrl || !!data.student);
     $('badgeNav').classList.toggle('hidden', !!(data.student || data.crewOrder));
     $('gameNav').classList.toggle('hidden', !!(data.student || data.crewOrder));
     $('wishNav').classList.toggle('hidden', !!(data.student || data.crewOrder));   // 學生組別、校隊代訂帳號沒有徽章   // 學生用 LINE 登入組別帳號：不能改密碼
@@ -4138,6 +4140,8 @@
     $('vLoad').click();
   });
   $('todayNav').addEventListener('click', function (e) { e.stopImmediatePropagation(); tdShow(false); });
+  // 🏫 教室看板：另開分頁（看板不用登入，網址列的網址可以直接傳到平板）
+  $('boardNav').addEventListener('click', function (e) { e.stopImmediatePropagation(); if (data && data.boardUrl) window.open(data.boardUrl, '_blank', 'noopener'); });
 
   // =================== 📑 週報表（管理者）：一週一疊，列印、存 PDF 到雲端硬碟當紙本歷史資料 ===================
   // 金額用跟「💰 成本」一樣的 orderCost／itemCost（有銷貨單用銷貨單，沒有就估算、標「估」）
