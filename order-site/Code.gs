@@ -174,6 +174,8 @@ function doGet(e) {
     try { ok = HtmlService.createHtmlOutputFromFile('Index').getContent().length > 1000; } catch (err) { ok = false; }
     return ContentService.createTextOutput(ok ? 'ORDER_SITE_OK' : 'ORDER_SITE_FAIL');
   }
+  // 🏫 即時教室看板：?board=1，不用登入（走廊螢幕、平板一直開著）
+  if (e && e.parameter && e.parameter.board) return boardPage_(e.parameter.room);
   // 網頁沒有用到範本語法，直接送出（不經過範本處理，比較快）
   return HtmlService.createHtmlOutputFromFile('Index')
     .setTitle(SITE_TITLE)
@@ -5712,6 +5714,7 @@ function readScheduleRaw_() {
       session: String(r['時段']).trim(),
       room: String(r['教室'] || '').trim(),
       course: String(r['課程'] || '').trim(),
+      period: String(r['節次'] || '').trim(),
       className: String(r['班級'] || '').trim(),
       teacher: String(r['老師']).trim(),
       need: r['需要訂貨'] === undefined || r['需要訂貨'] === '' || isTrue_(r['需要訂貨']),
@@ -6893,7 +6896,7 @@ function lessonsBetween_(from, to, teacher) {
       if ((x.from && ds < x.from) || (x.to && ds > x.to)) return;   // 彈性課程：只有開始～結束日期那幾週
       if (altWeekOff_(x.alt, ds)) return;   // 隔週上課：這週不上
       if (x.day === idx && (!teacher || x.teacher === teacher)) {
-        out.push({ teacher: x.teacher, date: ds, session: x.session, course: x.course, className: x.className, room: x.room, source: '課表' });
+        out.push({ teacher: x.teacher, date: ds, session: x.session, course: x.course, className: x.className, room: x.room, period: x.period || '', source: '課表' });
       }
     });
     mine.forEach(function (x) {
@@ -9880,4 +9883,106 @@ function versionLimitError_(e, which) {
   if (!/200 versions|limit of \d+ versions|maximum number of versions|版本/i.test(m)) return e;
   return new Error('「' + which + '」的 Apps Script 版本已經滿 200 個（Google 的上限），這次沒有更新，網站維持原本的版本。\n' +
     '請用電腦刪掉舊版本：打開 script.google.com →「' + which + '」專案 → 左邊時鐘圖示「專案記錄」→ 右上「大量刪除版本」→ 勾選舊的版本（留最新的 10 個就好；正在使用的版本不能刪）→ 刪除，再回來按一次更新。');
+}
+
+// =====================================================================
+// 🏫 即時教室看板（?board=1，不用登入）：現在每間專業教室在上什麼課、哪幾間空著
+// 教室：課表寫的；同一位老師、同一個星期幾＋時段，過去訂單大部分（6 成以上、至少 2 張）填另一間 → 用訂單的
+// 教室寫成班級的（212教室、308教室、只寫「教室」）不列
+// =====================================================================
+// 每一節的上下課時間（夜間部「晚上」整段算）
+const BOARD_PERIODS = { 1: ['08:10', '09:00'], 2: ['09:10', '10:00'], 3: ['10:10', '11:00'], 4: ['11:10', '12:00'], 5: ['13:10', '14:00'], 6: ['14:10', '15:00'], 7: ['15:10', '16:00'], 8: ['16:10', '17:00'] };
+const BOARD_SESSION_TIME = { '上午': ['08:10', '12:00'], '下午': ['13:10', '16:00'], '晚上': ['18:00', '21:30'] };
+const BOARD_ROOM_ORDER = ['中一', '中二', '中三', '廚一', '廚二', '廚三', '烘一', '烘二', '西餐', '調一', '調二', '迦咖啡', '丹日料'];
+const BOARD_ROOM_ALIAS = { '中餐一': '中一', '中ㄧ': '中一', '中一教室': '中一', '中餐二': '中二', '餐二': '中二', '中餐三': '中三', '中餐(三)': '中三', '中餐（三）': '中三', '中餐3': '中三', '餐三': '中三', '中餐教室三': '中三', '中餐三教室': '中三',
+  '廚藝教室一': '廚一', '廚藝一': '廚一', '廚ㄧ': '廚一', '廚藝教室二': '廚二', '廚藝二': '廚二', '廚藝教室(三)': '廚三', '廚藝教室三': '廚三', '廚藝三': '廚三', '廚藝3': '廚三', '廚3': '廚三',
+  '烘焙教室一': '烘一', '烘焙教室(一)': '烘一', '烘焙教室二': '烘二', '烘焙教室(二)': '烘二', '調1': '調一', '調ㄧ': '調一', '飲調1': '調一', '飲一': '調一', '調2': '調二', '調酒教室二': '調二', '西餐教室': '西餐', '日料教室': '丹日料' };
+function boardRoom_(r) {
+  r = String(r || '').trim().replace(/\s/g, '');
+  r = BOARD_ROOM_ALIAS[r] || r;
+  return !r || /^夜?\d*教室$|^夜?\d+$/.test(r) ? '' : r;
+}
+
+/** 過去訂單：老師｜星期｜時段 → 大部分填哪間教室（快取 6 小時） */
+function boardRoomGuess_() {
+  const cache = CacheService.getScriptCache(), hit = cache.get('boardRoomGuess');
+  if (hit) return JSON.parse(hit);
+  const cnt = {}, seen = {};
+  const sh = ss_().getSheetByName(SHEET.orders);
+  if (sh && sh.getLastRow() > 1) {
+    sh.getRange(2, 1, sh.getLastRow() - 1, 10).getValues().forEach(function (r) {
+      const no = String(r[0] || '').trim(); if (!no || seen[no]) return; seen[no] = 1;
+      const teacher = String(r[5] || r[4] || '').trim(), wd = String(r[3] || '').replace(/星期|週/g, '').trim();
+      const ses = SESSIONS.find(function (x) { return String(r[7] || '').indexOf(x) >= 0; }), room = BOARD_ROOM_ORDER.indexOf(boardRoom_(r[8])) >= 0 ? boardRoom_(r[8]) : '';
+      if (!teacher || ADMIN_ACCOUNTS.indexOf(teacher) >= 0 || !wd || !ses || !room) return;
+      const k = teacher + '|' + wd + '|' + ses; (cnt[k] = cnt[k] || {})[room] = (cnt[k][room] || 0) + 1;
+    });
+  }
+  const out = {};
+  Object.keys(cnt).forEach(function (k) {
+    const c = cnt[k], n = Object.keys(c).reduce(function (a, x) { return a + c[x]; }, 0);
+    const top = Object.keys(c).sort(function (a, b) { return c[b] - c[a]; })[0];
+    if (n >= 2 && c[top] / n >= 0.6) out[k] = top;
+  });
+  try { cache.put('boardRoomGuess', JSON.stringify(out), 21600); } catch (e) {}
+  return out;
+}
+
+/** 看板資料：今天每間教室的課（不用登入，只有課程、班級、老師、節次、教室） */
+function getBoardData() {
+  const now = new Date(), d = today_(now), ds = dateStr_(d);
+  const out = { date: ds, weekday: '日一二三四五六'.charAt(d.getDay()), now: Utilities.formatDate(now, tz_(), 'HH:mm'), holiday: holidayOf_(ds), rooms: [], lessons: [], periods: BOARD_PERIODS, sessions: BOARD_SESSION_TIME };
+  const guess = boardRoomGuess_(), rooms = {};
+  readSchedule_().forEach(function (x) { const r = boardRoom_(x.room); if (r) rooms[BOARD_ROOM_ALIAS[r] || r] = 1; });
+  BOARD_ROOM_ORDER.forEach(function (r) { rooms[r] = 1; });
+  if (!out.holiday && d.getDay() >= 1 && d.getDay() <= 5) {
+    lessonsBetween_(d, d, null).forEach(function (x) {
+      let room = boardRoom_(x.room);
+      const g = guess[x.teacher + '|' + out.weekday + '|' + x.session];
+      if (g && g !== room) room = g;
+      if (!room) return;
+      rooms[room] = 1;
+      const m = String(x.period || '').match(/(\d+)\s*[-~～－]\s*(\d+)/), one = String(x.period || '').match(/^\D*(\d+)\D*$/);
+      const a = m ? Number(m[1]) : one ? Number(one[1]) : 0, b = m ? Number(m[2]) : a;
+      const t = x.session !== '晚上' && BOARD_PERIODS[a] && BOARD_PERIODS[b] ? [BOARD_PERIODS[a][0], BOARD_PERIODS[b][1]] : BOARD_SESSION_TIME[x.session] || ['', ''];
+      out.lessons.push({ room: room, session: x.session, course: x.course, className: x.className, teacher: x.teacher, period: x.period || '', from: t[0], to: t[1] });
+    });
+  }
+  out.rooms = Object.keys(rooms).sort(function (a, b) {
+    const ia = BOARD_ROOM_ORDER.indexOf(a), ib = BOARD_ROOM_ORDER.indexOf(b);
+    return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || (a < b ? -1 : 1);
+  });
+  return out;
+}
+
+function boardPage_(room) {
+  room = boardRoom_(room);   // ?board=1&room=中一：只看這一間（貼在教室門口的平板）
+  const html = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>' +
+    'body{margin:0;font-family:"Noto Sans TC","Microsoft JhengHei",sans-serif;background:#faf6f2;color:#2b1d16}' +
+    'header{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px;padding:14px 18px;background:#7a2e1e;color:#fff}' +
+    'header h1{margin:0;font-size:22px}#clock{font-size:30px;font-weight:700;margin-left:auto}#sub{font-size:14px;opacity:.85}' +
+    '#sum{padding:10px 18px;font-size:15px}#sum b{color:#2e7d32}' +
+    '#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;padding:0 18px 18px}' +
+    '.rm{background:#fff;border:2px solid #e3d4c9;border-radius:12px;padding:10px 12px;min-height:110px}' +
+    '.rm h2{margin:0 0 6px;font-size:20px;display:flex;justify-content:space-between;align-items:center}' +
+    '.tag{font-size:13px;padding:2px 8px;border-radius:99px;font-weight:700}' +
+    '.on{border-color:#c62828;background:#fff5f5}.on .tag{background:#c62828;color:#fff}' +
+    '.free{border-color:#a5d6a7;background:#f3fbf3}.free .tag{background:#2e7d32;color:#fff}' +
+    '.co{font-size:17px;font-weight:700}.mt{font-size:14px;color:#5d4a40;margin-top:2px}.nx{font-size:13px;color:#7a6a60;margin-top:8px;border-top:1px dashed #e3d4c9;padding-top:6px}' +
+    '.one #sum{display:none}.one #grid{grid-template-columns:1fr;max-width:720px;margin:0 auto}.one .rm{min-height:60vh;padding:24px}.one .rm h2{font-size:40px}.one .tag{font-size:22px;padding:4px 14px}.one .co{font-size:36px}.one .mt{font-size:24px}.one .nx{font-size:20px}' +
+    '#err{color:#b00;padding:0 18px}@media(prefers-color-scheme:dark){body{background:#1c1512;color:#eee}.rm{background:#2a201b;border-color:#4a3a30}.on{background:#3a1d1d}.free{background:#1d2e1f}.mt,.nx{color:#c9b8ad}}' +
+    '</style></head><body><header><h1>🏫 專業教室即時看板</h1><span id="sub"></span><span id="clock"></span></header><div id="sum"></div><div id="err"></div><div id="grid">載入中…</div><script>' +
+    'var ONE=' + JSON.stringify(room || '').replace(/</g, '\\u003c') + ',D=null,off=0;function hm(t){var p=String(t).split(":");return p[0]*60+ +p[1]}function esc(s){return String(s||"").replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;","\\"":"&quot;"}[c]})}' +
+    'function nowMin(){var d=new Date(Date.now()+off);return d.getHours()*60+d.getMinutes()}' +
+    'function draw(){if(!D)return;var d=new Date(Date.now()+off),n=nowMin();document.getElementById("clock").textContent=("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2);' +
+    'document.getElementById("sub").textContent=D.date.replace(/-/g,"/")+"（"+D.weekday+"）"+(D.holiday?"｜"+D.holiday:"");var free=[],busy=0,h="";' +
+    '(ONE?[ONE]:D.rooms).forEach(function(r){var L=D.lessons.filter(function(x){return x.room===r}).sort(function(a,b){return hm(a.from)-hm(b.from)});' +
+    'var cur=L.filter(function(x){return n>=hm(x.from)&&n<hm(x.to)}),nx=L.filter(function(x){return hm(x.from)>n})[0];' +
+    'if(cur.length)busy++;else free.push(r);h+="<div class=\\"rm "+(cur.length?"on":"free")+"\\"><h2>"+esc(r)+"<span class=tag>"+(cur.length?"上課中":"空教室")+"</span></h2>";' +
+    'cur.forEach(function(x){h+="<div class=co>"+esc(x.course)+"</div><div class=mt>"+esc(x.className)+"｜"+esc(x.teacher)+"</div><div class=mt>"+esc(x.period)+" "+x.from+"～"+x.to+"</div>"});' +
+    'if(!cur.length)h+="<div class=mt>現在沒有課</div>";if(nx)h+="<div class=nx>下一堂 "+nx.from+"："+esc(nx.course)+"（"+esc(nx.teacher)+"）</div>";h+="</div>"});' +
+    'document.getElementById("grid").innerHTML=h;document.getElementById("sum").innerHTML=D.holiday?"今天放假（"+esc(D.holiday)+"）":"上課中 "+busy+" 間｜<b>空教室 "+free.length+" 間</b>："+esc(free.join("、")||"無")}' +
+    'function load(){google.script.run.withSuccessHandler(function(r){D=r;var p=r.now.split(":"),d=new Date();off=((+p[0]*60+ +p[1])-(d.getHours()*60+d.getMinutes()))*60000;if(Math.abs(off)<120000)off=0;document.getElementById("err").textContent="";draw()}).withFailureHandler(function(e){document.getElementById("err").textContent="讀取失敗，1 分鐘後再試："+(e&&e.message||e)}).getBoardData()}' +
+    'if(ONE){document.body.className="one";document.querySelector("h1").textContent="🏫 "+ONE+" 教室"}load();setInterval(draw,20000);setInterval(load,300000);</script></body></html>';
+  return HtmlService.createHtmlOutput(html).setTitle('專業教室即時看板').addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
