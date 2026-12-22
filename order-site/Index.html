@@ -1841,6 +1841,15 @@
         </div>
         <div id="ruMsg"></div><div id="ruBox" style="margin-top:8px"></div>
       </details>
+      <details class="panel noprint" id="bnPanel">
+        <summary style="cursor:pointer"><h2 style="display:inline">📢 看板跑馬燈</h2> <span class="muted small">教室看板「空閒」右邊會一直捲動這段文字（電視、平板 5 分鐘內更新）</span></summary>
+        <div class="tpl-row" style="margin-top:8px">
+          <div style="flex:1;min-width:240px"><label for="bnText">公告內容</label><input id="bnText" maxlength="300" placeholder="例如：本週五下午廠商盤點，中二暫停使用" style="width:100%"></div>
+          <div><label for="bnUntil">顯示到（含這天，空白＝一直顯示）</label><input id="bnUntil" type="date"></div>
+          <button type="button" class="btn small" id="bnSave">💾 儲存</button> <button type="button" class="btn ghost small" id="bnClear">清除</button>
+        </div>
+        <div id="bnMsg"></div>
+      </details>
       <details class="panel noprint" id="csPanel">
         <summary style="cursor:pointer"><h2 style="display:inline">👥 班級人數</h2> <span class="muted small">老師在「我的課」、訂貨頁、料單看得到（不能改）</span></summary>
         <div class="muted small" style="margin:6px 0">每個班級填一次人數；合班（例如 213/214）會自動加總。<b>選修課</b>（同一班不同課程人數不一樣，例如 314/316 的創意饅頭製作 36 人、巧克力製作 33 人）：每門課各填一行，我的課、料單會照那堂課的課程顯示；沒填課程的照整班人數。下面列出課表、國技排班和最近 2 個月訂單出現過的班級，人數空白的不會存。</div>
@@ -4608,6 +4617,24 @@
     call('adminRoomUsage', token, a, b).then(function (r) { ruData = r; ruRender(); })
       .catch(function (e) { msg('ruMsg', 'error', e.message); }).then(function () { setBusy(btn, false); });
   });
+  // 📢 看板跑馬燈：打開才讀目前的公告
+  $('bnPanel').addEventListener('toggle', function () {
+    if (!this.open || this._ld) return; this._ld = 1;
+    call('adminBoardNotice', token).then(function (r) { $('bnText').value = r.text; $('bnUntil').value = r.until; })
+      .catch(function (e) { msg('bnMsg', 'error', e.message); });
+  });
+  function bnSave(text, until, btn) {
+    setBusy(btn, true, '儲存中…');
+    call('adminBoardNotice', token, text, until).then(function (r) {
+      $('bnText').value = r.text; $('bnUntil').value = r.until;
+      msg('bnMsg', 'ok', r.text ? '已儲存，看板 5 分鐘內會開始捲動' + (r.until ? '，顯示到 ' + r.until + '。' : '。') : '已清除，看板 5 分鐘內不再顯示。');
+    }).catch(function (e) { msg('bnMsg', 'error', e.message); }).then(function () { setBusy(btn, false); });
+  }
+  $('bnSave').addEventListener('click', function () {
+    if (!$('bnText').value.trim()) { msg('bnMsg', 'error', '請先輸入公告內容（要拿掉請按「清除」）。'); return; }
+    bnSave($('bnText').value, $('bnUntil').value, this);
+  });
+  $('bnClear').addEventListener('click', function () { bnSave('', '', this); });
   $('ruBox').addEventListener('click', function (e) {
     if (e.target.id !== 'ruCopy' || !ruData) return;
     var r = ruData, W = ['一', '二', '三', '四', '五'], head = ['教室', '使用率(%)', '有課節數', '可用節數', '上午(%)', '下午(%)', '第8節', '晚上(次)', '堂數'];
