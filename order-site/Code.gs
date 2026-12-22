@@ -9960,14 +9960,37 @@ function getBoardData() {
   const mon = addDays_(d, wd === 0 ? 1 : wd === 6 ? 2 : 1 - wd), fri = addDays_(mon, 4);
   const out = { today: dateStr_(d), now: Utilities.formatDate(now, tz_(), 'HH:mm:ss'), dates: [], holidays: {}, rooms: [], lessons: [],
     periods: Object.keys(BOARD_PERIODS).slice(0, 7).map(function (k) { return BOARD_PERIODS[k]; }), night: BOARD_SESSION_TIME['晚上'], pall: BOARD_PERIODS, ver: boardVer_() };
-  for (let i = 0; i < 5; i++) { const ds = dateStr_(addDays_(mon, i)); out.dates.push(ds); const h = holidayOf_(ds); if (h) out.holidays[ds] = h; }
-  const guess = boardRoomGuess_(), rooms = {};
+  for (let i = 0; i < 5; i++) out.dates.push(dateStr_(addDays_(mon, i)));
+  const B = boardLessons_(mon, fri), rooms = {};
+  out.holidays = B.holidays;
   BOARD_ROOM_ORDER.forEach(function (r) { rooms[r] = 1; });
-  // 這週的訂單（沒取消的）：老師｜日期｜時段 → 訂單填的上課教室。有訂單的課一律照訂單的教室亮燈
+  B.lessons.forEach(function (x) {
+    const day = out.dates.indexOf(x.date) + 1;
+    if (day < 1) return;
+    rooms[x.room] = 1;
+    out.lessons.push({ room: x.room, day: day, session: x.session, periods: x.periods, course: x.course, project: x.project, className: x.className, teacher: x.teacher, period: x.period, from: x.from, to: x.to, src: x.src });
+  });
+  out.rooms = Object.keys(rooms).sort(function (a, b) {
+    const ia = BOARD_ROOM_ORDER.indexOf(a), ib = BOARD_ROOM_ORDER.indexOf(b);
+    return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || (a < b ? -1 : 1);
+  });
+  return out;
+}
+
+/** 一段日期（週一～週五）每間專業教室的課：看板、使用率報表共用
+ *  回傳 lessons（一間一筆，兩間一起用的拆開）、holidays（放假日）、days（有上課的日子：不放假、而且課表那天有課） */
+function boardLessons_(from, to) {
+  const out = { lessons: [], holidays: {}, days: [] };
+  for (let d = new Date(from); d <= to; d = addDays_(d, 1)) {
+    if (d.getDay() === 0 || d.getDay() === 6) continue;
+    const ds = dateStr_(d), h = holidayOf_(ds); if (h) out.holidays[ds] = h;
+  }
+  const guess = boardRoomGuess_();
+  // 這段期間的訂單（沒取消的）：老師｜日期｜時段 → 訂單填的上課教室。有訂單的課一律照訂單的教室
   const ord = {};
   readTable_(SHEET.orders, ['訂單編號', '使用日期']).rows.forEach(function (r) {
     if (String(r['狀態']).trim() === '已取消' || isReturn_(String(r['實作項目'] || ''))) return;   // 取消的、還料單不算
-    const dt = toDate_(r['使用日期']); if (!dt || dt < mon || dt > fri) return;
+    const dt = toDate_(r['使用日期']); if (!dt || dt < from || dt > to) return;
     const teacher = String(r['代訂對象老師'] || '').trim() || String(r['操作老師'] || '').trim(), ses = sessionOf_(r['上課時間']), room = boardRoom_(r['上課教室']);
     if (!teacher || !boardOk_(room) || SESSIONS.indexOf(ses) < 0 || ADMIN_ACCOUNTS.indexOf(teacher) >= 0) return;   // 看不出是哪間專業教室的不算
     const k = teacher + '|' + dateStr_(dt) + '|' + ses;
@@ -9975,35 +9998,73 @@ function getBoardData() {
     const pj = String(r['實作項目'] || '').trim();
     if (pj && ord[k].projects.indexOf(pj) < 0) ord[k].projects.push(pj);   // 同一堂課分好幾張單：實作項目都列出來
   });
-  const lessons = lessonsBetween_(mon, fri, null), used = {};
-  lessons.forEach(function (x) { const k = x.teacher + '|' + x.date + '|' + x.session; if (ord[k]) { x.room = ord[k].room; x.project = ord[k].projects.join('、'); x.src = '訂單'; used[k] = 1; } });
+  const lessons = lessonsBetween_(from, to, null), used = {}, days = {};
+  lessons.forEach(function (x) {
+    days[x.date] = 1;
+    const k = x.teacher + '|' + x.date + '|' + x.session;
+    if (ord[k]) { x.room = ord[k].room; x.project = ord[k].projects.join('、'); x.src = '訂單'; used[k] = 1; }
+  });
   Object.keys(ord).forEach(function (k) {   // 課表上沒有、但有訂單的課（臨時加課、代課）
     if (used[k]) return;
     const o = ord[k];
+    days[o.date] = 1;
     lessons.push({ teacher: o.teacher, date: o.date, session: o.session, course: '', project: o.projects.join('、'), className: o.className, room: o.room, period: '', src: '訂單' });
   });
+  out.days = Object.keys(days).filter(function (ds) { const w = parseDate_(ds).getDay(); return !out.holidays[ds] && w > 0 && w < 6; }).sort();
   lessons.forEach(function (x) {
     if (out.holidays[x.date]) return;
-    const day = out.dates.indexOf(x.date) + 1;
+    const dt = parseDate_(x.date), w = dt.getDay();
+    if (w === 0 || w === 6) return;
     let room = boardRoom_(x.room);
     if (x.src !== '訂單') {
-      const g = guess[x.teacher + '|' + '一二三四五'.charAt(day - 1) + '|' + x.session];
+      const g = guess[x.teacher + '|' + '一二三四五'.charAt(w - 1) + '|' + x.session];
       if (g && g !== room) room = g;
     }
-    if (!room || day < 1) return;
+    if (!room || !boardOk_(room)) return;
     const m = String(x.period || '').match(/(\d+)\s*[-~～－]\s*(\d+)/), one = String(x.period || '').match(/^\D*(\d+)\D*$/);
     let a = m ? Number(m[1]) : one ? Number(one[1]) : 0, b = m ? Number(m[2]) : a;
     if (x.session !== '晚上' && !(BOARD_PERIODS[a] && BOARD_PERIODS[b])) { a = x.session === '上午' ? 1 : 5; b = x.session === '上午' ? 4 : 7; }   // 沒寫節次：整個上午／下午
     const periods = [];
     if (x.session !== '晚上') for (let p = a; p <= b; p++) periods.push(p);
     const t = x.session === '晚上' ? BOARD_SESSION_TIME['晚上'] : [BOARD_PERIODS[a][0], BOARD_PERIODS[b][1]];
-    room.split('+').forEach(function (rm) { rooms[rm] = 1; out.lessons.push({ room: rm, day: day, session: x.session, periods: periods, course: x.course, project: x.project || '', className: x.className, teacher: x.teacher, period: x.period || '', from: t[0], to: t[1], src: x.src || '課表' }); });
-  });
-  out.rooms = Object.keys(rooms).sort(function (a, b) {
-    const ia = BOARD_ROOM_ORDER.indexOf(a), ib = BOARD_ROOM_ORDER.indexOf(b);
-    return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || (a < b ? -1 : 1);
+    room.split('+').forEach(function (rm) { out.lessons.push({ room: rm, date: x.date, session: x.session, periods: periods, course: x.course, project: x.project || '', className: x.className, teacher: x.teacher, period: x.period || '', from: t[0], to: t[1], src: x.src || '課表' }); });
   });
   return out;
+}
+
+/** 管理者：專業教室使用率（自己選日期）。使用率＝有課的節數 ÷（上課日數 × 7 節）；第 8 節有上也算進去，晚上另外算次數 */
+function adminRoomUsage(token, fromStr, toStr) {
+  auth_(token, true);
+  const from = parseDate_(fromStr), to = parseDate_(toStr);
+  if (!from || !to || isNaN(from) || isNaN(to)) throw new Error('請選開始和結束日期。');
+  if (to < from) throw new Error('結束日期要在開始日期之後。');
+  if ((to - from) / 86400000 > 200) throw new Error('一次最多算 200 天（大約一個學期）。');
+  const B = boardLessons_(from, to), R = {};
+  const wdays = {}; B.days.forEach(function (ds) { const w = parseDate_(ds).getDay(); wdays[w] = (wdays[w] || 0) + 1; });
+  BOARD_ROOM_ORDER.forEach(function (r) { R[r] = { room: r, occ: {}, night: {}, lessons: 0, byOrder: 0, courses: {} }; });
+  const dayOk = {}; B.days.forEach(function (ds) { dayOk[ds] = 1; });
+  B.lessons.forEach(function (x) {
+    const o = R[x.room]; if (!o || !dayOk[x.date]) return;
+    o.lessons++; if (x.src === '訂單') o.byOrder++;
+    const c = x.course || x.project || ''; if (c) o.courses[c] = (o.courses[c] || 0) + 1;
+    if (x.session === '晚上') { o.night[x.date] = 1; return; }
+    x.periods.forEach(function (p) { o.occ[x.date + '|' + p] = 1; });   // 同一節兩堂課重疊只算一次
+  });
+  const rooms = BOARD_ROOM_ORDER.map(function (r) {
+    const o = R[r], grid = [];
+    let used = 0, am = 0, pm = 0, p8 = 0;
+    for (let w = 1; w <= 5; w++) grid.push([0, (wdays[w] || 0) * 4], [0, (wdays[w] || 0) * 3]);
+    Object.keys(o.occ).forEach(function (k) {
+      const ds = k.split('|')[0], p = Number(k.split('|')[1]), w = parseDate_(ds).getDay();
+      if (p === 8) { p8++; used++; return; }
+      used++; if (p <= 4) { am++; grid[(w - 1) * 2][0]++; } else { pm++; grid[(w - 1) * 2 + 1][0]++; }
+    });
+    const avail = B.days.length * 7;
+    const top = Object.keys(o.courses).sort(function (a, b) { return o.courses[b] - o.courses[a]; }).slice(0, 3);
+    return { room: r, used: used, avail: avail, rate: avail ? Math.round(used / avail * 1000) / 10 : 0, am: am, amAvail: B.days.length * 4, pm: pm, pmAvail: B.days.length * 3,
+      p8: p8, night: Object.keys(o.night).length, lessons: o.lessons, byOrder: o.byOrder, top: top, grid: grid };
+  });
+  return { from: dateStr_(from), to: dateStr_(to), days: B.days.length, holidays: Object.keys(B.holidays).length, rooms: rooms };
 }
 
 /** ?board=1&room=中一：只看這一間（貼在教室門口的平板）；&big=1 大字模式；&tv=1 電視模式（沒有按鈕、固定大字） */

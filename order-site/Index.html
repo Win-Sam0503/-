@@ -1831,6 +1831,16 @@
         <summary style="cursor:pointer"><h2 style="display:inline">🏅 老師準時排行</h2> <span class="muted small">只有管理者看得到：準時率、連續準時週數、徽章；可以一鍵寫感謝卡</span></summary>
         <div id="tsMsg"></div><div id="tsBox" style="margin-top:8px"></div>
       </details>
+      <details class="panel noprint" id="ruPanel">
+        <summary style="cursor:pointer"><h2 style="display:inline">📊 專業教室使用率</h2> <span class="muted small">選一段日期，看每間專業教室排了幾節課、哪些時段常空著（照課表和訂單算）</span></summary>
+        <div class="tpl-row" style="margin-top:8px">
+          <div><label for="ruFrom">從</label><input id="ruFrom" type="date"></div>
+          <div><label for="ruTo">到</label><input id="ruTo" type="date"></div>
+          <span id="ruQuick"><button type="button" class="btn ghost small" data-ru="week">這週</button> <button type="button" class="btn ghost small" data-ru="month">這個月</button> <button type="button" class="btn ghost small" data-ru="sem">這學期到今天</button></span>
+          <button type="button" class="btn secondary small" id="ruGo">📊 計算</button>
+        </div>
+        <div id="ruMsg"></div><div id="ruBox" style="margin-top:8px"></div>
+      </details>
       <details class="panel noprint" id="csPanel">
         <summary style="cursor:pointer"><h2 style="display:inline">👥 班級人數</h2> <span class="muted small">老師在「我的課」、訂貨頁、料單看得到（不能改）</span></summary>
         <div class="muted small" style="margin:6px 0">每個班級填一次人數；合班（例如 213/214）會自動加總。<b>選修課</b>（同一班不同課程人數不一樣，例如 314/316 的創意饅頭製作 36 人、巧克力製作 33 人）：每門課各填一行，我的課、料單會照那堂課的課程顯示；沒填課程的照整班人數。下面列出課表、國技排班和最近 2 個月訂單出現過的班級，人數空白的不會存。</div>
@@ -4535,6 +4545,83 @@
       .catch(function (err) { msg('waMsg', 'error', err.message); setBusy(sv, false); });
   });
 
+  // =================== 📊 專業教室使用率（系統設定） ===================
+  // 使用率＝有課的節數 ÷（上課日數 × 7 節）；放假日不算；第 8 節輔導課有上也算進去；晚上另外算次數
+  var ruData = null;
+  (function () {
+    var t = new Date(), pad = function (d) { return isoDate(d); };
+    var setRange = function (k) {
+      var a = new Date(t), b = new Date(t);
+      if (k === 'week') { var w = (t.getDay() + 6) % 7; a.setDate(t.getDate() - w); b = new Date(a); b.setDate(a.getDate() + 4); }
+      else if (k === 'month') { a = new Date(t.getFullYear(), t.getMonth(), 1); b = new Date(t.getFullYear(), t.getMonth() + 1, 0); }
+      else { var m = t.getMonth() + 1, y = t.getFullYear(); a = m >= 8 ? new Date(y, 7, 1) : m === 1 ? new Date(y - 1, 7, 1) : new Date(y, 1, 1); }
+      $('ruFrom').value = pad(a); $('ruTo').value = pad(b);
+    };
+    setRange('month');
+    $('ruQuick').addEventListener('click', function (e) { var k = e.target.getAttribute('data-ru'); if (k) { setRange(k); $('ruGo').click(); } });
+  })();
+  function ruColor(p) {   // 越常用越深綠；很少用的淡紅，一眼看出常空著的時段
+    if (p === null) return '#f2f4f7';
+    if (p < 20) return '#fee2e2';
+    return 'rgba(22,163,74,' + (0.12 + p / 100 * 0.75).toFixed(2) + ')';
+  }
+  function ruRender() {
+    var r = ruData, R = r.rooms;
+    var bar = function (p) { return '<div style="background:#eef2f6;border-radius:99px;height:10px;min-width:90px"><div style="width:' + Math.min(100, p) + '%;height:100%;border-radius:99px;background:' + (p < 20 ? '#dc2626' : p < 50 ? '#f59e0b' : '#16a34a') + '"></div></div>'; };
+    var pc = function (a, b) { return b ? Math.round(a / b * 100) : 0; };
+    var tot = R.reduce(function (s, x) { return [s[0] + x.used, s[1] + x.avail]; }, [0, 0]);
+    var low = R.filter(function (x) { return x.rate < 20; }).map(function (x) { return x.room; });
+    var h = '<div style="border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin-bottom:10px;line-height:1.8">' +
+      '<b>' + esc(shortDate(r.from)) + '～' + esc(shortDate(r.to)) + '</b>　上課日 <b>' + r.days + '</b> 天' + (r.holidays ? '（放假 ' + r.holidays + ' 天不算）' : '') +
+      '　全部專業教室平均使用率 <b style="font-size:18px">' + pc(tot[0], tot[1]) + '%</b>' +
+      (low.length ? '<br>⚠ 使用率不到 20%：<b style="color:#dc2626">' + esc(low.join('、')) + '</b>' : '') + '</div>';
+    h += '<div style="overflow-x:auto"><table class="small" style="width:100%;border-collapse:collapse;min-width:640px"><thead><tr style="text-align:left;border-bottom:2px solid var(--line)">' +
+      '<th>教室</th><th style="width:28%">使用率</th><th>有課節數</th><th>上午</th><th>下午</th><th>第8節</th><th>晚上</th><th>堂數</th><th>最常上的課</th></tr></thead><tbody>' +
+      R.map(function (x) {
+        return '<tr style="border-bottom:1px solid var(--line)"><td><b>' + esc(x.room) + '</b></td><td><div style="display:flex;align-items:center;gap:6px">' + bar(x.rate) + '<b style="min-width:46px;text-align:right">' + x.rate + '%</b></div></td>' +
+          '<td>' + x.used + ' / ' + x.avail + '</td><td>' + pc(x.am, x.amAvail) + '%</td><td>' + pc(x.pm, x.pmAvail) + '%</td><td>' + (x.p8 || '') + '</td><td>' + (x.night ? x.night + ' 次' : '') + '</td>' +
+          '<td>' + x.lessons + (x.byOrder ? '<span class="muted">（訂單 ' + x.byOrder + '）</span>' : '') + '</td><td class="muted">' + esc(x.top.join('、')) + '</td></tr>';
+      }).join('') + '</tbody></table></div>';
+    // 時段表：哪一天的上午／下午常空著
+    var heads = ['一', '二', '三', '四', '五'];
+    h += '<div style="margin-top:12px"><b>🗓 每個時段的使用率</b> <span class="muted small">（顏色越深越常用；淡紅＝不到 20%，常空著）</span></div>' +
+      '<div style="overflow-x:auto"><table class="small" style="border-collapse:separate;border-spacing:3px;min-width:640px;margin-top:4px"><thead><tr><th></th>' +
+      heads.map(function (d) { return '<th colspan="2" style="text-align:center">週' + d + '</th>'; }).join('') + '</tr><tr><th></th>' +
+      heads.map(function () { return '<th style="font-weight:400" class="muted">上午</th><th style="font-weight:400" class="muted">下午</th>'; }).join('') + '</tr></thead><tbody>' +
+      R.map(function (x) {
+        return '<tr><td><b>' + esc(x.room) + '</b></td>' + x.grid.map(function (g) {
+          var p = g[1] ? Math.round(g[0] / g[1] * 100) : null;
+          return '<td title="' + g[0] + ' / ' + g[1] + ' 節" style="text-align:center;min-width:44px;padding:5px 2px;border-radius:6px;background:' + ruColor(p) + '">' + (p === null ? '—' : p + '%') + '</td>';
+        }).join('') + '</tr>';
+      }).join('') + '</tbody></table></div>';
+    h += '<div class="actions" style="justify-content:flex-start;margin-top:8px"><button type="button" class="btn ghost small" id="ruCopy">📋 複製表格（可貼到 Excel／Google 試算表）</button></div>' +
+      '<div class="small muted" style="margin-top:4px;line-height:1.7">・使用率＝有課的節數 ÷（上課日數 × 每天 7 節）。同一節兩堂課重疊只算一次；第 8 節輔導課有上也算進去，所以少數會超過 100%。<br>' +
+      '・照「課表」和「訂單」算：有訂單的課照訂單填的教室；課表沒寫節次的課，算整個上午（1～4 節）或下午（5～7 節）。<br>' +
+      '・放假日不算。寒暑假請不要選進來（課表每週都會重複，寒暑假也會被當成有課）。</div>';
+    $('ruBox').innerHTML = h;
+  }
+  $('ruGo').addEventListener('click', function () {
+    var a = $('ruFrom').value, b = $('ruTo').value, btn = this;
+    if (!a || !b) { msg('ruMsg', 'error', '請選開始和結束日期。'); return; }
+    msg('ruMsg', '', '');
+    setBusy(btn, true, '計算中…');
+    call('adminRoomUsage', token, a, b).then(function (r) { ruData = r; ruRender(); })
+      .catch(function (e) { msg('ruMsg', 'error', e.message); }).then(function () { setBusy(btn, false); });
+  });
+  $('ruBox').addEventListener('click', function (e) {
+    if (e.target.id !== 'ruCopy' || !ruData) return;
+    var r = ruData, W = ['一', '二', '三', '四', '五'], head = ['教室', '使用率(%)', '有課節數', '可用節數', '上午(%)', '下午(%)', '第8節', '晚上(次)', '堂數'];
+    W.forEach(function (d) { head.push('週' + d + '上午(%)', '週' + d + '下午(%)'); });
+    var rows = [[r.from + '～' + r.to + ' 專業教室使用率（上課日 ' + r.days + ' 天）'], head].concat(r.rooms.map(function (x) {
+      var o = [x.room, x.rate, x.used, x.avail, x.amAvail ? Math.round(x.am / x.amAvail * 100) : 0, x.pmAvail ? Math.round(x.pm / x.pmAvail * 100) : 0, x.p8, x.night, x.lessons];
+      x.grid.forEach(function (g) { o.push(g[1] ? Math.round(g[0] / g[1] * 100) : ''); });
+      return o;
+    }));
+    var txt = rows.map(function (o) { return o.join('\t'); }).join('\n'), btn = e.target;
+    var done = function () { btn.textContent = '✔ 已複製，貼到試算表就好'; setTimeout(function () { btn.textContent = '📋 複製表格（可貼到 Excel／Google 試算表）'; }, 2500); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, function () { window.prompt('請複製：', txt); });
+    else window.prompt('請複製：', txt);
+  });
   // =================== ☁️ 颱風／停課應變（系統設定） ===================
   var stormPv = null;
   function stormDay(n) { var d = new Date(); d.setDate(d.getDate() + n); return isoDate(d); }
