@@ -1842,13 +1842,13 @@
         <div id="ruMsg"></div><div id="ruBox" style="margin-top:8px"></div>
       </details>
       <details class="panel noprint" id="bnPanel">
-        <summary style="cursor:pointer"><h2 style="display:inline">📢 看板跑馬燈</h2> <span class="muted small">教室看板「空閒」右邊會一直捲動這段文字（電視、平板 5 分鐘內更新）</span></summary>
-        <div class="tpl-row" style="margin-top:8px">
-          <div style="flex:1;min-width:240px"><label for="bnText">公告內容</label><input id="bnText" maxlength="300" placeholder="例如：本週五下午廠商盤點，中二暫停使用" style="width:100%"></div>
-          <div><label for="bnUntil">顯示到（含這天，空白＝一直顯示）</label><input id="bnUntil" type="date"></div>
-          <button type="button" class="btn small" id="bnSave">💾 儲存</button> <button type="button" class="btn ghost small" id="bnClear">清除</button>
-        </div>
-        <div id="bnMsg"></div>
+        <summary style="cursor:pointer"><h2 style="display:inline">📢 看板跑馬燈</h2> <span class="muted small">教室看板「空閒」右邊會一直捲動這些公告（日期越早的排越前面；電視、平板 5 分鐘內更新）</span></summary>
+        <div class="muted small" style="margin:6px 0">一格一則。「從～到」＝這件事的日期（含頭尾，空白＝不限），「提前」＝幾天前開始在跑馬燈預告。<br>
+          有填「教室」的：那幾天（填了節次就只有那幾節）看板上這些教室不顯示課，改顯示「維修／評鑑停課…」，下面會列出會停到哪些課（教室可以打 中一 中二，或「中餐」＝中一～中三、「烘焙」「調飲」「餐服」「全部」）。<br>
+          例如：內容「12/29～12/31 中餐教室維修，暫停使用」、教室「中餐」、顯示「維修」、從 12/29 到 12/31、提前 7 天 → 12/22 起跑馬燈預告，12/29～12/31 中一～中三顯示維修，過了自動消失。</div>
+        <div id="bnList"></div>
+        <div class="row" style="margin-top:8px"><button type="button" class="btn ghost small" id="bnAdd">＋ 新增一則</button><span style="flex:1"></span><button type="button" class="btn small" id="bnSave">💾 儲存</button></div>
+        <div id="bnMsg"></div><div id="bnAff"></div>
       </details>
       <details class="panel noprint" id="csPanel">
         <summary style="cursor:pointer"><h2 style="display:inline">👥 班級人數</h2> <span class="muted small">老師在「我的課」、訂貨頁、料單看得到（不能改）</span></summary>
@@ -4617,24 +4617,58 @@
     call('adminRoomUsage', token, a, b).then(function (r) { ruData = r; ruRender(); })
       .catch(function (e) { msg('ruMsg', 'error', e.message); }).then(function () { setBusy(btn, false); });
   });
-  // 📢 看板跑馬燈：打開才讀目前的公告
+  // 📢 看板跑馬燈：打開才讀目前的公告；一行一則（內容、從、到）
+  var BN_WORDS = ['維修', '評鑑', '評鑑停課', '停課', '停用', '借用', '活動', '消毒'];
+  function bnRow(x) {
+    x = x || {};
+    var d = document.createElement('div'); d.className = 'bnRow'; d.style.cssText = 'border:1px solid #e5e7eb;border-radius:8px;padding:8px;margin-bottom:8px';
+    d.innerHTML = '<div class="tpl-row"><div style="flex:1;min-width:220px"><label class="small">跑馬燈內容</label><input class="bnT" maxlength="300" placeholder="例如：12/29～12/31 中餐教室維修，暫停使用" style="width:100%"></div>' +
+      '<button type="button" class="btn ghost small bnDel" title="刪掉這則" style="align-self:flex-end">🗑</button></div>' +
+      '<div class="tpl-row" style="margin-top:4px"><div><label class="small">教室（不影響教室就空白）</label><input class="bnR" maxlength="60" placeholder="例如 中餐、中一 中二" style="width:170px"></div>' +
+      '<div><label class="small">教室顯示</label><input class="bnW" maxlength="4" list="bnWords" placeholder="維修" style="width:96px"></div>' +
+      '<div><label class="small">節次（整天空白）</label><input class="bnN" maxlength="10" placeholder="例如 3-4" style="width:80px"></div>' +
+      '<div><label class="small">從</label><input class="bnF" type="date"></div><div><label class="small">到</label><input class="bnU" type="date"></div>' +
+      '<div><label class="small">提前幾天預告</label><input class="bnP" type="number" min="0" max="60" style="width:70px"></div></div>';
+    d.querySelector('.bnT').value = x.text || ''; d.querySelector('.bnR').value = (x.rooms || []).join(' '); d.querySelector('.bnW').value = x.word || ''; d.querySelector('.bnN').value = x.periods || '';
+    d.querySelector('.bnF').value = x.from || ''; d.querySelector('.bnU').value = x.until || ''; d.querySelector('.bnP').value = x.pre || (x.text === undefined ? 7 : 0);
+    $('bnList').appendChild(d);
+    if (!$('bnWords')) { var dl = document.createElement('datalist'); dl.id = 'bnWords'; dl.innerHTML = BN_WORDS.map(function (w) { return '<option value="' + w + '">'; }).join(''); document.body.appendChild(dl); }
+  }
+  // 停到哪些課：列出來，方便通知老師
+  function bnAff(a) {
+    a = a || [];
+    var W = '日一二三四五六';
+    $('bnAff').innerHTML = !a.length ? '' : '<div class="small" style="margin-top:8px"><b>⚠ 這些課會停（看板上那幾節顯示停用，記得通知老師）：</b></div><table class="small" style="margin-top:4px;border-collapse:collapse">' +
+      a.map(function (x) {
+        var d = new Date(x.date.replace(/-/g, '/'));
+        return '<tr><td style="padding:2px 8px">' + (d.getMonth() + 1) + '/' + d.getDate() + '（' + W.charAt(d.getDay()) + '）</td><td style="padding:2px 8px">' + esc(x.session === '晚上' ? '晚上' : '第' + x.period + '節') + '</td><td style="padding:2px 8px">' + esc(x.room) + '</td><td style="padding:2px 8px">' + esc(x.className) + '</td><td style="padding:2px 8px">' + esc(x.teacher) + '</td><td style="padding:2px 8px">' + esc(x.course || '') + '</td><td style="padding:2px 8px;color:#c2410c">' + esc(x.word) + '</td></tr>';
+      }).join('') + '</table>';
+  }
+  function bnShow(list) {
+    $('bnList').innerHTML = '';
+    (list || []).forEach(bnRow);
+    if (!(list || []).length) bnRow();
+  }
   $('bnPanel').addEventListener('toggle', function () {
     if (!this.open || this._ld) return; this._ld = 1;
-    call('adminBoardNotice', token).then(function (r) { $('bnText').value = r.text; $('bnUntil').value = r.until; })
-      .catch(function (e) { msg('bnMsg', 'error', e.message); });
+    call('adminBoardNotice', token).then(function (r) { bnShow(r.list); bnAff(r.affected); }).catch(function (e) { msg('bnMsg', 'error', e.message); });
   });
-  function bnSave(text, until, btn) {
-    setBusy(btn, true, '儲存中…');
-    call('adminBoardNotice', token, text, until).then(function (r) {
-      $('bnText').value = r.text; $('bnUntil').value = r.until;
-      msg('bnMsg', 'ok', r.text ? '已儲存，看板 5 分鐘內會開始捲動' + (r.until ? '，顯示到 ' + r.until + '。' : '。') : '已清除，看板 5 分鐘內不再顯示。');
-    }).catch(function (e) { msg('bnMsg', 'error', e.message); }).then(function () { setBusy(btn, false); });
-  }
+  $('bnAdd').addEventListener('click', function () { bnRow(); });
+  $('bnList').addEventListener('click', function (e) {
+    var b = e.target.closest('.bnDel'); if (!b) return;
+    b.closest('.bnRow').remove(); if (!$('bnList').children.length) bnRow();
+  });
   $('bnSave').addEventListener('click', function () {
-    if (!$('bnText').value.trim()) { msg('bnMsg', 'error', '請先輸入公告內容（要拿掉請按「清除」）。'); return; }
-    bnSave($('bnText').value, $('bnUntil').value, this);
+    var btn = this, list = [].map.call(document.querySelectorAll('#bnList .bnRow'), function (d) {
+      return { text: d.querySelector('.bnT').value.trim(), rooms: d.querySelector('.bnR').value.trim(), word: d.querySelector('.bnW').value.trim(), periods: d.querySelector('.bnN').value.trim(),
+        from: d.querySelector('.bnF').value, until: d.querySelector('.bnU').value, pre: d.querySelector('.bnP').value };
+    }).filter(function (x) { return x.text || x.rooms; });
+    setBusy(btn, true, '儲存中…');
+    call('adminBoardNotice', token, list).then(function (res) {
+      var r = res.list; bnShow(r); bnAff(res.affected);
+      msg('bnMsg', 'ok', r.length ? '已儲存 ' + r.length + ' 則（已照日期排好），看板 5 分鐘內更新。' + (r.some(function (x) { return x.rooms.length; }) ? '有選教室的，那幾天看板上會顯示' + r.filter(function (x) { return x.rooms.length; }).map(function (x) { return x.word; }).filter(function (w, i, a) { return a.indexOf(w) === i; }).join('／') + '。' : '') : '已全部清除，看板 5 分鐘內不再顯示。');
+    }).catch(function (e) { msg('bnMsg', 'error', e.message); }).then(function () { setBusy(btn, false); });
   });
-  $('bnClear').addEventListener('click', function () { bnSave('', '', this); });
   $('ruBox').addEventListener('click', function (e) {
     if (e.target.id !== 'ruCopy' || !ruData) return;
     var r = ruData, W = ['一', '二', '三', '四', '五'], head = ['教室', '使用率(%)', '有課節數', '可用節數', '上午(%)', '下午(%)', '第8節', '晚上(次)', '堂數'];
