@@ -6935,6 +6935,8 @@ function mergedOrderOf_(x, list) {
 function lessonsWithStatus_(from, to, teacher, st0) {
   const lessons = lessonsBetween_(from, to, teacher);
   const st = st0 || lessonStatusMaps_(from, to), have = st.have, skip = st.skip, manual = st.manual;
+  let cls = [];
+  try { cls = boardClosed_(typeof from === 'string' ? from : dateStr_(from), typeof to === 'string' ? to : dateStr_(to)); } catch (e) {}   // 看板公告停課的教室
   // 同一位老師同一天同時段有兩堂課時，只要一張訂單（也只算一次）
   const seen = {};
   return lessons.filter(function (x) {
@@ -6954,6 +6956,10 @@ function lessonsWithStatus_(from, to, teacher, st0) {
     }
     if (x.status === 'skipped' && typeof skip[k] === 'string') x.skipNote = skip[k];
     if (nw) { x.skipNote = '不用叫料的課（' + nw + '）'; x.autoSkip = true; }
+    if (x.status === 'todo') {   // 🔧 看板公告停課（評鑑、維修…）的課：不用叫料
+      const cl = boardClosedLesson_(x, cls);
+      if (cl) { const w = /停課/.test(cl.word) ? cl.word : cl.word + '停課'; x.status = 'skipped'; x.skipNote = w + '，不用叫料' + (cl.text ? '（' + cl.text.slice(0, 40) + '）' : ''); x.autoSkip = w; x.closed = w; }
+    }
     if (have[k]) x.orders = have[k].map(function (o) { return { project: o.project, status: o.status, orderNo: o.orderNo, career: !!o.career }; });   // 我的課顯示訂了什麼（例如巧克力餅乾）
     if (hol) x.holiday = hol;
     return x;
@@ -10010,6 +10016,22 @@ function boardClosed_(from, to) {
       return { rooms: x.rooms, from: x.from, until: x.until, word: x.word || '維修', text: x.text, periods: x.periods,
         pa: p ? p[0] : 0, pb: p ? p[1] : 0, t0: p ? BOARD_PERIODS[p[0]][0] : '', t1: p ? BOARD_PERIODS[p[1]][1] : '' };
     });
+}
+/** 這堂課（課表／我的課）是不是被看板公告停課（教室、日期、節次有對到）→ 停課那筆或 null。我的課、叫料提醒用：停課的課不用叫料 */
+function boardClosedLesson_(x, cls) {
+  if (!cls || !cls.length) return null;
+  const rooms = String(boardRoom_(x.room) || '').split('+').filter(Boolean);
+  if (!rooms.length) return null;
+  const m = String(x.period || '').match(/(\d+)\s*[-~～－]\s*(\d+)/), one = String(x.period || '').match(/^\D*(\d+)\D*$/);
+  let a = m ? Number(m[1]) : one ? Number(one[1]) : 0, b = m ? Number(m[2]) : a;
+  if (!(BOARD_PERIODS[a] && BOARD_PERIODS[b])) { a = x.session === '上午' ? 1 : x.session === '下午' ? 5 : 0; b = x.session === '上午' ? 4 : x.session === '下午' ? 7 : 0; }
+  return cls.filter(function (c) {
+    if ((c.from && x.date < c.from) || (c.until && x.date > c.until)) return false;
+    if (!rooms.some(function (r) { return c.rooms.indexOf(r) >= 0; })) return false;
+    if (!c.pa) return true;   // 整天
+    if (x.session === '晚上' || !a) return false;
+    return a <= c.pb && b >= c.pa;   // 節次有重疊
+  })[0] || null;
 }
 /** 節次欄：「3-4」「3」「第3～4節」→ [3, 4]；空白＝整天 */
 function boardNoticePeriods_(s) {
