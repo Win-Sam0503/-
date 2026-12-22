@@ -1747,7 +1747,7 @@
         // 每單位重量用「總重量 ÷ 件數」算回來（存的每單位重量只留兩位小數，1.7 公斤 ÷ 4 片＝0.425 會變 0.43）
         var pwu0 = r.pwu || r.unit, exact = hasPcs && Number(r.pcs) > 0 && numv(r.qty) !== null && WG[r.unit] && WG[pwu0] ? Number(r.qty) * WG[r.unit] / WG[pwu0] / Number(r.pcs) : null;
         if (hasPcs) pp[k].rows.push({ sn: r.name && r.slipName && r.slipName !== r.name ? r.slipName : '', name: r.name || r.slipName || '', qty: r.pcs, unit: r.pcsUnit || '', wt: exact !== null ? exact : pw !== '' ? pw : (Number(r.pcs) ? r4(Number(r.qty) / Number(r.pcs)) : r.qty), wu: r.pwu || r.unit, pb: WG[r.unit] ? r.unit : 'w', price: r.price, amount: r.amount });
-        if (hasPcs && W[String(r.pcsUnit || '').trim()]) { var lr = pp[k].rows[pp[k].rows.length - 1], tq = numv(lr.qty), tw0 = numv(lr.wt); if (tq && tw0) lr.tw = String(Math.round(tq * tw0 * 10000) / 10000); }   // 數量單位是重量、又有總重量：打開時還原總重量
+        if (hasPcs) { if (W[String(r.pcsUnit || '').trim()]) { var lr = pp[k].rows[pp[k].rows.length - 1], tq = numv(lr.qty), tw0 = numv(lr.wt); if (tq && tw0) lr.tw = String(Math.round(tq * tw0 * 10000) / 10000); } }   // 數量單位是重量、又有總重量：打開時還原總重量（有件數的只放一行：以前會再多放一行「23 斤」，存完重開變兩行）
         else if (pw !== '') pp[k].rows.push({ sn: r.name && r.slipName && r.slipName !== r.name ? r.slipName : '', name: r.name || r.slipName || '', qty: r.qty, unit: r.unit, wt: pw, wu: r.pwu || '公斤', pb: 'u', price: r.price, amount: r.amount });
         else pp[k].rows.push({ sn: r.name && r.slipName && r.slipName !== r.name ? r.slipName : '', name: r.name || r.slipName || '', qty: q, unit: r.unit, price: r.price, amount: r.amount });
       });
