@@ -9904,8 +9904,27 @@ const BOARD_ROOM_ALIAS = { '中餐一': '中一', '中ㄧ': '中一', '中一教
 function boardOk_(room) { return !!room && String(room).split('+').every(function (x) { return BOARD_ROOM_ORDER.indexOf(x) >= 0; }); }
 function boardRoom_(r) {
   r = String(r || '').trim().replace(/\s/g, '');
-  r = BOARD_ROOM_ALIAS[r] || r;
-  return !r || /^夜?\d*教室$|^夜?\d+$/.test(r) ? '' : r;
+  if (BOARD_ROOM_ALIAS[r]) return BOARD_ROOM_ALIAS[r];
+  if (!r || /^夜?\d*教室$|^夜?\d+$/.test(r)) return '';   // 寫班級號碼、編號教室的不算
+  return boardRoomNorm_(r) || r;
+}
+/** 各種寫法統一成看板上的名字：中餐一／中餐教室(一)／中1 → 中一，飲調教室二／調酒二 → 調二，廚藝3 → 廚三… */
+function boardRoomNorm_(r) {
+  const n = String(r).replace(/[()（）\[\]【】「」、,，]/g, '').replace(/專業|教室/g, '')
+    .replace(/ㄧ|1|１/g, '一').replace(/2|２/g, '二').replace(/3|３/g, '三').replace(/4|４/g, '四');
+  let m;
+  if ((m = n.match(/^(?:中餐|中)([一二三])$/))) return '中' + m[1];
+  if ((m = n.match(/^餐([二三])$/))) return '中' + m[1];
+  if (/^(?:中餐|中|餐)四$/.test(n)) return '餐四';
+  if ((m = n.match(/^(?:廚藝|廚)([一二三])$/))) return '廚' + m[1];
+  if ((m = n.match(/^(?:烘焙|烘)([一二])$/))) return '烘' + m[1];
+  if (/^(?:飲調|調酒|飲料|調)(?:一二|一調二|一及二|一和二)$/.test(n)) return '調一+調二';
+  if ((m = n.match(/^(?:飲調|調酒|飲料|調)([一二])$/))) return '調' + m[1];
+  if (/^(?:飲調|調酒|飲料)$/.test(n)) return '調一';
+  if (/^西餐$/.test(n)) return '西餐';
+  if (/^(?:丹)?日料$|^日本料理$/.test(n)) return '丹日料';
+  if (/^(?:迦)?咖啡$/.test(n)) return '迦咖啡';
+  return '';
 }
 
 /** 過去訂單：老師｜星期｜時段 → 大部分填哪間教室（快取 6 小時） */
