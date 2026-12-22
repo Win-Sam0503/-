@@ -9928,26 +9928,31 @@ function boardRoomGuess_() {
   return out;
 }
 
-/** 看板資料：今天每間教室的課（不用登入，只有課程、班級、老師、節次、教室） */
+/** 看板資料：這週（週末看下週）每間教室的課（不用登入，只有課程、班級、老師、節次、教室） */
 function getBoardData() {
-  const now = new Date(), d = today_(now), ds = dateStr_(d);
-  const out = { date: ds, weekday: '日一二三四五六'.charAt(d.getDay()), now: Utilities.formatDate(now, tz_(), 'HH:mm'), holiday: holidayOf_(ds), rooms: [], lessons: [], periods: BOARD_PERIODS, sessions: BOARD_SESSION_TIME };
+  const now = new Date(), d = today_(now), wd = d.getDay();
+  const mon = addDays_(d, wd === 0 ? 1 : wd === 6 ? 2 : 1 - wd), fri = addDays_(mon, 4);
+  const out = { today: dateStr_(d), now: Utilities.formatDate(now, tz_(), 'HH:mm:ss'), dates: [], holidays: {}, rooms: [], lessons: [],
+    periods: Object.keys(BOARD_PERIODS).slice(0, 7).map(function (k) { return BOARD_PERIODS[k]; }), night: BOARD_SESSION_TIME['晚上'] };
+  for (let i = 0; i < 5; i++) { const ds = dateStr_(addDays_(mon, i)); out.dates.push(ds); const h = holidayOf_(ds); if (h) out.holidays[ds] = h; }
   const guess = boardRoomGuess_(), rooms = {};
-  readSchedule_().forEach(function (x) { const r = boardRoom_(x.room); if (r) rooms[BOARD_ROOM_ALIAS[r] || r] = 1; });
   BOARD_ROOM_ORDER.forEach(function (r) { rooms[r] = 1; });
-  if (!out.holiday && d.getDay() >= 1 && d.getDay() <= 5) {
-    lessonsBetween_(d, d, null).forEach(function (x) {
-      let room = boardRoom_(x.room);
-      const g = guess[x.teacher + '|' + out.weekday + '|' + x.session];
-      if (g && g !== room) room = g;
-      if (!room) return;
-      rooms[room] = 1;
-      const m = String(x.period || '').match(/(\d+)\s*[-~～－]\s*(\d+)/), one = String(x.period || '').match(/^\D*(\d+)\D*$/);
-      const a = m ? Number(m[1]) : one ? Number(one[1]) : 0, b = m ? Number(m[2]) : a;
-      const t = x.session !== '晚上' && BOARD_PERIODS[a] && BOARD_PERIODS[b] ? [BOARD_PERIODS[a][0], BOARD_PERIODS[b][1]] : BOARD_SESSION_TIME[x.session] || ['', ''];
-      out.lessons.push({ room: room, session: x.session, course: x.course, className: x.className, teacher: x.teacher, period: x.period || '', from: t[0], to: t[1] });
-    });
-  }
+  lessonsBetween_(mon, fri, null).forEach(function (x) {
+    if (out.holidays[x.date]) return;
+    const day = out.dates.indexOf(x.date) + 1;
+    let room = boardRoom_(x.room);
+    const g = guess[x.teacher + '|' + '一二三四五'.charAt(day - 1) + '|' + x.session];
+    if (g && g !== room) room = g;
+    if (!room || day < 1) return;
+    rooms[room] = 1;
+    const m = String(x.period || '').match(/(\d+)\s*[-~～－]\s*(\d+)/), one = String(x.period || '').match(/^\D*(\d+)\D*$/);
+    let a = m ? Number(m[1]) : one ? Number(one[1]) : 0, b = m ? Number(m[2]) : a;
+    if (x.session !== '晚上' && !(BOARD_PERIODS[a] && BOARD_PERIODS[b])) { a = x.session === '上午' ? 1 : 5; b = x.session === '上午' ? 4 : 7; }   // 沒寫節次：整個上午／下午
+    const periods = [];
+    if (x.session !== '晚上') for (let p = a; p <= b; p++) periods.push(p);
+    const t = x.session === '晚上' ? BOARD_SESSION_TIME['晚上'] : [BOARD_PERIODS[a][0], BOARD_PERIODS[b][1]];
+    out.lessons.push({ room: room, day: day, session: x.session, periods: periods, course: x.course, className: x.className, teacher: x.teacher, period: x.period || '', from: t[0], to: t[1] });
+  });
   out.rooms = Object.keys(rooms).sort(function (a, b) {
     const ia = BOARD_ROOM_ORDER.indexOf(a), ib = BOARD_ROOM_ORDER.indexOf(b);
     return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || (a < b ? -1 : 1);
@@ -9955,34 +9960,12 @@ function getBoardData() {
   return out;
 }
 
+/** ?board=1&room=中一：只看這一間（貼在教室門口的平板） */
 function boardPage_(room) {
-  room = boardRoom_(room);   // ?board=1&room=中一：只看這一間（貼在教室門口的平板）
-  const html = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>' +
-    'body{margin:0;font-family:"Noto Sans TC","Microsoft JhengHei",sans-serif;background:#faf6f2;color:#2b1d16}' +
-    'header{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px;padding:14px 18px;background:#7a2e1e;color:#fff}' +
-    'header h1{margin:0;font-size:22px}#clock{font-size:30px;font-weight:700;margin-left:auto}#sub{font-size:14px;opacity:.85}' +
-    '#sum{padding:10px 18px;font-size:15px}#sum b{color:#2e7d32}' +
-    '#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;padding:0 18px 18px}' +
-    '.rm{background:#fff;border:2px solid #e3d4c9;border-radius:12px;padding:10px 12px;min-height:110px}' +
-    '.rm h2{margin:0 0 6px;font-size:20px;display:flex;justify-content:space-between;align-items:center}' +
-    '.tag{font-size:13px;padding:2px 8px;border-radius:99px;font-weight:700}' +
-    '.on{border-color:#c62828;background:#fff5f5}.on .tag{background:#c62828;color:#fff}' +
-    '.free{border-color:#a5d6a7;background:#f3fbf3}.free .tag{background:#2e7d32;color:#fff}' +
-    '.co{font-size:17px;font-weight:700}.mt{font-size:14px;color:#5d4a40;margin-top:2px}.nx{font-size:13px;color:#7a6a60;margin-top:8px;border-top:1px dashed #e3d4c9;padding-top:6px}' +
-    '.one #sum{display:none}.one #grid{grid-template-columns:1fr;max-width:720px;margin:0 auto}.one .rm{min-height:60vh;padding:24px}.one .rm h2{font-size:40px}.one .tag{font-size:22px;padding:4px 14px}.one .co{font-size:36px}.one .mt{font-size:24px}.one .nx{font-size:20px}' +
-    '#err{color:#b00;padding:0 18px}@media(prefers-color-scheme:dark){body{background:#1c1512;color:#eee}.rm{background:#2a201b;border-color:#4a3a30}.on{background:#3a1d1d}.free{background:#1d2e1f}.mt,.nx{color:#c9b8ad}}' +
-    '</style></head><body><header><h1>🏫 專業教室即時看板</h1><span id="sub"></span><span id="clock"></span></header><div id="sum"></div><div id="err"></div><div id="grid">載入中…</div><script>' +
-    'var ONE=' + JSON.stringify(room || '').replace(/</g, '\\u003c') + ',D=null,off=0;function hm(t){var p=String(t).split(":");return p[0]*60+ +p[1]}function esc(s){return String(s||"").replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;","\\"":"&quot;"}[c]})}' +
-    'function nowMin(){var d=new Date(Date.now()+off);return d.getHours()*60+d.getMinutes()}' +
-    'function draw(){if(!D)return;var d=new Date(Date.now()+off),n=nowMin();document.getElementById("clock").textContent=("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2);' +
-    'document.getElementById("sub").textContent=D.date.replace(/-/g,"/")+"（"+D.weekday+"）"+(D.holiday?"｜"+D.holiday:"");var free=[],busy=0,h="";' +
-    '(ONE?[ONE]:D.rooms).forEach(function(r){var L=D.lessons.filter(function(x){return x.room===r}).sort(function(a,b){return hm(a.from)-hm(b.from)});' +
-    'var cur=L.filter(function(x){return n>=hm(x.from)&&n<hm(x.to)}),nx=L.filter(function(x){return hm(x.from)>n})[0];' +
-    'if(cur.length)busy++;else free.push(r);h+="<div class=\\"rm "+(cur.length?"on":"free")+"\\"><h2>"+esc(r)+"<span class=tag>"+(cur.length?"上課中":"空教室")+"</span></h2>";' +
-    'cur.forEach(function(x){h+="<div class=co>"+esc(x.course)+"</div><div class=mt>"+esc(x.className)+"｜"+esc(x.teacher)+"</div><div class=mt>"+esc(x.period)+" "+x.from+"～"+x.to+"</div>"});' +
-    'if(!cur.length)h+="<div class=mt>現在沒有課</div>";if(nx)h+="<div class=nx>下一堂 "+nx.from+"："+esc(nx.course)+"（"+esc(nx.teacher)+"）</div>";h+="</div>"});' +
-    'document.getElementById("grid").innerHTML=h;document.getElementById("sum").innerHTML=D.holiday?"今天放假（"+esc(D.holiday)+"）":"上課中 "+busy+" 間｜<b>空教室 "+free.length+" 間</b>："+esc(free.join("、")||"無")}' +
-    'function load(){google.script.run.withSuccessHandler(function(r){D=r;var p=r.now.split(":"),d=new Date();off=((+p[0]*60+ +p[1])-(d.getHours()*60+d.getMinutes()))*60000;if(Math.abs(off)<120000)off=0;document.getElementById("err").textContent="";draw()}).withFailureHandler(function(e){document.getElementById("err").textContent="讀取失敗，1 分鐘後再試："+(e&&e.message||e)}).getBoardData()}' +
-    'if(ONE){document.body.className="one";document.querySelector("h1").textContent="🏫 "+ONE+" 教室"}load();setInterval(draw,20000);setInterval(load,300000);</script></body></html>';
-  return HtmlService.createHtmlOutput(html).setTitle('專業教室即時看板').addMetaTag('viewport', 'width=device-width, initial-scale=1');
+  room = boardRoom_(room);
+  const html = BOARD_HTML_.replace('"__ONE__"', JSON.stringify(room || '').replace(/</g, '\\u003c'));
+  return HtmlService.createHtmlOutput(html).setTitle('專業教室使用狀態').addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
+
+// 看板畫面（原始檔：一整頁 HTML，存成一行字串）
+const BOARD_HTML_ = "<!doctype html>\n<html lang=\"zh-Hant\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n<title>專業教室使用狀態<\/title>\n<style>\n  body{margin:0;padding:20px;background:#f3f4f6;color:#111827;font-family:\"Microsoft JhengHei\",\"Noto Sans TC\",sans-serif}\n  h1{margin:0}\n  #clock{font-size:40px;font-weight:700;font-variant-numeric:tabular-nums}\n  #sum{font-size:16px;margin:4px 0 0}\n  #sum b{color:#dc2626}\n  input{font-size:18px;padding:8px 12px;border:1px solid #9ca3af;border-radius:8px;width:min(100%,320px);margin:8px 0 16px;box-sizing:border-box}\n  #rooms{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}\n  .card{background:#fff;border-radius:12px;padding:16px;border-top:8px solid #dc2626;cursor:pointer}\n  .card.on{border-top-color:#16a34a}\n  .card.pick{outline:3px solid #2563eb}\n  .card h2{margin:0 0 8px}\n  .state{font-size:22px;font-weight:700;color:#dc2626}\n  .on .state{color:#16a34a}\n  .dot{display:inline-block;width:18px;height:18px;border-radius:50%;background:currentColor;box-shadow:0 0 10px currentColor;margin-right:8px}\n  .card p{margin:8px 0 0}\n  table{border-collapse:collapse;background:#fff;width:100%;margin-top:8px}\n  th,td{border:1px solid #d1d5db;padding:6px;text-align:center}\n  td.now{background:#bbf7d0}\n  td.off{background:#f3f4f6;color:#6b7280}\n  .wrap{overflow-x:auto}\n  #err{color:#b91c1c}\n  body.one #rooms{grid-template-columns:1fr;max-width:760px}\n  body.one .card{padding:28px;cursor:default}\n  body.one .card h2{font-size:44px}\n  body.one .state{font-size:36px}\n  body.one .dot{width:30px;height:30px}\n  body.one .card p{font-size:24px}\n  body.one #q,body.one #sum{display:none}\n<\/style>\n<\/head>\n<body>\n<h1>專業教室使用狀態<\/h1>\n<div id=\"clock\"><\/div>\n<div id=\"sum\"><\/div>\n<div id=\"err\"><\/div>\n<input id=\"q\" placeholder=\"查詢教室、班級、課程或老師\">\n<div id=\"rooms\">載入中…<\/div>\n<div id=\"week\" class=\"wrap\"><\/div>\n<p id=\"note\">※ 依「課表」，教室再用過去訂單推估。點教室卡片可看整週課表。<\/p>\n<script>\nvar ONE = \"__ONE__\";\nvar $ = function (id) { return document.getElementById(id); };\nvar DAYS = \"日一二三四五六\";\nvar D = null, off = 0, picked = ONE || \"\";\nfunction mins(t) { return +String(t).slice(0, 2) * 60 + +String(t).slice(3, 5); }\nfunction esc(s) { return String(s == null ? \"\" : s).replace(/[&<>\"]/g, function (c) { return { \"&\": \"&amp;\", \"<\": \"&lt;\", \">\": \"&gt;\", '\"': \"&quot;\" }[c]; }); }\nfunction at(room, day, p) { return D.lessons.filter(function (x) { return x.room === room && x.day === day && (p === \"夜\" ? x.session === \"晚上\" : x.periods.indexOf(p) >= 0); }); }\nfunction line(x) { return esc(x.className) + \"｜\" + esc(x.course) + \"｜\" + esc(x.teacher); }\n\nfunction render() {\n  if (!D) return;\n  var now = new Date(Date.now() + off), d = now.getDay(), m = now.getHours() * 60 + now.getMinutes();\n  var today = D.dates.indexOf(D.today) + 1;   // 1~5；週末是 0\n  var holiday = D.holidays[D.today] || \"\";\n  var cur = 0;\n  D.periods.forEach(function (p, i) { if (m >= mins(p[0]) && m < mins(p[1])) cur = i + 1; });\n  var night = m >= mins(D.night[0]) && m < mins(D.night[1]);\n  $(\"clock\").textContent = \"星期\" + DAYS[d] + \" \" + now.toLocaleTimeString(\"zh-TW\", { hour12: false }) + \"　\" +\n    (holiday ? \"今天放假（\" + holiday + \"）\" : !today ? \"週末\" : cur ? \"第\" + cur + \"節\" : night ? \"夜間部上課中\" : \"非上課時間\");\n  var q = $(\"q\").value.trim();\n  var rooms = ONE ? [ONE] : D.rooms.filter(function (room) {\n    return !q || room.indexOf(q) >= 0 || D.lessons.some(function (x) { return x.room === room && [x.className, x.course, x.teacher].some(function (v) { return String(v).indexOf(q) >= 0; }); });\n  });\n  var free = [];\n  $(\"rooms\").innerHTML = rooms.map(function (room) {\n    var L = today && !holiday ? D.lessons.filter(function (x) { return x.room === room && x.day === today; }).sort(function (a, b) { return mins(a.from) - mins(b.from); }) : [];\n    var c = L.filter(function (x) { return m >= mins(x.from) && m < mins(x.to); });\n    var nx = L.filter(function (x) { return mins(x.from) > m; })[0];\n    if (!c.length) free.push(room);\n    return '<div class=\"card ' + (c.length ? \"on\" : \"\") + (picked === room && !ONE ? \" pick\" : \"\") + '\" data-room=\"' + esc(room) + '\">' +\n      \"<h2>\" + esc(room) + \"<\/h2>\" +\n      '<div class=\"state\"><span class=\"dot\"><\/span>' + (c.length ? \"使用中\" : \"未使用\") + \"<\/div>\" +\n      \"<p>\" + (c.length ? c.map(function (x) { return line(x) + \"<br>\" + esc(x.period) + \" \" + x.to + \" 下課\"; }).join(\"<br>\") : \"目前沒有課\") + \"<\/p>\" +\n      \"<p>\" + (nx ? \"下一堂 \" + nx.from + \" \" + esc(nx.className) + \" \" + esc(nx.course) : \"今天沒有下一堂課\") + \"<\/p><\/div>\";\n  }).join(\"\") || \"查無資料\";\n  $(\"sum\").innerHTML = holiday || !today ? \"\" : \"使用中 \" + (rooms.length - free.length) + \" 間｜<b>未使用 \" + free.length + \" 間<\/b>：\" + esc(free.join(\"、\") || \"無\");\n\n  if (!picked) { $(\"week\").innerHTML = \"\"; return; }\n  var rows = D.periods.map(function (p, i) { return [i + 1, p[0] + \"-\" + p[1]]; });\n  if (D.lessons.some(function (x) { return x.room === picked && x.session === \"晚上\"; })) rows.push([\"夜\", D.night[0] + \"-\" + D.night[1]]);\n  $(\"week\").innerHTML = \"<h2>\" + esc(picked) + \" 週課表（\" + D.dates[0].slice(5).replace(\"-\", \"/\") + \"～\" + D.dates[4].slice(5).replace(\"-\", \"/\") + \"）<\/h2><table><tr><th>節次<\/th>\" +\n    [1, 2, 3, 4, 5].map(function (i) { var h = D.holidays[D.dates[i - 1]]; return \"<th>週\" + DAYS[i] + \"<br>\" + D.dates[i - 1].slice(5).replace(\"-\", \"/\") + (h ? \"<br>\" + esc(h) : \"\") + \"<\/th>\"; }).join(\"\") + \"<\/tr>\" +\n    rows.map(function (r) {\n      return \"<tr><th>\" + r[0] + \"<br>\" + r[1] + \"<\/th>\" + [1, 2, 3, 4, 5].map(function (day) {\n        if (D.holidays[D.dates[day - 1]]) return '<td class=\"off\">放假<\/td>';\n        var xs = at(picked, day, r[0]);\n        var isNow = day === today && !holiday && (r[0] === \"夜\" ? night : r[0] === cur);\n        return '<td class=\"' + (isNow ? \"now\" : \"\") + '\">' + xs.map(function (x) { return esc(x.className) + \"<br>\" + esc(x.course) + \"<br>\" + esc(x.teacher); }).join(\"<hr>\") + \"<\/td>\";\n      }).join(\"\") + \"<\/tr>\";\n    }).join(\"\") + \"<\/table>\";\n}\n\nfunction load() {\n  google.script.run.withSuccessHandler(function (r) {\n    D = r; $(\"err\").textContent = \"\";\n    var p = r.now.split(\":\"), t = new Date();\n    off = ((+p[0] * 3600 + +p[1] * 60 + +p[2]) - (t.getHours() * 3600 + t.getMinutes() * 60 + t.getSeconds())) * 1000;\n    if (Math.abs(off) < 60000) off = 0;\n    render();\n  }).withFailureHandler(function (e) { $(\"err\").textContent = \"讀取失敗，5 分鐘後會再試：\" + (e && e.message || e); }).getBoardData();\n}\nif (ONE) { document.body.className = \"one\"; document.querySelector(\"h1\").textContent = ONE + \" 使用狀態\"; }\n$(\"q\").oninput = render;\n$(\"rooms\").onclick = function (e) { var c = e.target.closest(\".card\"); if (c && !ONE) { picked = picked === c.dataset.room ? \"\" : c.dataset.room; render(); if (picked) $(\"week\").scrollIntoView({ behavior: \"smooth\" }); } };\nload();\nsetInterval(render, 1000);\nsetInterval(load, 300000);\n<\/script>\n<\/body>\n<\/html>\n";
