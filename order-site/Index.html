@@ -2672,7 +2672,7 @@
     });
     syncPlaceNav();
     var pwb = document.querySelector('#nav button[data-view="viewPassword"]'); if (pwb) pwb.classList.toggle('hidden', !!data.student);
-    $('boardNav').classList.toggle('hidden', !data.boardUrl || !!data.student);
+    $('boardNav').classList.toggle('hidden', !!data.student);   // 網址不知道也顯示：按了會說明怎麼設定
     $('badgeNav').classList.toggle('hidden', !!(data.student || data.crewOrder));
     $('gameNav').classList.toggle('hidden', !!(data.student || data.crewOrder));
     $('wishNav').classList.toggle('hidden', !!(data.student || data.crewOrder));   // 學生組別、校隊代訂帳號沒有徽章   // 學生用 LINE 登入組別帳號：不能改密碼
@@ -4141,7 +4141,15 @@
   });
   $('todayNav').addEventListener('click', function (e) { e.stopImmediatePropagation(); tdShow(false); });
   // 🏫 教室看板：另開分頁（看板不用登入，網址列的網址可以直接傳到平板）
-  $('boardNav').addEventListener('click', function (e) { e.stopImmediatePropagation(); if (data && data.boardUrl) window.open(data.boardUrl, '_blank', 'noopener'); });
+  $('boardNav').addEventListener('click', function (e) {
+    e.stopImmediatePropagation();
+    var u = data && data.boardUrl;
+    if (u) { var w = window.open(u, '_blank', 'noopener'); if (w) return; }
+    // 開不了新分頁（被擋）或系統還不知道網站網址：直接給連結，可以點、也可以複製傳到平板
+    if (u) $('globalMsg').innerHTML = '<div class="msg info">🏫 教室看板網址（點一下打開，或複製傳到平板）：<br><a href="' + esc(u) + '" target="_blank" rel="noopener">' + esc(u) + '</a></div>';
+    else msg('globalMsg', 'error', '還不知道網站網址：請管理者到「⚙️ 系統設定」貼上網頁應用程式網址並儲存，重新登入後再按一次「🏫 教室看板」。');
+    window.scrollTo(0, 0);
+  });
 
   // =================== 📑 週報表（管理者）：一週一疊，列印、存 PDF 到雲端硬碟當紙本歷史資料 ===================
   // 金額用跟「💰 成本」一樣的 orderCost／itemCost（有銷貨單用銷貨單，沒有就估算、標「估」）
