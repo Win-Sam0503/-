@@ -9894,11 +9894,11 @@ function versionLimitError_(e, which) {
 // 每一節的上下課時間（夜間部「晚上」整段算）
 const BOARD_PERIODS = { 1: ['08:10', '09:00'], 2: ['09:10', '10:00'], 3: ['10:10', '11:00'], 4: ['11:10', '12:00'], 5: ['13:10', '14:00'], 6: ['14:10', '15:00'], 7: ['15:10', '16:00'], 8: ['16:10', '17:00'] };
 const BOARD_SESSION_TIME = { '上午': ['08:10', '12:00'], '下午': ['13:10', '16:00'], '晚上': ['18:00', '21:30'] };
-const BOARD_ROOM_ORDER = ['中一', '中二', '中三', '餐四', '廚一', '廚二', '廚三', '烘一', '烘二', '西餐', '調一', '調二', '迦咖啡', '丹日料'];
+const BOARD_ROOM_ORDER = ['中一', '中二', '中三', '廚一', '廚二', '廚三', '烘一', '烘二', '西餐', '調一', '調二', '餐服二', '餐服三', '餐服四', '迦咖啡', '丹日料'];
 const BOARD_ROOM_ALIAS = { '中餐一': '中一', '中ㄧ': '中一', '中一教室': '中一', '中餐二': '中二', '餐二': '中二', '中餐三': '中三', '中餐(三)': '中三', '中餐（三）': '中三', '中餐3': '中三', '餐三': '中三', '中餐教室三': '中三', '中餐三教室': '中三',
   '廚藝教室一': '廚一', '廚藝一': '廚一', '廚ㄧ': '廚一', '廚藝教室二': '廚二', '廚藝二': '廚二', '廚藝教室(三)': '廚三', '廚藝教室三': '廚三', '廚藝三': '廚三', '廚藝3': '廚三', '廚3': '廚三',
   '烘焙教室一': '烘一', '烘焙教室(一)': '烘一', '烘焙教室二': '烘二', '烘焙教室(二)': '烘二', '調1': '調一', '調ㄧ': '調一', '飲調1': '調一', '飲一': '調一', '調2': '調二', '調酒教室二': '調二', '西餐教室': '西餐', '日料教室': '丹日料',
-  '飲調教室': '調一', '餐4': '餐四', '餐四教室': '餐四', '中餐四': '餐四',
+  '飲調教室': '調一', '餐4': '餐服四', '餐四': '餐服四', '餐四教室': '餐服四', '中餐四': '餐服四',
   '調一二教室': '調一+調二', '調一二': '調一+調二', '調一、二': '調一+調二', '調一調二': '調一+調二', '調一、調二': '調一+調二', '調12': '調一+調二' };   // 兩間一起用：用「+」連起來，兩間都亮
 /** 是不是看板上的專業教室（「調一+調二」這種兩間一起用的，每一間都要是） */
 function boardOk_(room) { return !!room && String(room).split('+').every(function (x) { return BOARD_ROOM_ORDER.indexOf(x) >= 0; }); }
@@ -9915,7 +9915,8 @@ function boardRoomNorm_(r) {
   let m;
   if ((m = n.match(/^(?:中餐|中)([一二三])$/))) return '中' + m[1];
   if ((m = n.match(/^餐([二三])$/))) return '中' + m[1];
-  if (/^(?:中餐|中|餐)四$/.test(n)) return '餐四';
+  if (/^(?:中餐|中|餐)四$/.test(n)) return '餐服四';   // 餐四＝餐服四
+  if ((m = n.match(/^(?:餐服|餐飲服務|餐旅服務|餐廳服務)([二三四])$/))) return '餐服' + m[1];
   if ((m = n.match(/^(?:廚藝|廚)([一二三])$/))) return '廚' + m[1];
   if ((m = n.match(/^(?:烘焙|烘)([一二])$/))) return '烘' + m[1];
   if (/^(?:飲調|調酒|飲料|調)(?:一二|一調二|一及二|一和二)$/.test(n)) return '調一+調二';
@@ -9929,7 +9930,7 @@ function boardRoomNorm_(r) {
 
 /** 過去訂單：老師｜星期｜時段 → 大部分填哪間教室（快取 6 小時） */
 function boardRoomGuess_() {
-  const cache = CacheService.getScriptCache(), hit = cache.get('boardRoomGuess');
+  const cache = CacheService.getScriptCache(), hit = cache.get('boardRoomGuess2');
   if (hit) return JSON.parse(hit);
   const cnt = {}, seen = {};
   const sh = ss_().getSheetByName(SHEET.orders);
@@ -9948,7 +9949,7 @@ function boardRoomGuess_() {
     const top = Object.keys(c).sort(function (a, b) { return c[b] - c[a]; })[0];
     if (n >= 2 && c[top] / n >= 0.6) out[k] = top;
   });
-  try { cache.put('boardRoomGuess', JSON.stringify(out), 21600); } catch (e) {}
+  try { cache.put('boardRoomGuess2', JSON.stringify(out), 21600); } catch (e) {}
   return out;
 }
 
