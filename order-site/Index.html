@@ -4158,7 +4158,7 @@
     e.stopImmediatePropagation();
     var u = boardBase(data && data.boardUrl);
     if (!u) { msg('globalMsg', 'error', '還不知道網站網址：請管理者到「⚙️ 系統設定」貼上網頁應用程式網址並儲存，重新登入後再按一次「🏫 教室看板」。'); window.scrollTo(0, 0); return; }
-    var rows = [['🖥 一般（電腦、平板）', u], ['🔍 大字（螢幕離得遠）', u + '&big=1'], ['📺 電視（Google TV，沒有按鈕）', u + '&tv=1'], ['🚉 電視・車站風格', u + '&tv=1&led=1']];
+    var rows = [['🖥 一般（電腦、平板）', u], ['🔍 大字（螢幕離得遠）', u + '&big=1'], ['📺 電視（Google TV，沒有按鈕）', u + '&tv=1'], ['🚉 電視・車站風格', u + '&tv=1&led=1'], ['🚄 電視・高鐵風格', u + '&tv=1&style=hsr']];
     $('globalMsg').innerHTML = '<div class="msg info" id="boardBox"><b>🏫 教室看板網址</b>（不用登入；點「打開」看，或按「📋 複製」傳到平板、電視）' +
       '<button type="button" class="ghost" data-bx="close" style="float:right">✕ 關閉</button>' +
       rows.map(function (r, k) {
