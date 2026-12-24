@@ -4831,11 +4831,27 @@
     if (!tdKey) return;
     $('tdLink').innerHTML = '📱 <b>老師用的待辦網址</b>（不用登入，所有老師都能加待辦、打勾；只能刪自己加的）：<br><input id="tdUrlBox" readonly value="' + esc(tdUrl()) + '" style="width:100%;margin:4px 0" onclick="this.select()">' +
       '<button type="button" class="btn small" id="tdCopy">📋 複製網址</button> <button type="button" class="btn ghost small" id="tdRenew">🔄 換新網址</button>' +
+      ' <button type="button" class="btn secondary small" id="tdSys" title="複製一段說明，傳給主任貼到他「自動排課」系統的 Chat，就會多一顆「📤 上傳待辦到看板」按鈕">🔗 複製給主任（排課系統一鍵上傳）</button>' +
       '<div style="margin-top:6px">👥 <b>誰可以用</b>（名字用逗號分開；空白＝所有老師）：<input id="tdPpl" style="width:260px" placeholder="例如 王老師,李老師" value="' + esc(tdPpl.join(',')) + '"> <button type="button" class="btn ghost small" id="tdPplSave">儲存名單</button></div>' +
       ' <span class="muted">傳到老師 LINE 群組，手機打開後「加到主畫面」就像 App。網址外流了就按「換新網址」，舊的馬上失效。</span>';
   }
   $('tdLink').addEventListener('click', function (e) {
     if (e.target.id === 'tdCopy') { var t = $('tdUrlBox'); t.select(); try { navigator.clipboard.writeText(t.value).then(function () { toast('已複製'); }, function () { document.execCommand('copy'); toast('已複製'); }); } catch (x) { document.execCommand('copy'); toast('已複製'); } }
+    if (e.target.id === 'tdSys') {
+      var base = tdUrl().split('?')[0];
+      if (!/^https:/.test(base)) { msg('tdMsg', 'error', '還不知道網站網址：請先在系統設定貼上網頁應用程式網址。'); return; }
+      var txt = '請在這個排課系統加一顆「📤 上傳待辦到看板」按鈕（放在行事曆、勤務交辦單附近），把資料送到餐飲科訂貨網的教室看板待辦事項：\n\n' +
+        '1. 按下時，把「今天起 14 天內的行事曆活動」和「近期的勤務交辦單」整理成待辦清單，用 fetch 送出：\n' +
+        '   網址：' + base + '\n   方法：POST；Content-Type 用 text/plain（不要用 application/json，避免跨網域預檢被擋）\n' +
+        '   內容（JSON 字串）：{"todoSync":1,"k":"' + tdKey + '","source":"排課","by":"主任","items":[{"id":"每件固定不變的編號","text":"內容，120 字內，例如 12/30（三）月考監考","due":"yyyy-mm-dd（到期日，可空白）","urgent":false}]}\n' +
+        '2. 每次都送「整份」清單：同一個 id 會更新內容；上次送過、這次沒送的會從看板拿掉；老師已經打勾做完的會保留。id 請用活動本身的編號（不要用流水號），才不會重複。\n' +
+        '3. 勤務、月考這類急的 urgent 設 true（看板會標紅色「急件」排最前面）。\n' +
+        '4. 回傳是 JSON：{"ok":true,"added":幾件,"updated":幾件,"removed":幾件}，在畫面顯示「已上傳：新增 N、更新 N、拿掉 N」；ok 是 false 就顯示 error 的內容。\n' +
+        '5. 如果 fetch 因為網路限制被擋，改用備用做法：每一件活動旁邊放「➕ 加到待辦」連結，另開新分頁到 ' + base + '?todo=1&k=' + tdKey + '&t=（內容）&d=（yyyy-mm-dd）&u=1（急件才加 u=1），參數要用 encodeURIComponent。\n' +
+        '6. 那串 k 是密碼，不要顯示在畫面上。';
+      try { navigator.clipboard.writeText(txt).then(function () { toast('已複製：用 LINE 傳給主任，請他貼到排課系統的 Chat'); }, function () { prompt('複製下面這段傳給主任：', txt); }); } catch (x) { prompt('複製下面這段傳給主任：', txt); }
+      return;
+    }
     if (e.target.id === 'tdPplSave') {
       call('adminTodoPeople', token, $('tdPpl').value).then(function (r) { tdPpl = r; $('tdPpl').value = r.join(','); toast(r.length ? '名單已儲存：只有 ' + r.join('、') + ' 能用' : '名單清空：所有老師都能用'); }).catch(function (x) { msg('tdMsg', 'error', x.message); });
     }
