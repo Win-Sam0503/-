@@ -1868,6 +1868,7 @@
       <details class="panel noprint" id="tdPanel">
         <summary style="cursor:pointer"><h2 style="display:inline">📝 看板待辦事項</h2> <span class="muted small">電視「🔁 輪播」的第三頁（使用狀態 → 總課表 → 待辦，各停 30／30／20 秒）；沒有待辦就跳過這頁</span></summary>
         <div class="muted small" style="margin:6px 0">一格一件事。「到期日」可以空白；過期、今天到期的會變紅，3 天內到期的變橘。做完了勾「✓ 做完」再儲存，看板就不顯示（也可以直接刪掉）。看板 5 分鐘內更新。</div>
+        <div id="tdLink" style="background:#f6f8fb;border-radius:8px;padding:8px;margin:6px 0" class="small"></div>
         <div id="tdList"></div>
         <div class="row" style="margin-top:8px"><button type="button" class="btn ghost small" id="tdAdd">＋ 新增一件</button><span style="flex:1"></span><button type="button" class="btn small" id="tdSave">💾 儲存</button></div>
         <div id="tdMsg"></div>
@@ -4810,7 +4811,7 @@
   // 📝 看板待辦事項（輪播第三頁）：一行一件（內容、到期日、做完）
   function tdRow(x) {
     x = x || {};
-    var d = document.createElement('div'); d.className = 'tdRow tpl-row'; d.style.cssText = 'align-items:flex-end;margin-bottom:6px';
+    var d = document.createElement('div'); d.className = 'tdRow tpl-row'; d.dataset.id = x.id || ''; d.style.cssText = 'align-items:flex-end;margin-bottom:6px';
     d.innerHTML = '<div style="flex:1;min-width:200px"><input class="tdT" maxlength="120" placeholder="例如：1/5 前交 115-1 材料費料單" style="width:100%"></div>' +
       '<div><label class="small">到期日</label><input class="tdD" type="date"></div>' +
       '<label class="small" style="white-space:nowrap;margin-bottom:8px"><input type="checkbox" class="tdX"> ✓ 做完</label>' +
@@ -4818,16 +4819,35 @@
     d.querySelector('.tdT').value = x.text || ''; d.querySelector('.tdD').value = x.due || ''; d.querySelector('.tdX').checked = !!x.done;
     $('tdList').appendChild(d);
   }
-  function tdShow(list) { $('tdList').innerHTML = ''; (list || []).forEach(tdRow); if (!(list || []).length) tdRow(); }
+  function tdShow(list) {
+    $('tdList').innerHTML = ''; (list || []).forEach(tdRow); if (!(list || []).length) tdRow();
+    [].forEach.call(document.querySelectorAll('#tdList .tdRow'), function (d, i) { var x = (list || [])[i]; if (x && x.by) d.title = x.by + ' 加的（' + x.at + '）' + (x.done ? '，' + x.doneBy + ' 做完' : ''); });
+  }
+  // 📝 老師用的待辦網址：不用登入就能加待辦、打勾（網址要保密）
+  var tdKey = '';
+  function tdUrl() { var u = boardBase(data && data.boardUrl).split('?')[0]; return u ? u + '?todo=1&k=' + tdKey : '（還不知道網站網址：請先在系統設定貼上網頁應用程式網址）'; }
+  function tdLinkShow() {
+    if (!tdKey) return;
+    $('tdLink').innerHTML = '📱 <b>老師用的待辦網址</b>（不用登入，所有老師都能加待辦、打勾；只能刪自己加的）：<br><input id="tdUrlBox" readonly value="' + esc(tdUrl()) + '" style="width:100%;margin:4px 0" onclick="this.select()">' +
+      '<button type="button" class="btn small" id="tdCopy">📋 複製網址</button> <button type="button" class="btn ghost small" id="tdRenew">🔄 換新網址</button>' +
+      ' <span class="muted">傳到老師 LINE 群組，手機打開後「加到主畫面」就像 App。網址外流了就按「換新網址」，舊的馬上失效。</span>';
+  }
+  $('tdLink').addEventListener('click', function (e) {
+    if (e.target.id === 'tdCopy') { var t = $('tdUrlBox'); t.select(); try { navigator.clipboard.writeText(t.value).then(function () { toast('已複製'); }, function () { document.execCommand('copy'); toast('已複製'); }); } catch (x) { document.execCommand('copy'); toast('已複製'); } }
+    if (e.target.id === 'tdRenew') {
+      if (!confirm('換新網址後，舊的網址馬上不能用，要重新傳給老師。確定？')) return;
+      call('adminTodoKey', token, true).then(function (k) { tdKey = k; tdLinkShow(); toast('已換新網址，記得重新傳給老師'); }).catch(function (x) { msg('tdMsg', 'error', x.message); });
+    }
+  });
   $('tdPanel').addEventListener('toggle', function () {
     if (!this.open || this._ld) return; this._ld = 1;
-    call('adminBoardTodo', token).then(function (r) { tdShow(r.list); }).catch(function (e) { msg('tdMsg', 'error', e.message); });
+    call('adminBoardTodo', token).then(function (r) { tdShow(r.list); tdKey = r.key; tdLinkShow(); }).catch(function (e) { msg('tdMsg', 'error', e.message); });
   });
   $('tdAdd').addEventListener('click', function () { tdRow(); });
   $('tdList').addEventListener('click', function (e) { var b = e.target.closest('.tdDel'); if (!b) return; b.closest('.tdRow').remove(); if (!$('tdList').children.length) tdRow(); });
   $('tdSave').addEventListener('click', function () {
     var btn = this, list = [].map.call(document.querySelectorAll('#tdList .tdRow'), function (d) {
-      return { text: d.querySelector('.tdT').value.trim(), due: d.querySelector('.tdD').value, done: d.querySelector('.tdX').checked };
+      return { id: d.dataset.id || '', text: d.querySelector('.tdT').value.trim(), due: d.querySelector('.tdD').value, done: d.querySelector('.tdX').checked };
     }).filter(function (x) { return x.text; });
     setBusy(btn, true, '儲存中…');
     call('adminBoardTodo', token, list).then(function (r) {
