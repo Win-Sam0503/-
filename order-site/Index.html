@@ -1865,6 +1865,13 @@
         <div class="row" style="margin-top:8px"><button type="button" class="btn ghost small" id="bnAdd">＋ 新增一則</button><span style="flex:1"></span><button type="button" class="btn small" id="bnSave">💾 儲存</button></div>
         <div id="bnMsg"></div><div id="bnAff"></div>
       </details>
+      <details class="panel noprint" id="tdPanel">
+        <summary style="cursor:pointer"><h2 style="display:inline">📝 看板待辦事項</h2> <span class="muted small">電視「🔁 輪播」的第三頁（使用狀態 → 總課表 → 待辦，各停 30／30／20 秒）；沒有待辦就跳過這頁</span></summary>
+        <div class="muted small" style="margin:6px 0">一格一件事。「到期日」可以空白；過期、今天到期的會變紅，3 天內到期的變橘。做完了勾「✓ 做完」再儲存，看板就不顯示（也可以直接刪掉）。看板 5 分鐘內更新。</div>
+        <div id="tdList"></div>
+        <div class="row" style="margin-top:8px"><button type="button" class="btn ghost small" id="tdAdd">＋ 新增一件</button><span style="flex:1"></span><button type="button" class="btn small" id="tdSave">💾 儲存</button></div>
+        <div id="tdMsg"></div>
+      </details>
       <details class="panel noprint" id="csPanel">
         <summary style="cursor:pointer"><h2 style="display:inline">👥 班級人數</h2> <span class="muted small">老師在「我的課」、訂貨頁、料單看得到（不能改）</span></summary>
         <div class="muted small" style="margin:6px 0">每個班級填一次人數；合班（例如 213/214）會自動加總。<b>選修課</b>（同一班不同課程人數不一樣，例如 314/316 的創意饅頭製作 36 人、巧克力製作 33 人）：每門課各填一行，我的課、料單會照那堂課的課程顯示；沒填課程的照整班人數。下面列出課表、國技排班和最近 2 個月訂單出現過的班級，人數空白的不會存。</div>
@@ -4182,7 +4189,7 @@
     e.stopImmediatePropagation();
     var u = boardBase(data && data.boardUrl);
     if (!u) { msg('globalMsg', 'error', '還不知道網站網址：請管理者到「⚙️ 系統設定」貼上網頁應用程式網址並儲存，重新登入後再按一次「🏫 教室看板」。'); window.scrollTo(0, 0); return; }
-    var rows = [['🔁 電視・輪播（使用狀態↔總課表，各 30 秒）', u + '&tv=1&view=rotate'], ['🖥 一般（電腦、平板）', u], ['🔍 大字（螢幕離得遠）', u + '&big=1'], ['📺 電視（Google TV，沒有按鈕）', u + '&tv=1'], ['🚉 電視・車站風格', u + '&tv=1&led=1'], ['🚄 電視・高鐵風格', u + '&tv=1&style=hsr'], ['📅 電視・這週總課表（看誰還沒訂貨）', u + '&tv=1&view=week']];
+    var rows = [['🔁 電視・輪播（使用狀態→總課表→待辦，30／30／20 秒）', u + '&tv=1&view=rotate'], ['🖥 一般（電腦、平板）', u], ['🔍 大字（螢幕離得遠）', u + '&big=1'], ['📺 電視（Google TV，沒有按鈕）', u + '&tv=1'], ['🚉 電視・車站風格', u + '&tv=1&led=1'], ['🚄 電視・高鐵風格', u + '&tv=1&style=hsr'], ['📅 電視・這週總課表（看誰還沒訂貨）', u + '&tv=1&view=week']];
     $('globalMsg').innerHTML = '<div class="msg info" id="boardBox"><b>🏫 教室看板網址</b>（不用登入；點「打開」看，或按「📋 複製」傳到平板、電視）' +
       '<button type="button" class="ghost" data-bx="close" style="float:right">✕ 關閉</button>' +
       rows.map(function (r, k) {
@@ -4790,6 +4797,35 @@
       var r = res.list; bnShow(r); bnAff(res.affected);
       msg('bnMsg', 'ok', r.length ? '已儲存 ' + r.length + ' 則（已照日期排好），看板 5 分鐘內更新。' + (r.some(function (x) { return x.rooms.length; }) ? '有選教室的，那幾天看板上會顯示' + r.filter(function (x) { return x.rooms.length; }).map(function (x) { return x.word; }).filter(function (w, i, a) { return a.indexOf(w) === i; }).join('／') + '。' : '') : '已全部清除，看板 5 分鐘內不再顯示。');
     }).catch(function (e) { msg('bnMsg', 'error', e.message); }).then(function () { setBusy(btn, false); });
+  });
+
+  // 📝 看板待辦事項（輪播第三頁）：一行一件（內容、到期日、做完）
+  function tdRow(x) {
+    x = x || {};
+    var d = document.createElement('div'); d.className = 'tdRow tpl-row'; d.style.cssText = 'align-items:flex-end;margin-bottom:6px';
+    d.innerHTML = '<div style="flex:1;min-width:200px"><input class="tdT" maxlength="120" placeholder="例如：1/5 前交 115-1 材料費料單" style="width:100%"></div>' +
+      '<div><label class="small">到期日</label><input class="tdD" type="date"></div>' +
+      '<label class="small" style="white-space:nowrap;margin-bottom:8px"><input type="checkbox" class="tdX"> ✓ 做完</label>' +
+      '<button type="button" class="btn ghost small tdDel" title="刪掉" style="margin-bottom:4px">🗑</button>';
+    d.querySelector('.tdT').value = x.text || ''; d.querySelector('.tdD').value = x.due || ''; d.querySelector('.tdX').checked = !!x.done;
+    $('tdList').appendChild(d);
+  }
+  function tdShow(list) { $('tdList').innerHTML = ''; (list || []).forEach(tdRow); if (!(list || []).length) tdRow(); }
+  $('tdPanel').addEventListener('toggle', function () {
+    if (!this.open || this._ld) return; this._ld = 1;
+    call('adminBoardTodo', token).then(function (r) { tdShow(r.list); }).catch(function (e) { msg('tdMsg', 'error', e.message); });
+  });
+  $('tdAdd').addEventListener('click', function () { tdRow(); });
+  $('tdList').addEventListener('click', function (e) { var b = e.target.closest('.tdDel'); if (!b) return; b.closest('.tdRow').remove(); if (!$('tdList').children.length) tdRow(); });
+  $('tdSave').addEventListener('click', function () {
+    var btn = this, list = [].map.call(document.querySelectorAll('#tdList .tdRow'), function (d) {
+      return { text: d.querySelector('.tdT').value.trim(), due: d.querySelector('.tdD').value, done: d.querySelector('.tdX').checked };
+    }).filter(function (x) { return x.text; });
+    setBusy(btn, true, '儲存中…');
+    call('adminBoardTodo', token, list).then(function (r) {
+      tdShow(r.list); var n = r.list.filter(function (x) { return !x.done; }).length;
+      msg('tdMsg', 'ok', '已儲存：' + n + ' 件還沒做完' + (n ? '，看板輪播 5 分鐘內會出現「📝 待辦事項」這頁。' : '，看板輪播會跳過待辦這頁。'));
+    }).catch(function (e) { msg('tdMsg', 'error', e.message); }).then(function () { setBusy(btn, false); });
   });
   $('ruBox').addEventListener('click', function (e) {
     if (e.target.id !== 'ruCopy' || !ruData) return;
