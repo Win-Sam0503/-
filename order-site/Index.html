@@ -1314,6 +1314,21 @@
         <div id="wrMsg"></div><div id="wrSaved" class="small"></div>
       </div>
       <div id="wrPages"></div>
+      <!-- 📦 班級料單匯出（材料費試算用） -->
+      <details class="panel noprint" id="clsBox" style="margin-top:12px">
+        <summary style="cursor:pointer"><b>📦 班級料單匯出（材料費試算用）</b>　<span class="small muted">選班級、日期，列出每張料單的品名、數量、金額，可以印、存 PDF、下載 Excel</span></summary>
+        <div class="muted small" style="margin:6px 0">一列一個條件，可以加好幾列（例如「單號班 12/4 之後」一列、「113/114 烘焙概論」一列）。班級用逗號分開；合班的料單（例如 313/314）只算一次。
+          金額跟「💰 成本」同一套算法：有銷貨單照銷貨單，沒有就用單價估，估的後面標「估」；自備、工具、不叫貨的不算錢。取消的料單、還料單不列。</div>
+        <div id="clsRows"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">
+          <button type="button" class="btn ghost small" id="clsAdd">＋ 加一列條件</button>
+          <button type="button" class="btn small" id="clsGo">產生</button>
+          <button type="button" class="btn secondary small" id="clsPrint" disabled>🖨 列印／存 PDF</button>
+          <button type="button" class="btn ghost small" id="clsCsv" disabled>⬇ 下載 Excel（CSV）</button>
+        </div>
+        <div id="clsMsg"></div>
+      </details>
+      <div id="clsPages"></div>
     </section>
     <!-- 🏆 老師成就（管理者） -->
     <section id="viewAchieve" class="hidden">
@@ -4412,6 +4427,113 @@
       .catch(function (err) { msg('wrMsg', 'error', err.message); setBusy(b, false); });
   });
   $('wrPrint').addEventListener('click', function () { doPrint(); });
+  // =================== 📦 班級料單匯出（材料費試算用）：選班級＋日期，列出每週每張料單的品名、數量、金額 ===================
+  var clsOut = null;
+  function clsRowHtml(r) {
+    r = r || {};
+    return '<div class="grid-tools cls-row" style="align-items:end">' +
+      '<div style="flex:2 1 220px"><label>班級（逗號分開）</label><input data-c="cls" value="' + esc(r.cls || '') + '" placeholder="例如 109,111,211,213"></div>' +
+      '<div><label>從</label><input data-c="from" type="date" value="' + esc(r.from || '') + '"></div>' +
+      '<div><label>到</label><input data-c="to" type="date" value="' + esc(r.to || '') + '"></div>' +
+      '<div style="flex:1 1 140px"><label>課程／實作項目含（空白＝全部）</label><input data-c="kw" value="' + esc(r.kw || '') + '" placeholder="例如 烘焙概論"></div>' +
+      '<button type="button" class="btn ghost small" data-cdel style="margin-bottom:8px">✕</button></div>';
+  }
+  function clsAddRow(r) { $('clsRows').insertAdjacentHTML('beforeend', clsRowHtml(r)); }
+  $('clsAdd').addEventListener('click', function () { clsAddRow(); });
+  $('clsRows').addEventListener('click', function (e) { var b = e.target.closest('[data-cdel]'); if (b) b.closest('.cls-row').remove(); });
+  $('clsBox').addEventListener('toggle', function () { if (this.open && !$('clsRows').children.length) clsAddRow(); });
+  // 班級字串拆成號碼：「313/314」→ 313、314；「僑生輪調班311」→ 311
+  function clsNums(t) { return (String(t || '').replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 65248); }).match(/\d{3}/g) || []); }
+  function clsRead() {
+    return [].map.call(document.querySelectorAll('#clsRows .cls-row'), function (row) {
+      var g = function (k) { return row.querySelector('[data-c="' + k + '"]').value.trim(); };
+      return { cls: g('cls'), nums: clsNums(g('cls')), from: g('from'), to: g('to') || g('from'), kw: g('kw') };
+    }).filter(function (r) { return r.nums.length && r.from; });
+  }
+  function clsLoad() {
+    var R = clsRead();
+    if (!R.length) { msg('clsMsg', 'error', '請至少填一列：班級和「從」的日期。'); return; }
+    var from = R.map(function (r) { return r.from; }).sort()[0], to = R.map(function (r) { return r.to; }).sort().pop();
+    var btn = $('clsGo'); setBusy(btn, true, '產生中…'); msg('clsMsg', 'info', '讀取 ' + from + '～' + to + ' 的料單…（日期範圍長的話要 10～30 秒）');
+    $('clsPrint').disabled = $('clsCsv').disabled = true;
+    call('adminGetOrders', token, from, to).then(function (orders) {
+      var hit = [];
+      orders.forEach(function (o) {
+        if (o.status === '已取消' || String(o.project || '').indexOf(RETURN_TAG) === 0) return;
+        var on = clsNums(o.className), course = (o.lesson && o.lesson.course) || '';
+        var ok = R.some(function (r) {
+          return o.useDate >= r.from && o.useDate <= r.to && on.some(function (n) { return r.nums.indexOf(n) >= 0; }) &&
+            (!r.kw || String(o.project || '').indexOf(r.kw) >= 0 || course.indexOf(r.kw) >= 0);
+        });
+        if (ok) hit.push(o);
+      });
+      clsOut = { rows: R, orders: hit, from: from, to: to };
+      $('clsPages').innerHTML = clsBuild(clsOut);
+      msg('clsMsg', hit.length ? 'info' : 'warn', hit.length ? '找到 ' + hit.length + ' 張料單。' : '這些條件找不到料單：班級、日期對嗎？（料單的「上課班級」要有這個班的號碼）');
+      $('clsPrint').disabled = $('clsCsv').disabled = !hit.length;
+    }).catch(function (e) { msg('clsMsg', 'error', '產生失敗：' + e.message); }).then(function () { setBusy(btn, false); });
+  }
+  function clsItems(o) {   // 一張料單的每一項：{ name, qty, unit, vendor, amt, est, free }
+    return (o.items || []).filter(function (it) { return it.status !== '已取消'; }).map(function (it) {
+      var free = it.id === TOOL || it.noOrder || it.vendor === data.selfVendor, c = free ? null : itemCost(it);
+      return { name: it.name, qty: it.qty, unit: it.unit, vendor: dispVendor ? dispVendor(it.vendor) : it.vendor, amt: c ? c.amt : null, est: c ? !c.real : false, free: free };
+    });
+  }
+  function clsBuild(r) {
+    var G = {};
+    r.orders.forEach(function (o) { var k = String(o.className || '').trim(); (G[k] = G[k] || []).push(o); });
+    var keys = Object.keys(G).sort(function (a, b) { var x = clsNums(a)[0] || a, y = clsNums(b)[0] || b; return x < y ? -1 : x > y ? 1 : a < b ? -1 : 1; });
+    var tot = {}, grand = 0;
+    keys.forEach(function (k) { tot[k] = G[k].reduce(function (a, o) { return a + orderCost(o).sum; }, 0); grand += tot[k]; });
+    var cond = r.rows.map(function (x) { return esc(x.cls) + '：' + x.from.replace(/-/g, '/') + '～' + x.to.replace(/-/g, '/') + (x.kw ? '（' + esc(x.kw) + '）' : ''); }).join('；');
+    var h = '<div class="wr"><div class="wr-page"><h1>班級實作課料單（材料費試算用）</h1><div class="sub">' + cond + '</div>' +
+      '<table><tr><th>班級</th><th class="r">料單張數</th><th class="r">上課次數</th><th class="r">金額</th></tr>' +
+      keys.map(function (k) {
+        var ses = {}; G[k].forEach(function (o) { ses[o.useDate + '|' + sessionLabel(o.classTime)] = 1; });
+        return '<tr><td>' + esc(k) + '</td><td class="r">' + G[k].length + '</td><td class="r">' + Object.keys(ses).length + '</td><td class="r">' + wrMoney(tot[k]) + '</td></tr>';
+      }).join('') + '<tr class="sum"><td>合計</td><td class="r">' + r.orders.length + '</td><td></td><td class="r">' + wrMoney(grand) + '</td></tr></table>' +
+      '<div class="muted">金額後面標「估」＝還沒有銷貨單，用單價估算。製表 ' + esc(new Date().toLocaleString('zh-TW', { hour12: false })) + '</div>';
+    keys.forEach(function (k) {
+      h += '<div class="wr-sec"><h2>' + esc(k) + '　<span class="muted" style="font-size:12px;font-weight:400">合計 $' + wrMoney(tot[k]) + '</span></h2>';
+      var W = {};
+      G[k].slice().sort(function (a, b) { return a.useDate < b.useDate ? -1 : a.useDate > b.useDate ? 1 : String(a.classTime) < String(b.classTime) ? -1 : 1; })
+        .forEach(function (o) { var m = isoDate(wrMonday(parseDate(o.useDate))); (W[m] = W[m] || []).push(o); });
+      Object.keys(W).sort().forEach(function (m) {
+        var ws = W[m].reduce(function (a, o) { return a + orderCost(o).sum; }, 0), md = parseDate(m), fr = new Date(md.getFullYear(), md.getMonth(), md.getDate() + 4);
+        h += '<h3>' + (md.getMonth() + 1) + '/' + md.getDate() + '～' + (fr.getMonth() + 1) + '/' + fr.getDate() + ' 這週　小計 $' + wrMoney(ws) + '</h3>';
+        W[m].forEach(function (o) {
+          var its = clsItems(o), oc = orderCost(o);
+          h += '<table><tr><th colspan="5">' + wrD(o.useDate) + ' ' + esc(sessionLabel(o.classTime)) + '　' + esc(wrTeacher(o)) + '　' + esc(o.project || '') + ((o.lesson && o.lesson.course) ? '（' + esc(o.lesson.course) + '）' : '') +
+            (o.groups ? '　' + esc(o.groups) + ' 組' : '') + '<span style="float:right">$' + wrMoney(oc.sum) + '</span></th></tr>' +
+            '<tr><th>品名</th><th class="r">數量</th><th>單位</th><th>廠商</th><th class="r">金額</th></tr>' +
+            its.map(function (x) {
+              return '<tr><td>' + esc(x.name) + '</td><td class="r">' + esc(x.qty) + '</td><td>' + esc(x.unit || '') + '</td><td>' + esc(x.vendor || '') + '</td><td class="r">' +
+                (x.free ? '<span class="muted">自備／不叫</span>' : x.amt === null ? '<span class="est">沒有單價</span>' : wrMoney(x.amt) + (x.est ? ' <span class="est">估</span>' : '')) + '</td></tr>';
+            }).join('') + '</table>';
+        });
+      });
+      h += '</div>';
+    });
+    return h + '</div></div>';
+  }
+  $('clsGo').addEventListener('click', clsLoad);
+  $('clsCsv').addEventListener('click', function () {
+    if (!clsOut) return;
+    var rows = [['班級', '上課日期', '時段', '老師', '實作項目', '課程', '品名', '數量', '單位', '廠商', '金額', '估算', '訂單編號']];
+    clsOut.orders.slice().sort(function (a, b) { return String(a.className) < String(b.className) ? -1 : String(a.className) > String(b.className) ? 1 : a.useDate < b.useDate ? -1 : 1; }).forEach(function (o) {
+      clsItems(o).forEach(function (x) {
+        rows.push([o.className, o.useDate, sessionLabel(o.classTime), wrTeacher(o), o.project || '', (o.lesson && o.lesson.course) || '', x.name, x.qty, x.unit || '', x.vendor || '', x.free ? 0 : x.amt === null ? '' : x.amt, x.est ? '估' : '', o.orderNo]);
+      });
+    });
+    downloadCsv('班級料單 ' + clsOut.from + '～' + clsOut.to + '.csv', rows);
+  });
+  $('clsPrint').addEventListener('click', function () {
+    document.body.classList.add('print-cls');
+    doPrint();
+    setTimeout(function () { document.body.classList.remove('print-cls'); }, 3000);
+  });
+  (function () { var st = document.createElement('style'); st.textContent = '@media print{body.print-cls #wrPages{display:none!important}body:not(.print-cls) #clsPages{display:none!important}}'; document.head.appendChild(st); })();
+
   $('wrSave').addEventListener('click', function () { wrSave(false); });
   $('wrFrom').addEventListener('change', function () { var d = parseDate(this.value); if (!d) return; var m = wrMonday(d); this.value = isoDate(m); $('wrTo').value = isoDate(new Date(m.getFullYear(), m.getMonth(), m.getDate() + 4)); });
 
