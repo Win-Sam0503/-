@@ -1866,12 +1866,13 @@
         <div id="bnMsg"></div><div id="bnAff"></div>
       </details>
       <details class="panel noprint" id="tdPanel">
-        <summary style="cursor:pointer"><h2 style="display:inline">📝 看板待辦事項</h2> <span class="muted small">電視「🔁 輪播」的第三頁（使用狀態 → 總課表 → 待辦，各停 30／30／20 秒）；沒有待辦就跳過這頁</span></summary>
+        <summary style="cursor:pointer"><h2 style="display:inline">📝 看板待辦事項</h2> <span class="muted small">電視「🔁 輪播」的第三頁（使用狀態 → 總課表 → 待辦 → 📢 公告，各停 30／30／20／15 秒）；沒有待辦或公告就跳過那頁</span></summary>
         <div class="muted small" style="margin:6px 0">一格一件事。「到期日」可以空白；過期、今天到期的會變紅，3 天內到期的變橘。做完了勾「✓ 做完」再儲存，看板就不顯示（也可以直接刪掉）。看板 5 分鐘內更新。</div>
         <div id="tdLink" style="background:#f6f8fb;border-radius:8px;padding:8px;margin:6px 0" class="small"></div>
         <div id="tdList"></div>
         <div class="row" style="margin-top:8px"><button type="button" class="btn ghost small" id="tdAdd">＋ 新增一件</button><span style="flex:1"></span><button type="button" class="btn small" id="tdSave">💾 儲存</button></div>
         <div id="tdMsg"></div>
+        <div id="tdAnn" class="small" style="margin-top:10px;background:#fffbea;border-radius:8px;padding:8px"></div>
       </details>
       <details class="panel noprint" id="xpPanel">
         <summary style="cursor:pointer"><h2 style="display:inline">🌐 輪播加別的網頁</h2> <span class="muted small">把別的系統（例如課表系統的待辦事項）的網址貼在這裡，電視「🔁 輪播」會多一頁</span></summary>
@@ -4862,7 +4863,19 @@
   });
   $('tdPanel').addEventListener('toggle', function () {
     if (!this.open || this._ld) return; this._ld = 1;
-    call('adminBoardTodo', token).then(function (r) { tdShow(r.list); tdKey = r.key; tdPpl = r.people || []; tdLinkShow(); }).catch(function (e) { msg('tdMsg', 'error', e.message); });
+    call('adminBoardTodo', token).then(function (r) { tdShow(r.list); tdKey = r.key; tdPpl = r.people || []; tdLinkShow(); tdAnnShow(r.ann); }).catch(function (e) { msg('tdMsg', 'error', e.message); });
+  });
+  // 📢 電視公告：老師在手機待辦網址最下面發的（輪播多一頁大字公告）；管理者這裡可以刪任何一則
+  function tdAnnShow(list) {
+    list = list || [];
+    $('tdAnn').innerHTML = '📢 <b>電視公告</b>（老師在手機待辦網址最下面「📢 電視公告」發布；電視輪播會多一頁大字公告，沒有公告就跳過；過了「顯示到」那天自動消失）' +
+      (list.length ? '<ul style="margin:6px 0 0;padding-left:18px">' + list.map(function (x) {
+        return '<li style="margin:4px 0">' + esc(x.text) + ' <span class="muted">— ' + esc(x.by) + '，顯示到 ' + esc(x.until) + '</span> <button type="button" class="btn ghost small tdAnnDel" data-id="' + esc(x.id) + '">刪掉</button></li>';
+      }).join('') + '</ul>' : '<div class="muted" style="margin-top:4px">目前沒有公告。</div>');
+  }
+  $('tdAnn').addEventListener('click', function (e) {
+    var b = e.target.closest('.tdAnnDel'); if (!b || !confirm('刪掉這則公告？')) return;
+    call('adminBoardAnn', token, b.dataset.id).then(function (r) { tdAnnShow(r); toast('已刪掉，電視 5 分鐘內更新'); }).catch(function (x) { msg('tdMsg', 'error', x.message); });
   });
   $('tdAdd').addEventListener('click', function () { tdRow(); });
   $('tdList').addEventListener('click', function (e) { var b = e.target.closest('.tdDel'); if (!b) return; b.closest('.tdRow').remove(); if (!$('tdList').children.length) tdRow(); });
