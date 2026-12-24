@@ -4824,16 +4824,20 @@
     [].forEach.call(document.querySelectorAll('#tdList .tdRow'), function (d, i) { var x = (list || [])[i]; if (x && x.by) d.title = x.by + ' 加的（' + x.at + '）' + (x.done ? '，' + x.doneBy + ' 做完' : ''); });
   }
   // 📝 老師用的待辦網址：不用登入就能加待辦、打勾（網址要保密）
-  var tdKey = '';
+  var tdKey = '', tdPpl = [];
   function tdUrl() { var u = boardBase(data && data.boardUrl).split('?')[0]; return u ? u + '?todo=1&k=' + tdKey : '（還不知道網站網址：請先在系統設定貼上網頁應用程式網址）'; }
   function tdLinkShow() {
     if (!tdKey) return;
     $('tdLink').innerHTML = '📱 <b>老師用的待辦網址</b>（不用登入，所有老師都能加待辦、打勾；只能刪自己加的）：<br><input id="tdUrlBox" readonly value="' + esc(tdUrl()) + '" style="width:100%;margin:4px 0" onclick="this.select()">' +
       '<button type="button" class="btn small" id="tdCopy">📋 複製網址</button> <button type="button" class="btn ghost small" id="tdRenew">🔄 換新網址</button>' +
+      '<div style="margin-top:6px">👥 <b>誰可以用</b>（名字用逗號分開；空白＝所有老師）：<input id="tdPpl" style="width:260px" placeholder="例如 王老師,李老師" value="' + esc(tdPpl.join(',')) + '"> <button type="button" class="btn ghost small" id="tdPplSave">儲存名單</button></div>' +
       ' <span class="muted">傳到老師 LINE 群組，手機打開後「加到主畫面」就像 App。網址外流了就按「換新網址」，舊的馬上失效。</span>';
   }
   $('tdLink').addEventListener('click', function (e) {
     if (e.target.id === 'tdCopy') { var t = $('tdUrlBox'); t.select(); try { navigator.clipboard.writeText(t.value).then(function () { toast('已複製'); }, function () { document.execCommand('copy'); toast('已複製'); }); } catch (x) { document.execCommand('copy'); toast('已複製'); } }
+    if (e.target.id === 'tdPplSave') {
+      call('adminTodoPeople', token, $('tdPpl').value).then(function (r) { tdPpl = r; $('tdPpl').value = r.join(','); toast(r.length ? '名單已儲存：只有 ' + r.join('、') + ' 能用' : '名單清空：所有老師都能用'); }).catch(function (x) { msg('tdMsg', 'error', x.message); });
+    }
     if (e.target.id === 'tdRenew') {
       if (!confirm('換新網址後，舊的網址馬上不能用，要重新傳給老師。確定？')) return;
       call('adminTodoKey', token, true).then(function (k) { tdKey = k; tdLinkShow(); toast('已換新網址，記得重新傳給老師'); }).catch(function (x) { msg('tdMsg', 'error', x.message); });
@@ -4841,7 +4845,7 @@
   });
   $('tdPanel').addEventListener('toggle', function () {
     if (!this.open || this._ld) return; this._ld = 1;
-    call('adminBoardTodo', token).then(function (r) { tdShow(r.list); tdKey = r.key; tdLinkShow(); }).catch(function (e) { msg('tdMsg', 'error', e.message); });
+    call('adminBoardTodo', token).then(function (r) { tdShow(r.list); tdKey = r.key; tdPpl = r.people || []; tdLinkShow(); }).catch(function (e) { msg('tdMsg', 'error', e.message); });
   });
   $('tdAdd').addEventListener('click', function () { tdRow(); });
   $('tdList').addEventListener('click', function (e) { var b = e.target.closest('.tdDel'); if (!b) return; b.closest('.tdRow').remove(); if (!$('tdList').children.length) tdRow(); });

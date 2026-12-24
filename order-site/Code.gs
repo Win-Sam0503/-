@@ -10139,7 +10139,7 @@ function adminBoardTodo(token, list) {
       todoSave_(out);
     } finally { lock.releaseLock(); }
   }
-  return { list: boardTodo_(), key: todoKey_(false) };
+  return { list: boardTodo_(), key: todoKey_(false), people: todoPeople_() };
 }
 /** 📝 待辦網址的鑰匙：管理者在系統設定可以「換新網址」（舊的就不能用） */
 function todoKey_(renew) {
@@ -10147,6 +10147,16 @@ function todoKey_(renew) {
   let k = P.getProperty('TODO_KEY');
   if (!k || renew) { k = Utilities.getUuid().replace(/-/g, '').slice(0, 16); P.setProperty('TODO_KEY', k); }
   return k;
+}
+/** 可以用待辦網址的人（系統設定填，存在專案屬性 TODO_PEOPLE）；空白＝所有老師 */
+function todoPeople_() { try { const o = JSON.parse(PropertiesService.getScriptProperties().getProperty('TODO_PEOPLE') || '[]'); return Array.isArray(o) ? o.map(String).filter(String) : []; } catch (e) { return []; } }
+function adminTodoPeople(token, list) {
+  auth_(token, true);
+  if (list !== undefined) {
+    const out = []; String(Array.isArray(list) ? list.join(',') : list || '').split(/[,，、\s]+/).forEach(function (n) { n = n.trim().slice(0, 12); if (n && n !== '管理者' && out.indexOf(n) < 0) out.push(n); });
+    PropertiesService.getScriptProperties().setProperty('TODO_PEOPLE', JSON.stringify(out.slice(0, 30)));
+  }
+  return todoPeople_();
 }
 function adminTodoKey(token, renew) { auth_(token, true); return todoKey_(!!renew); }
 function todoAuth_(k) { if (!k || String(k) !== todoKey_(false)) throw new Error('這個待辦網址已經換新了，請跟管理者要新的網址。'); }
@@ -10161,12 +10171,15 @@ function todoPage_(k) {
 function todoPublic(k, op, a) {
   todoAuth_(k); a = a || {};
   const names = function () {
+    const only = todoPeople_(); if (only.length) return only;
     try { return readTable_(SHEET.accounts, ['帳號', '啟用']).rows.filter(function (r) { return isTrue_(r['啟用']); }).map(function (r) { return String(r['帳號']).trim(); })
       .filter(function (n) { return n && ADMIN_ACCOUNTS.indexOf(n) < 0 && crewAccounts_().indexOf(n) < 0; }); } catch (e) { return []; }
   };
   if (op !== 'list') {
     const by = String(a.by || '').replace(/\s+/g, '').slice(0, 12);
     if (!by) throw new Error('請先選你的名字。');
+    const only = todoPeople_();
+    if (only.length && only.indexOf(by) < 0) throw new Error('「' + by + '」不在可以用待辦網址的名單裡，請跟管理者說。');
     if (by === '管理者') throw new Error('管理者請到訂貨網「系統設定 → 📝 看板待辦事項」修改。');
     const lock = LockService.getScriptLock(); lock.waitLock(10000);
     try {
