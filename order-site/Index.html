@@ -4832,7 +4832,7 @@
     $('tdLink').innerHTML = '📱 <b>老師用的待辦網址</b>（不用登入，所有老師都能加待辦、打勾；只能刪自己加的）：<br><input id="tdUrlBox" readonly value="' + esc(tdUrl()) + '" style="width:100%;margin:4px 0" onclick="this.select()">' +
       '<button type="button" class="btn small" id="tdCopy">📋 複製網址</button> <button type="button" class="btn ghost small" id="tdRenew">🔄 換新網址</button>' +
       ' <button type="button" class="btn secondary small" id="tdSys" title="複製一段說明，傳給主任貼到他「自動排課」系統的 Chat，就會多一顆「📤 上傳待辦到看板」按鈕">🔗 複製給主任（排課系統一鍵上傳）</button>' +
-      '<div style="margin-top:6px">👥 <b>誰可以用</b>（名字用逗號分開；空白＝所有老師）：<input id="tdPpl" style="width:260px" placeholder="例如 王老師,李老師" value="' + esc(tdPpl.join(',')) + '"> <button type="button" class="btn ghost small" id="tdPplSave">儲存名單</button></div>' +
+      '<div style="margin-top:6px">👥 <b>誰可以用</b>（名字用斜線 / 分開；空白＝所有老師）：<input id="tdPpl" style="width:260px" placeholder="例如 王老師/李老師" value="' + esc(tdPpl.join('/')) + '"> <button type="button" class="btn ghost small" id="tdPplSave">儲存名單</button></div>' +
       ' <span class="muted">傳到老師 LINE 群組，手機打開後「加到主畫面」就像 App。網址外流了就按「換新網址」，舊的馬上失效。</span>';
   }
   $('tdLink').addEventListener('click', function (e) {
@@ -4853,7 +4853,7 @@
       return;
     }
     if (e.target.id === 'tdPplSave') {
-      call('adminTodoPeople', token, $('tdPpl').value).then(function (r) { tdPpl = r; $('tdPpl').value = r.join(','); toast(r.length ? '名單已儲存：只有 ' + r.join('、') + ' 能用' : '名單清空：所有老師都能用'); }).catch(function (x) { msg('tdMsg', 'error', x.message); });
+      call('adminTodoPeople', token, $('tdPpl').value).then(function (r) { tdPpl = r; $('tdPpl').value = r.join('/'); toast(r.length ? '名單已儲存：只有 ' + r.join('、') + ' 能用' : '名單清空：所有老師都能用'); }).catch(function (x) { msg('tdMsg', 'error', x.message); });
     }
     if (e.target.id === 'tdRenew') {
       if (!confirm('換新網址後，舊的網址馬上不能用，要重新傳給老師。確定？')) return;

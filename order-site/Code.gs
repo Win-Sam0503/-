@@ -10158,7 +10158,7 @@ function todoPeople_() { try { const o = JSON.parse(PropertiesService.getScriptP
 function adminTodoPeople(token, list) {
   auth_(token, true);
   if (list !== undefined) {
-    const out = []; String(Array.isArray(list) ? list.join(',') : list || '').split(/[,，、\s]+/).forEach(function (n) { n = n.trim().slice(0, 12); if (n && n !== '管理者' && out.indexOf(n) < 0) out.push(n); });
+    const out = []; String(Array.isArray(list) ? list.join('/') : list || '').split(/[\/／,，、\s]+/).forEach(function (n) { n = n.trim().slice(0, 12); if (n && n !== '管理者' && out.indexOf(n) < 0) out.push(n); });
     PropertiesService.getScriptProperties().setProperty('TODO_PEOPLE', JSON.stringify(out.slice(0, 30)));
   }
   return todoPeople_();
