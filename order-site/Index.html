@@ -1872,6 +1872,14 @@
         <div class="row" style="margin-top:8px"><button type="button" class="btn ghost small" id="tdAdd">＋ 新增一件</button><span style="flex:1"></span><button type="button" class="btn small" id="tdSave">💾 儲存</button></div>
         <div id="tdMsg"></div>
       </details>
+      <details class="panel noprint" id="xpPanel">
+        <summary style="cursor:pointer"><h2 style="display:inline">🌐 輪播加別的網頁</h2> <span class="muted small">把別的系統（例如課表系統的待辦事項）的網址貼在這裡，電視「🔁 輪播」會多一頁</span></summary>
+        <div class="muted small" style="margin:6px 0">最多 3 個，接在輪播最後面。網址要 https:// 開頭。網頁 30 分鐘重新載入一次。<br>
+          ⚠ 有些網站不讓別人嵌入，電視上會是空白或「拒絕連線」。如果是 Apps Script 做的網頁，要在那邊的 doGet 加 <code>.setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)</code>。</div>
+        <div id="xpList"></div>
+        <div class="row" style="margin-top:8px"><button type="button" class="btn ghost small" id="xpAdd">＋ 新增一個</button><span style="flex:1"></span><button type="button" class="btn small" id="xpSave">💾 儲存</button></div>
+        <div id="xpMsg"></div>
+      </details>
       <details class="panel noprint" id="csPanel">
         <summary style="cursor:pointer"><h2 style="display:inline">👥 班級人數</h2> <span class="muted small">老師在「我的課」、訂貨頁、料單看得到（不能改）</span></summary>
         <div class="muted small" style="margin:6px 0">每個班級填一次人數；合班（例如 213/214）會自動加總。<b>選修課</b>（同一班不同課程人數不一樣，例如 314/316 的創意饅頭製作 36 人、巧克力製作 33 人）：每門課各填一行，我的課、料單會照那堂課的課程顯示；沒填課程的照整班人數。下面列出課表、國技排班和最近 2 個月訂單出現過的班級，人數空白的不會存。</div>
@@ -4826,6 +4834,34 @@
       tdShow(r.list); var n = r.list.filter(function (x) { return !x.done; }).length;
       msg('tdMsg', 'ok', '已儲存：' + n + ' 件還沒做完' + (n ? '，看板輪播 5 分鐘內會出現「📝 待辦事項」這頁。' : '，看板輪播會跳過待辦這頁。'));
     }).catch(function (e) { msg('tdMsg', 'error', e.message); }).then(function () { setBusy(btn, false); });
+  });
+
+  // 🌐 輪播加別的網頁：名稱、網址、停幾秒
+  function xpRow(x) {
+    x = x || {};
+    var d = document.createElement('div'); d.className = 'xpRow tpl-row'; d.style.cssText = 'align-items:flex-end;margin-bottom:6px';
+    d.innerHTML = '<div><label class="small">名稱（看板標題）</label><input class="xpT" maxlength="20" placeholder="例如 課表待辦" style="width:130px"></div>' +
+      '<div style="flex:1;min-width:220px"><label class="small">網址</label><input class="xpU" type="url" placeholder="https://..." style="width:100%"></div>' +
+      '<div><label class="small">停幾秒</label><input class="xpS" type="number" min="10" max="300" style="width:70px"></div>' +
+      '<button type="button" class="btn ghost small xpDel" title="刪掉" style="margin-bottom:4px">🗑</button>';
+    d.querySelector('.xpT').value = x.title || ''; d.querySelector('.xpU').value = x.url || ''; d.querySelector('.xpS').value = x.sec || 30;
+    $('xpList').appendChild(d);
+  }
+  function xpShow(list) { $('xpList').innerHTML = ''; (list || []).forEach(xpRow); if (!(list || []).length) xpRow(); }
+  $('xpPanel').addEventListener('toggle', function () {
+    if (!this.open || this._ld) return; this._ld = 1;
+    call('adminBoardPages', token).then(function (r) { xpShow(r.list); }).catch(function (e) { msg('xpMsg', 'error', e.message); });
+  });
+  $('xpAdd').addEventListener('click', function () { if ($('xpList').children.length < 3) xpRow(); });
+  $('xpList').addEventListener('click', function (e) { var b = e.target.closest('.xpDel'); if (!b) return; b.closest('.xpRow').remove(); if (!$('xpList').children.length) xpRow(); });
+  $('xpSave').addEventListener('click', function () {
+    var btn = this, list = [].map.call(document.querySelectorAll('#xpList .xpRow'), function (d) {
+      return { title: d.querySelector('.xpT').value.trim(), url: d.querySelector('.xpU').value.trim(), sec: d.querySelector('.xpS').value };
+    }).filter(function (x) { return x.url; });
+    setBusy(btn, true, '儲存中…');
+    call('adminBoardPages', token, list).then(function (r) {
+      xpShow(r.list); msg('xpMsg', 'ok', r.list.length ? '已儲存 ' + r.list.length + ' 個網頁，電視輪播 5 分鐘內會多出來。' : '已清空，輪播不加別的網頁。');
+    }).catch(function (e) { msg('xpMsg', 'error', e.message); }).then(function () { setBusy(btn, false); });
   });
   $('ruBox').addEventListener('click', function (e) {
     if (e.target.id !== 'ruCopy' || !ruData) return;
