@@ -4814,9 +4814,10 @@
     var d = document.createElement('div'); d.className = 'tdRow tpl-row'; d.dataset.id = x.id || ''; d.style.cssText = 'align-items:flex-end;margin-bottom:6px';
     d.innerHTML = '<div style="flex:1;min-width:200px"><input class="tdT" maxlength="120" placeholder="例如：1/5 前交 115-1 材料費料單" style="width:100%"></div>' +
       '<div><label class="small">到期日</label><input class="tdD" type="date"></div>' +
+      '<label class="small" style="white-space:nowrap;margin-bottom:8px;color:#c4161c"><input type="checkbox" class="tdG"> 🔴 急件</label>' +
       '<label class="small" style="white-space:nowrap;margin-bottom:8px"><input type="checkbox" class="tdX"> ✓ 做完</label>' +
       '<button type="button" class="btn ghost small tdDel" title="刪掉" style="margin-bottom:4px">🗑</button>';
-    d.querySelector('.tdT').value = x.text || ''; d.querySelector('.tdD').value = x.due || ''; d.querySelector('.tdX').checked = !!x.done;
+    d.querySelector('.tdT').value = x.text || ''; d.querySelector('.tdD').value = x.due || ''; d.querySelector('.tdX').checked = !!x.done; d.querySelector('.tdG').checked = !!x.urgent;
     $('tdList').appendChild(d);
   }
   function tdShow(list) {
@@ -4851,7 +4852,7 @@
   $('tdList').addEventListener('click', function (e) { var b = e.target.closest('.tdDel'); if (!b) return; b.closest('.tdRow').remove(); if (!$('tdList').children.length) tdRow(); });
   $('tdSave').addEventListener('click', function () {
     var btn = this, list = [].map.call(document.querySelectorAll('#tdList .tdRow'), function (d) {
-      return { id: d.dataset.id || '', text: d.querySelector('.tdT').value.trim(), due: d.querySelector('.tdD').value, done: d.querySelector('.tdX').checked };
+      return { id: d.dataset.id || '', text: d.querySelector('.tdT').value.trim(), due: d.querySelector('.tdD').value, urgent: d.querySelector('.tdG').checked, done: d.querySelector('.tdX').checked };
     }).filter(function (x) { return x.text; });
     setBusy(btn, true, '儲存中…');
     call('adminBoardTodo', token, list).then(function (r) {
