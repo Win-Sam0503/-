@@ -4692,6 +4692,8 @@ function doPost(e) {
     const props = PropertiesService.getScriptProperties();
     const lineToken = props.getProperty('LINE_TOKEN');
     (body.events || []).forEach(function (ev) {
+      // 🔗 加好友但還沒綁定的人：記下來，管理者在系統設定可以直接幫他配對是哪位老師
+      try { linePendingNote_(ev, props, lineToken); } catch (e) {}
       if (ev.type !== 'message' || !ev.message || ev.message.type !== 'text' || !lineToken) return;
       // 全形數字、空白換成半形；常見錯字（榜定、邦定、幫定）當成「綁定」，不然對不到、官方帳號完全不回
       ev.message.text = String(ev.message.text).replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); })
@@ -4742,6 +4744,7 @@ function doPost(e) {
         if (prevAcc) props.deleteProperty('LU:' + prevAcc);
         props.setProperty('LU:' + teacher, userId);
         props.setProperty('LA:' + userId, teacher);
+        props.deleteProperty('LP:' + userId);
         cache.remove('tbind:' + m[2]);
         if (isAdmin_(teacher)) { lineLinkAdminMenu_(userId); lineReply_(ev.replyToken, teacher + '，綁定完成！您是管理者，下方選單會換成管理者版：補訂貨、訂貨系統、驗收系統、查看課表、查看料單、查看叫貨單（選單沒換的話，關掉聊天室再打開）。'); return; }
         lineReply_(ev.replyToken, teacher + ' 老師，綁定完成！之後有課還沒訂貨時，會在截止前提醒您。\n點下方選單「我的未訂貨課程」隨時可以查詢。');
@@ -7774,6 +7777,68 @@ function myLineUnbind(token) {
   const uid = props.getProperty('LU:' + account);
   if (uid) { props.deleteProperty('LA:' + uid); props.deleteProperty('LU:' + account); }
   return true;
+}
+
+// ---- 🔗 管理者幫老師綁定 LINE：加好友（或傳訊息）但還沒綁定的人先記下來（LP:userId），管理者看暱稱選是哪位老師 ----
+const LINE_PENDING_MAX = 60;
+function linePendingNote_(ev, props, lineToken) {
+  const src = ev && ev.source, uid = src && src.type === 'user' && src.userId;
+  if (!uid) return;
+  if (ev.type === 'unfollow') { props.deleteProperty('LP:' + uid); return; }
+  if (ev.type !== 'follow' && ev.type !== 'message') return;
+  if (props.getProperty('LA:' + uid) || props.getProperty('CL:' + uid)) return;   // 已經是老師或校隊
+  const old = props.getProperty('LP:' + uid);
+  if (old && ev.type !== 'follow') return;   // 已經記過（不用每則訊息都查一次暱稱）
+  let name = '', pic = '';
+  if (lineToken) {
+    try {
+      const r = UrlFetchApp.fetch('https://api.line.me/v2/bot/profile/' + uid, { muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + lineToken } });
+      if (r.getResponseCode() === 200) { const j = JSON.parse(r.getContentText()); name = String(j.displayName || '').slice(0, 40); pic = String(j.pictureUrl || '').slice(0, 300); }
+    } catch (e) {}
+  }
+  const keys = Object.keys(props.getProperties()).filter(function (k) { return k.indexOf('LP:') === 0; });
+  if (!old && keys.length >= LINE_PENDING_MAX) return;   // 太多了先不記（避免塞爆設定）
+  let msg = '';
+  if (ev.type === 'message' && ev.message && ev.message.type === 'text') msg = String(ev.message.text || '').replace(/\s+/g, ' ').slice(0, 30);
+  props.setProperty('LP:' + uid, JSON.stringify({ n: name, p: pic, t: Utilities.formatDate(new Date(), tz_(), 'yyyy/MM/dd HH:mm'), m: msg }));
+}
+/** 管理者：列出加了好友、還沒綁定的人＋還沒綁 LINE 的老師 */
+function adminLinePending(token) {
+  auth_(token, true);
+  const props = PropertiesService.getScriptProperties().getProperties();
+  const list = Object.keys(props).filter(function (k) { return k.indexOf('LP:') === 0; }).map(function (k) {
+    let o = {}; try { o = JSON.parse(props[k]) || {}; } catch (e) {}
+    return { uid: k.slice(3), name: o.n || '（看不到暱稱）', pic: o.p || '', at: o.t || '', msg: o.m || '' };
+  }).filter(function (x) { return !props['LA:' + x.uid] && !props['CL:' + x.uid]; })
+    .sort(function (a, b) { return a.at < b.at ? 1 : a.at > b.at ? -1 : 0; });
+  const t = readTable_(SHEET.accounts, ['帳號', '啟用']);
+  const teachers = t.rows.filter(function (r) { const a = String(r['帳號']).trim(); return a && isTrue_(r['啟用']) && !isTrue_(r['校隊']) && !props['LU:' + a]; })
+    .map(function (r) { return String(r['帳號']).trim(); }).sort(function (a, b) { return a.localeCompare(b, 'zh-Hant'); });
+  return { list: list, teachers: teachers };
+}
+/** 管理者：把某個 LINE 好友綁成某位老師（teacher 空白＝不是老師，從清單拿掉） */
+function adminLineBindPending(token, uid, teacher) {
+  const me = auth_(token, true);
+  uid = String(uid || '').trim(); teacher = String(teacher || '').trim();
+  if (!/^U[0-9a-f]{32}$/.test(uid)) throw new Error('這個 LINE 好友的資料不對，請按「重新整理」再試一次。');
+  const props = PropertiesService.getScriptProperties();
+  if (!teacher) { props.deleteProperty('LP:' + uid); return adminLinePending(token); }
+  const t = readTable_(SHEET.accounts, ['帳號', '啟用']);
+  if (!t.rows.some(function (r) { return String(r['帳號']).trim() === teacher && isTrue_(r['啟用']) && !isTrue_(r['校隊']); })) throw new Error('找不到「' + teacher + '」這位老師（或帳號已停用）。');
+  const lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    if (props.getProperty('LA:' + uid)) throw new Error('這個 LINE 已經綁定「' + props.getProperty('LA:' + uid) + '」了。');
+    const old = props.getProperty('LU:' + teacher);
+    if (old) props.deleteProperty('LA:' + old);
+    props.setProperty('LU:' + teacher, uid);
+    props.setProperty('LA:' + uid, teacher);
+    props.deleteProperty('LP:' + uid);
+  } finally { lock.releaseLock(); }
+  if (isAdmin_(teacher)) lineLinkAdminMenu_(uid);
+  // 傳一則確認給老師：配錯人的話老師馬上會知道（算 1 則）
+  const sent = linePush_(uid, teacher + ' 老師您好，管理者已幫您綁定訂貨系統的 LINE 通知。之後有課還沒訂貨時，會在截止前提醒您。\n如果您不是「' + teacher + '」，請告訴管理者。');
+  logError_(me, '幫老師綁定 LINE', '操作紀錄', '把一位 LINE 好友綁定為「' + teacher + '」' + (sent ? '' : '（確認訊息沒傳出去）'), '系統設定');
+  const r = adminLinePending(token); r.done = teacher; r.sent = sent; return r;
 }
 
 /** 管理者：哪些老師綁了 LINE、本月則數 */

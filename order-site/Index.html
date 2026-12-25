@@ -1917,6 +1917,14 @@
         <h2>自動化 <button type="button" class="btn ghost small" id="aReload">重新整理</button></h2>
         <div id="autoMsg"></div>
         <div id="autoStatus" class="small" style="line-height:1.9"></div>
+        <details id="lpPanel" style="margin:8px 0;border:1px solid var(--line,#e5e7eb);border-radius:10px;padding:6px 10px">
+          <summary style="cursor:pointer;font-weight:600">🔗 幫老師綁定 LINE（加了好友但還沒綁定的人）</summary>
+          <div class="muted small" style="margin:6px 0">看暱稱和大頭貼，選「這是哪位老師」再按「綁定」，老師不用自己輸入綁定碼。綁好後系統會傳一則確認給老師，配錯了老師會發現。<br>
+            只有「加好友」或「傳過訊息給官方帳號」的人才會出現在這裡。很早就加好友、之後沒講過話的老師，請他傳一句「你好」給官方帳號，再按「重新整理」。</div>
+          <div class="actions" style="justify-content:flex-start;margin:4px 0"><button type="button" class="btn ghost small" id="lpReload">重新整理</button></div>
+          <div id="lpMsg"></div>
+          <div id="lpList"></div>
+        </details>
         <div class="actions" style="justify-content:flex-start">
           <button type="button" class="btn secondary small" id="aToggle">啟用排程</button>
           <button type="button" class="btn ghost small" id="aVendorNow">立即產生下週訂貨單</button>
@@ -12754,6 +12762,42 @@
   }
   function notifyText(n) { return n ? '　Email：' + n.email + '；LINE：' + n.line : ''; }
   $('aReload').addEventListener('click', function () { loadAuto(); });
+  // 🔗 幫老師綁定 LINE
+  var lpData = null;
+  function lpShow(r) {
+    lpData = r;
+    var opts = '<option value="">選這是哪位老師…</option>' + (r.teachers || []).map(function (t) { return '<option>' + esc(t) + '</option>'; }).join('');
+    $('lpList').innerHTML = !r.list.length ? '<div class="muted small">目前沒有「加了好友但還沒綁定」的人。' + (r.teachers.length ? '<br>還沒綁 LINE 的老師（' + r.teachers.length + ' 位）：' + esc(r.teachers.join('、')) : '') + '</div>'
+      : r.list.map(function (x) {
+        return '<div class="hol-item" data-lpuid="' + esc(x.uid) + '" style="align-items:center;gap:8px;flex-wrap:wrap">' +
+          '<span style="display:flex;align-items:center;gap:8px;min-width:180px">' + (x.pic ? '<img src="' + esc(x.pic) + '" alt="" style="width:36px;height:36px;border-radius:50%;object-fit:cover" referrerpolicy="no-referrer">' : '<span style="width:36px;height:36px;border-radius:50%;background:#e5e7eb;display:inline-block"></span>') +
+          '<span><b>' + esc(x.name) + '</b><br><span class="muted small">' + esc(x.at) + (x.msg ? '　說：「' + esc(x.msg) + '」' : '　加好友') + '</span></span></span>' +
+          '<span style="display:flex;gap:6px;flex-wrap:wrap"><select class="lpPick">' + opts + '</select>' +
+          '<button type="button" class="btn secondary small" data-lpact="bind">綁定</button>' +
+          '<button type="button" class="btn ghost small" data-lpact="drop" title="不是老師（例如學生、家長），從清單拿掉">不是老師</button></span></div>';
+      }).join('') + (r.teachers.length ? '<div class="muted small" style="margin-top:6px">還沒綁 LINE 的老師（' + r.teachers.length + ' 位）：' + esc(r.teachers.join('、')) + '</div>' : '');
+  }
+  function lpLoad() {
+    msg('lpMsg', 'info', '讀取中…');
+    return call('adminLinePending', token).then(function (r) { $('lpMsg').innerHTML = ''; lpShow(r); }).catch(function (e) { msg('lpMsg', 'error', e.message); });
+  }
+  $('lpPanel').addEventListener('toggle', function () { if (this.open) lpLoad(); });
+  $('lpReload').addEventListener('click', lpLoad);
+  $('lpList').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-lpact]'); if (!b) return;
+    var row = b.closest('[data-lpuid]'), uid = row.getAttribute('data-lpuid'), act = b.getAttribute('data-lpact');
+    var who = row.querySelector('.lpPick').value, nick = (row.querySelector('b') || {}).textContent || '';
+    if (act === 'bind') {
+      if (!who) { msg('lpMsg', 'error', '請先選「這是哪位老師」。'); return; }
+      if (!confirm('確定把 LINE「' + nick + '」綁定成「' + who + '」老師嗎？\n綁好後會傳一則確認訊息給他。')) return;
+    } else if (!confirm('確定「' + nick + '」不是老師，從清單拿掉嗎？\n（之後他再傳訊息，還會再出現）')) return;
+    setBusy(b, true);
+    call('adminLineBindPending', token, uid, act === 'bind' ? who : '').then(function (r) {
+      lpShow(r);
+      msg('lpMsg', 'ok', act === 'bind' ? '已綁定「' + r.done + '」老師' + (r.sent ? '，確認訊息已傳給他。' : '。（確認訊息沒傳出去，可能 LINE 則數用完了，但綁定已完成）') : '已從清單拿掉。');
+      loadAuto(true);
+    }).catch(function (e) { msg('lpMsg', 'error', e.message); }).then(function () { setBusy(b, false); });
+  });
   $('aToggle').addEventListener('click', function () {
     var enable = !(autoState && autoState.vendorTrigger && autoState.digestTrigger && autoState.maintTrigger && autoState.remindTrigger && autoState.lastCallTrigger && autoState.rcvTrigger);
     autoCall(this, 'adminSetAutomation', function () { return enable ? '排程已啟用。' : '排程已停用。'; }, enable);
