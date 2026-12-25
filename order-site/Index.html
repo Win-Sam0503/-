@@ -822,6 +822,37 @@
   .vedit .ptot tr.seen td:first-child::before { content: '✓ '; color: var(--ok, #067647); font-weight: 700; }
   .print-only { display: none; }
   @media print { .print-only { display: inline; } }
+  /* 🧾 廠商簽收單（現金簽收單兩聯＋明細表） */
+  #sgRows .sgr { display: grid; grid-template-columns: 26px 140px 1fr 110px 32px; gap: 6px; align-items: center; margin-bottom: 4px; }
+  #sgRows .sgr input { margin: 0; }
+  @media (max-width: 640px) { #sgRows .sgr { grid-template-columns: 22px 1fr 90px 28px; } #sgRows .sgr .sgd { grid-column: 2 / 5; } }
+  #sgSheets .vpage.sgp { padding: 0; color: #1a1a1a; font-family: 'Noto Sans TC', sans-serif; }
+  .sgp .sgc { box-sizing: border-box; height: 128mm; padding: 4mm 6mm; display: flex; flex-direction: column; }
+  .sgp .sgcut { position: relative; border-top: 1.5px dashed #767676; height: 0; }
+  .sgp .sgcut span { position: absolute; right: 12mm; top: -9px; background: #fff; padding: 0 6px; font-size: 11px; color: #555; }
+  .sgp .sgh { display: flex; justify-content: space-between; align-items: center; }
+  .sgp .sgt { font-size: 24px; font-weight: 700; letter-spacing: 3px; color: #1f3a5f; }
+  .sgp .sgtag { border: 1.5px solid #1f3a5f; color: #1f3a5f; padding: 2px 10px; font-size: 14px; letter-spacing: 2px; }
+  .sgp .sgsub { display: flex; justify-content: space-between; font-size: 15px; margin-top: 10px; }
+  .sgp .gap { display: inline-block; width: 40px; border-bottom: 1px solid #1a1a1a; margin: 0 3px; text-align: center; }
+  .sgp .ln { display: inline-block; min-width: 120px; border-bottom: 1px solid #1a1a1a; margin-left: 4px; text-align: center; }
+  .sgp table { width: 100%; border-collapse: collapse; margin-top: 8px; border: 2px solid #1a1a1a; font-size: 15px; }
+  .sgp th, .sgp td { border: 1px solid #1a1a1a; height: 38px; padding: 0 8px; }
+  .sgp th { width: 88px; font-weight: 500; font-size: 14px; line-height: 1.25; background: #f2f2f2; text-align: center; }
+  .sgp .ven { font-size: 19px; font-weight: 700; letter-spacing: 3px; }
+  .sgp .ub { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 26px; border: 1px solid #1a1a1a; font-size: 16px; font-weight: 700; margin-right: 2px; }
+  .sgp .bk { display: inline-block; width: 34px; border-bottom: 1px solid #1a1a1a; text-align: center; font-size: 19px; font-weight: 700; }
+  .sgp .u { margin: 0 3px 0 2px; }
+  .sgp .stmt { margin: 8px 0 0; font-size: 15px; }
+  .sgp .sigs { display: grid; grid-template-columns: 1fr 1.3fr 1fr; gap: 8px; margin-top: 8px; }
+  .sgp .sig { border: 1px solid #1a1a1a; height: 26mm; padding: 4px 6px; font-size: 13px; color: #444; }
+  .sgp .ref { margin: 6px 0 0; font-size: 12px; color: #555; letter-spacing: 1px; }
+  .sgp .dt h1 { margin: 0; text-align: center; font-size: 20px; letter-spacing: 2px; }
+  .sgp .dt p { margin: 3px 0 0; text-align: center; font-size: 13px; color: #444; }
+  .sgp .dt th { width: auto; height: 30px; background: #e9e9e9; }
+  .sgp .dt td { height: 30px; padding: 3px 8px; }
+  .sgp .dt .n { width: 28px; text-align: center; } .sgp .dt .d { width: 100px; } .sgp .dt .m { width: 86px; text-align: right; }
+  .sgp .dt tfoot td { background: #e9e9e9; font-weight: 700; }
   .vedit .p-diff { background: #fff6d6; }
   .vedit .p-zero { background: #eef0f2; color: var(--muted); }
   .vedit .p-add { background: #e8f4ea; }
@@ -1067,6 +1098,7 @@
         <div class="ngrp"><button type="button" class="ngrp-h">🗂 訂單 ▾</button><div class="ngrp-m">
           <button type="button" data-view="viewSummary" class="admin-only hidden">📊 訂單彙整</button>
           <button type="button" data-view="viewVendor" class="admin-only hidden">🚚 廠商訂貨單</button>
+          <button type="button" data-view="viewSign" class="admin-only hidden">🧾 廠商簽收單</button>
           <button type="button" data-view="viewSchedule" class="admin-only hidden">🗓️ 總課表</button>
           <button type="button" data-view="viewCrew" class="admin-only hidden">🧊 放置登記</button>
         </div></div>
@@ -2072,6 +2104,36 @@
     </section>
 
     <!-- 管理者：審核食材 -->
+    <!-- 管理者：廠商（現金）簽收單＋明細表 -->
+    <section id="viewSign" class="hidden">
+      <div class="panel noprint">
+        <h2>🧾 廠商簽收單明細表</h2>
+        <div class="muted small" style="margin-bottom:8px">付現金給廠商時用：打廠商、明細，金額自動加總、自動轉國字大寫。一張 A4 印兩聯（學校存查／廠商收執），沿虛線剪開。</div>
+        <div class="grid2">
+          <div><label for="sgVendor">收款廠商</label><input id="sgVendor" list="sgVendorList" maxlength="40" placeholder="例如：旺來興"><datalist id="sgVendorList"></datalist></div>
+          <div><label for="sgTax">統一編號</label><input id="sgTax" maxlength="8" inputmode="numeric" placeholder="8 碼（選填）"></div>
+          <div><label for="sgDate">日期</label><input id="sgDate" type="date"><div class="muted small">不填就印空白，讓廠商手寫</div></div>
+          <div><label for="sgNo">編號</label><input id="sgNo" maxlength="20" placeholder="選填"></div>
+        </div>
+        <label for="sgWhy">付款事由</label><input id="sgWhy" maxlength="60" placeholder="例如：實習材料費、志工媽媽">
+        <h3 style="margin:14px 0 6px">明細</h3>
+        <div id="sgRows"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:6px">
+          <button type="button" class="btn ghost small" id="sgAdd">＋ 加一列</button>
+          <span style="flex:1"></span>
+          <b>合計：NT$ <span id="sgSum">0</span> 元</b>
+        </div>
+        <div class="muted small" id="sgBig" style="margin-top:4px"></div>
+        <label style="display:flex;gap:6px;align-items:center;margin-top:10px;font-weight:normal"><input type="checkbox" id="sgDetail" checked style="width:auto"> 附「明細表」（第 2 頁）</label>
+        <div class="actions">
+          <button type="button" class="btn ghost small" id="sgClear">🗑 清空重打</button>
+          <button type="button" class="btn" id="sgPrint">列印</button>
+          <button type="button" class="btn secondary" id="sgPdf">👁 預覽／存 PDF</button>
+        </div>
+      </div>
+      <div id="sgSheets"></div>
+    </section>
+
     <section id="viewPending" class="hidden">
       <div class="panel" style="padding:12px 16px">
         <h2 style="margin:0">待審核食材 <button type="button" class="btn ghost small" id="reloadPending">重新整理</button></h2>
@@ -2460,6 +2522,93 @@
       });
     }, function (e) { el.removeAttribute('data-pdfcap'); throw e; });
   }
+  // ------------------------------------------------------------------
+  // 🧾 廠商簽收單明細表：付現金給廠商時印（第一聯學校存查、第二聯廠商收執＋明細表）
+  (function () {
+    var KEY = 'ckOrder.signDraft', TAXKEY = 'ckOrder.signTax';
+    var TAX0 = { '旺來興': '84168333' };   // 印在旺來興發票上的統編；其他廠商打一次就會記住
+    var rows = [], st = {};
+    var taxMap = function () { var m = Object.assign({}, TAX0); try { Object.assign(m, JSON.parse(localStorage.getItem(TAXKEY) || '{}')); } catch (e) {} return m; };
+    var num = function (v) { var n = Number(String(v || '').replace(/[,，\s元]/g, '')); return isFinite(n) ? n : 0; };
+    var total = function () { return Math.round(rows.reduce(function (a, r) { return a + num(r.amt); }, 0)); };
+    var BIG = '零壹貳參肆伍陸柒捌玖';
+    function bigCells(n) {
+      var units = ['拾萬', '萬', '仟', '佰', '拾', '元'], s = String(Math.max(0, Math.round(n)));
+      if (s.length > 6) units = ['佰萬'].concat(units);
+      while (s.length < units.length) s = '0' + s;
+      return units.map(function (u, i) { return '<span class="bk">' + BIG.charAt(Number(s.charAt(i))) + '</span><span class="u">' + u + '</span>'; }).join('');
+    }
+    function bigText(n) { var s = String(Math.max(0, Math.round(n))), u = ['佰萬', '拾萬', '萬', '仟', '佰', '拾', ''].slice(7 - s.length); return s.split('').map(function (c, i) { return BIG.charAt(Number(c)) + u[i]; }).join('') + '元整'; }
+    function roc(d) { var p = String(d || '').split('-'); return p.length === 3 ? { y: Number(p[0]) - 1911, m: Number(p[1]), d: Number(p[2]) } : null; }
+    function save() { try { localStorage.setItem(KEY, JSON.stringify({ st: st, rows: rows })); } catch (e) {} }
+    function read() { ['Vendor', 'Tax', 'Date', 'No', 'Why'].forEach(function (k) { st[k] = $('sg' + k).value.trim(); }); st.detail = $('sgDetail').checked; }
+    function drawRows() {
+      $('sgRows').innerHTML = rows.map(function (r, i) {
+        return '<div class="sgr" data-i="' + i + '"><span class="muted">' + (i + 1) + '</span><input type="date" data-f="d" value="' + esc(r.d || '') + '" aria-label="第' + (i + 1) + '列日期" class="sgd">' +
+          '<input data-f="t" maxlength="80" placeholder="品項／用途" value="' + esc(r.t || '') + '"><input data-f="amt" inputmode="decimal" placeholder="金額" value="' + esc(r.amt || '') + '" style="text-align:right">' +
+          '<button type="button" class="btn ghost small" data-x="' + i + '" title="刪除這列">✕</button></div>';
+      }).join('');
+    }
+    function sheetHtml() {
+      var t = total(), d = roc(st.Date), v = st.Vendor || '', tax = String(st.Tax || '').replace(/\D/g, '');
+      var date = '日期：' + (d ? '<span class="gap">' + d.y + '</span>年<span class="gap">' + d.m + '</span>月<span class="gap">' + d.d + '</span>日' : '<span class="gap"></span>年<span class="gap"></span>月<span class="gap"></span>日');
+      var copy = function (tag) {
+        return '<div class="sgc"><div class="sgh"><div class="sgt">餐飲科　現金簽收單</div><div class="sgtag">' + tag + '</div></div>' +
+          '<div class="sgsub"><span>' + date + '</span><span>編號：No.<span class="ln">' + esc(st.No || '') + '</span></span></div>' +
+          '<table><tr><th>收款廠商</th><td class="ven">' + esc(v) + '</td><th>統一編號</th><td>' + (tax ? tax.split('').map(function (c) { return '<span class="ub">' + c + '</span>'; }).join('') : '') + '</td></tr>' +
+          '<tr><th>付款事由</th><td colspan="3" style="font-size:17px;font-weight:500">' + esc(st.Why || '') + '</td></tr>' +
+          '<tr><th>金額<br>（國字大寫）</th><td colspan="3" style="height:50px">新臺幣 ' + bigCells(t) + '整</td></tr>' +
+          '<tr><th>金額<br>（阿拉伯數字）</th><td colspan="3">NT$<span class="ln" style="min-width:240px;font-size:19px;font-weight:700">' + money0(t) + '</span>元</td></tr></table>' +
+          '<p class="stmt">上列款項已以現金如數收訖無誤。</p>' +
+          '<div class="sigs"><div class="sig">收款人簽名</div><div class="sig">廠商蓋章（發票章或公司章）</div><div class="sig">經手人／承辦人簽名</div></div>' +
+          '<p class="ref">國字大寫參考：零　壹　貳　參　肆　伍　陸　柒　捌　玖　拾　佰　仟　萬</p></div>';
+      };
+      var cut = '<div class="sgcut"><span>沿虛線剪開</span></div>';
+      var html = '<div class="vpage sgp">' + copy('第一聯　學校存查') + cut + copy('第二聯　廠商收執') + '</div>';
+      var list = rows.filter(function (r) { return (r.t || '').trim() || num(r.amt); });
+      if (st.detail && list.length) {
+        var dt = function () {
+          return '<div class="sgc dt"><h1>三信家商餐旅群　' + esc(v) + '　明細表</h1><p>' + (d ? d.y + '/' + d.m + '/' + d.d : '') + (st.Why ? '　' + esc(st.Why) : '') + '</p>' +
+            '<table><thead><tr><th class="n">#</th><th class="d">日期</th><th>品項／用途</th><th class="m">金額</th></tr></thead><tbody>' +
+            list.map(function (r, i) { return '<tr><td class="n">' + (i + 1) + '</td><td class="d">' + (r.d ? esc(shortDate(r.d)) : '') + '</td><td>' + esc(r.t || '') + '</td><td class="m">' + (num(r.amt) ? money0(num(r.amt)) : '') + '</td></tr>'; }).join('') +
+            '</tbody><tfoot><tr><td colspan="3" style="text-align:right">合計（' + list.length + ' 筆）</td><td class="m">' + money0(t) + '</td></tr></tfoot></table></div>';
+        };
+        html += '<div class="vpage sgp">' + dt() + (list.length <= 10 ? cut + dt() : '') + '</div>';
+      }
+      return html;
+    }
+    function refresh() {
+      read(); var t = total();
+      $('sgSum').textContent = money0(t);
+      $('sgBig').textContent = t ? '國字：新臺幣' + bigText(t) : '';
+      $('sgSheets').innerHTML = sheetHtml();
+      save();
+    }
+    function load() {
+      var o = {}; try { o = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) {}
+      st = o.st || {}; rows = o.rows && o.rows.length ? o.rows : [{}, {}, {}];
+      ['Vendor', 'Tax', 'Date', 'No', 'Why'].forEach(function (k) { $('sg' + k).value = st[k] || ''; });
+      $('sgDetail').checked = st.detail !== false;
+      var names = Object.keys(VENDOR_CO).map(function (k) { return VENDOR_CO[k]; }).filter(function (x, i, a) { return a.indexOf(x) === i; });
+      $('sgVendorList').innerHTML = names.map(function (n) { return '<option value="' + esc(n) + '">'; }).join('');
+      drawRows(); refresh();
+    }
+    $('sgVendor').addEventListener('change', function () { var t = taxMap()[this.value.trim()]; if (t && !$('sgTax').value.trim()) $('sgTax').value = t; refresh(); });
+    $('sgTax').addEventListener('change', function () {
+      var v = $('sgVendor').value.trim(), t = this.value.replace(/\D/g, '');
+      if (v && t.length === 8) { var m = {}; try { m = JSON.parse(localStorage.getItem(TAXKEY) || '{}'); } catch (e) {} m[v] = t; try { localStorage.setItem(TAXKEY, JSON.stringify(m)); } catch (e) {} }
+      refresh();
+    });
+    ['sgDate', 'sgNo', 'sgWhy', 'sgDetail'].forEach(function (id) { $(id).addEventListener('input', refresh); $(id).addEventListener('change', refresh); });
+    $('sgVendor').addEventListener('input', refresh); $('sgTax').addEventListener('input', refresh);
+    $('sgRows').addEventListener('input', function (e) { var f = e.target.getAttribute('data-f'), r = e.target.closest('.sgr'); if (!f || !r) return; rows[Number(r.getAttribute('data-i'))][f] = e.target.value; refresh(); });
+    $('sgRows').addEventListener('click', function (e) { var x = e.target.closest('[data-x]'); if (!x) return; rows.splice(Number(x.getAttribute('data-x')), 1); if (!rows.length) rows.push({}); drawRows(); refresh(); });
+    $('sgAdd').addEventListener('click', function () { rows.push({ d: $('sgDate').value || '' }); drawRows(); refresh(); var ins = $('sgRows').querySelectorAll('[data-f="t"]'); if (ins.length) ins[ins.length - 1].focus(); });
+    $('sgClear').addEventListener('click', function () { if (!safeConfirm('清空這張簽收單，重新打？')) return; try { localStorage.removeItem(KEY); } catch (e) {} load(); });
+    $('sgPrint').addEventListener('click', function () { refresh(); if (!total() && !safeConfirm('金額是 0，還是要印？')) return; doPrint(); });
+    $('sgPdf').addEventListener('click', function () { refresh(); previewPdf($('sgSheets'), '廠商簽收單 ' + (st.Vendor || ''), this); });
+    var nb = document.querySelector('#nav button[data-view="viewSign"]'); if (nb) nb.addEventListener('click', function () { setTimeout(load, 0); });
+  })();
   function previewPdf(container, name, btn, onSave) {
     var els = Array.prototype.filter.call(container.querySelectorAll('.sheet, .vpage'), function (e) { return e.offsetParent !== null; });
     if (!els.length) { notice('沒有可以預覽的內容。'); return; }
@@ -5352,7 +5501,7 @@
     }
   });
   function show(view, note) {
-    ['viewOrder', 'viewDone', 'viewMine', 'viewWish', 'viewBadges', 'viewGames', 'viewAchieve', 'viewReport', 'viewLessons', 'viewSummary', 'viewCost', 'viewVendor', 'viewSchedule', 'viewPending', 'viewSettings', 'viewCrew', 'viewCrewLook', 'viewTrail', 'viewItems', 'viewPrint', 'viewEditReport', 'viewPassword', 'viewQuick'].forEach(function (v) {
+    ['viewOrder', 'viewDone', 'viewMine', 'viewWish', 'viewBadges', 'viewGames', 'viewAchieve', 'viewReport', 'viewLessons', 'viewSummary', 'viewCost', 'viewVendor', 'viewSchedule', 'viewPending', 'viewSettings', 'viewCrew', 'viewCrewLook', 'viewTrail', 'viewItems', 'viewPrint', 'viewEditReport', 'viewPassword', 'viewQuick', 'viewSign'].forEach(function (v) {
       $(v).classList.toggle('hidden', v !== view);
     });
     Array.prototype.forEach.call(document.querySelectorAll('#nav button[data-view]'), function (b) {
