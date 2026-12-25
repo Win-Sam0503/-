@@ -6443,6 +6443,7 @@ function adminSosDone(token, id) {
 const LIGHT_CATS_ = [
   ['sos', '🆘', '老師臨時狀況', '沒有臨時狀況'],
   ['print', '🖨️', '料單列印', '下週的料單都印好了'],
+  ['deduct', '🧾', '扣貨單（給學生）', '下週的扣貨單印好了／還不用印'],
   ['rcv', '📦', '驗收有沒有問題', '最近 2 天驗收都沒問題'],
   ['arrive', '🚚', '今天的貨驗收了沒', '沒有還沒驗收的貨'],
   ['dl', '⏰', '訂貨截止', '沒有快截止還沒訂的課'],
@@ -6467,6 +6468,20 @@ function getLightsData() {
 function lightsPage_() {
   return HtmlService.createHtmlOutput(LIGHTS_HTML_).setTitle('🚦 警示燈').addMetaTag('viewport', 'width=device-width, initial-scale=1')
     .addMetaTag('mobile-web-app-capable', 'yes').addMetaTag('apple-mobile-web-app-capable', 'yes').setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+}
+/** 扣貨單印過的紀錄：{ 'yyyy-MM-dd'（那週星期一）: { at, who } }，只留最近 12 週 */
+function deductPrints_() {
+  try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('DEDUCT_PRINTS') || '{}') || {}; } catch (e) { return {}; }
+}
+function adminMarkDeduct(token, from, to) {
+  const who = auth_(token, true), d = parseDate_(from);
+  if (!d) return false;
+  const mon = dateStr_(addDays_(d, -((d.getDay() + 6) % 7))), o = deductPrints_();
+  o[mon] = { at: fmtDateTime_(new Date()), who: who, to: String(to || '') };
+  const keep = {}; Object.keys(o).sort().slice(-12).forEach(function (k) { keep[k] = o[k]; });
+  PropertiesService.getScriptProperties().setProperty('DEDUCT_PRINTS', JSON.stringify(keep));
+  try { CacheService.getScriptCache().remove('alertStatus'); } catch (e) {}
+  return true;
 }
 function adminAlertStatus(token) { auth_(token, true); return alertStatus_(true); }
 /**
@@ -6546,6 +6561,20 @@ function alertStatus_(admin) {
       const lv = wd === 5 && hr >= 10 ? 'r' : 'y', when = wd === 5 ? (hr >= 12 ? '已經過了今天中午 12 點' : '今天中午 12 點前要印完') : '星期五中午 12 點前要印完';
       const t = '🖨️ 下週（' + shortDateTw_(start) + '～' + shortDateTw_(end) + '）還有 ' + (no + old) + ' 張料單沒印' + (old ? '（其中 ' + old + ' 張是印了又改過）' : '') + '，' + when;
       add(lv, '🖨️', t + '（訂單彙整 → 只看「尚未列印」）', t);
+    });
+    // 🧾 扣貨單：截止那天（通常星期一）中午截止後，要印下週的 ① 扣貨單給學生扣庫存。印了（按列印或存 PDF）就記在 DEDUCT_PRINTS
+    //   截止後～下午 3 點：黃燈；下午 3 點以後、隔天起：紅燈。那週沒有料單就不提醒
+    safe('deduct', '扣貨單', function () {
+      if (wd < 1 || wd > 5) return;
+      const rule = lockRule_(); if (wd < rule.wd) return;
+      if (wd === rule.wd && hr * 60 + Number(Utilities.formatDate(now, tz_(), 'm')) < rule.h * 60 + rule.m) return;
+      const start = addDays_(td, 8 - wd), end = addDays_(start, 4), f = dateStr_(start);
+      if (deductPrints_()[f]) return;
+      const any = readTable_(SHEET.orders, ['訂單編號', '使用日期']).rows.some(function (r) { const d = toDate_(r['使用日期']); return d && d >= start && d <= end && String(r['狀態'] || '').trim() !== '已取消'; });
+      if (!any) return;
+      const lv = wd > rule.wd || hr >= 15 ? 'r' : 'y';
+      const t = '🧾 下週（' + shortDateTw_(start) + '～' + shortDateTw_(end) + '）的 ① 扣貨單還沒印給學生';
+      add(lv, '🧾', t + '（廠商訂貨單 → ① 扣貨單 → 列印）', t);
     });
     // 5. ⏰ 快截止了還有老師沒訂貨（截止那天、前一天）
     safe('dl', '訂貨截止', function () {
