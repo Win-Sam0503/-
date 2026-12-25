@@ -392,6 +392,7 @@
   .note-card.st-moon { background: linear-gradient(180deg, #fff 0%, #fefce8 100%); border-top: 6px solid #ca8a04; }
   .note-card.st-teacher { background: linear-gradient(180deg, #fff 0%, #fff7ed 100%); border-top: 6px solid #ea580c; }
   .note-card.st-thanks { background: linear-gradient(180deg, #fff 0%, #fdf2f8 100%); border-top: 6px solid #db2777; }
+  .note-card.st-new { background: linear-gradient(180deg, #fff 0%, #fffbeb 100%); border-top: 6px solid #d97706; }
   .note-card.st-cheer { background: linear-gradient(180deg, #fff 0%, #eff6ff 100%); border-top: 6px solid #2563eb; }
   .note-card.st- { border-top: 6px solid var(--brand); }
   #noteBtn { position: relative; }
@@ -1851,7 +1852,7 @@
         <div class="tpl-row" style="margin-top:6px">
           <div><label for="ntStart">從哪天開始</label><input id="ntStart" type="date"></div>
           <div><label for="ntEnd">到哪天（空白＝一直顯示）</label><input id="ntEnd" type="date"></div>
-          <div><label for="ntStyle">卡片樣式</label><select id="ntStyle"><option value="">💌 一般</option><option value="xmas">🎄 聖誕</option><option value="cny">🧧 新年</option><option value="moon">🌕 中秋</option><option value="teacher">🍎 教師節</option><option value="thanks">💐 感謝</option><option value="cheer">💪 加油</option></select></div>
+          <div><label for="ntStyle">卡片樣式</label><select id="ntStyle"><option value="">💌 一般</option><option value="new">🆕 新功能（LINE 傳「新功能」也看得到）</option><option value="xmas">🎄 聖誕</option><option value="cny">🧧 新年</option><option value="moon">🌕 中秋</option><option value="teacher">🍎 教師節</option><option value="thanks">💐 感謝</option><option value="cheer">💪 加油</option></select></div>
         </div>
         <div style="margin-top:6px"><label class="check" style="display:inline-flex;margin-right:12px"><input type="radio" name="ntTo" value="all" checked> 全部老師</label><label class="check" style="display:inline-flex"><input type="radio" name="ntTo" value="pick"> 只給這幾位</label></div>
         <div id="ntPick" class="hidden small" style="display:flex;flex-wrap:wrap;gap:4px 12px;margin:6px 0;max-height:160px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:6px 8px"></div>
@@ -5224,8 +5225,8 @@
   $('stQuick').addEventListener('click', function (e) { var b = e.target.closest('[data-std]'); if (!b) return; var d = stormDay(Number(b.getAttribute('data-std'))); $('stFrom').value = d; $('stTo').value = d; $('stBox').innerHTML = ''; });
 
   // =================== 💌 給老師的留言 ===================
-  var NOTE_ICO = { '': '💌', xmas: '🎄', cny: '🧧', moon: '🌕', teacher: '🍎', thanks: '💐', cheer: '💪' };
-  var NOTE_DECO = { xmas: '❄️🎄⭐🎁', cny: '🏮🧧✨🍊', moon: '🌕🐇🥮✨', teacher: '🍎📚🌟', thanks: '💐💕✨', cheer: '💪⭐🔥' };
+  var NOTE_ICO = { '': '💌', new: '🆕', xmas: '🎄', cny: '🧧', moon: '🌕', teacher: '🍎', thanks: '💐', cheer: '💪' };
+  var NOTE_DECO = { new: '🆕✨🎉', xmas: '❄️🎄⭐🎁', cny: '🏮🧧✨🍊', moon: '🌕🐇🥮✨', teacher: '🍎📚🌟', thanks: '💐💕✨', cheer: '💪⭐🔥' };
   var noteQueued = {};
   function noteSeenKey() { return 'ckOrder.noteSeen.' + (data ? data.account : ''); }
   function noteSeen() { try { return JSON.parse(localStorage.getItem(noteSeenKey()) || '[]'); } catch (e) { return []; } }

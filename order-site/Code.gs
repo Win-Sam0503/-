@@ -6685,7 +6685,7 @@ function adminSaveNote(token, n) {
   const start = day(n.start), end = day(n.end);
   if (start && end && end < start) throw new Error('結束日期不能早於開始日期。');
   const to = (Array.isArray(n.to) ? n.to : []).map(function (x) { return clean_(x, 30); }).filter(Boolean).slice(0, 100);
-  const style = ['', 'xmas', 'cny', 'moon', 'teacher', 'thanks', 'cheer'].indexOf(String(n.style || '')) >= 0 ? String(n.style || '') : '';
+  const style = ['', 'xmas', 'cny', 'moon', 'teacher', 'thanks', 'cheer', 'new'].indexOf(String(n.style || '')) >= 0 ? String(n.style || '') : '';
   const lock = scriptLock_();
   lock.waitLock(20000);
   try {
@@ -8114,13 +8114,13 @@ function lxMenu_(t, userId) {
     '・📝「待辦 明天 10點開會」→ 放上電視待辦；很急打「急件 …」\n・📢「公告 下週一停課」→ 電視公告\n・「待辦」看清單、「完成 1」打勾\n' +
     '・🥕「查 雞蛋」→ 單位、廠商\n・🔁「再訂一次」→ 照以前的料單再訂\n・👩‍🍳「今天誰有課」「這週誰有課」\n・❗「誰還沒訂」→ 下週還沒交料單的課（加「下下週」看更後面）\n・🚪「空教室」「明天空教室」\n・📷 傳照片 → 選要放到哪一筆核銷發票\n\n（老師只能用：查食材〔看不到廠商〕、再訂一次）',
     [{ label: '❗ 誰還沒訂', text: '誰還沒訂' }, { label: '📝 待辦', text: '待辦' }, { label: '🔁 再訂一次', text: '再訂一次' }, { label: '👩‍🍳 今天誰有課', text: '今天誰有課' }, { label: '🚪 空教室', text: '空教室' }, { label: '🥕 查食材', text: '查 雞蛋' }])];
-  return [lxText_('💬 在這裡打字就能用（免費）：\n・🛒 直接打「洋蔥 2斤、雞蛋 30顆」→ 放進購物車\n・✏️「改訂單」→ 改還沒截止的料單\n・⏰「截止」→ 還剩多久、哪幾堂還沒訂\n・📋「今天料單」→ 今天訂了什麼（對貨用）\n・🆘「回報 雞蛋破了5顆」→ 告訴管理者（可附照片）\n・🔁「再訂一次」→ 照以前的料單再訂\n・🥕「查 雞蛋」→ 單位、別名\n・「我的訂單」',
+  return [lxText_('💬 在這裡打字就能用（免費）：\n・🛒 直接打「洋蔥 2斤、雞蛋 30顆」→ 放進購物車\n・✏️「改訂單」→ 改還沒截止的料單\n・🆕「新功能」→ 看系統最近新增了什麼\n・⏰「截止」→ 還剩多久、哪幾堂還沒訂\n・📋「今天料單」→ 今天訂了什麼（對貨用）\n・🆘「回報 雞蛋破了5顆」→ 告訴管理者（可附照片）\n・🔁「再訂一次」→ 照以前的料單再訂\n・🥕「查 雞蛋」→ 單位、別名\n・「我的訂單」',
     [{ label: '🛒 打字訂貨', text: '打字訂貨' }, { label: '✏️ 改訂單', text: '改訂單' }, { label: '⏰ 截止', text: '截止' }, { label: '📋 今天料單', text: '今天料單' }, { label: '🆘 回報', text: '回報' }, { label: '🔁 再訂一次', text: '再訂一次' }, { label: '🥕 查食材', text: '查 雞蛋' }])];
 }
 function lineExtraReply_(text, userId) {
   const t = String(text || '').trim(), account = lineAccountOf_(userId);
   return lxMenu_(t, userId) || lxTodo_(t, account) || lxReorder_(t, userId) || lxRooms_(t, userId) || lxItem_(t, userId) ||
-    lxEditList_(t, userId) || lxDeadline_(t, userId) || lxReport_(t, userId) || lxSheet_(t, userId) || lxTypeOrder_(t, userId);
+    lxEditList_(t, userId) || lxDeadline_(t, userId) || lxNews_(t, userId) || lxReport_(t, userId) || lxSheet_(t, userId) || lxTypeOrder_(t, userId);
 }
 
 // ---- 老師端 ----
@@ -8203,6 +8203,21 @@ function lxEditList_(t, userId) {
   return [lxText_('要改哪一張？按下去直接打開那張，改好按「儲存修改」。（截止 ' + nextDeadline_(new Date()).label + '）'), fxFlexMsg_('改訂單', bubbles)];
 }
 /** 3. 截止倒數＋還沒訂的課 */
+/** 🆕 傳「新功能」：回最近的「🆕 新功能」留言（管理者在 系統設定 → 給老師的留言 發，樣式選 🆕 新功能）。回覆＝免費 */
+function lxNews_(t, userId) {
+  if (!/^(?:🆕\s*)?(新功能|最新功能|有什麼新功能|更新了什麼|系統更新|更新內容)[？?！!]?$/.test(t)) return null;
+  const account = lineAccountOf_(userId), today = dateStr_(today_());
+  const list = notesAll_().filter(function (n) {
+    return n.style === 'new' && (!n.start || n.start <= today) && (!account || isAdmin_(account) || !n.to || !n.to.length || n.to.indexOf(account) >= 0);
+  }).slice(0, 5);
+  if (!list.length) return [lxText_('🆕 最近沒有新功能公告。\n不會用可以傳「教學影片」看一分鐘教學。', [{ label: '🎬 教學影片', text: '教學影片' }])];
+  const text = '🆕 系統新功能\n\n' + list.map(function (n) {
+    const m = String(n.start || n.at || '').match(/(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})/);
+    return (m ? '【' + (+m[2]) + '/' + (+m[3]) + '】\n' : '') + n.text;
+  }).join('\n\n').slice(0, 4800);
+  return [lxText_(text, [{ label: '🎬 教學影片', text: '教學影片' }, { label: '⏰ 截止', text: '截止' }])];
+}
+
 function lxDeadline_(t, userId) {
   if (!/^(?:⏰\s*)?(截止|截止時間|幾點截止|什麼時候截止|訂貨截止|截止倒數)[？?]?$/.test(t)) return null;
   const now = new Date(), d = nextDeadline_(now), left = Math.max(0, d.at - now.getTime());
@@ -8374,7 +8389,11 @@ function lineAutoReply_(text, userId) {
   }
   if (/網站|訂貨系統/.test(t) && t.length <= 10) return url ? '訂貨網站：' + url : '訂貨網站還沒部署。';
   if (/教學|影片|怎麼用|使用說明|操作說明/.test(t) && t.length <= 10) {
-    return url ? '▶ 教學影片（不用登入就可以看，用瀏覽器打開）：\n' + lineUrl_('help') : '訂貨網站還沒部署。';
+    if (!url) return '訂貨網站還沒部署。';
+    let first = null;   // 檔名排第一的老師影片（「老師教學0_一分鐘快速上手」）直接給連結，按一下就能看
+    try { first = (getHelpVideos('').videos || [])[0] || null; } catch (e) {}
+    return (first ? '🎬 先看這個（' + first.name.replace(/^老師教學\d+_/, '') + '）：\nhttps://drive.google.com/file/d/' + first.id + '/view\n\n' : '') +
+      '▶ 全部教學影片（不用登入就可以看，用瀏覽器打開）：\n' + lineUrl_('help');
   }
   const wantLessons = /未訂貨|還沒訂|我的課/.test(t) && t.length <= 12;
   const wantOrders = /我的訂單|訂單狀態/.test(t) && t.length <= 12;
