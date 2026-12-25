@@ -1925,6 +1925,7 @@
             <button type="button" class="btn small" id="lpScan">📥 抓全部 LINE 好友</button>
             <button type="button" class="btn secondary small" id="lpAuto">⚡ 自動配對（名字對得上的直接綁）</button>
             <button type="button" class="btn ghost small" id="lpReload">重新整理</button></div>
+          <div id="lpLink" class="small" style="margin:6px 0"></div>
           <div id="lpMsg"></div>
           <div id="lpList"></div>
         </details>
@@ -2703,10 +2704,11 @@
   // 主畫面
   // ------------------------------------------------------------------
   // LINE 提醒的連結（?page=lessons）：登入後直接打開「我的課」
-  var startPage = '';
+  var startPage = '', autoBindLine = false;
   try {
     if (window.google && google.script && google.script.url) google.script.url.getLocation(function (loc) {
       startPage = (loc.parameter && loc.parameter.page) || '';
+      if (startPage === 'bindline') { autoBindLine = true; startPage = 'lessons'; }   // 群組裡的「綁定 LINE」連結：登入後直接到我的課、跳出綁定
       if (startPage === 'help') { startPage = ''; setTimeout(function () { openHelp(false); }, 0); }   // LINE 選單「教學影片」：不用登入直接看
     });
   } catch (e) {}
@@ -12786,6 +12788,8 @@
     $('lpList').innerHTML = h;
   }
   function lpLoad() {
+    var u = autoState && autoState.webhookUrl;
+    $('lpLink').innerHTML = u ? '<b>📎 貼到老師群組的綁定連結</b>（老師點開、登入，按一次「傳送」就綁好）：<br><input readonly value="' + esc(u + '?page=bindline&openExternalBrowser=1') + '" style="width:100%;max-width:560px" onclick="this.select()"> <button type="button" class="btn ghost small" data-copyurl="' + esc(u + '?page=bindline&openExternalBrowser=1') + '">複製</button>' : '';
     msg('lpMsg', 'info', '讀取中…');
     return call('adminLinePending', token).then(function (r) { $('lpMsg').innerHTML = ''; lpShow(r); }).catch(function (e) { msg('lpMsg', 'error', e.message); });
   }
@@ -14308,16 +14312,21 @@
     var box = $('lessonsLine');
     if (viewingOther()) { box.innerHTML = ''; return; }
     if (!line || !line.enabled) { box.innerHTML = ''; return; }
+    if (autoBindLine && line.bound) { autoBindLine = false; notice('✅ 您的 LINE 已經綁定好了，不用再綁。'); }
     box.innerHTML = line.bound
       ? '<span style="color:var(--ok)">✓ 已綁定 LINE</span>，截止前一天下午會私訊提醒你沒訂貨的課。 ' +
         '<button type="button" class="btn ghost small" id="lineUnbind">解除綁定</button>'
       : '<span style="color:var(--muted)">還沒綁定 LINE</span>，綁定後截止前一天下午會私訊提醒你沒訂貨的課。 ' +
         '<button type="button" class="btn secondary small" id="lineBindMe">綁定我的 LINE</button>';
     var bind = $('lineBindMe'), unbind = $('lineUnbind');
+    if (bind && autoBindLine) { autoBindLine = false; setTimeout(function () { bind.click(); box.scrollIntoView({ block: 'center' }); }, 0); }
     if (bind) bind.addEventListener('click', function () {
       setBusy(bind, true);
       call('myLineBindCode', token).then(function (c) {
+        var oaLink = c.oa ? 'https://line.me/R/oaMessage/' + encodeURIComponent(c.oa) + '/?' + encodeURIComponent('綁定 ' + c.code) : '';
         box.innerHTML = '<div class="msg info">' +
+          (oaLink ? '<a class="btn" href="' + esc(oaLink) + '" target="_blank" rel="noopener" style="font-size:18px;display:inline-block;margin:4px 0 8px">📲 打開 LINE 送出綁定碼</a><br>' +
+            '按上面的按鈕會打開 LINE、綁定碼已經填好，<b>按「傳送」</b>就綁好了。<br><span class="muted">按了沒反應的話，照下面做：</span><br>' : '') +
           '1. 先加官方帳號好友：' + (c.friendUrl ? '<a href="' + esc(c.friendUrl) + '" target="_blank" rel="noopener">點這裡加好友</a>' : '請向管理者索取官方帳號 QR code') + '<br>' +
           '2. 在官方帳號的聊天室傳：<b style="font-size:20px">綁定 ' + esc(c.code) + '</b><br>' +
           '3. 收到「綁定完成」後，按上面的「重新整理」。<br>' +
