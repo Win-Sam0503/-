@@ -345,6 +345,16 @@
   .gb-recipe { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
   .gb-recipe span { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 999px; background: #fff; border: 1px solid var(--line); font-size: 15px; }
   .gb-recipe span.done { background: #ecfdf3; border-color: #22c55e; color: #15803d; }
+  .unsent-pill { position: fixed; right: 14px; bottom: 16px; z-index: 60; border: 0; border-radius: 999px; padding: 11px 16px; font-size: 15px; font-weight: 700; color: #fff; background: #c2410c; box-shadow: 0 4px 14px rgba(0,0,0,.25); cursor: pointer; animation: unsentIn .4s ease-out; }
+  .unsent-pill b { margin-left: 4px; text-decoration: underline; }
+  @keyframes unsentIn { from { transform: translateY(30px); opacity: 0; } }
+  @media print { .unsent-pill { display: none; } }
+  .pw-wrap { position: relative; }
+  .pw-wrap input { width: 100%; padding-right: 46px; }
+  .pw-eye { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); border: 0; background: none; font-size: 20px; padding: 6px 8px; cursor: pointer; opacity: .55; }
+  .pw-eye.on { opacity: 1; }
+  .forgot-pw > summary { cursor: pointer; color: var(--brand); font-size: 15px; font-weight: 700; padding: 8px 0; list-style: none; text-align: center; border: 1px dashed var(--line); border-radius: 10px; }
+  .forgot-pw > summary::-webkit-details-marker { display: none; }
   /* 🎆 新年限定小遊戲 */
   .ny-area { position: relative; height: 360px; border-radius: 14px; overflow: hidden; background: linear-gradient(180deg, #050a24 0%, #14215a 75%, #3a2a5a 100%); border: 2px solid #d4a72c; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
   .ny-area.playing { touch-action: none; }
@@ -1131,9 +1141,9 @@
     <p class="muted">請用老師帳號登入</p>
     <div id="loginMsg"></div>
     <div class="field"><label for="lAccount">帳號</label><input id="lAccount" type="text" autocomplete="username"></div>
-    <div class="field"><label for="lPassword">密碼</label><input id="lPassword" type="password" autocomplete="current-password"></div>
+    <div class="field"><label for="lPassword">密碼 <span class="muted small">（有分大小寫）</span></label><div class="pw-wrap"><input id="lPassword" type="password" autocomplete="current-password"><button type="button" class="pw-eye" id="lPwEye" aria-label="顯示密碼" title="顯示／隱藏密碼">👁</button></div><div id="lCaps" class="small hidden" style="color:#b45309;margin-top:4px">⚠ 大寫鎖定（Caps Lock）開著</div></div>
     <button class="btn" id="loginBtn" type="submit">登入</button>
-    <details class="small" style="margin-top:10px"><summary style="cursor:pointer;color:var(--brand)">忘記密碼？</summary>
+    <details class="small forgot-pw" style="margin-top:10px"><summary>🔑 忘記密碼？點這裡</summary>
       <div class="muted" style="margin-top:6px;line-height:1.7">・<b>有綁定 LINE 的老師</b>：在訂貨系統的 LINE 官方帳號傳「<b>忘記密碼</b>」，會收到一個重設連結（10 分鐘內有效），按了直接設定新密碼。<br>・<b>沒有綁定 LINE</b>：請找管理者在「系統設定 → 老師帳號」按「重設密碼」，改回 0000 後登入再自己改。</div></details>
     <div class="copyright">© 2026 翁煒程 版權所有。<br>本系統之程式碼、介面設計與內容均受中華民國著作權法保護，僅供三信家商餐飲科教職員內部使用。<br>未經著作權人書面同意，禁止以任何形式重製、拷貝、修改、轉載或散佈本系統之程式碼、畫面及網址，亦不得提供予校外人士使用。<br>違者將依法追究相關法律責任。</div>
   </form>
@@ -2470,6 +2480,21 @@
       '，' + (draft.cart || []).length + ' 樣食材' + ((draft.tools || []).length ? '、' + draft.tools.length + ' 樣器具' : '') +
       '（' + (draft.cart || []).slice(0, 5).map(function (c) { return c.name; }).join('、') + ((draft.cart || []).length > 5 ? '…' : '') + '）';
   }
+  // 📝 料單還沒送出：在別的頁面時，右下角一直掛一顆「去送出」；電腦關網頁時瀏覽器會先問一聲
+  function unsentPill() {
+    var el = document.getElementById('unsentPill'), cur = document.querySelector('#viewOrder:not(.hidden)');
+    var lg = $('viewLogin'), t = !cur && !(lg && !lg.classList.contains('hidden')) && draftUnsentText();
+    if (!t) { if (el) el.remove(); return; }
+    if (!el) {
+      el = document.createElement('button'); el.type = 'button'; el.id = 'unsentPill'; el.className = 'unsent-pill';
+      el.addEventListener('click', function () { show('viewOrder'); setTimeout(function () { var b = $('submitBtn'); if (b) b.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 200); });
+      document.body.appendChild(el);
+    }
+    el.innerHTML = '📝 ' + (draft.editing ? '訂單改了還沒儲存' : '料單還沒送出') + ' <b>去送出 →</b>';
+  }
+  setInterval(unsentPill, 3000);   // 登出、送出後跟著收起來
+  window.addEventListener('beforeunload', function (e) { if (draftUnsentText() && !sendingNowSafe()) { e.preventDefault(); e.returnValue = ''; } });
+  function sendingNowSafe() { try { return !!sendingNow; } catch (x) { return false; } }
   function reportUnsent(when) { var t = draftUnsentText(); if (t && token) reportError('料單沒送出', t + '［' + when + '］'); }
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') reportUnsent('離開網頁時'); });
 
@@ -2904,9 +2929,15 @@
     $('viewLogin').classList.remove('hidden');
     ['lAccount', 'lPassword', 'loginBtn'].forEach(function (id) { $(id).disabled = false; });
     msg('loginMsg', 'error', text || '');
-    $('lPassword').value = '';
+    $('lPassword').value = ''; $('lPassword').type = 'password'; $('lPwEye').classList.remove('on');
   }
 
+  // 👁 顯示密碼、大寫鎖定提醒（常有老師密碼打錯）
+  $('lPwEye').addEventListener('click', function () {
+    var p = $('lPassword'), on = p.type === 'password'; p.type = on ? 'text' : 'password';
+    this.classList.toggle('on', on); this.setAttribute('aria-label', on ? '隱藏密碼' : '顯示密碼'); p.focus();
+  });
+  ['keydown', 'keyup'].forEach(function (ev) { $('lPassword').addEventListener(ev, function (e) { if (e.getModifierState) $('lCaps').classList.toggle('hidden', !e.getModifierState('CapsLock')); }); });
   $('loginForm').addEventListener('submit', function (e) {
     e.preventDefault();
     var acc = $('lAccount').value.trim(), pw = $('lPassword').value;
@@ -5892,6 +5923,7 @@
     }
   });
   function show(view, note) {
+    setTimeout(unsentPill, 0);
     ['viewOrder', 'viewDone', 'viewMine', 'viewWish', 'viewBadges', 'viewGames', 'viewAchieve', 'viewReport', 'viewLessons', 'viewSummary', 'viewCost', 'viewVendor', 'viewSchedule', 'viewPending', 'viewSettings', 'viewCrew', 'viewCrewLook', 'viewTrail', 'viewItems', 'viewPrint', 'viewEditReport', 'viewPassword', 'viewQuick', 'viewSign'].forEach(function (v) {
       $(v).classList.toggle('hidden', v !== view);
     });
@@ -7094,7 +7126,22 @@
         if (!(toNum(c.qty) > 0)) { err = '請填寫「' + c.name + '」' + (perMode ? '一組' : '') + '的數量（數字，例如 2、0.5、半）。'; focusCartRow(c.key); break; }
         if (!validUnit(c.unit)) { err = '請選擇「' + c.name + '」的單位。'; break; }
         var pf = preferOf(itemById[c.id]);
-        if (pf && !/【特殊需求】/.test(c.note || '')) { err = '學校統一用「' + pf.name + '」：「' + c.name + '」一定要用的話，請在備註寫「【特殊需求】原因」；不然請改用「' + pf.name + '」。'; break; }
+        if (pf && !/【特殊需求】/.test(c.note || '')) {   // 從範本、題庫、檔案帶進來的沒問過：現在問，一鍵換掉或填原因，再自動送出
+          (function (row) {
+            preferCheck(itemById[row.id]).then(function (r) {
+              if (!r) return;
+              var swap = r.item.id !== row.id;
+              if (swap) {
+                row.id = r.item.id; row.name = r.item.name; row.vendor = r.item.vendor;
+                var al2 = itemAllowed(row); if (al2 && al2.indexOf(validUnit(row.unit)) < 0) row.unit = validUnit(r.item.unit) && al2.indexOf(validUnit(r.item.unit)) >= 0 ? validUnit(r.item.unit) : al2[0];
+              } else row.note = (row.note ? row.note + ' ' : '') + r.note;
+              saveDraft(); renderCart(); renderResults();
+              toast(swap ? '已換成「' + row.name + '」，接著送出' : '已寫進備註，接著送出');
+              setTimeout(function () { $('submitBtn').click(); }, 300);
+            });
+          })(c);
+          msg('orderMsg', '', ''); return;
+        }
         var al = itemAllowed(c);
         if (al && al.indexOf(validUnit(c.unit)) < 0) { err = '「' + c.name + '」只能用這些單位：' + al.join('、') + '，請改一下單位。'; focusCartRow(c.key); break; }
       }
