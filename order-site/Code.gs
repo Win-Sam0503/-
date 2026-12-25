@@ -9577,7 +9577,7 @@ function supaFlush(token) {
 // ---- 📦 一次讀完好幾張表：以前一張一張排隊跟 Google 讀（每張 0.3～1.3 秒），改成一次連線全部拿回來 ----
 // 用試算表 API 的 batchGet：一份拿「原始值」、一份拿「畫面上的字」，同時送出；日期靠「畫面上的字長得像日期」認出來，換回跟 getValues 一樣的日期。
 // 每天第一次用會跟舊讀法逐格比對一次，對不上就自動停用、記錯誤，回到一張一張讀，不會讀錯資料。關掉：指令碼屬性設 BATCH_OFF。
-var TABLE_BATCH_ = {};
+var TABLE_BATCH_ = {}, BATCH_ERR_ = '';
 const BATCH_VER_ = '1';
 function prefetchTables_(names) {
   try {
@@ -9587,7 +9587,11 @@ function prefetchTables_(names) {
     const need = names.filter(function (n) { return !TABLE_RAW_[n] && !tblCacheOk_(n) && ss_().getSheetByName(n); });
     if (need.length < 2) return;
     const t0 = Date.now(), got = batchValues_(need);
-    if (!got) { profStep_('📦 一次讀完失敗，改一張一張讀', Date.now() - t0); return; }
+    if (!got) {
+      profStep_('📦 一次讀完失敗，改一張一張讀' + (BATCH_ERR_ ? '（' + BATCH_ERR_ + '）' : ''), Date.now() - t0);
+      try { const c = CacheService.getScriptCache(); if (BATCH_ERR_ && !c.get('batcherr')) { c.put('batcherr', '1', 21600); logError_('（系統）', '一次讀完多張表', '系統錯誤', BATCH_ERR_, ''); } } catch (e) {}
+      return;
+    }
     const okKey = BATCH_VER_ + '|' + dateStr_(today_());   // 每天第一次再逐格比對一次（資料可能多了新格式）
     if (props.getProperty('BATCH_OK') !== okKey) {
       const bad = batchCompare_(need, got);
@@ -9609,13 +9613,30 @@ function batchValues_(names) {
   const ss = ss_(), id = ss.getId(), tz = ss.getSpreadsheetTimeZone();
   const q = names.map(function (n) { return 'ranges=' + encodeURIComponent("'" + n.replace(/'/g, "''") + "'"); }).join('&');
   const base = 'https://sheets.googleapis.com/v4/spreadsheets/' + id + '/values:batchGet?majorDimension=ROWS&' + q;
-  const head = { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() };
-  const rs = UrlFetchApp.fetchAll([
-    { url: base + '&valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=SERIAL_NUMBER', headers: head, muteHttpExceptions: true },
-    { url: base + '&valueRenderOption=FORMATTED_VALUE', headers: head, muteHttpExceptions: true }]);
-  if (rs[0].getResponseCode() !== 200 || rs[1].getResponseCode() !== 200) return null;
-  const raw = JSON.parse(rs[0].getContentText()).valueRanges, fmt = JSON.parse(rs[1].getContentText()).valueRanges;
-  if (!raw || !fmt || raw.length !== names.length || fmt.length !== names.length) return null;
+  let raw = null, fmt = null;
+  BATCH_ERR_ = '';
+  // 有開「進階服務 Google Sheets API」就用它（Google 會自動開好 API）；沒有才自己連 sheets.googleapis.com
+  if (typeof Sheets !== 'undefined' && Sheets.Spreadsheets && Sheets.Spreadsheets.Values) {
+    try {
+      const rg = names.map(function (n) { return "'" + n.replace(/'/g, "''") + "'"; });
+      raw = Sheets.Spreadsheets.Values.batchGet(id, { ranges: rg, majorDimension: 'ROWS', valueRenderOption: 'UNFORMATTED_VALUE', dateTimeRenderOption: 'SERIAL_NUMBER' }).valueRanges;
+      fmt = Sheets.Spreadsheets.Values.batchGet(id, { ranges: rg, majorDimension: 'ROWS', valueRenderOption: 'FORMATTED_VALUE' }).valueRanges;
+    } catch (e) { BATCH_ERR_ = '進階服務：' + String(e.message || e).slice(0, 120); raw = fmt = null; }
+  }
+  if (!raw || !fmt) {
+    const head = { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() };
+    const rs = UrlFetchApp.fetchAll([
+      { url: base + '&valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=SERIAL_NUMBER', headers: head, muteHttpExceptions: true },
+      { url: base + '&valueRenderOption=FORMATTED_VALUE', headers: head, muteHttpExceptions: true }]);
+    if (rs[0].getResponseCode() !== 200 || rs[1].getResponseCode() !== 200) {
+      const bad = rs[0].getResponseCode() !== 200 ? rs[0] : rs[1];
+      let m = ''; try { m = JSON.parse(bad.getContentText()).error.message; } catch (e) { m = bad.getContentText(); }
+      BATCH_ERR_ = (BATCH_ERR_ ? BATCH_ERR_ + '；' : '') + bad.getResponseCode() + ' ' + String(m || '').slice(0, 120);
+      return null;
+    }
+    raw = JSON.parse(rs[0].getContentText()).valueRanges; fmt = JSON.parse(rs[1].getContentText()).valueRanges;
+  }
+  if (!raw || !fmt || raw.length !== names.length || fmt.length !== names.length) { BATCH_ERR_ = '回來的表數不對'; return null; }
   const offs = {};
   const toD = function (serial) {
     const ms = Math.round((serial - 25569) * 86400000);   // 當成 UTC 的「試算表當地時間」
