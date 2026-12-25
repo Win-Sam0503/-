@@ -7958,13 +7958,8 @@ function lxQuick_(items) {
   }) };
 }
 function lxText_(text, quick) { const m = { type: 'text', text: String(text).slice(0, 4900) }; if (quick) m.quickReply = lxQuick_(quick); return m; }
-/** 可以用 LINE 加待辦／公告的人：管理者；有設「待辦名單」就只有名單上的人，沒設就所有綁定的老師 */
-function lxCanTodo_(account) {
-  if (!account) return false;
-  if (isAdmin_(account)) return true;
-  const only = todoPeople_();
-  return !only.length || only.indexOf(account) >= 0;
-}
+/** 可以用 LINE 加待辦／公告的人：只有管理者（老師用待辦網址） */
+function lxCanTodo_(account) { return !!account && isAdmin_(account); }
 /** 「明天」「後天」「1/5」「週三」開頭 → 到期日；回傳 { due, rest } */
 function lxDue_(s) {
   s = String(s || '').trim();
@@ -7999,7 +7994,7 @@ function lxTodo_(t, account) {
   const done = t.match(/^(?:✅\s*)?(?:完成|做完|做完了)\s*(\d{1,2})$/);
   if (!m && !done) return null;
   if (!account) return [lxText_('要先綁定 LINE 才能用（登入訂貨網 →「我的課」→「綁定我的 LINE」）。')];
-  if (!lxCanTodo_(account)) return [lxText_('你不在「可以加待辦的名單」裡，請跟管理者說。')];
+  if (!lxCanTodo_(account)) return [lxText_('待辦、公告只有管理者可以用 LINE 加。老師要加待辦請用管理者給的待辦網址。')];
   const lock = LockService.getScriptLock(); lock.waitLock(10000);
   try {
     if (done) {
@@ -8034,14 +8029,15 @@ function lxTodo_(t, account) {
 function lxItem_(t, userId) {
   const m = t.match(/^(?:🥕\s*)?(?:查食材|查|食材)\s*(.{1,20})$/);
   if (!m || /^(老師|詢老師)/.test(m[1])) return null;
-  if (!lineAccountOf_(userId) && !lineIsCrew_(userId)) return [lxText_('要先綁定 LINE 才能查（登入訂貨網 →「我的課」→「綁定我的 LINE」）。')];
+  const ia = lineAccountOf_(userId), adm = !!ia && isAdmin_(ia);
+  if (!ia && !lineIsCrew_(userId)) return [lxText_('要先綁定 LINE 才能查（登入訂貨網 →「我的課」→「綁定我的 LINE」）。')];
   const q = m[1].replace(/\s+/g, '');
   const items = readItems_(), hit = items.filter(function (x) { return x.name.indexOf(q) >= 0 || (x.alias && x.alias.indexOf(q) >= 0); });
   hit.sort(function (a, b) { return (a.name === q ? -1 : 0) - (b.name === q ? -1 : 0) || a.name.length - b.name.length; });
   if (!hit.length) return [lxText_('食材總表裡找不到「' + q + '」。\n試試別的寫法（例如「蛋」「雞蛋」），或在訂貨網訂貨時直接打新的名字，管理者會審核。')];
   return [lxText_('🥕 「' + q + '」找到 ' + hit.length + ' 樣' + (hit.length > 15 ? '（先列 15 樣）' : '') + '：\n' + hit.slice(0, 15).map(function (x) {
     return '・' + x.name + '｜' + (x.unit || '—') + (x.units && x.units.length ? '（也可以用 ' + x.units.filter(function (u) { return u !== x.unit; }).slice(0, 4).join('、') + '）' : '') +
-      '｜' + (x.vendor || '沒有固定廠商') + (x.alias ? '\n　別名：' + x.alias.slice(0, 40) : '') + (x.prefer ? '\n　⚠ 學校統一改用：' + x.prefer : '');
+      (adm ? '｜' + (x.vendor || '沒有固定廠商') : '') + (x.alias ? '\n　別名：' + x.alias.slice(0, 40) : '') + (x.prefer ? '\n　⚠ 學校統一改用：' + x.prefer : '');
   }).join('\n'))];
 }
 /** 3. 再訂一次：最近 60 天的料單（同一個實作項目只列最新的一張） */
@@ -8073,7 +8069,8 @@ function lxRooms_(t, userId) {
   const who = t.match(/^(?:👩‍🍳\s*)?(今天|明天|後天|這週|本週|下週)?\s*(?:誰有課|誰上課|有誰上課|上課老師)$/);
   const free = t.match(/^(?:🚪\s*)?(今天|明天|後天)?\s*(?:空教室|哪間教室空著|教室空著|哪裡有空教室|空的教室)$/);
   if (!who && !free) return null;
-  if (!lineAccountOf_(userId) && !lineIsCrew_(userId)) return [lxText_('要先綁定 LINE 才能查（登入訂貨網 →「我的課」→「綁定我的 LINE」）。')];
+  const ra = lineAccountOf_(userId);
+  if (!ra || !isAdmin_(ra)) return [lxText_('這個功能只有管理者可以用。')];   // 誰有課、空教室：會影響老師上課權益，不給老師、校隊看
   const td = today_(), w = (who || free)[1] || '今天';
   let from = td, to = td;
   if (w === '明天') from = to = addDays_(td, 1);
@@ -8113,11 +8110,12 @@ function lxRooms_(t, userId) {
 function lxMenu_(t, userId) {
   if (!/^(功能|功能表|說明|怎麼用|指令|❓)$/.test(t)) return null;
   const acc = lineAccountOf_(userId), adm = acc && isAdmin_(acc);
-  return [lxText_('💬 在這裡打字就能用（都免費）：\n' +
+  if (adm) return [lxText_('💬 管理者在這裡打字就能用（都免費）：\n' +
     '・📝「待辦 明天 10點開會」→ 放上電視待辦；很急打「急件 …」\n・📢「公告 下週一停課」→ 電視公告\n・「待辦」看清單、「完成 1」打勾\n' +
-    '・🥕「查 雞蛋」→ 單位、廠商\n・🔁「再訂一次」→ 照以前的料單再訂\n・👩‍🍳「今天誰有課」「這週誰有課」\n・🚪「空教室」「明天空教室」' +
-    (adm ? '\n・📷 傳照片 → 選要放到哪一筆核銷發票（管理者）' : ''),
+    '・🥕「查 雞蛋」→ 單位、廠商\n・🔁「再訂一次」→ 照以前的料單再訂\n・👩‍🍳「今天誰有課」「這週誰有課」\n・🚪「空教室」「明天空教室」\n・📷 傳照片 → 選要放到哪一筆核銷發票\n\n（老師只能用：查食材〔看不到廠商〕、再訂一次）',
     [{ label: '📝 待辦', text: '待辦' }, { label: '🔁 再訂一次', text: '再訂一次' }, { label: '👩‍🍳 今天誰有課', text: '今天誰有課' }, { label: '🚪 空教室', text: '空教室' }, { label: '🥕 查食材', text: '查 雞蛋' }])];
+  return [lxText_('💬 在這裡打字就能用（免費）：\n・🔁「再訂一次」→ 照以前的料單再訂\n・🥕「查 雞蛋」→ 單位、別名\n・「今天的課」「明天的課」「我的訂單」',
+    [{ label: '🔁 再訂一次', text: '再訂一次' }, { label: '🥕 查食材', text: '查 雞蛋' }, { label: '今天的課', text: '今天的課' }])];
 }
 function lineExtraReply_(text, userId) {
   const t = String(text || '').trim(), account = lineAccountOf_(userId);
