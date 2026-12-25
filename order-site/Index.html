@@ -15978,7 +15978,7 @@
     function stairs(x0, x1) { var r = '', n = 7; for (k = 0; k < n; k++) { var a = x0 + (x1 - x0) * k / n, b = x0 + (x1 - x0) * (k + 1) / n, ya = 412 + k * 32; r += '<path d="M' + a + ' ' + ya + ' L' + b + ' ' + (ya + 32) + '" stroke="' + LINE + '" stroke-width="4"/>'; } return r; }
     g += stairs(26, 60) + stairs(274, 240) + '<rect x="40" y="410" width="6" height="230" fill="' + DARK + '"/><rect x="254" y="410" width="6" height="230" fill="' + DARK + '"/>';
     [[14, 70], [38, 54], [62, 44], [238, 44], [262, 54], [286, 70]].forEach(function (b) { g += '<path d="M' + (b[0] - 13) + ' 640 Q' + b[0] + ' ' + (640 - b[1] * 1.4) + ' ' + (b[0] + 13) + ' 640Z" fill="#0f3b30"/>'; });   // 尖尖的樹叢
-    put('nySkyL', '0 0 300 640', g);
+    put('nySkyL', '0 0 300 640', '<g transform="translate(150 640) scale(.82) translate(-150 -640)">' + g + '</g>');   // 縮小一點：屋頂跟波浪大樓一樣高
   }
   function newYearFireworks(on) {
     nyLoginSky(on); nySkyline(on);
