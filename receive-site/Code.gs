@@ -226,10 +226,12 @@ function getWeek_(monday, mode) {
   const recs = readSlipRecs_(), prices = readPrices_();
   const out = weekBatches_(purchaseRows_(f, t), f, readChecks_(f), prices, recs);
   out.batches.forEach(function (b) { b.from = f; });
-  // 照「實際送到的日子」列：送貨組別從星期一開始的（一二組），廠商前一週的星期四、五就送到 →
-  // 這週的一二組移到上一週列；下週的一二組拉到這週列（標「下週一二用」）。驗收、銷貨單都一樣
-  const early = function (b) { return !!b.group && b.group.charAt(0) === '一'; };
-  out.earlyMoved = out.batches.filter(early).map(function (b) { return b.vendor + '（' + b.group + '）'; });
+  // 照「實際送到的日子」列：前一週星期五就送到的 → 這週的移到上一週列；下週的拉到這週列（標「下週用」）。驗收、銷貨單都一樣
+  //   ・菜商、肉商、海鮮的一二組（星期五進貨，下週一、二用）
+  //   ・一週只進一次的（蛋、乾貨、飲調、統清…沒有送貨組別）：也是前一週星期五送
+  //   生涯實作另外一批，不移
+  const early = function (b) { const g = String(b.group || ''); return !/生涯$/.test(g) && (!g || g.charAt(0) === '一'); };
+  out.earlyMoved = out.batches.filter(early).map(function (b) { return b.vendor + (b.group ? '（' + b.group + '）' : ''); });
   out.batches = out.batches.filter(function (b) { return !early(b); });
   const nf = dateStr_(addDays_(from, 7)), nt = dateStr_(addDays_(from, 11));
   const nx = weekBatches_(purchaseRows_(nf, nt), nf, readChecks_(nf), prices, recs);
