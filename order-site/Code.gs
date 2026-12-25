@@ -8112,8 +8112,8 @@ function lxMenu_(t, userId) {
   const acc = lineAccountOf_(userId), adm = acc && isAdmin_(acc);
   if (adm) return [lxText_('💬 管理者在這裡打字就能用（都免費）：\n' +
     '・📝「待辦 明天 10點開會」→ 放上電視待辦；很急打「急件 …」\n・📢「公告 下週一停課」→ 電視公告\n・「待辦」看清單、「完成 1」打勾\n' +
-    '・🥕「查 雞蛋」→ 單位、廠商\n・🔁「再訂一次」→ 照以前的料單再訂\n・👩‍🍳「今天誰有課」「這週誰有課」\n・🚪「空教室」「明天空教室」\n・📷 傳照片 → 選要放到哪一筆核銷發票\n\n（老師只能用：查食材〔看不到廠商〕、再訂一次）',
-    [{ label: '📝 待辦', text: '待辦' }, { label: '🔁 再訂一次', text: '再訂一次' }, { label: '👩‍🍳 今天誰有課', text: '今天誰有課' }, { label: '🚪 空教室', text: '空教室' }, { label: '🥕 查食材', text: '查 雞蛋' }])];
+    '・🥕「查 雞蛋」→ 單位、廠商\n・🔁「再訂一次」→ 照以前的料單再訂\n・👩‍🍳「今天誰有課」「這週誰有課」\n・❗「誰還沒訂」→ 下週還沒交料單的課（加「下下週」看更後面）\n・🚪「空教室」「明天空教室」\n・📷 傳照片 → 選要放到哪一筆核銷發票\n\n（老師只能用：查食材〔看不到廠商〕、再訂一次）',
+    [{ label: '❗ 誰還沒訂', text: '誰還沒訂' }, { label: '📝 待辦', text: '待辦' }, { label: '🔁 再訂一次', text: '再訂一次' }, { label: '👩‍🍳 今天誰有課', text: '今天誰有課' }, { label: '🚪 空教室', text: '空教室' }, { label: '🥕 查食材', text: '查 雞蛋' }])];
   return [lxText_('💬 在這裡打字就能用（免費）：\n・🔁「再訂一次」→ 照以前的料單再訂\n・🥕「查 雞蛋」→ 單位、別名\n・「今天的課」「明天的課」「我的訂單」',
     [{ label: '🔁 再訂一次', text: '再訂一次' }, { label: '🥕 查食材', text: '查 雞蛋' }, { label: '今天的課', text: '今天的課' }])];
 }
@@ -8760,7 +8760,7 @@ function lineAdminReply_(text, userId) {
   // 從「老師選單」切回來
   if (/^管理者選單$/.test(t) && isAdmin_(lineAccountOf_(userId))) { lineLinkAdminMenu_(userId); return [{ type: 'text', text: '選單換回管理者版了（沒換的話，關掉聊天室再打開）。' }]; }
   if (/^(📋\s*)?(還沒叫料|未叫料)(名單)?\s*文字(版)?(\s*(下下週|本週))?(\s*簡短)?$/.test(t) && isAdmin_(lineAccountOf_(userId))) return [{ type: 'text', text: todoTeachersText_(/本週/.test(t) ? 'this' : /下下週/.test(t), /簡短/.test(t)).text.slice(0, 4900) }];
-  if (/^(❗\s*)?(還沒叫料|未叫料|還沒訂貨|沒叫料的老師|還沒叫料的老師)(\s*下下週)?$/.test(t) && isAdmin_(lineAccountOf_(userId))) return lineTodoTeachersMsgs_(/下下週/.test(t));
+  if (/^(❗\s*)?(還沒叫料|未叫料|還沒訂貨|沒叫料的老師|還沒叫料的老師|誰還沒訂(貨|料單)?|誰沒訂(貨)?|誰還沒叫料)(\s*下下週)?[？?]?$/.test(t) && isAdmin_(lineAccountOf_(userId))) return lineTodoTeachersMsgs_(/下下週/.test(t));
   if (/^(📊\s*)?(下週)?訂貨進度(\s*下下週)?$/.test(t) && isAdmin_(lineAccountOf_(userId))) return lineWeekProgressMsgs_(/下下週/.test(t));
   const m = t.match(/^(今天|明天|後天|昨天)?\s*(課表|料單|叫貨單)\s*(.{0,20})$/);
   const help = /^管理者說明$/.test(t), go = /^(補訂貨|訂貨系統)$/.test(t);
