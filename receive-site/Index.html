@@ -493,7 +493,7 @@
   function dateInfo(b) {
     var g = String(b.group || ''), career = /生涯$/.test(g), gb = g.replace(/生涯$/, '');
     return (career ? '<div style="display:inline-block;background:#ede9fe;color:#6d28d9;border-radius:999px;padding:1px 10px;font-weight:700;font-size:13px">🎓 生涯實作・另外一批</div>' : '') +
-      '<div style="font-weight:700">🚚 ' + (gb ? esc(gName(gb)) : '一週進貨一次') + '</div>';
+      '<div style="font-weight:700">🚚 ' + (gb ? esc(gName(gb)) : '星期五進貨（一週一次）') + '</div>';
   }
   var mdw = function (s) { var p = String(s).split('-'); return md(s) + '（' + WD[new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2])).getDay()] + '）'; };
   function mondayOf(d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate() - (d.getDay() + 6) % 7); }
@@ -1231,7 +1231,7 @@
       var same = w.batches.filter(function (b) { return b.vendor === cur.b.vendor; }), other = w.batches.filter(function (b) { return b.vendor !== cur.b.vendor; });
       var opt = function (b) {
         var i = w.batches.indexOf(b), has = b.slip && (b.slip.amount || b.slip.photos.length), me = b.id === cur.b.id;
-        return '<label class="hxcand"><input type="radio" name="mvTo" value="' + i + '"' + (has || me ? ' disabled' : '') + '><span><b>' + esc(b.vendor) + '</b> ' + esc(b.group ? gName(b.group) : '整週合併') +
+        return '<label class="hxcand"><input type="radio" name="mvTo" value="' + i + '"' + (has || me ? ' disabled' : '') + '><span><b>' + esc(b.vendor) + '</b> ' + esc(b.group ? gName(b.group) : '星期五進貨（一週一次）') +
           (me ? ' <span class="badge none">就是這張</span>' : has ? ' <span class="badge none">已經有銷貨單 $' + money(b.slip.amount || 0) + '</span>' : ' <span class="badge ok">空的，可以搬</span>') + '</span></label>';
       };
       $('mvList').innerHTML = '<div class="small muted">' + esc(mdw(w.from) + '～' + mdw(w.to)) + ' 的叫貨單：</div>' + (same.length ? same.map(opt).join('') : '<div class="muted small">這週沒有 ' + esc(cur.b.vendor) + ' 的叫貨單。</div>') +
