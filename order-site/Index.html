@@ -3082,19 +3082,39 @@
     b.disabled = true;
     call('adminSosDone', token, b.getAttribute('data-sosdone')).then(altApply).catch(function (err) { b.disabled = false; msg('globalMsg', 'error', err.message); });
   });
+  // 🆘 每種狀況的應變步驟（先顧人身安全，再通知管理者）
+  var SOS_K = [
+    ['有人受傷、身體不舒服', '🩹', 1, ['先讓受傷的人停下來、坐下或躺下，旁邊留一個人陪', '燙傷：馬上用冷水沖 15～30 分鐘，不要弄破水泡、不要塗東西', '割傷：用乾淨紗布壓住止血，傷口高過心臟', '請學生通知健康中心（保健室）；昏倒、大量流血、呼吸困難 → 馬上打 119']],
+    ['火災、瓦斯味、冒煙', '🔥', 1, ['聞到瓦斯味：關掉瓦斯總開關、打開窗戶，不要開關電燈、不要點火', '油鍋起火：關火、蓋上鍋蓋或用防火毯，絕對不要潑水', '火變大：按警報器、帶學生從最近的逃生口離開，不要搭電梯', '大家到安全的地方後點名，打 119']],
+    ['停電、停水、漏水', '⚡', 0, ['先關掉爐火、烤箱、電器（來電時才不會突然開起來）', '漏水：拔掉附近的插頭，學生離開濕的地方，不要踩水碰電器', '冷藏、冷凍庫先不要打開，保持低溫']],
+    ['設備壞了', '🔧', 0, ['先關掉電源或瓦斯，拔掉插頭，貼張紙「故障勿用」', '有焦味、冒煙、漏電 → 照「火災、瓦斯味、冒煙」處理']],
+    ['缺料、少東西', '🥚', 0, ['寫清楚哪間教室、第幾節、少什麼、要多少', '急用可以先看其他教室或倉庫有沒有可以借']],
+    ['上課時間臨時改', '🕐', 0, ['寫清楚原本哪天第幾節，改到哪天第幾節', '已經訂的貨要不要改日期，也寫一下']],
+    ['其他', '📢', 0, ['寫清楚在哪裡、發生什麼事、需要什麼幫忙']]
+  ];
+  function sosTips(k) {
+    var x = SOS_K.filter(function (y) { return y[0] === k; })[0] || SOS_K[SOS_K.length - 1];
+    return '<div style="border-radius:10px;padding:10px 12px;margin-top:8px;background:' + (x[2] ? '#fef2f2;border:2px solid #ef4444' : '#fefce8;border:1px solid #facc15') + '">' +
+      (x[2] ? '<b style="color:#b91c1c">⚠️ 先顧人身安全，再按送出！</b>' : '<b>👉 先這樣做</b>') +
+      '<ol style="margin:6px 0 0 18px;padding:0;line-height:1.7">' + x[3].map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ol></div>';
+  }
   $('sosBtn').addEventListener('click', function () {
-    var K = ['缺料、少東西', '上課時間臨時改', '教室、設備有問題', '其他'];
-    ask('', '🆘 送出', { html: '<div style="text-align:left"><b style="font-size:18px">🆘 臨時狀況</b><div class="muted small" style="margin:4px 0 10px">送出後管理者的警示燈會亮紅燈，也會收到 LINE 通知。</div>' +
-      '<label for="sosKind">是什麼狀況？</label><select id="sosKind" style="width:100%">' + K.map(function (k) { return '<option>' + k + '</option>'; }).join('') + '</select>' +
-      '<label for="sosText" style="margin-top:8px;display:block">說明一下（哪間教室、少什麼、改到幾點…）</label><textarea id="sosText" rows="3" maxlength="200" style="width:100%" placeholder="例如：中一教室 第3節 少了 2 盒雞蛋"></textarea></div>' }).then(function (ok) {
+    var p = ask('', '🆘 送出，通知管理者', { html: '<div style="text-align:left"><b style="font-size:18px">🆘 臨時狀況</b><div class="muted small" style="margin:4px 0 10px">送出後管理者會收到 LINE 通知，警示燈亮紅燈，處理好之前不會熄。</div>' +
+      '<label for="sosKind">是什麼狀況？</label><select id="sosKind" style="width:100%;font-size:16px">' + SOS_K.map(function (k) { return '<option value="' + esc(k[0]) + '">' + k[1] + ' ' + esc(k[0]) + '</option>'; }).join('') + '</select>' +
+      '<div id="sosTip">' + sosTips(SOS_K[0][0]) + '</div>' +
+      '<label for="sosText" style="margin-top:10px;display:block">說明一下：在哪間教室、發生什麼事、需要什麼幫忙</label><textarea id="sosText" rows="3" maxlength="200" style="width:100%" placeholder="例如：中一教室 第3節 學生手被燙到，已經沖水，請健康中心來看"></textarea></div>' });
+    $('sosKind').onchange = function () { $('sosTip').innerHTML = sosTips(this.value); };
+    p.then(function (ok) {
       if (!ok) return;
       var k = $('sosKind').value, t = String($('sosText').value || '').trim();
-      if (!t) { notice('請寫一下發生什麼事，管理者才知道怎麼幫忙。'); return; }
+      if (!t) { notice('請寫一下在哪裡、發生什麼事，管理者才知道怎麼幫忙。'); return; }
       call('sendSos', token, k, t).then(function (r) {
-        notice('✅ 已經通知管理者' + (r && r.pushed ? '（LINE 也傳過去了）' : '') + '。\n管理者處理好之前，警示燈會一直亮著。');
-      }).catch(function (err) { notice('送不出去：' + err.message); });
+        ask('', '知道了', { okOnly: true, html: '<div style="text-align:left"><b style="font-size:18px">✅ 已經通知管理者' + (r && r.pushed ? '（LINE 也傳過去了）' : '') + '</b>' +
+          '<div class="muted small" style="margin-top:4px">管理者處理好之前，警示燈會一直亮著。等待的時候：</div>' + sosTips(k) + '</div>' });
+      }).catch(function (err) { notice('送不出去：' + err.message + '\n很急的話請直接打電話。'); });
     });
   });
+
   function setupApp() {
     $('who').textContent = data.account + (data.student ? '（' + data.student + '）' : '') + (data.isAdmin ? '（管理者）' : data.crewOrder ? '（校隊・代訂）' : '') + ' 已登入';
     $('who').removeAttribute('data-base');

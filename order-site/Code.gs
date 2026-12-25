@@ -6406,7 +6406,7 @@ function alertSos_() {
   try { o = JSON.parse(PropertiesService.getScriptProperties().getProperty(ALERT_SOS_KEY) || '[]') || []; } catch (e) {}
   return Array.isArray(o) ? o : [];
 }
-const SOS_TYPES_ = ['缺料、少東西', '上課時間臨時改', '教室、設備有問題', '其他'];
+const SOS_TYPES_ = ['有人受傷、身體不舒服', '火災、瓦斯味、冒煙', '停電、停水、漏水', '設備壞了', '缺料、少東西', '上課時間臨時改', '其他'];
 /** 老師：送出臨時狀況（kind＝SOS_TYPES_ 其中一個，text＝說明） */
 function sendSos(token, kind, text) {
   const account = auth_(token, false, false, true);
