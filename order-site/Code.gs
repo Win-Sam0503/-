@@ -4695,6 +4695,9 @@ function doPost(e) {
       // 🔗 加好友但還沒綁定的人：記下來，管理者在系統設定可以直接幫他配對是哪位老師
       let pn = null; try { pn = linePendingNote_(ev, props, lineToken); } catch (e) {}
       if (pn && pn.reply && ev.replyToken) { lineReply_(ev.replyToken, pn.reply); return; }   // 自動綁好了／打招呼：回覆（免費）
+      // 💬 LINE 新功能：按按鈕（postback）、管理者傳照片
+      if (ev.type === 'postback' && lineToken && ev.source && ev.source.type === 'user') { try { lxPostback_(ev, ev.source.userId); } catch (e) { lineReply_(ev.replyToken, '出錯了：' + e.message); } return; }
+      if (ev.type === 'message' && ev.message && ev.message.type === 'image' && lineToken && ev.source && ev.source.type === 'user') { try { lxPhotoEvent_(ev, ev.source.userId); } catch (e) { lineReply_(ev.replyToken, '出錯了：' + e.message); } return; }
       if (ev.type !== 'message' || !ev.message || ev.message.type !== 'text' || !lineToken) return;
       // 全形數字、空白換成半形；常見錯字（榜定、邦定、幫定）當成「綁定」，不然對不到、官方帳號完全不回
       ev.message.text = String(ev.message.text).replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); })
@@ -4717,6 +4720,8 @@ function doPost(e) {
       if (!m) {
         // 選單按鈕（我的未訂貨課程、我的訂單、截止時間說明）：免費回覆；群組裡不回
         if (ev.source && ev.source.type === 'user') {
+          let ex = null; try { ex = lineExtraReply_(ev.message.text, userId); } catch (e) { ex = [{ type: 'text', text: '出錯了：' + e.message }]; logError_(lineAccountOf_(userId) || '（LINE）', 'LINE 新功能', '系統錯誤', e.message, ''); }
+          if (ex) { lineReplyMsgs_(ev.replyToken, ex); return; }   // 待辦／公告、查食材、再訂一次、誰有課、空教室、功能
           const adm = lineAdminReply_(ev.message.text, userId);   // 管理者：課表、料單、補訂貨（卡片，回覆不算則數）
           if (adm) { lineReplyMsgs_(ev.replyToken, adm); return; }
           const tl = lineTodayLessonsMsgs_(ev.message.text, userId);   // 老師：今天／明天的課＋每堂的料單
@@ -7935,6 +7940,274 @@ function lineStatus_() {
   let cc = null; try { cc = JSON.parse(props.CREW_CODE || 'null'); } catch (e) {}
   return { teachersBound: bound, quota: lineQuota_(), richMenu: props.RICH_MENU_ID || '',
     crewBound: Object.keys(props).filter(function (k) { return k.indexOf('CL:') === 0; }).length, crewCode: cc && cc.until > Date.now() ? { code: cc.code, until: Utilities.formatDate(new Date(cc.until), tz_(), 'MM/dd HH:mm') } : null };
+}
+
+// =====================================================================
+// 💬 LINE 新功能（都是「老師先傳、系統回覆」＝免費，不算則數）
+//   1. 待辦／公告：傳「待辦 明天 10點開會」「急件 …」「公告 下週一停課」→ 電視看板；「待辦」列出、「完成 2」打勾
+//   2. 查食材：「查 雞蛋」→ 單位、廠商、別名
+//   3. 再訂一次：「再訂一次」→ 最近的料單，按一下直接登入、帶到訂貨畫面
+//   4. 拍照上傳（管理者）：傳照片 → 選哪一筆核銷發票 → 選發票／銷貨單／送貨照片
+//   5. 誰有課、空教室：「今天誰有課」「這週誰有課」「空教室」「明天空教室」
+// =====================================================================
+const LX_MENU_TEXT = '功能';
+function lxQuick_(items) {
+  return { items: items.slice(0, 13).map(function (x) {
+    return { type: 'action', action: x.data ? { type: 'postback', label: String(x.label).slice(0, 20), data: x.data, displayText: String(x.show || x.label).slice(0, 300) }
+      : { type: 'message', label: String(x.label).slice(0, 20), text: String(x.text || x.label).slice(0, 300) } };
+  }) };
+}
+function lxText_(text, quick) { const m = { type: 'text', text: String(text).slice(0, 4900) }; if (quick) m.quickReply = lxQuick_(quick); return m; }
+/** 可以用 LINE 加待辦／公告的人：管理者；有設「待辦名單」就只有名單上的人，沒設就所有綁定的老師 */
+function lxCanTodo_(account) {
+  if (!account) return false;
+  if (isAdmin_(account)) return true;
+  const only = todoPeople_();
+  return !only.length || only.indexOf(account) >= 0;
+}
+/** 「明天」「後天」「1/5」「週三」開頭 → 到期日；回傳 { due, rest } */
+function lxDue_(s) {
+  s = String(s || '').trim();
+  const td = today_();
+  let m = s.match(/^(今天|明天|後天)\s*/);
+  if (m) return { due: dateStr_(addDays_(td, ['今天', '明天', '後天'].indexOf(m[1]))), rest: s.slice(m[0].length) };
+  m = s.match(/^(\d{1,2})[\/\-.月](\d{1,2})日?\s*/);
+  if (m) {
+    let d = new Date(td.getFullYear(), Number(m[1]) - 1, Number(m[2]));
+    if (d < addDays_(td, -30)) d = new Date(td.getFullYear() + 1, Number(m[1]) - 1, Number(m[2]));
+    if (!isNaN(d)) return { due: dateStr_(d), rest: s.slice(m[0].length) };
+  }
+  m = s.match(/^(下?)(?:週|星期|禮拜)([一二三四五六日天])\s*/);
+  if (m) {
+    const want = '日一二三四五六'.indexOf(m[2] === '天' ? '日' : m[2]);
+    let k = (want - td.getDay() + 7) % 7; if (k === 0) k = 7; if (m[1]) k += 7;
+    return { due: dateStr_(addDays_(td, k)), rest: s.slice(m[0].length) };
+  }
+  return { due: '', rest: s };
+}
+function lxTodoList_(intro) {
+  const L = boardTodo_().filter(function (x) { return !x.done; }).sort(function (a, b) { return (b.urgent ? 1 : 0) - (a.urgent ? 1 : 0) || ((a.due || '9999') < (b.due || '9999') ? -1 : 1); });
+  const A = boardAnn_();
+  let t = (intro ? intro + '\n\n' : '') + '📝 電視上的待辦（' + L.length + ' 件）' + (L.length ? '：\n' + L.slice(0, 20).map(function (x, i) {
+    return (i + 1) + '. ' + (x.urgent ? '🔴急件 ' : '') + x.text + (x.due ? '（' + x.due.slice(5).replace('-', '/') + '）' : '') + (x.by ? ' — ' + x.by : '');
+  }).join('\n') : '：沒有') + (A.length ? '\n\n📢 公告（' + A.length + ' 則）：\n' + A.map(function (x, i) { return '・' + x.text + (x.until ? '（到 ' + x.until.slice(5).replace('-', '/') + '）' : ''); }).join('\n') : '');
+  t += '\n\n做完了傳「完成 1」（數字是上面的編號）。';
+  return { text: t, list: L };
+}
+function lxTodo_(t, account) {
+  let m = t.match(/^(?:📝\s*)?(待辦|急件|公告)(?:事項)?\s*([\s\S]*)$/);
+  const done = t.match(/^(?:✅\s*)?(?:完成|做完|做完了)\s*(\d{1,2})$/);
+  if (!m && !done) return null;
+  if (!account) return [lxText_('要先綁定 LINE 才能用（登入訂貨網 →「我的課」→「綁定我的 LINE」）。')];
+  if (!lxCanTodo_(account)) return [lxText_('你不在「可以加待辦的名單」裡，請跟管理者說。')];
+  const lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    if (done) {
+      const L = lxTodoList_('').list, it = L[Number(done[1]) - 1];
+      if (!it) return [lxText_('找不到第 ' + done[1] + ' 件。傳「待辦」看編號。')];
+      const all = boardTodo_(), x = all.filter(function (y) { return y.id === it.id; })[0];
+      if (x) { x.done = true; x.doneBy = account; x.doneAt = todoNow_(); todoSave_(all); }
+      return [lxText_(lxTodoList_('✅ 已打勾：「' + it.text + '」').text, [{ label: '📝 看待辦', text: '待辦' }])];
+    }
+    const body = String(m[2] || '').replace(/\s+/g, ' ').trim();
+    if (!body) return [lxText_(lxTodoList_('').text + '\n\n要新增：傳「待辦 明天 10點開會」；很急傳「急件 …」；電視公告傳「公告 下週一停課」。', [{ label: '📝 看待辦', text: '待辦' }])];
+    if (m[1] === '公告') {
+      const p = lxDue_(body), text = p.rest.slice(0, 100);
+      if (!text) return [lxText_('請打公告內容，例如「公告 下週一停課」。')];
+      let A = boardAnn_();
+      if (A.length >= 10) return [lxText_('公告已經 10 則了，請先到訂貨網「系統設定」刪掉舊的。')];
+      const until = p.due && p.due >= dateStr_(today_()) ? p.due : dateStr_(addDays_(today_(), 3));
+      A.unshift({ id: todoId_(), text: text, until: until, by: account, at: todoNow_() });
+      annSave_(A);
+      return [lxText_('📢 已放上電視公告：「' + text + '」\n顯示到 ' + until.slice(5).replace('-', '/') + '（要指定到哪天：「公告 1/10 期末考週」）。', [{ label: '📝 看待辦', text: '待辦' }])];
+    }
+    const p = lxDue_(body), text = p.rest.slice(0, 120), urgent = m[1] === '急件' || /^急件\s*/.test(text);
+    if (!text) return [lxText_('請打待辦內容，例如「待辦 明天 10點開會」。')];
+    const all = boardTodo_();
+    if (all.filter(function (x) { return !x.done; }).length >= 40) return [lxText_('待辦已經 40 件了，先把做完的打勾（傳「完成 1」）再加。')];
+    all.push({ id: todoId_(), src: 'LINE', text: text.replace(/^急件\s*/, ''), due: p.due, urgent: urgent, done: false, by: account, at: todoNow_(), doneBy: '', doneAt: '' });
+    todoSave_(all);
+    return [lxText_((urgent ? '🔴 急件' : '📝 待辦') + '已放上電視：「' + text.replace(/^急件\s*/, '') + '」' + (p.due ? '（' + p.due.slice(5).replace('-', '/') + '）' : ''), [{ label: '📝 看待辦', text: '待辦' }])];
+  } finally { lock.releaseLock(); }
+}
+/** 2. 查食材 */
+function lxItem_(t, userId) {
+  const m = t.match(/^(?:🥕\s*)?(?:查食材|查|食材)\s*(.{1,20})$/);
+  if (!m || /^(老師|詢老師)/.test(m[1])) return null;
+  if (!lineAccountOf_(userId) && !lineIsCrew_(userId)) return [lxText_('要先綁定 LINE 才能查（登入訂貨網 →「我的課」→「綁定我的 LINE」）。')];
+  const q = m[1].replace(/\s+/g, '');
+  const items = readItems_(), hit = items.filter(function (x) { return x.name.indexOf(q) >= 0 || (x.alias && x.alias.indexOf(q) >= 0); });
+  hit.sort(function (a, b) { return (a.name === q ? -1 : 0) - (b.name === q ? -1 : 0) || a.name.length - b.name.length; });
+  if (!hit.length) return [lxText_('食材總表裡找不到「' + q + '」。\n試試別的寫法（例如「蛋」「雞蛋」），或在訂貨網訂貨時直接打新的名字，管理者會審核。')];
+  return [lxText_('🥕 「' + q + '」找到 ' + hit.length + ' 樣' + (hit.length > 15 ? '（先列 15 樣）' : '') + '：\n' + hit.slice(0, 15).map(function (x) {
+    return '・' + x.name + '｜' + (x.unit || '—') + (x.units && x.units.length ? '（也可以用 ' + x.units.filter(function (u) { return u !== x.unit; }).slice(0, 4).join('、') + '）' : '') +
+      '｜' + (x.vendor || '沒有固定廠商') + (x.alias ? '\n　別名：' + x.alias.slice(0, 40) : '') + (x.prefer ? '\n　⚠ 學校統一改用：' + x.prefer : '');
+  }).join('\n'))];
+}
+/** 3. 再訂一次：最近 60 天的料單（同一個實作項目只列最新的一張） */
+function lxReorder_(t, userId) {
+  if (!/^(?:🔁\s*)?(再訂一次|照上次訂|重訂|再訂)$/.test(t)) return null;
+  const account = lineAccountOf_(userId);
+  if (!account) return [lxText_('要先綁定 LINE 才能用（登入訂貨網 →「我的課」→「綁定我的 LINE」）。')];
+  const since = addDays_(today_(), -60);
+  const rows = readTable_(SHEET.orders, ['訂單編號', '操作老師']).rows.filter(function (r) {
+    const d = toDate_(r['使用日期']);
+    return (String(r['操作老師']).trim() === account || String(r['代訂對象老師'] || '').trim() === account) && d && d >= since;
+  });
+  const hidden = hiddenOrders_(), seen = {};
+  const orders = groupOrders_(rows, account).filter(function (o) { return !hidden[o.orderNo] && o.status !== '已取消'; })
+    .sort(function (a, b) { return String(b.useDate).localeCompare(String(a.useDate)); })
+    .filter(function (o) { const k = (o.className || '') + '|' + (o.project || ''); if (seen[k]) return false; seen[k] = 1; return true; });
+  if (!orders.length) return [lxText_(account + ' 老師，最近 60 天沒有可以再訂的料單。更早的請到訂貨網「我的訂單」找。')];
+  const bubbles = orders.slice(0, 10).map(function (o) {
+    const food = o.items.filter(function (i) { return i.status !== '已取消' && i.id !== TOOL_ID; });
+    const link = lineLoginLink_(account, 'copy-' + o.orderNo);
+    return fxB_((o.project || '（沒有實作項目）'), shortDateTw_(parseDate_(o.useDate)) + ' ' + (o.className || '') + '・' + food.length + ' 樣',
+      [fxT_(food.slice(0, 8).map(function (i) { return i.name; }).join('、') + (food.length > 8 ? '…' : ''), { size: 'sm', color: FX_MUTED, wrap: true })],
+      link ? [{ type: 'button', style: 'primary', color: FX_BRAND, height: 'sm', action: { type: 'uri', label: '🔁 照這張再訂', uri: link } }] : null);
+  });
+  return [lxText_('要照哪一張再訂？按下去會直接登入訂貨網、食材都帶好，只要選新的上課日期、確認數量後送出。（連結 ' + LINE_LOGIN_MINUTES + ' 分鐘內有效）'), fxFlexMsg_('再訂一次', bubbles)];
+}
+/** 5. 誰有課、空教室 */
+function lxRooms_(t, userId) {
+  const who = t.match(/^(?:👩‍🍳\s*)?(今天|明天|後天|這週|本週|下週)?\s*(?:誰有課|誰上課|有誰上課|上課老師)$/);
+  const free = t.match(/^(?:🚪\s*)?(今天|明天|後天)?\s*(?:空教室|哪間教室空著|教室空著|哪裡有空教室|空的教室)$/);
+  if (!who && !free) return null;
+  if (!lineAccountOf_(userId) && !lineIsCrew_(userId)) return [lxText_('要先綁定 LINE 才能查（登入訂貨網 →「我的課」→「綁定我的 LINE」）。')];
+  const td = today_(), w = (who || free)[1] || '今天';
+  let from = td, to = td;
+  if (w === '明天') from = to = addDays_(td, 1);
+  else if (w === '後天') from = to = addDays_(td, 2);
+  else if (w === '這週' || w === '本週' || w === '下週') { const wd = td.getDay(); from = addDays_(td, (wd === 0 ? 1 : wd === 6 ? 2 : 1 - wd) + (w === '下週' ? 7 : 0)); to = addDays_(from, 4); }
+  const B = boardLessons_(from, to), qr = [{ label: '今天誰有課', text: '今天誰有課' }, { label: '明天誰有課', text: '明天誰有課' }, { label: '這週誰有課', text: '這週誰有課' }, { label: '🚪 今天空教室', text: '空教室' }, { label: '🚪 明天空教室', text: '明天空教室' }];
+  const wdName = function (ds) { return '日一二三四五六'.charAt(parseDate_(ds).getDay()); };
+  const label = function (ds) { return ds.slice(5).replace('-', '/') + '（' + wdName(ds) + '）'; };
+  if (who) {
+    if (!B.lessons.length) return [lxText_(w + '沒有課' + (Object.keys(B.holidays).length ? '（' + Object.keys(B.holidays).map(function (d) { return label(d) + B.holidays[d]; }).join('、') + '）' : '') + '。', qr)];
+    const byDay = {};
+    B.lessons.forEach(function (x) { (byDay[x.date] = byDay[x.date] || []).push(x); });
+    const order = function (s) { const i = SESSIONS.indexOf(s); return i < 0 ? 9 : i; };
+    const days = Object.keys(byDay).sort();
+    let text = '👩‍🍳 ' + w + '誰有課：\n' + days.map(function (d) {
+      const L = byDay[d].sort(function (a, b) { return order(a.session) - order(b.session) || String(a.room).localeCompare(String(b.room)); });
+      const one = w === '這週' || w === '本週' || w === '下週';
+      return (days.length > 1 ? '\n【' + label(d) + '】\n' : '') + L.map(function (x) {
+        return (one ? '' : '') + x.session + (x.periods ? ' ' + x.periods + '節' : '') + '｜' + (x.room || '') + '｜' + (x.teacher || '') + ' ' + (x.className || '') + (x.project || x.course ? ' ' + (x.project || x.course) : '');
+      }).join('\n');
+    }).join('\n');
+    if (text.length > 4800) text = text.slice(0, 4790) + '\n…太長了，請看電視或訂貨網總課表。';
+    return [lxText_(text, qr)];
+  }
+  const ds = dateStr_(from);
+  if (from.getDay() === 0 || from.getDay() === 6) return [lxText_(label(ds) + '是週末。', qr)];
+  if (B.holidays[ds]) return [lxText_(label(ds) + '放假（' + B.holidays[ds] + '），教室都空著。', qr)];
+  const used = {};
+  B.lessons.forEach(function (x) { used[x.session + '|' + x.room] = (x.teacher || '') + (x.periods ? ' ' + x.periods + '節' : ''); });
+  const text = '🚪 ' + label(ds) + ' 空教室：\n' + SESSIONS.slice(0, 2).concat(B.lessons.some(function (x) { return x.session === '晚上'; }) ? ['晚上'] : []).map(function (s) {
+    const fr = BOARD_ROOM_ORDER.filter(function (r) { return !used[s + '|' + r]; });
+    return '【' + s + '】' + (fr.length ? fr.join('、') : '全部有課');
+  }).join('\n') + '\n\n※ 照課表算（「上午」有課的教室，就算只上 2 節也算有課）。';
+  return [lxText_(text, qr)];
+}
+/** 「功能」：列出全部可以打的字（按下面的按鈕直接用） */
+function lxMenu_(t, userId) {
+  if (!/^(功能|功能表|說明|怎麼用|指令|❓)$/.test(t)) return null;
+  const acc = lineAccountOf_(userId), adm = acc && isAdmin_(acc);
+  return [lxText_('💬 在這裡打字就能用（都免費）：\n' +
+    '・📝「待辦 明天 10點開會」→ 放上電視待辦；很急打「急件 …」\n・📢「公告 下週一停課」→ 電視公告\n・「待辦」看清單、「完成 1」打勾\n' +
+    '・🥕「查 雞蛋」→ 單位、廠商\n・🔁「再訂一次」→ 照以前的料單再訂\n・👩‍🍳「今天誰有課」「這週誰有課」\n・🚪「空教室」「明天空教室」' +
+    (adm ? '\n・📷 傳照片 → 選要放到哪一筆核銷發票（管理者）' : ''),
+    [{ label: '📝 待辦', text: '待辦' }, { label: '🔁 再訂一次', text: '再訂一次' }, { label: '👩‍🍳 今天誰有課', text: '今天誰有課' }, { label: '🚪 空教室', text: '空教室' }, { label: '🥕 查食材', text: '查 雞蛋' }])];
+}
+function lineExtraReply_(text, userId) {
+  const t = String(text || '').trim(), account = lineAccountOf_(userId);
+  return lxMenu_(t, userId) || lxTodo_(t, account) || lxReorder_(t, userId) || lxRooms_(t, userId) || lxItem_(t, userId);
+}
+
+// ---- 4. 📷 管理者傳照片 → 放到核銷發票 ----
+const LX_PHOTO_ROOT = '三信家商餐飲科進貨銷貨單';   // 跟驗收系統同一個資料夾（驗收系統才看得到）
+const LX_PHOTO_COL = { inv: '發票照片', slip: '銷貨單照片', del: '送貨照片' };
+function lxPhotoEvent_(ev, userId) {
+  const acc = lineAccountOf_(userId);
+  if (!acc || !isAdmin_(acc)) { lineReply_(ev.replyToken, '照片只有管理者可以傳（存到核銷發票）。'); return; }
+  const cache = CacheService.getScriptCache(), key = 'lxph:' + userId;
+  let ids = []; try { ids = JSON.parse(cache.get(key) || '[]'); } catch (e) {}
+  const first = !ids.length;
+  ids.push(String(ev.message.id)); ids = ids.slice(-10);
+  cache.put(key, JSON.stringify(ids), 1800);
+  if (!first) return;   // 一次傳好幾張：只回第一張，按按鈕時全部一起存
+  const invs = lxRecentInvoices_();
+  const items = invs.slice(0, 11).map(function (x) { return { label: (x.vendor + ' ' + (x.amount ? x.amount : '') + ' ' + x.date.slice(5)).slice(0, 20), data: 'lxp=i&id=' + encodeURIComponent(x.id), show: '放到：' + x.vendor + ' ' + (x.no || '') + ' ' + x.date + ' $' + x.amount }; });
+  items.push({ label: '只存雲端（不配發票）', data: 'lxp=i&id=', show: '只存到雲端硬碟' });
+  items.push({ label: '❌ 取消', data: 'lxp=x', show: '取消' });
+  lineReplyMsgs_(ev.replyToken, [lxText_('📷 收到照片（一次傳好幾張也可以，會一起存）。\n要放到哪一筆核銷發票？（列最近建立的；找不到的話先到驗收網建立發票，再傳一次）', items)]);
+}
+function lxRecentInvoices_() {
+  if (!ss_().getSheetByName('核銷發票')) return [];
+  return readTable_('核銷發票', ['發票編號']).rows.filter(function (r) { return String(r['發票編號']).trim(); }).map(function (r) {
+    const d = r['發票日期'] instanceof Date ? dateStr_(r['發票日期']) : String(r['發票日期'] || '').replace(/^'/, '');
+    const c = r['建立時間'] instanceof Date ? r['建立時間'].getTime() : 0;
+    return { id: String(r['發票編號']).trim(), vendor: String(r['廠商'] || ''), no: String(r['發票號碼'] || '').replace(/^'/, ''), date: d, amount: Number(r['發票金額']) || 0, c: c, row: r._row };
+  }).sort(function (a, b) { return b.c - a.c || (a.date < b.date ? 1 : -1); });
+}
+function lxPostback_(ev, userId) {
+  const p = {}; String(ev.postback && ev.postback.data || '').split('&').forEach(function (kv) { const i = kv.indexOf('='); if (i > 0) p[kv.slice(0, i)] = decodeURIComponent(kv.slice(i + 1)); });
+  if (!p.lxp) return false;
+  const acc = lineAccountOf_(userId);
+  if (!acc || !isAdmin_(acc)) { lineReply_(ev.replyToken, '只有管理者可以用。'); return true; }
+  const cache = CacheService.getScriptCache(), key = 'lxph:' + userId;
+  if (p.lxp === 'x') { cache.remove(key); lineReply_(ev.replyToken, '已取消，照片沒有存。'); return true; }
+  if (p.lxp === 'i') {
+    if (!p.id) { lineReply_(ev.replyToken, lxPhotoSave_(userId, '', '')); return true; }
+    lineReplyMsgs_(ev.replyToken, [lxText_('這張是哪一種照片？', [{ label: '🧾 發票', data: 'lxp=f&id=' + encodeURIComponent(p.id) + '&f=inv', show: '發票照片' },
+      { label: '📄 銷貨單', data: 'lxp=f&id=' + encodeURIComponent(p.id) + '&f=slip', show: '銷貨單照片' }, { label: '🚚 送貨照片', data: 'lxp=f&id=' + encodeURIComponent(p.id) + '&f=del', show: '送貨照片' },
+      { label: '❌ 取消', data: 'lxp=x', show: '取消' }])]);
+    return true;
+  }
+  if (p.lxp === 'f') { lineReply_(ev.replyToken, lxPhotoSave_(userId, p.id, LX_PHOTO_COL[p.f] ? p.f : 'inv')); return true; }
+  return true;
+}
+/** 從 LINE 下載照片 → 存到雲端硬碟 → 加到那筆核銷發票的照片欄位 */
+function lxPhotoSave_(userId, invId, f) {
+  const cache = CacheService.getScriptCache(), key = 'lxph:' + userId;
+  let ids = []; try { ids = JSON.parse(cache.get(key) || '[]'); } catch (e) {}
+  if (!ids.length) return '找不到剛才的照片（超過 30 分鐘或已經存過了），請再傳一次。';
+  const lineToken = PropertiesService.getScriptProperties().getProperty('LINE_TOKEN');
+  const inv = invId ? lxRecentInvoices_().filter(function (x) { return x.id === invId; })[0] : null;
+  if (invId && !inv) return '找不到這筆核銷發票（可能被刪掉了），照片還留著，請再傳一張照片重新選。';
+  const week = dateStr_(today_()), folder = lxWeekFolder_(week), urls = [];
+  ids.forEach(function (id, i) {
+    try {
+      const res = UrlFetchApp.fetch('https://api-data.line.me/v2/bot/message/' + encodeURIComponent(id) + '/content', { muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + lineToken } });
+      if (res.getResponseCode() !== 200) return;
+      const blob = res.getBlob(), ext = /png/.test(blob.getContentType() || '') ? 'png' : 'jpg';
+      blob.setName(week + ' ' + (inv ? inv.vendor + ' ' : '') + (f === 'slip' ? '銷貨單' : f === 'del' ? '送貨' : inv ? '發票' : 'LINE照片') + ' ' + Utilities.formatDate(new Date(), tz_(), 'HHmmss') + (i ? '-' + (i + 1) : '') + '.' + ext);
+      urls.push(folder.createFile(blob).getUrl());
+    } catch (e) { console.error('lxPhotoSave_ ' + e.message); }
+  });
+  cache.remove(key);
+  if (!urls.length) return '照片下載失敗（LINE 只保留一段時間），請再傳一次。';
+  if (inv) {
+    const lock = LockService.getScriptLock(); lock.waitLock(20000);
+    try {
+      const sh = ss_().getSheetByName('核銷發票'), head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0];
+      const col = head.indexOf(LX_PHOTO_COL[f]) + 1;
+      if (col < 1) return '核銷發票分頁沒有「' + LX_PHOTO_COL[f] + '」欄，照片已存到雲端硬碟：\n' + urls.join('\n');
+      const cell = sh.getRange(inv.row, col), old = String(cell.getValue() || '').trim();
+      cell.setValue((old ? old + '\n' : '') + urls.join('\n'));
+    } finally { lock.releaseLock(); }
+    logError_(lineAccountOf_(userId), 'LINE 傳照片', '操作紀錄', urls.length + ' 張' + LX_PHOTO_COL[f] + ' → 核銷發票 ' + inv.id, 'LINE');
+    return '✅ 已存 ' + urls.length + ' 張' + LX_PHOTO_COL[f] + '到「' + inv.vendor + ' ' + (inv.no || '') + ' ' + inv.date + '」。到驗收網「核銷」打開這筆就看得到。';
+  }
+  return '✅ 已存 ' + urls.length + ' 張到雲端硬碟「' + LX_PHOTO_ROOT + '」資料夾（' + week + ' 那週）。';
+}
+function lxWeekFolder_(week) {
+  const P = PropertiesService.getScriptProperties();
+  let root = null; const rid = P.getProperty('LX_PHOTO_ROOT_ID');
+  if (rid) { try { root = DriveApp.getFolderById(rid); if (root.isTrashed()) root = null; } catch (e) { root = null; } }
+  if (!root) { const it = DriveApp.getFoldersByName(LX_PHOTO_ROOT); root = it.hasNext() ? it.next() : DriveApp.createFolder(LX_PHOTO_ROOT); P.setProperty('LX_PHOTO_ROOT_ID', root.getId()); }
+  const it2 = root.getFoldersByName(week + ' 那週');
+  return it2.hasNext() ? it2.next() : root.createFolder(week + ' 那週');
 }
 
 /** 老師在官方帳號按選單（或打字）時的免費回覆 */

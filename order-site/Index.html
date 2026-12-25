@@ -2800,6 +2800,18 @@
     renderCart();
     updateDateHint();
     if (startPage === 'quick' && data.isAdmin) { quickOpen(); startPage = ''; return; }
+    if (/^copy-/.test(startPage)) {   // LINE「再訂一次」：登入後把那張料單帶到訂貨畫面
+      var cpNo = startPage.slice(5); startPage = '';
+      msg('orderMsg', 'info', '正在帶入料單…');
+      call('getMyOrders', token, 60).then(function (list) {
+        var o = (list || []).filter(function (x) { return x.orderNo === cpNo; })[0];
+        if (!o) { msg('orderMsg', 'error', '找不到訂單 ' + cpNo + '，請到「我的訂單」找那張按「再訂一次」。'); return; }
+        if (draft.cart.length && !safeConfirm('目前的訂購清單會被取代，確定要再訂一次「' + (o.project || '') + '」？')) { msg('orderMsg', '', ''); return; }
+        orderToDraft(o, false);
+        msg('orderMsg', 'info', '已帶入「' + o.project + '」的食材和器具，請選擇新的上課日期並確認數量後送出。');
+        $('fDate').focus();
+      }).catch(function (e) { msg('orderMsg', 'error', '帶入失敗：' + e.message); });
+    }
     show(startPage === 'lessons' ? 'viewLessons' : startPage === 'mine' ? 'viewMine' : 'viewOrder');
     if (startPage !== 'lessons') refreshLessonCount();
     setTimeout(prefetchPages, 4000);
