@@ -1737,9 +1737,12 @@ function nextOrderNo_() {
 }
 
 /** 我送出的、或別人代我訂的訂單（預設最近 60 天的上課日期起；days 最多 400，「顯示更早的訂單」用）。 */
-function getMyOrders(token, days) { const r = getMyOrders0_(token, days); supaSnap_(token, 'M', String(days || ''), r); return r; }
+function getMyOrders(token, days) { return prof_('getMyOrders', function () { const r = getMyOrders0_(token, days); const t = Date.now(); supaSnap_(token, 'M', String(days || ''), r); profStep_('存快照', Date.now() - t); return r; }); }
 function getMyOrders0_(token, days) {
+  let t0 = Date.now();
+  const step = function (label) { profStep_(label, Date.now() - t0); t0 = Date.now(); };
   const account = auth_(token);
+  step('檢查登入');
   days = Math.min(Math.max(Number(days) || MINE_DAYS, MINE_DAYS), 400);
   const since = addDays_(today_(), -days);
   const rows = withHistory_(readTable_(SHEET.orders, ['訂單編號', '操作老師']).rows, since).filter(function (r) {
@@ -1747,20 +1750,28 @@ function getMyOrders0_(token, days) {
     const d = toDate_(r['使用日期']);
     return !d || d >= since;
   });
+  step('讀訂單（' + days + ' 天）');
   const list = groupOrders_(rows, account).sort(function (a, b) { return a.orderNo < b.orderNo ? 1 : -1; });
+  step('整理成一張張訂單（' + rows.length + ' 列）');
   // 管理者改過、退單的紀錄（含原因），給老師看
   const edits = orderEditsFor_(list.map(function (o) { return o.orderNo; }));
   list.forEach(function (o) {
     o.adminNotes = (edits[o.orderNo] || []).filter(function (e) { return isAdmin_(e.who); });
   });
+  step('管理者修改紀錄');
   const hidden = hiddenOrders_();
   const shown = list.filter(function (o) { return !hidden[o.orderNo]; });
   const places = placesFor_(shown.map(function (o) { return o.orderNo; }));
   shown.forEach(function (o) { o.place = places[o.orderNo] || null; });
+  step('放置位置');
   try { attachSlipPrices_(shown); } catch (e) { console.error('attachSlipPrices_ ' + e.message); }
+  step('銷貨單單價');
   try { attachCourse_(shown, account); } catch (e) { console.error('attachCourse_ ' + e.message); }
+  step('課程名稱');
   try { attachDeducted_(shown); } catch (e) { console.error('attachDeducted_ ' + e.message); }
+  step('扣款');
   try { attachShort_(shown); } catch (e) { console.error('attachShort_ ' + e.message); }
+  step('缺貨');
   return shown;
 }
 
@@ -8423,6 +8434,11 @@ function lineAutoReply_(text, userId) {
 /** 管理者：建立官方帳號圖文選單並設為預設。
  *  有 teacherPng2 → 老師選單做成兩個分頁「訂貨｜更多」：上面一排分頁（點了切換），下面是按鈕；沒有就是舊的 6 格 */
 function adminSetupRichMenu(token, adminPng, crewPng, teacherPng, teacherPng2) {
+  return prof_('adminSetupRichMenu', function () { return adminSetupRichMenu0_(token, adminPng, crewPng, teacherPng, teacherPng2); });
+}
+function adminSetupRichMenu0_(token, adminPng, crewPng, teacherPng, teacherPng2) {
+  let t0 = Date.now();
+  const step = function (label) { profStep_(label, Date.now() - t0); t0 = Date.now(); };
   auth_(token, true);
   const props = PropertiesService.getScriptProperties();
   const lineToken = props.getProperty('LINE_TOKEN');
@@ -8453,12 +8469,14 @@ function adminSetupRichMenu(token, adminPng, crewPng, teacherPng, teacherPng2) {
     id = lineMakeMenu_(auth, '訂貨系統選單（訂貨）', '訂貨選單', lineTabAreas_(tabs, btnA, 3), teacherPng);
     idB = lineMakeMenu_(auth, '訂貨系統選單（更多）', '訂貨選單', lineTabAreas_(tabs, btnB, 3), teacherPng2);
     lineAlias_(auth, TEACHER_TAB_A, id); lineAlias_(auth, TEACHER_TAB_B, idB);
+    step('老師選單（2 頁，建立＋上傳圖片）');
   } else {
     // 舊版（6 格）：網頁沒畫圖就用舊的 RichMenu 檔
     const png = lineImg_(teacherPng) ? teacherPng : 'data:image/png;base64,' + HtmlService.createHtmlOutputFromFile('RichMenu').getContent().replace(/\s+/g, '');
     id = lineMakeMenu_(auth, '訂貨系統選單', '訂貨選單', lineTabAreas_([], btnA, 3), png);
   }
   const def = UrlFetchApp.fetch('https://api.line.me/v2/bot/user/all/richmenu/' + id, { method: 'post', muteHttpExceptions: true, headers: auth });
+  step('設成預設選單');
   if (def.getResponseCode() !== 200) throw new Error('設定預設選單失敗：' + def.getContentText().slice(0, 200));
   // 刪掉舊的選單（分頁的別名已經指到新的，才刪）
   [['RICH_MENU_ID', id], ['RICH_MENU_ID_B', idB]].forEach(function (x) {
@@ -8467,9 +8485,12 @@ function adminSetupRichMenu(token, adminPng, crewPng, teacherPng, teacherPng2) {
     if (x[1]) props.setProperty(x[0], x[1]); else props.deleteProperty(x[0]);
   });
   if (!tabbed) [TEACHER_TAB_A, TEACHER_TAB_B].forEach(function (a) { UrlFetchApp.fetch('https://api.line.me/v2/bot/richmenu/alias/' + a, { method: 'delete', muteHttpExceptions: true, headers: auth }); });
-  if (adminPng) lineSetupAdminMenu_(adminPng);
-  if (crewPng) lineSetupCrewMenu_(crewPng);
-  return automationStatus_();
+  step('刪掉舊選單');
+  if (adminPng) { lineSetupAdminMenu_(adminPng); step('管理者選單（建立＋換到每位管理者）'); }
+  if (crewPng) { lineSetupCrewMenu_(crewPng); step('校隊選單（建立＋換到每位校隊）'); }
+  const st = automationStatus_();
+  step('讀自動化狀態');
+  return st;
 }
 const TEACHER_TAB_A = 'teacher-order', TEACHER_TAB_B = 'teacher-more', MENU_TAB_H = 260;
 /** 網頁畫好的選單圖（data URL）→ 合不合用（LINE 最大 1 MB） */
