@@ -15906,7 +15906,7 @@
       fireworksOn(cv, { box: sky, add: true, glitter: true, n: 44, sp: 2.3, r: 1.8, decay: 0.016, g: 0.015, tail: 5, top: 0.1, span: 0.5, gap: [450, 1100], multi: 0.6, first: 150 });
     }
   }
-  // 🏫 背景夜景：最下面一排遠遠的城市；卡片兩側的深藍空白放學校——左邊波浪大樓、右邊圖書館（螢幕夠寬才看得到）
+  // 🏫 背景夜景：最下面一排遠遠的城市；卡片兩側的深藍空白放學校——左邊圖書館（後面有高塔）、右邊波浪大樓（螢幕夠寬才看得到）
   function nySkyline(on) {
     ['nySkyline', 'nySkyL', 'nySkyR'].forEach(function (id) { var e = document.getElementById(id); if (e && !on) e.remove(); });
     if (!on || document.getElementById('nySkyline')) return;
@@ -15926,24 +15926,31 @@
       [-150, -110, -70, -30, 10, 50].forEach(function (a) { var rad = a * Math.PI / 180, L = 34 * sc; r += '<path d="M' + tx + ' ' + ty + ' Q' + (tx + Math.cos(rad) * L * .6) + ' ' + (ty + Math.sin(rad) * L * .6 - 8 * sc) + ' ' + (tx + Math.cos(rad) * L) + ' ' + (ty + Math.sin(rad) * L + 10 * sc) + '" stroke="#081030" stroke-width="' + (3.2 * sc) + '" fill="none" stroke-linecap="round"/>'; });
       return r;
     }
-    // 2. 左邊：波浪大樓（白色中央塔樓＋綠屋頂，兩翼一層層陽台，前面椰子樹）
-    var VH = 640, WT = 470, fl, k;
-    g = '<rect x="0" y="' + WT + '" width="300" height="' + (VH - WT) + '" fill="' + BODY + '"/>';
-    for (fl = 0; fl < 4; fl++) {
-      var by = WT + 14 + fl * 42;
-      for (x = 6; x < 296; x += 16) { if (x > 108 && x < 192) continue; if (rnd() < .25) continue; g += win(x, by, 9, 16); }
-      var d = ''; for (k = 0; k <= 300; k += 6) d += (k ? 'L' : 'M') + k + ' ' + (by + 22 + 3 * Math.sin(k / 30)).toFixed(1);   // 波浪陽台
-      g += '<path d="' + d + '" fill="none" stroke="' + LINE + '" stroke-width="3"/><path d="' + d + '" fill="none" stroke="' + GRN + '" stroke-width="1.5" transform="translate(0,-4)"/>';
+    // 2. 右邊：波浪大樓（粉紫色牆、每層白色陽台一凸一凹像波浪、白色中央塔樓有格子花紋＋綠屋頂，前面椰子樹）
+    var VH = 640, WT = 452, fl, k, WAL = '#2a2a66', BAL = '#b9c1e6';
+    g = '<rect x="0" y="' + WT + '" width="300" height="' + (VH - WT) + '" fill="' + WAL + '"/>';
+    function bal(y0) {   // 一條波浪陽台：凸出去、凹進來，每個轉折有柱子
+      var top = '', bot = '', posts = '', P = 30, xx;
+      for (xx = 0; xx <= 300; xx += 3) { var o = 6 * Math.abs(Math.sin(xx / P * Math.PI)); top += (xx ? 'L' : 'M') + xx + ' ' + (y0 - o).toFixed(1); }
+      for (xx = 300; xx >= 0; xx -= 3) { var o2 = 6 * Math.abs(Math.sin(xx / P * Math.PI)); bot += 'L' + xx + ' ' + (y0 + 12 - o2 * .4).toFixed(1); }
+      for (xx = 0; xx <= 300; xx += P) posts += '<rect x="' + (xx - 1.5) + '" y="' + (y0 - 4) + '" width="3" height="16" fill="#e6eaff" opacity=".8"/>';
+      return '<path d="' + top + bot + 'Z" fill="' + BAL + '" opacity=".8"/>' + posts;
     }
-    g += '<rect x="110" y="380" width="80" height="260" fill="#22337a"/>' +   // 中央塔樓
-      '<polygon points="102,382 198,382 190,364 110,364" fill="' + GRN + '"/><rect x="104" y="380" width="92" height="4" fill="#d4a72c"/>' +   // 綠屋頂＋金邊
-      sign(150, 330, 116, '三信家商');
-    for (x = 120; x < 182; x += 12) g += win(x, 394, 7, 10);   // 塔樓頂的一排小窗
-    g += '<rect x="134" y="520" width="32" height="20" fill="' + DARK + '"/><polygon points="128,522 172,522 166,512 134,512" fill="' + GRN + '"/>' + win(140, 524, 20, 12) +   // 小陽台
-      '<rect x="130" y="596" width="40" height="44" rx="2" fill="#ffcf5a" opacity=".85"/>';   // 大門
-    [[18, 120, 1], [70, 150, 1.1], [232, 140, 1.05], [280, 115, .95]].forEach(function (t) { g += palm(t[0], t[1], t[2]); });
-    put('nySkyL', '0 0 300 ' + VH, g);
-    // 3. 右邊：圖書館（綠色招牌、三層往外推的樓板＋綠色欄杆、兩側斜樓梯、尖尖的樹叢）
+    for (fl = 0; fl < 4; fl++) {
+      var by = WT + 8 + fl * 46;
+      for (x = 8; x < 296; x += 19) { if (rnd() < .25) continue; g += win(x, by, 10, 18); }
+      g += bal(by + 30);
+    }
+    g += bal(WT);
+    g += '<rect x="108" y="372" width="84" height="268" fill="#3b4a8f"/>';   // 中央塔樓
+    for (y = 384; y < 470; y += 9) for (x = 114; x < 186; x += 9) g += '<rect x="' + x + '" y="' + y + '" width="5" height="5" fill="#5a6bb5"/>';   // 格子花紋
+    for (x = 116; x < 186; x += 14) g += win(x, 378, 8, 4, '.8');
+    g += '<polygon points="92,374 208,374 196,358 104,358" fill="' + GRN + '"/><rect x="96" y="372" width="108" height="4" fill="#d4a72c"/>' +   // 綠屋頂＋寬屋簷
+      '<polygon points="126,566 174,566 168,556 132,556" fill="' + GRN + '"/><rect x="134" y="568" width="32" height="16" fill="' + DARK + '"/>' + win(138, 570, 24, 10) +   // 小雨遮
+      '<rect x="132" y="600" width="36" height="40" rx="2" fill="#ffcf5a" opacity=".85"/>';   // 大門
+    [[16, 150, 1], [62, 175, 1.1], [240, 165, 1.05], [284, 140, .95]].forEach(function (t) { g += palm(t[0], t[1], t[2]); });
+    put('nySkyR', '0 0 300 ' + VH, g);
+    // 3. 左邊：圖書館（綠色招牌、三層往外推的樓板＋綠色欄杆、兩側斜樓梯、尖尖的樹叢）
     // 高塔（在圖書館後面左邊）：細長塔身、上面圓圓的鐘樓有拱形開口、尖頂，頂端紅燈一閃一閃
     var TW = '#c9d3f0', TX = 62;
     g = '<rect x="' + (TX - 9) + '" y="190" width="18" height="120" fill="' + TW + '" opacity=".55"/>' +
@@ -15971,7 +15978,7 @@
     function stairs(x0, x1) { var r = '', n = 7; for (k = 0; k < n; k++) { var a = x0 + (x1 - x0) * k / n, b = x0 + (x1 - x0) * (k + 1) / n, ya = 412 + k * 32; r += '<path d="M' + a + ' ' + ya + ' L' + b + ' ' + (ya + 32) + '" stroke="' + LINE + '" stroke-width="4"/>'; } return r; }
     g += stairs(26, 60) + stairs(274, 240) + '<rect x="40" y="410" width="6" height="230" fill="' + DARK + '"/><rect x="254" y="410" width="6" height="230" fill="' + DARK + '"/>';
     [[14, 70], [38, 54], [62, 44], [238, 44], [262, 54], [286, 70]].forEach(function (b) { g += '<path d="M' + (b[0] - 13) + ' 640 Q' + b[0] + ' ' + (640 - b[1] * 1.4) + ' ' + (b[0] + 13) + ' 640Z" fill="#0f3b30"/>'; });   // 尖尖的樹叢
-    put('nySkyR', '0 0 300 640', g);
+    put('nySkyL', '0 0 300 640', g);
   }
   function newYearFireworks(on) {
     nyLoginSky(on); nySkyline(on);
