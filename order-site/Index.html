@@ -1074,6 +1074,17 @@
     padding: 10px 14px; margin-bottom: 14px; color: #14213d; font-family: "Noto Serif TC", "PMingLiU", serif; }
   #fireworks { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: -1; }   /* 在背景後面：不會擋到卡片、數字（老師截圖才看得清楚） */
   @media print { #fireworks { display: none; } }
+  /* 🏫 新年夜景：背景最下面放學校（三信家商）＋城市剪影，窗戶亮著、偶爾閃一下 */
+  #nySkyline { position: fixed; left: 0; right: 0; bottom: 0; height: min(14vh, 120px); pointer-events: none; z-index: -2; }
+  #nySkyL, #nySkyR { position: fixed; bottom: 0; width: calc((100vw - 1040px) / 2); height: min(78vh, 640px); pointer-events: none; z-index: -2; display: none; }
+  #nySkyL { left: 4px; } #nySkyR { right: 4px; }
+  @media (min-width: 1200px) { #nySkyL, #nySkyR { display: block; } }   /* 卡片兩邊有空位才放 */
+  #nySkyline svg, #nySkyL svg, #nySkyR svg { width: 100%; height: 100%; display: block; }
+  #nySkyline .w, #nySkyL .w, #nySkyR .w { fill: #ffd76a; }
+  #nySkyline .w.t, #nySkyL .w.t, #nySkyR .w.t { animation: nyWin 3.5s ease-in-out infinite; }
+  @keyframes nyWin { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
+  @media (prefers-reduced-motion: reduce) { #nySkyline .w.t { animation: none; } }
+  @media print { #nySkyline, #nySkyL, #nySkyR { display: none; } }
   /* 🎆 新年登入頁：校徽＋標題放在夜空裡（小煙火、七彩燈串），校徽保持原色放在金框圓章上 */
   .ny-sky { position: relative; margin: -16px -16px 14px; padding: 18px 12px 34px; background: linear-gradient(180deg, #050a24 0%, #101b4a 100%);
     border-radius: var(--radius) var(--radius) 0 0; overflow: hidden; }
@@ -15895,8 +15906,43 @@
       fireworksOn(cv, { box: sky, add: true, glitter: true, n: 44, sp: 2.3, r: 1.8, decay: 0.016, g: 0.015, tail: 5, top: 0.1, span: 0.5, gap: [450, 1100], multi: 0.6, first: 150 });
     }
   }
+  // 🏫 背景夜景：最下面一排遠遠的城市；卡片兩側的深藍空白放學校——左邊波浪大樓、右邊圖書館（螢幕夠寬才看得到）
+  function nySkyline(on) {
+    ['nySkyline', 'nySkyL', 'nySkyR'].forEach(function (id) { var e = document.getElementById(id); if (e && !on) e.remove(); });
+    if (!on || document.getElementById('nySkyline')) return;
+    var seed = 7, x, y, i;
+    function rnd() { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; }
+    function win(x, y, w, h, op) { return '<rect class="w' + (rnd() < .18 ? ' t' : '') + '" x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + w + '" height="' + h + '" rx="1"' + (op ? ' opacity="' + op + '"' : '') + ' style="animation-delay:' + (rnd() * 3).toFixed(1) + 's"/>'; }
+    function put(id, vb, g) { var el = document.createElement('div'); el.id = id; el.setAttribute('aria-hidden', 'true'); el.innerHTML = '<svg viewBox="' + vb + '" preserveAspectRatio="xMidYMax meet" xmlns="http://www.w3.org/2000/svg">' + g + '</svg>'; document.body.appendChild(el); }
+    function sign(cx, y, w, text) { return '<rect x="' + (cx - w / 2) + '" y="' + y + '" width="' + w + '" height="30" rx="4" fill="#8e2641" stroke="#d4a72c" stroke-width="2"/><text x="' + cx + '" y="' + (y + 22) + '" text-anchor="middle" font-size="19" font-weight="700" fill="#ffe08a" font-family="Noto Serif TC, PMingLiU, serif" letter-spacing="2">' + text + '</text>'; }
+    // 1. 遠處城市（整排，矮矮的）
+    var W = 1600, H = 120, g = '<g fill="#0b1438">';
+    for (x = 0; x < W;) { var bw = 30 + rnd() * 60, bh = 30 + rnd() * 80; g += '<rect x="' + x.toFixed(0) + '" y="' + (H - bh).toFixed(0) + '" width="' + bw.toFixed(0) + '" height="' + bh.toFixed(0) + '"/>'; x += bw + 3; }
+    g += '</g>'; for (i = 0; i < 140; i++) g += win(rnd() * W, H - 8 - rnd() * 70, 3, 4, '.5');
+    put('nySkyline', '0 0 ' + W + ' ' + H, g);
+    // 2. 左邊：波浪大樓（屋頂和每層陽台都是波浪）
+    var X0 = 20, X1 = 280, TOP = 110, AMP = 9, WL = 95, VH = 640;
+    function wy(xx, base) { return base + AMP * Math.sin((xx - X0) / WL * Math.PI * 2); }
+    function wave(base) { var d = ''; for (var xx = X0; xx <= X1; xx += 5) d += (xx === X0 ? 'M' : 'L') + xx + ' ' + wy(xx, base).toFixed(1); return d; }
+    g = '<path d="' + wave(TOP) + ' L' + X1 + ' ' + VH + ' L' + X0 + ' ' + VH + 'Z" fill="#121d4d"/>';
+    for (var fl = 0; TOP + 30 + fl * 28 < VH - 10; fl++) {
+      var base = TOP + 30 + fl * 28;
+      for (x = X0 + 10; x < X1 - 12; x += 18) { if (rnd() < .22) continue; g += win(x, wy(x + 5, base) - 17, 10, 13); }
+      g += '<path d="' + wave(base + 2) + '" fill="none" stroke="#2a3d85" stroke-width="3"/>';
+    }
+    g += '<path d="' + wave(TOP) + '" fill="none" stroke="#d4a72c" stroke-width="3"/>' + sign(150, wy(150, TOP) - 44, 120, '三信家商');
+    put('nySkyL', '0 0 300 ' + VH, g);
+    // 3. 右邊：圖書館（大片玻璃窗、屋簷、柱子、台階）
+    g = '<rect x="30" y="250" width="240" height="390" fill="#121d4d"/>' +
+      '<polygon points="14,252 150,206 286,252" fill="#1b2a66" stroke="#d4a72c" stroke-width="3"/>';   // 屋簷
+    for (y = 272; y < 560; y += 34) for (x = 46; x < 256; x += 26) g += rnd() < .15 ? '' : win(x, y, 18, 26);   // 玻璃帷幕
+    for (x = 40; x <= 260; x += 44) g += '<rect x="' + x + '" y="262" width="6" height="320" fill="#0d1640"/>';   // 柱子
+    g += '<rect x="120" y="590" width="60" height="50" rx="3" fill="#ffcf5a" opacity=".85"/>' +   // 大門
+      '<rect x="20" y="628" width="260" height="12" fill="#1b2a66"/>' + sign(150, 214, 104, '圖書館');
+    put('nySkyR', '0 0 300 640', g);
+  }
   function newYearFireworks(on) {
-    nyLoginSky(on);
+    nyLoginSky(on); nySkyline(on);
     var cv = document.getElementById('fireworks'), hc = document.getElementById('hdrFireworks');
     if (!on) { [cv, hc].forEach(function (c) { if (c) { c._stop = true; c.parentNode.removeChild(c); } }); return; }
     if (cv) return;
