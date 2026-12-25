@@ -15650,6 +15650,8 @@
       var t = e.target;
       if (!t || !/^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName) || /^(checkbox|radio|file|button|submit)$/.test(t.type || '')) return;
       if (t.closest('.ask-back, #viewLogin, [style*="position:fixed"], [style*="position: fixed"]')) return;   // 對話框、登入頁不用
+      // 平板、手機：鍵盤跳出來時系統自己會捲到輸入框；我們再捲一次會捲過頭（iPad 輸入驗證碼整頁跳到最下面、輸入框不見）
+      if (window.matchMedia && matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 1) return;
       setTimeout(function () {
         if (document.activeElement !== t) return;
         var r = t.getBoundingClientRect(); if (!r.height) return;
