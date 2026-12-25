@@ -5400,6 +5400,7 @@
     $('tdList').appendChild(d);
   }
   function btdShow(list) {
+    if (list && !Array.isArray(list)) list = Array.isArray(list.list) ? list.list : [];   // 偶爾回來的不是清單：當作空的，不要整頁出錯
     $('tdList').innerHTML = ''; (list || []).forEach(tdRow); if (!(list || []).length) tdRow();
     [].forEach.call(document.querySelectorAll('#tdList .tdRow'), function (d, i) { var x = (list || [])[i]; if (x && x.by) d.title = x.by + ' 加的（' + x.at + '）' + (x.done ? '，' + x.doneBy + ' 做完' : ''); });
   }
@@ -5463,7 +5464,7 @@
     }).filter(function (x) { return x.text; });
     setBusy(btn, true, '儲存中…');
     call('adminBoardTodo', token, list).then(function (r) {
-      btdShow(r.list); var n = r.list.filter(function (x) { return !x.done; }).length;
+      btdShow(r.list); var n = (Array.isArray(r.list) ? r.list : []).filter(function (x) { return !x.done; }).length;
       msg('tdMsg', 'ok', '已儲存：' + n + ' 件還沒做完' + (n ? '，看板輪播 5 分鐘內會出現「📝 待辦事項」這頁。' : '，看板輪播會跳過待辦這頁。'));
     }).catch(function (e) { msg('tdMsg', 'error', e.message); }).then(function () { setBusy(btn, false); });
   });
