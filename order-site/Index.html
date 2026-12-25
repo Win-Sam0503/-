@@ -1041,9 +1041,12 @@
   /* 🎆 新年主題（1 月自動套用） */
   body.theme-newyear {
     --brand: #b8860b; --brand-dark: #8a6508; --brand-soft: #fbf3df;
-    --bg: #f6f5f1; --line: #e6e1d4; --radius: 16px;
-    background-color: var(--bg);
+    --bg: #0a1233; --line: #e6e1d4; --radius: 16px;
+    background: linear-gradient(180deg, #050a24 0%, #0d1844 55%, #16224f 100%) fixed; background-color: #0a1233;
   }
+  /* 深藍夜空背景：直接放在背景上的字改成淺色 */
+  body.theme-newyear .login-top .help-btn { background: rgba(255,255,255,.1); color: #ffe08a; border-color: #d4a72c; }
+  body.theme-newyear footer.copyright, body.theme-newyear footer.copyright * { color: #c9d1ec !important; }
   body.theme-newyear header { background: linear-gradient(180deg, #050a24 0%, #101b4a 100%); border-bottom: 3px solid #d4a72c; position: sticky; }
   body.theme-newyear header > *:not(#hdrFireworks):not(#nyLights) { position: relative; z-index: 1; }   /* 標題、按鈕在小煙火上面 */
   #hdrFireworks { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
@@ -1071,6 +1074,18 @@
     padding: 10px 14px; margin-bottom: 14px; color: #14213d; font-family: "Noto Serif TC", "PMingLiU", serif; }
   #fireworks { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: -1; }   /* 在背景後面：不會擋到卡片、數字（老師截圖才看得清楚） */
   @media print { #fireworks { display: none; } }
+  /* 🎆 新年登入頁：校徽＋標題放在夜空裡（小煙火、七彩燈串），校徽保持原色放在金框圓章上 */
+  .ny-sky { position: relative; margin: -16px -16px 14px; padding: 18px 12px 34px; background: linear-gradient(180deg, #050a24 0%, #101b4a 100%);
+    border-radius: var(--radius) var(--radius) 0 0; overflow: hidden; }
+  .ny-sky > *:not(canvas):not(.xmas-lights) { position: relative; z-index: 1; }
+  .ny-sky canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
+  .ny-sky .ny-badge { width: 120px; height: 120px; margin: 0 auto 8px; border-radius: 50%; background: #fffaf0; border: 3px solid #d4a72c;
+    display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 4px rgba(212,167,44,.25), 0 0 26px 6px rgba(255,214,102,.45); animation: nyGlow 2.4s ease-in-out infinite; }
+  .ny-sky .ny-badge .sx.sx-login { width: 84px; height: 89px; }
+  .ny-sky h1 { color: #ffe08a !important; text-shadow: 0 0 10px rgba(255,200,80,.5); }
+  .ny-sky .xmas-lights { bottom: -4px; }
+  @keyframes nyGlow { 0%, 100% { box-shadow: 0 0 0 4px rgba(212,167,44,.25), 0 0 18px 4px rgba(255,214,102,.35); } 50% { box-shadow: 0 0 0 4px rgba(212,167,44,.4), 0 0 34px 10px rgba(255,214,102,.6); } }
+  @media (prefers-reduced-motion: reduce) { .ny-sky .ny-badge { animation: none; } }
 
 </style>
 </head>
@@ -15854,7 +15869,34 @@
     }
     requestAnimationFrame(frame);
   }
+  // 登入頁：把校徽和標題包進夜空（換季回來時拆掉、還原）
+  function nyLoginSky(on) {
+    var f = document.getElementById('loginForm'), sky = document.getElementById('nyLoginSky');
+    if (!f) return;
+    if (!on) {
+      if (!sky) return;
+      var c = sky.querySelector('canvas'); if (c) c._stop = true;
+      var bd = sky.querySelector('.ny-badge'); if (bd) { while (bd.firstChild) bd.parentNode.insertBefore(bd.firstChild, bd); bd.remove(); }
+      sky.querySelectorAll('canvas,.xmas-lights').forEach(function (e) { e.remove(); });
+      while (sky.firstChild) f.insertBefore(sky.firstChild, sky);
+      sky.remove(); return;
+    }
+    if (sky) return;
+    var logo = f.querySelector('.sx-login'), h1 = f.querySelector('h1'); if (!logo || !h1) return;
+    var box = logo.parentNode;   // 放校徽的那個 div
+    sky = document.createElement('div'); sky.id = 'nyLoginSky'; sky.className = 'ny-sky';
+    f.insertBefore(sky, box); sky.appendChild(box); sky.appendChild(h1);
+    var bd2 = document.createElement('div'); bd2.className = 'ny-badge'; box.insertBefore(bd2, logo); bd2.appendChild(logo);
+    var n = 12, h = ''; for (var i = 0; i < n; i++) h += '<i></i>';
+    var li = document.createElement('div'); li.className = 'xmas-lights ny-lights'; li.setAttribute('aria-hidden', 'true'); li.innerHTML = h; sky.appendChild(li);
+    var reduce = false; try { reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
+    if (!reduce) {
+      var cv = document.createElement('canvas'); cv.setAttribute('aria-hidden', 'true'); sky.insertBefore(cv, sky.firstChild);
+      fireworksOn(cv, { box: sky, add: true, glitter: true, n: 44, sp: 2.3, r: 1.8, decay: 0.016, g: 0.015, tail: 5, top: 0.1, span: 0.5, gap: [450, 1100], multi: 0.6, first: 150 });
+    }
+  }
   function newYearFireworks(on) {
+    nyLoginSky(on);
     var cv = document.getElementById('fireworks'), hc = document.getElementById('hdrFireworks');
     if (!on) { [cv, hc].forEach(function (c) { if (c) { c._stop = true; c.parentNode.removeChild(c); } }); return; }
     if (cv) return;
@@ -15862,7 +15904,7 @@
     cv = document.createElement('canvas'); cv.id = 'fireworks'; cv.setAttribute('aria-hidden', 'true');
     document.body.appendChild(cv);
     var big = window.innerWidth >= 700;
-    fireworksOn(cv, { rocket: true, glitter: true, n: big ? 90 : 55, sp: big ? 4.6 : 3.4, r: 2, decay: 0.011, g: 0.035, tail: 6, top: 0.12, span: 0.35, gap: [900, 2200], multi: 0.45, first: 400 });
+    fireworksOn(cv, { rocket: true, add: true, glitter: true, n: big ? 90 : 55, sp: big ? 4.6 : 3.4, r: 2, decay: 0.011, g: 0.035, tail: 6, top: 0.12, span: 0.35, gap: [900, 2200], multi: 0.45, first: 400 });
     var hd = document.querySelector('#app > header') || document.querySelector('header');
     if (hd) {
       hc = document.createElement('canvas'); hc.id = 'hdrFireworks'; hc.setAttribute('aria-hidden', 'true');
