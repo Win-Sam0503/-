@@ -8420,6 +8420,8 @@ function adminSetupRichMenu(token, adminPng, crewPng, teacherPng, teacherPng2) {
     { type: 'uri', label: '我的課表', uri: lineUrl_('lessons') },
   ];
   const btnB = [
+    { type: 'message', label: '打字訂貨', text: '打字訂貨' },
+    { type: 'message', label: '改訂單', text: '改訂單' },
     { type: 'message', label: '明天的課', text: '明天的課' },
     { type: 'message', label: '下週的課', text: '下週的課' },
     { type: 'message', label: '教學影片', text: '教學影片' },
@@ -8430,7 +8432,7 @@ function adminSetupRichMenu(token, adminPng, crewPng, teacherPng, teacherPng2) {
   if (tabbed) {
     const tabs = [{ type: 'richmenuswitch', label: '訂貨', richMenuAliasId: TEACHER_TAB_A, data: 'tab=a' }, { type: 'richmenuswitch', label: '更多', richMenuAliasId: TEACHER_TAB_B, data: 'tab=b' }];
     id = lineMakeMenu_(auth, '訂貨系統選單（訂貨）', '訂貨選單', lineTabAreas_(tabs, btnA, 3), teacherPng);
-    idB = lineMakeMenu_(auth, '訂貨系統選單（更多）', '訂貨選單', lineTabAreas_(tabs, btnB, 2), teacherPng2);
+    idB = lineMakeMenu_(auth, '訂貨系統選單（更多）', '訂貨選單', lineTabAreas_(tabs, btnB, 3), teacherPng2);
     lineAlias_(auth, TEACHER_TAB_A, id); lineAlias_(auth, TEACHER_TAB_B, idB);
   } else {
     // 舊版（6 格）：網頁沒畫圖就用舊的 RichMenu 檔
