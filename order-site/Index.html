@@ -4238,14 +4238,14 @@
     e.stopImmediatePropagation();
     var u = boardBase(data && data.boardUrl);
     if (!u) { msg('globalMsg', 'error', '還不知道網站網址：請管理者到「⚙️ 系統設定」貼上網頁應用程式網址並儲存，重新登入後再按一次「🏫 教室看板」。'); window.scrollTo(0, 0); return; }
-    var rows = [['🔁 電視・輪播（秒數在「系統設定 → 🔁 電視輪播設定」改）', u + '&tv=1&view=rotate'], ['🖥 一般（電腦、平板）', u], ['🔍 大字（螢幕離得遠）', u + '&big=1'], ['📺 電視（Google TV，沒有按鈕）', u + '&tv=1'], ['🚉 電視・車站風格', u + '&tv=1&led=1'], ['🚄 電視・高鐵風格', u + '&tv=1&style=hsr'], ['📅 電視・這週總課表（看誰還沒訂貨）', u + '&tv=1&view=week']];
+    var rows = [['🔁 電視・輪播（秒數在「系統設定 → 🔁 電視輪播設定」改）', u + '&tv=1&view=rotate'], ['🚄 電視・高鐵風格', u + '&tv=1&style=hsr'], ['📅 電視・這週總課表（看誰還沒訂貨）', u + '&tv=1&view=week']];
     $('globalMsg').innerHTML = '<div class="msg info" id="boardBox"><b>🏫 教室看板網址</b>（不用登入；點「打開」看，或按「📋 複製」傳到平板、電視）' +
       '<button type="button" class="ghost" data-bx="close" style="float:right">✕ 關閉</button>' +
       rows.map(function (r, k) {
         return '<div style="margin-top:8px"><b>' + r[0] + '</b><br><input readonly value="' + esc(r[1]) + '" style="width:100%;font-size:12px" onclick="this.select()">' +
           '<button type="button" data-bx="open" data-k="' + k + '">打開</button> <button type="button" data-bx="copy" data-k="' + k + '">📋 複製</button></div>';
       }).join('') +
-      '<div class="muted" style="margin-top:8px;font-size:12px">電視：在 Google TV 裝「TV Bro」，用手機的 Google TV App 鍵盤把「🔁 電視・輪播」（或「📺 電視」）網址貼到網址列，再加入書籤。</div></div>';
+      '<div class="muted" style="margin-top:8px;font-size:12px">電視：在 Google TV 裝「TV Bro」，用手機的 Google TV App 鍵盤把「🔁 電視・輪播」（或「🚄 電視・高鐵風格」）網址貼到網址列，再加入書籤。</div></div>';
     $('boardBox').onclick = function (ev) {
       var b = ev.target.closest('button[data-bx]'); if (!b) return;
       if (b.dataset.bx === 'close') { $('globalMsg').innerHTML = ''; return; }
