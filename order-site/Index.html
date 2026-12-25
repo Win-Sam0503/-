@@ -1044,7 +1044,18 @@
     --bg: #f6f5f1; --line: #e6e1d4; --radius: 16px;
     background-color: var(--bg);
   }
-  body.theme-newyear header { background: #14213d; border-bottom: 3px solid #d4a72c; }
+  body.theme-newyear header { background: linear-gradient(180deg, #050a24 0%, #101b4a 100%); border-bottom: 3px solid #d4a72c; position: sticky; }
+  body.theme-newyear header > *:not(#hdrFireworks):not(#nyLights) { position: relative; z-index: 1; }   /* 標題、按鈕在小煙火上面 */
+  #hdrFireworks { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
+  .ny-lights { background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='64' height='30' preserveAspectRatio='none'><path d='M0 6 Q16 16 32 6 T64 6' fill='none' stroke='%23d4a72c' stroke-width='2'/></svg>") repeat-x 0 0 / 64px 30px; z-index: 2; }
+  .ny-lights i:nth-child(7n+1) { --c: #ff3b3b; animation-delay: 0s; }
+  .ny-lights i:nth-child(7n+2) { --c: #ff9f1c; animation-delay: .25s; }
+  .ny-lights i:nth-child(7n+3) { --c: #ffe14d; animation-delay: .5s; }
+  .ny-lights i:nth-child(7n+4) { --c: #3ee07a; animation-delay: .75s; }
+  .ny-lights i:nth-child(7n+5) { --c: #3fc8ff; animation-delay: 1s; }
+  .ny-lights i:nth-child(7n+6) { --c: #5a7bff; animation-delay: 1.25s; }
+  .ny-lights i:nth-child(7n)   { --c: #d65bff; animation-delay: 1.5s; }
+  .ny-lights i { animation-duration: 1.2s; }
   body.theme-newyear header h1 { font-family: "Noto Serif TC", "PMingLiU", serif; letter-spacing: .04em; }
   body.theme-newyear nav button { border-color: rgba(255,255,255,.3); }
   body.theme-newyear nav button.active { background: #d4a72c; color: #14213d; border-color: #d4a72c; }
@@ -15769,63 +15780,95 @@
     document.body.appendChild(box);
   }
   
-  function xmasLights(on) {
-    var hd = document.querySelector('#app > header') || document.querySelector('header');
-    var old = document.getElementById('xmasLights');
+  // ny＝新年版：七彩燈串（金色電線、閃得比較快）
+  function xmasLights(on, ny) {
+    var hd = document.querySelector('#app > header') || document.querySelector('header'), id = ny ? 'nyLights' : 'xmasLights';
+    var old = document.getElementById(id);
     if (!on || !hd) { if (old) old.parentNode.removeChild(old); return; }
     if (old) return;
-    var d = document.createElement('div'); d.id = 'xmasLights'; d.className = 'xmas-lights'; d.setAttribute('aria-hidden', 'true');
+    var d = document.createElement('div'); d.id = id; d.className = 'xmas-lights' + (ny ? ' ny-lights' : ''); d.setAttribute('aria-hidden', 'true');
     var n = Math.max(10, Math.round(window.innerWidth / 32)), h = '';
     for (var i = 0; i < n; i++) h += '<i></i>';
     d.innerHTML = h;
     hd.appendChild(d);
   }
-  // 煙火：每 1.5～3.5 秒在上半部炸開一朵，粒子拖著短尾巴慢慢落下淡掉；畫面切走就停，減少動態時不放
-  function newYearFireworks(on) {
-    var cv = document.getElementById('fireworks');
-    if (!on) { if (cv) { cv._stop = true; cv.parentNode.removeChild(cv); } return; }
-    if (cv) return;
-    try { if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return; } catch (e) {}
-    cv = document.createElement('canvas'); cv.id = 'fireworks'; cv.setAttribute('aria-hidden', 'true');
-    document.body.appendChild(cv);
-    var ctx = cv.getContext('2d'), dpr = Math.min(window.devicePixelRatio || 1, 2), W = 0, H = 0, parts = [], next = 600, last = 0;
-    var COLORS = ['#e0a100', '#e63946', '#2a9d8f', '#2b7bd6', '#f3722c', '#9b5de5', '#d4a72c'];   // 淺色背景上也看得到的飽和色
-    function size() { W = window.innerWidth; H = window.innerHeight; cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); }
+  // 🎆 煙火（新年主題）：兩層
+  //   1. 背景（#fireworks，在卡片後面，不會擋到數字）：七彩大煙火，先有一道往上衝的火光，炸開後拖尾、閃爍金粉，偶爾連發
+  //   2. 上方標題列（#hdrFireworks，深藍夜空裡）：小煙火一直放
+  // 畫面切走就停；手機設定「減少動態效果」時不放
+  function fireworksOn(cv, o) {
+    var ctx = cv.getContext('2d'), dpr = Math.min(window.devicePixelRatio || 1, 2), W = 0, H = 0, rockets = [], parts = [], next = o.first || 500, last = 0;
+    var HUES = [0, 30, 50, 120, 190, 220, 280, 320];   // 紅、橘、金、綠、青、藍、紫、粉
+    function size() { var r = o.box ? o.box.getBoundingClientRect() : { width: window.innerWidth, height: window.innerHeight }; W = r.width; H = r.height; cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); }
     size(); window.addEventListener('resize', size);
-    function burst() {
-      var x = W * (0.15 + Math.random() * 0.7), y = H * (0.12 + Math.random() * 0.3);
-      var c = COLORS[Math.floor(Math.random() * COLORS.length)], c2 = COLORS[Math.floor(Math.random() * COLORS.length)];
-      var n = W < 700 ? 40 : 60, sp = W < 700 ? 3.2 : 4.2;
+    function pick() { return HUES[Math.floor(Math.random() * HUES.length)]; }
+    function launch() {
+      var x = W * (0.1 + Math.random() * 0.8), ty = H * (o.top + Math.random() * o.span);
+      if (o.rocket) rockets.push({ x: x, y: H, tx: x + (Math.random() - 0.5) * 40, ty: ty, h: pick() });
+      else explode(x, ty, pick());
+    }
+    function explode(x, y, h) {
+      var n = Math.round(o.n * (0.8 + Math.random() * 0.5)), sp = o.sp * (0.8 + Math.random() * 0.4), rainbow = Math.random() < 0.45, h2 = pick();
       for (var i = 0; i < n; i++) {
-        var a = Math.PI * 2 * i / n + Math.random() * 0.12, v = sp * (0.55 + Math.random() * 0.55);
-        parts.push({ x: x, y: y, px: x, py: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1, decay: 0.011 + Math.random() * 0.008, c: i % 3 ? c : c2, r: 1.5 + Math.random() * 1.2 });
+        var a = Math.PI * 2 * i / n + Math.random() * 0.1, v = sp * (0.5 + Math.random() * 0.6);
+        var hue = rainbow ? (i / n) * 360 : (i % 3 ? h : h2);   // 一半是整圈七彩，一半是兩色
+        parts.push({ x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1, decay: o.decay * (0.8 + Math.random() * 0.5), hue: hue, r: o.r * (0.7 + Math.random() * 0.6), tw: Math.random() < 0.35, tail: [] });
+      }
+      if (o.glitter) for (var k = 0; k < n / 2; k++) {   // 金粉：慢慢落、一閃一閃
+        var a2 = Math.random() * Math.PI * 2, v2 = sp * Math.random() * 0.5;
+        parts.push({ x: x, y: y, vx: Math.cos(a2) * v2, vy: Math.sin(a2) * v2, life: 1, decay: o.decay * 0.6, hue: 45, r: 1.1, tw: true, gold: true, tail: [] });
       }
     }
-    function tick() {   // 一格（約 1/60 秒）
+    function tick() {
+      ctx.globalCompositeOperation = 'source-over';
       ctx.clearRect(0, 0, W, H);
+      ctx.globalCompositeOperation = o.add ? 'lighter' : 'source-over';
+      for (var q = rockets.length - 1; q >= 0; q--) {
+        var rk = rockets[q]; rk.y -= o.sp * 1.6; rk.x += (rk.tx - rk.x) * 0.04;
+        ctx.globalAlpha = 0.9; ctx.fillStyle = 'hsl(' + rk.h + ',100%,75%)'; ctx.beginPath(); ctx.arc(rk.x, rk.y, o.r * 1.1, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = 0.35; ctx.fillRect(rk.x - 0.8, rk.y, 1.6, 26);
+        if (rk.y <= rk.ty) { explode(rk.x, rk.y, rk.h); rockets.splice(q, 1); }
+      }
       for (var i = parts.length - 1; i >= 0; i--) {
         var p = parts[i];
-        p.px = p.x; p.py = p.y;
-        p.vx *= 0.975; p.vy = p.vy * 0.975 + 0.04; p.x += p.vx; p.y += p.vy; p.life -= p.decay;
+        p.tail.push(p.x, p.y); if (p.tail.length > o.tail * 2) p.tail.splice(0, 2);
+        p.vx *= 0.972; p.vy = p.vy * 0.972 + o.g; p.x += p.vx; p.y += p.vy; p.life -= p.decay;
         if (p.life <= 0) { parts.splice(i, 1); continue; }
-        ctx.globalAlpha = Math.max(0, p.life) * 0.8;
-        ctx.strokeStyle = ctx.fillStyle = p.c; ctx.lineWidth = p.r;
-        ctx.beginPath(); ctx.moveTo(p.px - p.vx * 3, p.py - p.vy * 3); ctx.lineTo(p.x, p.y); ctx.stroke();
-        ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+        var al = Math.max(0, p.life) * (p.tw && Math.random() < 0.4 ? 0.25 : 0.95), col = p.gold ? 'hsl(45,100%,70%)' : 'hsl(' + p.hue + ',100%,' + (55 + (1 - p.life) * 20) + '%)';
+        ctx.strokeStyle = ctx.fillStyle = col; ctx.lineWidth = p.r;
+        if (p.tail.length >= 4) { ctx.globalAlpha = al * 0.5; ctx.beginPath(); ctx.moveTo(p.tail[0], p.tail[1]); for (var k = 2; k < p.tail.length; k += 2) ctx.lineTo(p.tail[k], p.tail[k + 1]); ctx.lineTo(p.x, p.y); ctx.stroke(); }
+        ctx.globalAlpha = al; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
       }
       ctx.globalAlpha = 1;
     }
     function frame(t) {
       if (cv._stop) return;
       var dt = Math.min(50, t - (last || t)); last = t;
-      if (!document.hidden) {
+      if (o.box && (o.box.offsetWidth !== Math.round(W) || o.box.offsetHeight !== Math.round(H))) size();   // 標題列一開始藏著（登入頁）、或折起來：跟著變大小
+      if (!document.hidden && W > 0 && H > 0) {
         next -= dt;
-        if (next <= 0) { burst(); next = 1500 + Math.random() * 2000; }
+        if (next <= 0) { launch(); if (Math.random() < o.multi) setTimeout(launch, 250 + Math.random() * 400); next = o.gap[0] + Math.random() * (o.gap[1] - o.gap[0]); }
         tick();
       }
       requestAnimationFrame(frame);
     }
     requestAnimationFrame(frame);
+  }
+  function newYearFireworks(on) {
+    var cv = document.getElementById('fireworks'), hc = document.getElementById('hdrFireworks');
+    if (!on) { [cv, hc].forEach(function (c) { if (c) { c._stop = true; c.parentNode.removeChild(c); } }); return; }
+    if (cv) return;
+    try { if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return; } catch (e) {}
+    cv = document.createElement('canvas'); cv.id = 'fireworks'; cv.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(cv);
+    var big = window.innerWidth >= 700;
+    fireworksOn(cv, { rocket: true, glitter: true, n: big ? 90 : 55, sp: big ? 4.6 : 3.4, r: 2, decay: 0.011, g: 0.035, tail: 6, top: 0.12, span: 0.35, gap: [900, 2200], multi: 0.45, first: 400 });
+    var hd = document.querySelector('#app > header') || document.querySelector('header');
+    if (hd) {
+      hc = document.createElement('canvas'); hc.id = 'hdrFireworks'; hc.setAttribute('aria-hidden', 'true');
+      hd.insertBefore(hc, hd.firstChild);
+      fireworksOn(hc, { box: hd, add: true, glitter: true, n: 40, sp: 2.1, r: 1.8, decay: 0.017, g: 0.015, tail: 5, top: 0.25, span: 0.45, gap: [400, 1000], multi: 0.6, first: 200 });
+    }
   }
   // 季節主題：依今天的日期自動換（12/1～12/25 聖誕、12/26～1/31 新年）；LINE 選單圖也照這個畫（menuTheme）。測試用：localStorage「ckOrder.theme」設 xmas／newyear／off
   /** 現在是哪個季節主題：'xmas'（12/1～12/25）、'newyear'（12/26～1/31）、''；localStorage「ckOrder.theme」可以蓋掉（測試用） */
@@ -15843,7 +15886,7 @@
     var t = seasonNow();
     document.body.classList.toggle('theme-xmas', t === 'xmas');
     document.body.classList.toggle('theme-newyear', t === 'newyear');
-    xmasSnow(t === 'xmas'); xmasLights(t === 'xmas'); newYearFireworks(t === 'newyear');
+    xmasSnow(t === 'xmas'); xmasLights(t === 'xmas'); xmasLights(t === 'newyear', true); newYearFireworks(t === 'newyear');
     var v = document.getElementById('viewOrder'), b = document.getElementById('seasonBanner');
     if (b) b.parentNode.removeChild(b);
     if (v && t) {
