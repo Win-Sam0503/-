@@ -6008,7 +6008,12 @@ const GAME_STAGES_ = 5, GAME_DAILY_CAP_ = 10;
 // 小遊戲：catch 接食材、memo 翻牌配對、sort 食材分類快手、unit 單位換算挑戰、recipe 食譜步驟排序
 const GAMES_ = ['catch', 'memo', 'sort', 'unit', 'recipe'];
 // 季節限定小遊戲：ginger 薑餅屋備料（只有 12 月能玩）；不算進「闖關王」的總關數，5 關全破拿限定徽章「🍪 薑餅屋師傅」
-const SEASON_GAMES_ = { ginger: 12 };
+const SEASON_GAMES_ = { ginger: 12, hongbao: 'ny', fwork: 'ny', horse: 'ny' };
+// 新年限定（12/26～2 月底）：hongbao 接紅包、fwork 放煙火、horse 馬到成功；各自 5 關全破拿限定徽章
+function seasonOpen_(game) {
+  const v = SEASON_GAMES_[game], d = today_(), m = d.getMonth() + 1, md = m * 100 + d.getDate();
+  return v === 'ny' ? (md >= 1226 || m === 1 || m === 2) : m === v;
+}
 // 後來加的小遊戲：serve 餐廳出餐。一樣拿經驗值，但不算進「闖關王」的總關數（不然老師已經拿到的闖關王會不見）
 const EXTRA_GAMES_ = ['serve', 'shop'];   // shop：開店大冒險
 
@@ -6161,6 +6166,11 @@ function badgesOf_(t) {
   // 🍪 12 月限定小遊戲「薑餅屋備料」5 關全破；12 月才顯示，拿到的永遠留著
   const gingerGot = (gm.ginger || 0) >= GAME_STAGES_;
   if (gingerGot || today_().getMonth() + 1 === 12) out.push({ k: 'ginger', ico: '🍪', name: '薑餅屋師傅', how: '12 月限定小遊戲「薑餅屋備料」5 關全破（已過 ' + (gm.ginger || 0) + '／' + GAME_STAGES_ + ' 關）', got: gingerGot, limited: true, cur: gm.ginger || 0, goal: GAME_STAGES_, unit: '關' });
+  // 🧧 新年限定小遊戲：各自 5 關全破拿一個；新年期間才顯示，拿到的永遠留著
+  [['hongbao', '🧧', '紅包接不完', '接紅包'], ['fwork', '🎆', '煙火大師', '放煙火'], ['horse', '🐎', '馬到成功', '馬到成功']].forEach(function (G) {
+    const got = (gm[G[0]] || 0) >= GAME_STAGES_;
+    if (got || seasonOpen_(G[0])) out.push({ k: G[0], ico: G[1], name: G[2], how: '新年限定小遊戲「' + G[3] + '」5 關全破（已過 ' + (gm[G[0]] || 0) + '／' + GAME_STAGES_ + ' 關）', got: got, limited: true, cur: gm[G[0]] || 0, goal: GAME_STAGES_ });
+  });
   // 🎄 期間限定：還沒開始或進行中的都顯示；過了沒拿到就不顯示
   const td = dateStr_(today_()), lim = t.lim || [];
   LIMITED_.forEach(function (L) {
@@ -6215,7 +6225,7 @@ function gameState_(account) {
 function gameClear(token, game, stage) {
   const account = auth_(token, false, false, true);
   if (GAMES_.indexOf(game) < 0 && EXTRA_GAMES_.indexOf(game) < 0 && !SEASON_GAMES_[game]) throw new Error('沒有這個遊戲。');
-  if (SEASON_GAMES_[game] && today_().getMonth() + 1 !== SEASON_GAMES_[game]) throw new Error('這是 ' + SEASON_GAMES_[game] + ' 月限定的遊戲，現在不能玩喔。');
+  if (SEASON_GAMES_[game] && !seasonOpen_(game)) throw new Error((SEASON_GAMES_[game] === 'ny' ? '這是新年限定（12/26～2 月）' : '這是 ' + SEASON_GAMES_[game] + ' 月限定') + '的遊戲，現在不能玩喔。');
   stage = Number(stage);
   const lock = LockService.getScriptLock(); lock.waitLock(10000);
   try {
@@ -6512,7 +6522,7 @@ function adminWeekReportSaved(token, name) {
 }
 
 // =================== 🏆 老師成就（管理者）：等級、經驗值來源、遊戲闖關、徽章，加上升等和徽章的規則 ===================
-const GAME_NAMES_ = { shop: '🎲 開店大冒險', serve: '🍳 餐廳出餐', memo: '🃏 翻牌配對', catch: '🧺 接食材', sort: '🗂️ 食材分類快手', unit: '⚖️ 單位換算挑戰', recipe: '🍰 食譜步驟排序', ginger: '🍪 薑餅屋備料（12 月限定）' };
+const GAME_NAMES_ = { hongbao: '🧧 接紅包', fwork: '🎆 放煙火', horse: '🐎 馬到成功', shop: '🎲 開店大冒險', serve: '🍳 餐廳出餐', memo: '🃏 翻牌配對', catch: '🧺 接食材', sort: '🗂️ 食材分類快手', unit: '⚖️ 單位換算挑戰', recipe: '🍰 食譜步驟排序', ginger: '🍪 薑餅屋備料（12 月限定）' };
 function adminAchievements(token) {
   auth_(token, true);
   const all = orderStatsAll_(false), names = (bootStatic_().teachers || []).slice();

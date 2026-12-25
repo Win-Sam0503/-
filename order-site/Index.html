@@ -345,6 +345,26 @@
   .gb-recipe { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
   .gb-recipe span { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 999px; background: #fff; border: 1px solid var(--line); font-size: 15px; }
   .gb-recipe span.done { background: #ecfdf3; border-color: #22c55e; color: #15803d; }
+  /* 🎆 新年限定小遊戲 */
+  .ny-area { position: relative; height: 360px; border-radius: 14px; overflow: hidden; background: linear-gradient(180deg, #050a24 0%, #14215a 75%, #3a2a5a 100%); border: 2px solid #d4a72c; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+  .ny-area.playing { touch-action: none; }
+  #hbArea.playing { cursor: none; }
+  .ny-bag { position: absolute; bottom: 6px; left: 50%; font-size: 46px; line-height: 1; transform: translateX(-50%); will-change: left; }
+  .ny-area .gm-it { position: absolute; top: 0; font-size: 32px; line-height: 1; will-change: transform; pointer-events: none; }
+  .ny-area .gm-pop { position: absolute; font-weight: 800; font-size: 20px; pointer-events: none; animation: gmPop .7s ease-out forwards; text-shadow: 0 0 4px #000; }
+  .ny-msg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 22px; font-weight: 800; color: #ffe08a; background: rgba(5,10,36,.55); white-space: pre-line; padding: 10px; z-index: 3; }
+  .ny-msg.hidden { display: none; }
+  .fw-t { position: absolute; font-size: 38px; line-height: 1; cursor: pointer; transform: translate(-50%, -50%); animation: fwIn .25s ease-out; -webkit-tap-highlight-color: transparent; }
+  .fw-spark { position: absolute; width: 6px; height: 6px; border-radius: 50%; pointer-events: none; animation: fwSpark .8s ease-out forwards; }
+  @keyframes fwIn { from { transform: translate(-50%, -50%) scale(.3); } to { transform: translate(-50%, -50%) scale(1); } }
+  @keyframes fwSpark { to { transform: translate(var(--dx), var(--dy)); opacity: 0; } }
+  #hrCanvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .fd-box { text-align: center; padding: 18px 10px; border-radius: 14px; background: linear-gradient(180deg, #7a1020, #b8202f); color: #ffe08a; border: 2px solid #d4a72c; }
+  .fd-tube { font-size: 64px; line-height: 1; display: inline-block; }
+  .fd-tube.shake { animation: fdShake .12s linear 8; }
+  @keyframes fdShake { 0% { transform: rotate(-12deg); } 50% { transform: rotate(12deg); } 100% { transform: rotate(-12deg); } }
+  .fd-text { font-size: 18px; font-weight: 800; margin: 12px 0; white-space: pre-line; min-height: 3em; font-family: "Noto Serif TC", "PMingLiU", serif; }
+  .fd-text b { display: block; font-size: 30px; color: #fff3c4; margin-bottom: 4px; }
   /* 🏅 準時達人、徽章收藏冊 */
   .st-row { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
   .st-pill { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; background: #f9fafb; border: 1px solid var(--line); font-weight: 700; }
@@ -1456,6 +1476,32 @@
         <div id="gbRecipe" class="gb-recipe"></div>
         <div class="row" style="margin:8px 0;gap:12px;align-items:center"><button type="button" class="btn" id="gbStart">▶ 開始</button><span id="gbTime" class="muted" style="margin-left:12px;font-size:18px;font-weight:700">⏱ 40 秒</span><span style="flex:1"></span><span id="gbBest" class="small"></span></div>
         <div id="gbArea" aria-label="薑餅屋備料遊戲區"><div id="gbBasket">🧺</div><div id="gbMsg">按「▶ 開始」</div></div>
+      </details>
+      <details class="panel game-fold hidden ny-game" id="hbPanel" style="padding:12px 16px">
+        <summary><h2 style="margin:0;font-size:17px;display:inline">🎆 新年限定：🧧 接紅包</h2> <span class="small muted" id="hbFoldInfo">點開來玩</span></summary>
+        <div class="small muted">左右移動錢包接紅包！🧧 +1、💰 +3，<b>接到 🧨 鞭炮扣 3 秒</b>。時間內接夠就過關，5 關都過拿限定徽章「🧧 紅包接不完」。</div>
+        <div class="stage-row" id="hbStages"></div><div class="small" id="hbGoal" style="font-weight:700"></div>
+        <div class="row" style="margin:8px 0;gap:12px;align-items:center"><button type="button" class="btn" id="hbStart">▶ 開始</button><b id="hbScore" style="margin-left:12px;font-size:18px"></b><span id="hbTime" class="muted" style="margin-left:12px;font-size:18px;font-weight:700"></span><span style="flex:1"></span><span id="hbBest" class="small muted"></span></div>
+        <div id="hbArea" class="ny-area" aria-label="🧧 接紅包遊戲區"><div id="hbBag" class="ny-bag">👝</div><div id="hbMsg" class="ny-msg">按「▶ 開始」</div></div>
+      </details>
+      <details class="panel game-fold hidden ny-game" id="fwPanel" style="padding:12px 16px">
+        <summary><h2 style="margin:0;font-size:17px;display:inline">🎆 新年限定：🎆 放煙火</h2> <span class="small muted" id="fwFoldInfo">點開來玩</span></summary>
+        <div class="small muted">夜空會冒出 🎆，<b>趁它還沒消失快點下去</b>，就會炸開一朵煙火！點到 💣 扣 2 分。時間內點夠就過關，5 關都過拿限定徽章「🎆 煙火大師」。</div>
+        <div class="stage-row" id="fwStages"></div><div class="small" id="fwGoal" style="font-weight:700"></div>
+        <div class="row" style="margin:8px 0;gap:12px;align-items:center"><button type="button" class="btn" id="fwStart">▶ 開始</button><b id="fwScore" style="margin-left:12px;font-size:18px"></b><span id="fwTime" class="muted" style="margin-left:12px;font-size:18px;font-weight:700"></span><span style="flex:1"></span><span id="fwBest" class="small muted"></span></div>
+        <div id="fwArea" class="ny-area" aria-label="🎆 放煙火遊戲區"><div id="fwMsg" class="ny-msg">按「▶ 開始」</div></div>
+      </details>
+      <details class="panel game-fold hidden ny-game" id="hrPanel" style="padding:12px 16px">
+        <summary><h2 style="margin:0;font-size:17px;display:inline">🎆 新年限定：🐎 馬到成功</h2> <span class="small muted" id="hrFoldInfo">點開來玩</span></summary>
+        <div class="small muted">小馬一直往前跑，<b>點畫面（或按空白鍵）跳過</b> 🧨🪨🏮 障礙物，順便吃 🍊 加 10 公尺。跑到目標距離就過關，5 關都過拿限定徽章「🐎 馬到成功」。</div>
+        <div class="stage-row" id="hrStages"></div><div class="small" id="hrGoal" style="font-weight:700"></div>
+        <div class="row" style="margin:8px 0;gap:12px;align-items:center"><button type="button" class="btn" id="hrStart">▶ 開始</button><b id="hrScore" style="margin-left:12px;font-size:18px"></b><span id="hrTime" class="muted" style="margin-left:12px;font-size:18px;font-weight:700"></span><span style="flex:1"></span><span id="hrBest" class="small muted"></span></div>
+        <div id="hrArea" class="ny-area" aria-label="🐎 馬到成功遊戲區"><canvas id="hrCanvas"></canvas><div id="hrMsg" class="ny-msg">按「▶ 開始」</div></div>
+      </details>
+      <details class="panel game-fold hidden ny-game" id="fdPanel" style="padding:12px 16px">
+        <summary><h2 style="margin:0;font-size:17px;display:inline">🎆 新年限定：🎋 新年抽籤</h2> <span class="small muted" id="fdFoldInfo">每天抽一支</span></summary>
+        <div class="small muted">每天可以抽一支新年籤，看看今天的運勢！（好玩的，不算經驗值）</div>
+        <div id="fdBox" class="fd-box"><div id="fdTube" class="fd-tube">🎋</div><div id="fdText" class="fd-text">搖一搖，抽一支新年籤</div><button type="button" class="btn" id="fdBtn">🎋 抽一支</button></div>
       </details>
       <details class="panel game-fold" id="soPanel" style="padding:12px 16px">
         <summary><h2 style="margin:0;font-size:17px;display:inline">🎮 小遊戲：🗂️ 食材分類快手</h2> <span class="small muted" id="soFoldInfo">點開來玩</span></summary>
@@ -3356,7 +3402,7 @@
   function stageRow(game, cur, onPick) {
     var max = stageMax(game), n = (myStats && myStats.game && myStats.game.stages) || 5, h = '';
     for (var i = 1; i <= n; i++) h += '<button type="button" data-stage="' + i + '" class="' + (i === cur ? 'cur ' : '') + (i <= max ? 'done' : '') + '"' + (i > max + 1 ? ' disabled title="先過前一關"' : '') + '>' + (i <= max ? '✅ ' : i > max + 1 ? '🔒 ' : '') + i + '</button>';
-    var PX = { catch: 'gm', memo: 'mm', sort: 'so', unit: 'un', recipe: 'rc', ginger: 'gb', serve: 'sv', shop: 'sh' }[game];
+    var PX = { catch: 'gm', memo: 'mm', sort: 'so', unit: 'un', recipe: 'rc', ginger: 'gb', serve: 'sv', shop: 'sh', hongbao: 'hb', fwork: 'fw', horse: 'hr' }[game];
     var el = $(PX + 'Stages'); el.innerHTML = '<span class="small muted">闖關：</span>' + h;
     var fi = $(PX + 'FoldInfo'); if (fi) fi.textContent = (max ? '已過 ' + max + '／' + n + ' 關' + (max >= n ? ' 🏆' : '') : '還沒闖關') + '・點開來玩';
     el.onclick = function (e) { var b = e.target.closest('[data-stage]'); if (b && !b.disabled) onPick(Number(b.getAttribute('data-stage'))); };
@@ -3655,6 +3701,254 @@
       if (on && !run) { showBest(); pickStage(Math.min(5, stageMax('ginger') + 1)); }
     };
     document.querySelector('#nav button[data-view="viewGames"]').addEventListener('click', function () { setTimeout(window.gingerRefresh, 0); });
+  })();
+
+  // =================== 🎆 新年限定小遊戲（12/26～2 月，在「🎮 遊戲」頁）：🧧 接紅包、🎆 放煙火、🐎 馬到成功、🎋 新年抽籤 ===================
+  (function nyGames() {
+    function nyOn() { var m = new Date().getMonth() + 1; return seasonNow() === 'newyear' || m === 2; }
+    function bestOf(k) { try { return JSON.parse(localStorage.getItem('ckOrder.nyBest.' + k + '.' + (data ? data.account : '')) || 'null'); } catch (e) { return null; } }
+    function saveBest(k, v) { try { localStorage.setItem('ckOrder.nyBest.' + k + '.' + (data ? data.account : ''), JSON.stringify(v)); } catch (e) {} }
+    function pop(area, x, y, txt, color) {
+      var p = document.createElement('div'); p.className = 'gm-pop'; p.textContent = txt; p.style.left = x + 'px'; p.style.top = y + 'px'; p.style.color = color; area.appendChild(p);
+      setTimeout(function () { p.remove(); }, 750);
+    }
+    // 共用：選關、開始／結束、過關回報
+    function makeGame(o) {
+      var px = o.px, area = $(px + 'Area'), msgEl = $(px + 'Msg'), stage = 1, run = null;
+      function pick(k) {
+        if (run) return; stage = k; stageRow(o.game, stage, pick);
+        $(px + 'Goal').textContent = '🎯 ' + STAGE_NAMES[k] + '：' + o.goal(o.S[k]);
+        $(px + 'Score').textContent = ''; $(px + 'Time').textContent = o.S[k].sec ? '⏱ ' + o.S[k].sec + ' 秒' : '';
+      }
+      function showBest() { var b = bestOf(o.game); $(px + 'Best').textContent = b ? '🏆 最好：第 ' + b.stage + ' 關 ' + b.v + o.unit : ''; }
+      function end(why, val) {
+        if (!run) return;
+        var stg = run.stage; o.stop(run); area.classList.remove('playing'); run = null;
+        var pass = why === 'win';
+        if (pass) {
+          stageClear(o.game, stg, function (r) { if (stg < 5 && r.max >= stg) pick(stg + 1); else pick(stg); });
+          var b = bestOf(o.game); if (!b || stg > b.stage || (stg === b.stage && val > b.v)) saveBest(o.game, { stage: stg, v: val });
+          if (typeof eggRain === 'function') eggRain(o.rain, 26, 6000);
+        } else stageRow(o.game, stage, pick);
+        showBest();
+        msgEl.textContent = why === 'stop' ? '暫停了，再按「▶ 開始」重新玩' : pass ? o.winText + '\n✅ 通過' + STAGE_NAMES[stg] + (stg < 5 ? '\n按「▶ 開始」挑戰下一關' : '\n🏆 5 關全破！') : o.loseText(val) + '\n按「▶ 再玩一次」';
+        msgEl.classList.remove('hidden');
+        $(px + 'Start').textContent = pass ? '▶ 開始' : '▶ 再玩一次';
+      }
+      function start() {
+        if (run) end('stop');
+        msgEl.classList.add('hidden'); area.classList.add('playing');
+        $(px + 'Stages').querySelectorAll('button').forEach(function (b) { b.disabled = true; });
+        $(px + 'Start').textContent = '↻ 重來';
+        run = { stage: stage, c: o.S[stage], t0: performance.now(), last: performance.now(), raf: 0 };
+        run.alive = function () { return run && !$('viewGames').classList.contains('hidden') && !document.hidden && $(px + 'Panel').open; };
+        run.end = end;
+        o.start(run, area);
+      }
+      $(px + 'Start').addEventListener('click', start);
+      return { refresh: function () { if (!run) { showBest(); pick(Math.min(5, stageMax(o.game) + 1)); } } };
+    }
+
+    // ---------- 🧧 接紅包：左右移動錢袋，時間內接夠紅包 ----------
+    var hbBag = $('hbBag'), hbX = 0.5, hbKeys = {};
+    function hbSet(fx) { hbX = Math.max(0.05, Math.min(0.95, fx)); hbBag.style.left = (hbX * 100) + '%'; }
+    (function () {
+      var a = $('hbArea');
+      var f = function (e) { if (!a.classList.contains('playing')) return; var r = a.getBoundingClientRect(); hbSet(((e.touches ? e.touches[0].clientX : e.clientX) - r.left) / r.width); };
+      a.addEventListener('mousemove', f); a.addEventListener('touchstart', f, { passive: true }); a.addEventListener('touchmove', f, { passive: true });
+      document.addEventListener('keydown', function (e) { if (!a.classList.contains('playing') || !/^Arrow(Left|Right)$/.test(e.key)) return; hbKeys[e.key] = 1; e.preventDefault(); });
+      document.addEventListener('keyup', function (e) { delete hbKeys[e.key]; });
+    })();
+    var HB = makeGame({
+      game: 'hongbao', px: 'hb', unit: ' 個', rain: ['🧧', '💰', '🎉', '🍊', '✨'], winText: '🧧 紅包接滿啦！恭喜發財！',
+      S: [null, { need: 15, sec: 30, sp: 1, bad: .16 }, { need: 22, sec: 30, sp: 1.15, bad: .2 }, { need: 30, sec: 35, sp: 1.3, bad: .24 }, { need: 38, sec: 35, sp: 1.45, bad: .27 }, { need: 48, sec: 40, sp: 1.6, bad: .3 }],
+      goal: function (c) { return c.sec + ' 秒內接到 ' + c.need + ' 個紅包' + (c.sp > 1 ? '，掉落速度 ×' + c.sp : ''); },
+      loseText: function (v) { return '時間到！接到 ' + v + ' 個'; },
+      stop: function (run) { cancelAnimationFrame(run.raf); (run.items || []).forEach(function (it) { it.el.remove(); }); },
+      start: function (run, area) {
+        var c = run.c, W = area.clientWidth, H = area.clientHeight; run.items = []; run.spawn = 0; run.got = 0; run.bonus = 0; hbSet(0.5);
+        $('hbScore').textContent = '🧧 0／' + c.need;
+        var tick = function (now) {
+          if (!run.alive()) { run.end('stop'); return; }
+          var dt = Math.min(50, now - run.last) / 1000, el = (now - run.t0) / 1000, left = Math.max(0, c.sec + run.bonus - el); run.last = now;
+          $('hbTime').textContent = '⏱ ' + Math.ceil(left) + ' 秒';
+          if (left <= 0) { run.end('time', run.got); return; }
+          if (hbKeys.ArrowLeft) hbSet(hbX - dt * 1.2); if (hbKeys.ArrowRight) hbSet(hbX + dt * 1.2);
+          run.spawn -= dt;
+          if (run.spawn <= 0) {
+            run.spawn = Math.max(0.3, 0.62 - el * 0.008);
+            var r = Math.random(), ico = r < c.bad ? '🧨' : r < c.bad + 0.1 ? '💰' : '🧧';
+            var e = document.createElement('div'); e.className = 'gm-it'; e.textContent = ico; var x = 16 + Math.random() * (W - 48); e.style.left = x + 'px'; area.appendChild(e);
+            run.items.push({ el: e, x: x, y: -36, v: (140 + el * 5) * c.sp * (0.85 + Math.random() * 0.35), ico: ico });
+          }
+          var bx = hbX * W;
+          run.items = run.items.filter(function (it) {
+            it.y += it.v * dt; it.el.style.transform = 'translateY(' + it.y + 'px)';
+            if (it.y > H - 70 && it.y < H - 20 && Math.abs(it.x + 16 - bx) < 42) {
+              if (it.ico === '🧨') { run.bonus -= 3; pop(area, it.x, H - 90, '💥 -3 秒', '#ff6b6b'); }
+              else { var g = it.ico === '💰' ? 3 : 1; run.got += g; pop(area, it.x, H - 90, '+' + g, '#ffe08a'); }
+              $('hbScore').textContent = '🧧 ' + run.got + '／' + c.need;
+              it.el.remove(); return false;
+            }
+            if (it.y > H) { it.el.remove(); return false; }
+            return true;
+          });
+          if (run.got >= c.need) { run.end('win', Math.round((performance.now() - run.t0) / 1000) ? run.got : run.got); return; }
+          run.raf = requestAnimationFrame(tick);
+        };
+        run.raf = requestAnimationFrame(tick);
+      }
+    });
+
+    // ---------- 🎆 放煙火：點夜空裡冒出來的 🎆，炸開煙火 ----------
+    var FWC = ['#ff3b3b', '#ff9f1c', '#ffe14d', '#3ee07a', '#3fc8ff', '#5a7bff', '#d65bff', '#ff6bb5'];
+    function fwBurst(area, x, y) {
+      var c1 = FWC[Math.floor(Math.random() * FWC.length)], c2 = FWC[Math.floor(Math.random() * FWC.length)];
+      for (var i = 0; i < 18; i++) {
+        var a = Math.PI * 2 * i / 18, d = 40 + Math.random() * 30, s = document.createElement('div'); s.className = 'fw-spark';
+        s.style.left = x + 'px'; s.style.top = y + 'px'; s.style.background = i % 2 ? c1 : c2; s.style.boxShadow = '0 0 6px ' + (i % 2 ? c1 : c2);
+        s.style.setProperty('--dx', (Math.cos(a) * d) + 'px'); s.style.setProperty('--dy', (Math.sin(a) * d) + 'px');
+        area.appendChild(s); setTimeout(function (n) { return function () { n.remove(); }; }(s), 850);
+      }
+    }
+    var FW = makeGame({
+      game: 'fwork', px: 'fw', unit: ' 分', rain: ['🎆', '🎇', '✨', '🎉'], winText: '🎆 夜空好漂亮！',
+      S: [null, { need: 12, sec: 30, life: 1.6, gap: .7, bad: 0 }, { need: 18, sec: 30, life: 1.35, gap: .6, bad: .12 }, { need: 24, sec: 30, life: 1.15, gap: .5, bad: .16 }, { need: 30, sec: 30, life: 1, gap: .42, bad: .2 }, { need: 36, sec: 30, life: .85, gap: .36, bad: .24 }],
+      goal: function (c) { return c.sec + ' 秒內放 ' + c.need + ' 朵煙火' + (c.bad ? '（小心 💣）' : '') + '，🎆 ' + c.life + ' 秒就消失'; },
+      loseText: function (v) { return '時間到！放了 ' + v + ' 朵'; },
+      stop: function (run) { cancelAnimationFrame(run.raf); clearTimeout(run.to); (run.ts || []).forEach(function (t) { t.el.remove(); }); },
+      start: function (run, area) {
+        var c = run.c, W = area.clientWidth, H = area.clientHeight; run.ts = []; run.score = 0; run.spawn = 0;
+        $('fwScore').textContent = '🎆 0／' + c.need;
+        var hit = function (t) {
+          if (!run || t.done) return; t.done = true; t.el.remove();
+          if (t.bad) { run.score = Math.max(0, run.score - 2); pop(area, t.x, t.y - 20, '💥 -2', '#ff6b6b'); }
+          else { run.score++; fwBurst(area, t.x, t.y); }
+          $('fwScore').textContent = '🎆 ' + run.score + '／' + c.need;
+          if (run.score >= c.need) run.end('win', run.score);
+        };
+        var tick = function (now) {
+          if (!run || !run.alive()) { if (run) run.end('stop'); return; }
+          var dt = Math.min(50, now - run.last) / 1000, el = (now - run.t0) / 1000, left = Math.max(0, c.sec - el); run.last = now;
+          $('fwTime').textContent = '⏱ ' + Math.ceil(left) + ' 秒';
+          if (left <= 0) { run.end('time', run.score); return; }
+          run.spawn -= dt;
+          if (run.spawn <= 0) {
+            run.spawn = c.gap * (0.7 + Math.random() * 0.6);
+            var bad = Math.random() < c.bad, x = 30 + Math.random() * (W - 60), y = 30 + Math.random() * (H - 70);
+            var e = document.createElement('div'); e.className = 'fw-t'; e.textContent = bad ? '💣' : '🎆'; e.style.left = x + 'px'; e.style.top = y + 'px';
+            var t = { el: e, x: x, y: y, bad: bad, born: now };
+            e.addEventListener('pointerdown', function (ev) { ev.preventDefault(); hit(t); });
+            area.appendChild(e); run.ts.push(t);
+          }
+          run.ts = run.ts.filter(function (t) {
+            if (t.done) return false;
+            var age = (now - t.born) / 1000;
+            if (age > c.life) { t.el.remove(); return false; }
+            if (age > c.life * 0.6) t.el.style.opacity = String(1 - (age - c.life * 0.6) / (c.life * 0.4));
+            return true;
+          });
+          if (run) run.raf = requestAnimationFrame(tick);
+        };
+        run.raf = requestAnimationFrame(tick);
+      }
+    });
+
+    // ---------- 🐎 馬到成功：點一下跳過障礙物，跑到目標距離 ----------
+    var hrJump = null;
+    (function () {
+      var a = $('hrArea');
+      a.addEventListener('pointerdown', function (e) { if (a.classList.contains('playing') && hrJump) { e.preventDefault(); hrJump(); } });
+      document.addEventListener('keydown', function (e) { if (a.classList.contains('playing') && hrJump && (e.key === ' ' || e.key === 'ArrowUp')) { e.preventDefault(); hrJump(); } });
+    })();
+    var HR = makeGame({
+      game: 'horse', px: 'hr', unit: ' 公尺', rain: ['🐎', '🧧', '🎉', '✨', '🍊'], winText: '🐎 馬到成功！',
+      S: [null, { need: 300, sp: 1 }, { need: 450, sp: 1.12 }, { need: 600, sp: 1.25 }, { need: 800, sp: 1.38 }, { need: 1000, sp: 1.5 }],
+      goal: function (c) { return '跑到 ' + c.need + ' 公尺' + (c.sp > 1 ? '，速度 ×' + c.sp : ''); },
+      loseText: function (v) { return '撞到了！跑了 ' + v + ' 公尺'; },
+      stop: function (run) { cancelAnimationFrame(run.raf); hrJump = null; },
+      start: function (run, area) {
+        var cv = $('hrCanvas'), ctx = cv.getContext('2d'), dpr = Math.min(window.devicePixelRatio || 1, 2), W = area.clientWidth, H = area.clientHeight, c = run.c;
+        cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        var G = H - 50, hx = 60, hy = 0, vy = 0, dist = 0, obs = [], next = 1.2, stars = [];
+        for (var i = 0; i < 40; i++) stars.push([Math.random() * W, Math.random() * (G - 60), Math.random()]);
+        hrJump = function () { if (hy === 0) vy = 640; };
+        $('hrScore').textContent = '🐎 0／' + c.need + ' 公尺'; $('hrTime').textContent = '';
+        var draw = function () {
+          ctx.clearRect(0, 0, W, H);
+          stars.forEach(function (s) { ctx.globalAlpha = 0.4 + 0.6 * Math.abs(Math.sin(performance.now() / 600 + s[2] * 6)); ctx.fillStyle = '#ffe08a'; ctx.fillRect(s[0], s[1], 2, 2); });
+          ctx.globalAlpha = 1; ctx.fillStyle = '#1b2a66'; ctx.fillRect(0, G, W, H - G); ctx.fillStyle = '#d4a72c'; ctx.fillRect(0, G, W, 3);
+          ctx.font = '34px serif'; ctx.textBaseline = 'bottom';
+          obs.forEach(function (o) { ctx.fillText(o.ico, o.x, G + 2); });
+          ctx.save(); ctx.translate(hx + 40, G - hy + 2); ctx.scale(-1, 1); ctx.font = '44px serif'; ctx.fillText('🐎', 0, 0); ctx.restore();
+        };
+        var tick = function (now) {
+          if (!run.alive()) { run.end('stop'); return; }
+          var dt = Math.min(40, now - run.last) / 1000, el = (now - run.t0) / 1000; run.last = now;
+          var sp = (230 + el * 4) * c.sp;
+          dist += sp * dt / 10;
+          vy -= 1900 * dt; hy = Math.max(0, hy + vy * dt); if (hy === 0) vy = 0;
+          next -= dt;
+          if (next <= 0) {
+            var good = Math.random() < 0.2; obs.push({ x: W + 10, ico: good ? '🍊' : ['🧨', '🪨', '🏮'][Math.floor(Math.random() * 3)], good: good, y: good ? 60 + Math.random() * 40 : 0 });
+            next = (0.9 + Math.random() * 0.9) / Math.sqrt(c.sp);
+          }
+          var dead = false;
+          obs = obs.filter(function (o) {
+            o.x -= sp * dt;
+            if (o.x < -40) return false;
+            var hit = o.x < hx + 34 && o.x + 26 > hx + 8 && (o.good ? Math.abs(hy - o.y) < 40 || hy < 30 : hy < 28);
+            if (hit && o.good) { dist += 10; pop(area, hx, G - hy - 70, '+10 公尺', '#ffe08a'); return false; }
+            if (hit) dead = true;
+            return true;
+          });
+          obs.forEach(function (o) { if (o.good) o.drawY = o.y; });
+          draw();
+          var d = Math.floor(dist);
+          $('hrScore').textContent = '🐎 ' + Math.min(d, c.need) + '／' + c.need + ' 公尺';
+          if (dead) { run.end('lose', d); return; }
+          if (d >= c.need) { run.end('win', d); return; }
+          run.raf = requestAnimationFrame(tick);
+        };
+        draw(); run.raf = requestAnimationFrame(tick);
+      }
+    });
+
+    // ---------- 🎋 新年抽籤：一天一支 ----------
+    var FORTUNE = [
+      ['大吉', '叫貨一次就對，廠商準時送到！'], ['大吉', '今天的課學生超認真，成品都很漂亮'], ['大吉', '馬到成功，什麼事都順順利利'],
+      ['中吉', '料單記得早點送，就能安心過週末'], ['中吉', '食材新鮮又便宜，荷包滿滿'], ['中吉', '今天會收到學生的感謝'],
+      ['小吉', '多檢查一次數量，會發現小驚喜'], ['小吉', '下課記得喝水，身體健康最重要'], ['小吉', '找同事一起吃午餐，好運加倍'],
+      ['吉', '烤箱溫度剛剛好，麵包發得超漂亮'], ['吉', '今天適合試做新菜色'], ['吉', '截止前就訂好貨，老師最棒']
+    ];
+    (function () {
+      var btn = $('fdBtn'), tube = $('fdTube'), txt = $('fdText');
+      var key = function () { return 'ckOrder.nyFortune.' + (data ? data.account : ''); };
+      var today = function () { var d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
+      var show = function (f) { txt.innerHTML = '<b>' + f[0] + '</b>' + esc(f[1]); };
+      window.fortuneRefresh = function () {
+        var v = null; try { v = JSON.parse(localStorage.getItem(key()) || 'null'); } catch (e) {}
+        if (v && v.d === today()) { show(v.f); btn.disabled = true; btn.textContent = '今天抽過了，明天再來'; $('fdFoldInfo').textContent = '今天：' + v.f[0]; }
+        else { btn.disabled = false; btn.textContent = '🎋 抽一支'; $('fdFoldInfo').textContent = '每天抽一支'; }
+      };
+      btn.addEventListener('click', function () {
+        btn.disabled = true; tube.classList.remove('shake'); void tube.offsetWidth; tube.classList.add('shake'); txt.textContent = '搖啊搖……';
+        setTimeout(function () {
+          var f = FORTUNE[Math.floor(Math.random() * FORTUNE.length)];
+          try { localStorage.setItem(key(), JSON.stringify({ d: today(), f: f })); } catch (e) {}
+          show(f); window.fortuneRefresh();
+          if (typeof eggRain === 'function' && f[0] === '大吉') eggRain(['🧧', '🎉', '✨', '🍊'], 22, 5000);
+        }, 1000);
+      });
+    })();
+
+    window.nyGamesRefresh = function () {
+      var on = nyOn();
+      ['hbPanel', 'fwPanel', 'hrPanel', 'fdPanel'].forEach(function (id) { $(id).classList.toggle('hidden', !on); });
+      if (!on) return;
+      HB.refresh(); FW.refresh(); HR.refresh(); window.fortuneRefresh();
+    };
+    document.querySelector('#nav button[data-view="viewGames"]').addEventListener('click', function () { setTimeout(window.nyGamesRefresh, 0); });
   })();
 
   // =================== 🎲 小遊戲：餐飲科開店大冒險（在「🎮 遊戲」頁） ===================
@@ -4278,6 +4572,7 @@
     (window.gameRefreshers || []).forEach(function (f) { f(); });
     if (window.catchStageRefresh) window.catchStageRefresh();
     if (window.gingerRefresh) window.gingerRefresh();
+    if (window.nyGamesRefresh) window.nyGamesRefresh();
     if (window.serveStageRefresh) window.serveStageRefresh();
     if (window.shopStageRefresh) window.shopStageRefresh();
   }
