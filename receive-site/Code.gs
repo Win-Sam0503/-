@@ -1357,7 +1357,20 @@ function slipDates_(slip) {
  * 銷貨單打班級找不到：前後 3 週這家廠商哪幾張叫貨單有這一班（常見：下週一二組提早這週四、五送到，打錯張）
  * 回傳 [{ id, group, dates, cls, teacher, items }]，離 around 近的在前
  */
-function findClassBatch_(vendor, no, around, exceptId) {
+/** 這張叫貨單「應該」哪天進貨：三四五組＝那週星期二；一二組、一週一批＝前一週星期五（生涯實作不判斷） */
+function deliverDay_(id, group) {
+  const m = String(id || '').match(/^R(\d{4})(\d{2})(\d{2})-/);
+  if (!m || /生涯$/.test(String(group || ''))) return null;
+  const mon = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  return addDays_(mon, String(group || '').charAt(0) === '三' ? 1 : -3);
+}
+/** 銷貨單日期跟這張叫貨單的進貨日差 1 天以內（星期四送星期五的也算）；沒有銷貨單日期就不篩 */
+function slipDayOk_(o, slipDate) {
+  const s = parseDate_(slipDate); if (!s) return true;
+  const d = deliverDay_(o.id, o.group); if (!d) return true;
+  return Math.abs(s - d) <= 86400000 * 1.5;
+}
+function findClassBatch_(vendor, no, around, exceptId, slipDate) {
   const norm = function (x) { return String(x || '').replace(/[\s　]/g, '').replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); }); };
   no = norm(no); vendor = String(vendor || '').trim();
   const a = parseDate_(around) || today_();
@@ -1375,14 +1388,14 @@ function findClassBatch_(vendor, no, around, exceptId) {
     if (o.items.indexOf(r.name) < 0) o.items.push(r.name);
   });
   const dist = function (o) { return Math.abs(parseDate_(o.dates.sort()[0]) - a); };
-  return Object.keys(by).map(function (k) { return by[k]; }).sort(function (x, y) { return dist(x) - dist(y); }).slice(0, 4);
+  return Object.keys(by).map(function (k) { return by[k]; }).filter(function (o) { return slipDayOk_(o, slipDate); }).sort(function (x, y) { return dist(x) - dist(y); }).slice(0, 4);
 }
 
 /**
  * 單子沒寫班級、這張叫貨單裡又猜不到：照打的品名，在前後 3 週這家廠商的叫貨單裡找最像的班（晚開單、提早送常打錯張）
  * names: [品名]；回傳 [{ id, group, dates, cls, teacher, items, hit, all }]
  */
-function findPaperBatch_(vendor, names, around, exceptId, byBatch) {
+function findPaperBatch_(vendor, names, around, exceptId, byBatch, slipDate) {
   vendor = String(vendor || '').trim();
   names = (names || []).map(function (n) { return String(n || '').trim(); }).filter(Boolean);
   const a = parseDate_(around) || today_();
@@ -1413,7 +1426,7 @@ function findPaperBatch_(vendor, names, around, exceptId, byBatch) {
     o.sc = o.hit / (names.length + o.all - o.hit);
     o.dates.sort();
     return o;
-  }).filter(function (o) { return o.hit >= 2 && o.sc >= 0.3; })
+  }).filter(function (o) { return o.hit >= 2 && o.sc >= 0.3 && slipDayOk_(o, slipDate); })   // 有銷貨單日期：只找那天進貨的叫貨單（菜商每週買的菜都很像，不看日期會一直配到上週、下下週）
     .sort(function (x, y) { return y.sc - x.sc || Math.abs(parseDate_(x.dates[0]) - a) - Math.abs(parseDate_(y.dates[0]) - a); }).slice(0, 3);
 }
 
@@ -1458,6 +1471,7 @@ function auditSlips_(f, t) {
       const n = x.name || x.slipName; if (n && u.names.indexOf(n) < 0) u.names.push(n);
       if (u.sheets.indexOf(Number(x.sheet) || 0) < 0) u.sheets.push(Number(x.sheet) || 0);
       if (x.cls) u.cls = x.cls; u.amount += Number(x.amount) || 0;
+      if (x.date && !u.date) u.date = x.date;   // 銷貨單日期：只跟那天進貨的叫貨單比
     });
     Object.keys(U).forEach(function (k) {
       const u = U[k]; if (u.names.length < 3) return;
@@ -1468,6 +1482,7 @@ function auditSlips_(f, t) {
         if (Math.abs(parseDate_(g.mon) - a) > 21 * 86400000) return;
         const s = score(u.names, g);
         if (g.id === id) { if (s.sc > own.sc) own = s; return; }
+        if (u.date && !slipDayOk_(g, u.date)) return;   // 別天進貨的不推薦（菜商每週的菜都很像）
         if (!bs || s.sc > bs.sc) { bs = s; best = g; }
       });
       if (!best || bs.sc < own.sc + 0.2 || bs.hit < Math.max(3, own.hit + 2)) return;
