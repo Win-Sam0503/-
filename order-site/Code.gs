@@ -9811,6 +9811,32 @@ function mirrorHourly(e) {
 function profRead_(name, src, ms, rows) { if (PROF_) PROF_.steps.push({ n: name, src: src, ms: ms, r: rows }); }
 function profStep_(label, ms) { if (PROF_) PROF_.steps.push({ n: label, src: 'step', ms: ms }); }
 /** 管理者：看最近的主機明細（新的在前） */
+/** 📡 每台裝置回報自己等了幾秒（網頁一分鐘送一次），存 Google 暫存最近 400 筆、6 小時 */
+function reportSpeed(token, list, dev) {
+  let account = ''; try { account = auth_(token, false, true, true); } catch (e) { return 0; }
+  if (!Array.isArray(list) || !list.length) return 0;
+  const lock = LockService.getScriptLock(); if (!lock.tryLock(3000)) return 0;
+  try {
+    const c = CacheService.getScriptCache();
+    let q = []; try { q = JSON.parse(c.get('devspd') || '[]'); } catch (e) {}
+    const d = String(dev || '').slice(0, 12);
+    list.slice(-40).forEach(function (x) {
+      const ms = Math.max(0, Math.min(Number(x && x.ms) || 0, 3600000)), t = Number(x && x.t) || Date.now();
+      q.push({ a: account, d: d, f: String(x && x.f || '').slice(0, 30), ms: ms, ok: x && x.ok ? 1 : 0, t: t });
+    });
+    const cut = Date.now() - 6 * 3600000;
+    q = q.filter(function (x) { return x.t >= cut; }).slice(-400);
+    let s = JSON.stringify(q);
+    while (s.length > 95000 && q.length > 50) { q = q.slice(Math.floor(q.length / 4)); s = JSON.stringify(q); }
+    c.put('devspd', s, 21600);
+  } finally { lock.releaseLock(); }
+  return 1;
+}
+function adminGetDevSpeed(token) {
+  auth_(token, true);
+  let q = []; try { q = JSON.parse(CacheService.getScriptCache().get('devspd') || '[]'); } catch (e) {}
+  return q.map(function (x) { return Object.assign({ at: Utilities.formatDate(new Date(x.t), tz_(), 'MM/dd HH:mm') }, x); }).reverse();
+}
 function adminGetProf(token) {
   auth_(token, true);
   let q = []; try { q = JSON.parse(CacheService.getScriptCache().get('profq') || '[]'); } catch (e) {}

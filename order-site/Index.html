@@ -2047,7 +2047,7 @@
         <div id="aBindInfo" class="small" style="margin-top:8px"></div>
       </div>
       <div class="panel noprint" id="speedPanel">
-        <h2>速度紀錄（這台裝置） <button type="button" class="btn ghost small" id="spReload">重新整理</button> <button type="button" class="btn ghost small" id="spClear">清除</button> <button type="button" class="btn ghost small" id="spProf">🔍 主機明細</button></h2>
+        <h2>速度紀錄（這台裝置） <button type="button" class="btn ghost small" id="spReload">重新整理</button> <button type="button" class="btn ghost small" id="spClear">清除</button> <button type="button" class="btn ghost small" id="spProf">🔍 主機明細</button> <button type="button" class="btn ghost small" id="spDev">📡 全部裝置速度</button></h2>
         <div class="muted small">每個動作跟 Google 主機來回花幾秒（只記在這台手機／電腦）。覺得哪裡慢，截圖這裡給 Claude 看，就知道要改哪一個。</div>
         <div id="spBox" class="small" style="margin-top:6px"></div>
       </div>
@@ -2180,7 +2180,26 @@
       a.push({ f: fn, ms: Math.round(ms), ok: ok ? 1 : 0, t: Date.now() });
       localStorage.setItem('ckOrder.speed', JSON.stringify(a.slice(-150)));
     } catch (e) {}
+    // 📡 也傳回主機（管理者在系統設定看全部裝置）：暫存的、背景的不傳；攢著一分鐘送一次
+    if (fn === 'reportSpeed' || /（暫存）$/.test(fn) || BG_FN.test(fn)) return;
+    devQ.push({ f: fn, ms: Math.round(ms), ok: ok ? 1 : 0, t: Date.now() });
+    if (devQ.length > 40) devQ = devQ.slice(-40);
+    if (!devT) devT = setTimeout(devSend, 60000);
   }
+  var devQ = [], devT = null;
+  function devKind() {
+    var u = navigator.userAgent || '';
+    if (/iPad/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1) || (/Android/.test(u) && !/Mobile/.test(u))) return '平板';
+    if (/iPhone|Android.*Mobile|Mobile/.test(u)) return '手機';
+    return '電腦';
+  }
+  function devSend() {
+    devT = null;
+    if (!token || !devQ.length) return;
+    var list = devQ.splice(0, devQ.length);
+    try { call('reportSpeed', token, list, devKind() + (/Line\//.test(navigator.userAgent || '') ? '（LINE 內）' : '')).catch(function () {}); } catch (e) {}
+  }
+  try { window.addEventListener('pagehide', devSend); } catch (e) {}
   try {
     window.addEventListener('load', function () {
       var nav = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
@@ -2229,7 +2248,7 @@
   function snapNote(x) { var d = new Date(x.at); return '⚡ 先顯示 ' + (d.getMonth() + 1) + '/' + d.getDate() + ' ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2) + ' 的內容，正在更新成最新的…'; }
   // 錯誤紀錄只記「真的報錯」的：背景自己跑的（登入預讀、每隔一陣子問資料有沒有變）失敗了不記，使用者根本沒感覺；
   // 自動重試、同時送兩次有一次成功的也不記，最後還是失敗才記一筆
-  var BG_CALL = false, BG_FN = /^(getDataVer|ping|speed|logClientError|supaReg|supaFlush|mirrorFlush)$/;
+  var BG_CALL = false, BG_FN = /^(getDataVer|ping|speed|logClientError|supaReg|supaFlush|mirrorFlush|reportSpeed)$/;
   function call(fn) {
     var args = arguments, tries = 0, quiet = BG_CALL || BG_FN.test(fn);
     var rep = function (e) { if (!quiet) reportError(fn, e && (e.raw || e.message)); throw e; };
@@ -12891,6 +12910,34 @@
       }).join('') + '</tbody></table></div><div class="muted">最近 ' + a.length + ' 次，從 ' + esc(new Date(a[0].t).toLocaleString()) + ' 起。</div>';
   }
   $('spReload').addEventListener('click', renderSpeed);
+  // 📡 全部裝置速度：每位老師的手機／平板／電腦實際等了幾秒（含網路），最近 6 小時
+  $('spDev').addEventListener('click', function () {
+    $('spBox').innerHTML = '<span class="muted">讀取中…</span>';
+    call('adminGetDevSpeed', token).then(function (q) {
+      if (!q || !q.length) { $('spBox').innerHTML = '<span class="muted">還沒有紀錄。上傳更新後，等老師用一陣子（每台裝置一分鐘回報一次）再來按。</span>'; return; }
+      var sec = function (ms) { return (ms / 1000).toFixed(1) + ' 秒'; };
+      var by = {};
+      q.forEach(function (x) { var k = x.a + '|' + x.d; var g = by[k] = by[k] || { a: x.a, d: x.d, n: 0, sum: 0, max: 0, slow: 0, fail: 0, maxF: '' }; g.n++; g.sum += x.ms; if (x.ms > g.max) { g.max = x.ms; g.maxF = x.f; } if (x.ms > 5000) g.slow++; if (!x.ok) g.fail++; });
+      var rows = Object.keys(by).map(function (k) { return by[k]; }).sort(function (a, b) { return b.sum / b.n - a.sum / a.n; });
+      var worst = q.slice().sort(function (a, b) { return b.ms - a.ms; }).slice(0, 15);
+      $('spBox').innerHTML = '<b>📡 每個人、每台裝置（最近 6 小時，' + q.length + ' 次）</b><div class="tablewrap"><table><thead><tr><th>老師</th><th>裝置</th><th style="text-align:right">次數</th><th style="text-align:right">平均</th><th style="text-align:right">超過5秒</th><th>最慢的一次</th></tr></thead><tbody>' +
+        rows.map(function (g) {
+          var avg = g.sum / g.n;
+          return '<tr><td>' + esc(g.a) + '</td><td>' + esc(g.d) + '</td><td style="text-align:right">' + g.n + (g.fail ? ' <span style="color:var(--bad)">（失敗 ' + g.fail + '）</span>' : '') + '</td>' +
+            '<td style="text-align:right' + (avg > 4000 ? ';color:var(--bad);font-weight:700' : '') + '">' + sec(avg) + '</td><td style="text-align:right">' + (g.slow || '') + '</td><td>' + sec(g.max) + ' ' + esc(SPEED_NAMES[g.maxF] || g.maxF) + '</td></tr>';
+        }).join('') + '</tbody></table></div>' +
+        '<b style="display:block;margin-top:10px">🐢 最慢的 15 次</b><div class="tablewrap"><table><tbody>' + worst.map(function (x) {
+          return '<tr><td>' + esc(x.at) + '</td><td>' + esc(x.a) + '</td><td>' + esc(x.d) + '</td><td>' + esc(SPEED_NAMES[x.f] || x.f) + '</td><td style="text-align:right' + (x.ms > 5000 ? ';color:var(--bad);font-weight:700' : '') + '">' + sec(x.ms) + (x.ok ? '' : ' ⚠失敗') + '</td></tr>';
+        }).join('') + '</tbody></table></div>' +
+        '<div class="muted small" style="margin-top:6px">時間是從按下去到畫面拿到資料（含網路）。同一個人電腦快、手機慢＝網路的問題；大家都慢＝主機的問題（看「🔍 主機明細」）。</div>' +
+        '<button type="button" class="btn ghost small" data-devcp style="margin-top:6px">📋 複製文字給 Claude</button>';
+      $('spBox').querySelector('[data-devcp]').onclick = function () {
+        var txt = rows.map(function (g) { return g.a + '｜' + g.d + '｜' + g.n + ' 次｜平均 ' + sec(g.sum / g.n) + '｜超過5秒 ' + g.slow + '｜最慢 ' + sec(g.max) + ' ' + (SPEED_NAMES[g.maxF] || g.maxF); }).join('\n') +
+          '\n\n最慢的：\n' + worst.map(function (x) { return x.at + ' ' + x.a + ' ' + x.d + ' ' + (SPEED_NAMES[x.f] || x.f) + ' ' + sec(x.ms) + (x.ok ? '' : ' 失敗'); }).join('\n');
+        try { navigator.clipboard.writeText(txt).then(function () { notice('已複製，貼給 Claude 就可以。'); }, function () { window.prompt('請複製：', txt); }); } catch (e) { window.prompt('請複製：', txt); }
+      };
+    }).catch(function (e) { $('spBox').innerHTML = '<span style="color:var(--bad)">' + esc(e.message) + '</span>'; });
+  });
   // 🔍 主機明細：所有人最近 40 次慢的動作（登入、我的課、訂單彙整），主機上讀了哪些分頁、各幾秒。
   // 「試算表」＝直接讀 Google 試算表（慢）；「暫存」＝讀 5 分鐘暫存；「這次讀過」＝同一次已經讀過，不花時間
   var PROF_SRC = { sheet: '試算表', cache: '暫存', memo: '這次讀過', batch: '一次讀完', step: '' };
