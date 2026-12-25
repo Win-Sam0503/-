@@ -532,6 +532,7 @@ function getBootstrap0_(token) {
     crewOrder: !isAdmin && crewCanOrder_(account),
     student: (token && CacheService.getScriptCache().get('sessstu:' + token)) || '',
     isOwner: ADMIN_ACCOUNTS.indexOf(account) >= 0,
+    menuSeason: isAdmin ? PropertiesService.getScriptProperties().getProperty('MENU_SEASON') : undefined,   // LINE 選單圖是哪個季節畫的（null＝還沒記過）
     boardUrl: webAppUrl_() ? webAppUrl_() + '?board=1' : '',   // 🏫 教室看板（不用登入）
     items: items,
     vendors: vendors,
@@ -4468,6 +4469,7 @@ function automationStatus_() {
     rcvTrigger: handlers.indexOf('autoReceive') >= 0, rcvHour: AUTO_RCV_HOUR, rcvTime: props.getProperty('LAST_AUTORCV_TIME') || '', rcvLast: props.getProperty('LAST_AUTORCV_MSG') || '',
     supa: props.getProperty('SUPA_OFF') ? 'off' : props.getProperty('SUPA_W') ? 'on' : 'wait',
     lastCallHour: lastCallHour_(),
+    menuSeason: props.getProperty('MENU_SEASON'),
     lastCallTime: props.getProperty('LAST_LASTCALL_TIME') || '',
     line: lineStatus_(),
     remindHour: REMIND_HOUR,
@@ -8433,8 +8435,13 @@ function lineAutoReply_(text, userId) {
 
 /** 管理者：建立官方帳號圖文選單並設為預設。
  *  有 teacherPng2 → 老師選單做成兩個分頁「訂貨｜更多」：上面一排分頁（點了切換），下面是按鈕；沒有就是舊的 6 格 */
-function adminSetupRichMenu(token, adminPng, crewPng, teacherPng, teacherPng2) {
-  return prof_('adminSetupRichMenu', function () { return adminSetupRichMenu0_(token, adminPng, crewPng, teacherPng, teacherPng2); });
+function adminSetupRichMenu(token, adminPng, crewPng, teacherPng, teacherPng2, season) {
+  return prof_('adminSetupRichMenu', function () {
+    const r = adminSetupRichMenu0_(token, adminPng, crewPng, teacherPng, teacherPng2);
+    PropertiesService.getScriptProperties().setProperty('MENU_SEASON', ['xmas', 'newyear'].indexOf(String(season || '')) >= 0 ? String(season) : '');   // 記下這次選單圖是哪個季節
+    r.menuSeason = PropertiesService.getScriptProperties().getProperty('MENU_SEASON');
+    return r;
+  });
 }
 function adminSetupRichMenu0_(token, adminPng, crewPng, teacherPng, teacherPng2) {
   let t0 = Date.now();

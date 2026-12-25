@@ -3025,6 +3025,7 @@
     loadMyStats(false);
     wishLoad(false);
     if (data.isAdmin) badgeFeedLogin();
+    if (data.isAdmin && data.menuSeason !== undefined && menuSeasonOld(data.menuSeason)) setTimeout(function () { notice('🎨 ' + menuSeasonMsg()); }, 6000);   // 季節換了：提醒換 LINE 選單圖
     if (data.isAdmin) setTimeout(adminPrefetch, 1500);
     if (data.isAdmin) setTimeout(function () { tdShow(true); }, 2500);   // 📌 今天要做的事
     if (data.isAdmin) setTimeout(wrAutoSaveLastWeek, 20000);   // 等常用的載入完再做
@@ -3612,7 +3613,7 @@
     $('gbStart').addEventListener('click', start);
     // 12 月才出現（跟聖誕主題一樣看日期）；過了 12 月，已經拿到的徽章照樣留著
     window.gingerRefresh = function () {
-      var on = seasonNow() === 'xmas';
+      var on = seasonNow() === 'xmas' || (new Date().getMonth() === 11 && seasonNow() === 'newyear');   // 薑餅人整個 12 月都可以玩
       $('gbPanel').classList.toggle('hidden', !on);
       if (on && !run) { showBest(); pickStage(Math.min(5, stageMax('ginger') + 1)); }
     };
@@ -12678,7 +12679,7 @@
       '已綁定 LINE 的老師（' + ln.teachersBound.length + ' 位）：' + esc(ln.teachersBound.join('、') || '（還沒有）') + '<br>' +
       '本月 LINE 則數：' + (ln.quota ? (ln.quota.limit ? '已用 ' + ln.quota.used + '／' + ln.quota.limit + ' 則' +
         (ln.quota.limit - ln.quota.used < 40 ? ' <b style="color:var(--bad)">快用完了</b>' : '') + '（剩不到 ' + st.lineReserve + ' 則時自動停止私訊老師）' : '已用 ' + ln.quota.used + ' 則（無上限）') : '查不到（Token 未設定）') + '<br>' +
-      '官方帳號選單：' + yes(!!ln.richMenu, '已設定', '未設定') + '<br>' +
+      '官方帳號選單：' + yes(!!ln.richMenu, '已設定', '未設定') + (ln.richMenu && menuSeasonOld(st.menuSeason) ? ' <b style="color:var(--bad)">⚠ ' + menuSeasonMsg() + '</b>' : '') + '<br>' +
       '⚡ Supabase 快照（我的課、訂單彙整、總課表秒開）：' + (st.supa === 'on' ? '<span style="color:var(--ok)">✓ 已連線</span>' : st.supa === 'off' ? '<span style="color:var(--muted)">已關閉</span>' : '<span style="color:var(--muted)">等第一次登入自動連線</span>') + '<br>' +
       '最近 7 天系統錯誤：' + (st.errors7d ? '<b style="color:var(--bad)">' + st.errors7d + ' 筆</b>，請看試算表「錯誤紀錄」分頁' : '<span style="color:var(--ok)">0 筆</span>') + '<br>' +
       'Email 收件人：' + esc(st.emails.join('、') || '（無）') + '<br>' +
@@ -13291,7 +13292,7 @@
 
   $('aRichMenu').addEventListener('click', function () {
     if (!safeConfirm('在官方帳號建立 6 個按鈕的選單（我的未訂貨課程、打開訂貨網站、我的訂單、截止時間說明、教學影片、我的課表）？\n管理者另外有管理者版選單（補訂貨、訂貨系統、驗收系統、查看課表、查看料單、查看叫貨單）。\n這個不會用到則數。')) return;
-    autoCall(this, 'adminSetupRichMenu', function () { return '選單已設定，老師打開官方帳號就會看到（可能要關掉聊天室再打開）。老師選單上面有「訂貨｜更多」兩個分頁，點了就切換。管理者綁定的 LINE 會看到管理者版選單，上面有「今天｜催料｜系統」三個分頁；「系統」頁的「老師選單」可以看老師版，打「管理者選單」切回來。'; }, adminMenuPng(), crewMenuPng(), teacherMenuPng(0), teacherMenuPng(1));
+    autoCall(this, 'adminSetupRichMenu', function () { return '選單已設定，老師打開官方帳號就會看到（可能要關掉聊天室再打開）。老師選單上面有「訂貨｜更多」兩個分頁，點了就切換。管理者綁定的 LINE 會看到管理者版選單，上面有「今天｜催料｜系統」三個分頁；「系統」頁的「老師選單」可以看老師版，打「管理者選單」切回來。'; }, adminMenuPng(), crewMenuPng(), teacherMenuPng(0), teacherMenuPng(1), seasonNow());
   });
   $('aCrewClear').addEventListener('click', function () {
     if (!safeConfirm('清除全部校隊的 LINE？（換屆、畢業時用）\n之後要看的同學要重新傳新的綁定碼。')) return;
@@ -13301,14 +13302,24 @@
   // LINE 選單圖片（2×3，七彩）：紅、橘、黃、綠、藍、紫，每格漸層＋圓角，在瀏覽器畫好傳上去
   var RAINBOW = [['#ff5f6d', '#e5233b'], ['#ff9a3c', '#f26a0f'], ['#ffd23f', '#f2a900'], ['#3ddc84', '#12a150'], ['#4facfe', '#1f6fe5'], ['#b26bff', '#7b2ff7']];
   // 聖誕版（12 月按「設定官方帳號選單」就是這個；1 月再按一次換回七彩）：夜空綠底＋雪花，紅綠交錯、金邊、頂上積雪，角落小裝飾
-  function xmasMenuPng(items) {
+  // LINE 選單圖的季節配色（跟網站主題同一天換）：聖誕＝綠底紅綠按鈕＋積雪；新年＝深藍底紅金按鈕＋金色亮點；其他時候 null（一般七彩）
+  function menuTheme() {
+    var t = seasonNow();
+    if (t === 'xmas') return { k: 'xmas', bg: ['#0b3326', '#06231a'], dot: '255,255,255', bar: '#041a13', off: ['#3b4a44', '#2a3531'],
+      col: [['#e8433f', '#a8121f'], ['#2fa463', '#0f6a3c']], deco: ['🎄', '🎁', '🔔', '⭐', '❄️', '🎅'], cap: true };
+    if (t === 'newyear') return { k: 'newyear', bg: ['#16224f', '#0a1230'], dot: '246,201,69', bar: '#070d24', off: ['#3a4673', '#262f56'],
+      col: [['#e8433f', '#a8121f'], ['#e3a72a', '#a8690c']], deco: ['🎆', '🎉', '✨', '🧧', '🎊', '🍊'], cap: false };
+    return null;
+  }
+  function xmasMenuPng(items, TH) {
+    TH = TH || menuTheme() || { bg: ['#0b3326', '#06231a'], dot: '255,255,255', col: [['#e8433f', '#a8121f'], ['#2fa463', '#0f6a3c']], deco: ['🎄', '🎁', '🔔', '⭐', '❄️', '🎅'], cap: true };
     var W = 2500, H = 1686, cw = Math.floor(W / 3), rh = H / 2, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
     var g = cv.getContext('2d'), EMO = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif', TC = '"Noto Sans TC","Microsoft JhengHei","PingFang TC",sans-serif';
-    var bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#0b3326'); bg.addColorStop(1, '#06231a'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    var bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, TH.bg[0]); bg.addColorStop(1, TH.bg[1]); g.fillStyle = bg; g.fillRect(0, 0, W, H);
     var seed = 7, rnd = function () { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
-    for (var s = 0; s < 260; s++) { g.fillStyle = 'rgba(255,255,255,' + (0.25 + rnd() * 0.5) + ')'; g.beginPath(); g.arc(rnd() * W, rnd() * H, 3 + rnd() * 7, 0, Math.PI * 2); g.fill(); }
+    for (var s = 0; s < 260; s++) { g.fillStyle = 'rgba(' + TH.dot + ',' + (0.25 + rnd() * 0.5) + ')'; g.beginPath(); g.arc(rnd() * W, rnd() * H, 3 + rnd() * 7, 0, Math.PI * 2); g.fill(); }
     var rr = function (x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
-    var COL = [['#e8433f', '#a8121f'], ['#2fa463', '#0f6a3c']], DECO = ['🎄', '🎁', '🔔', '⭐', '❄️', '🎅'];
+    var COL = TH.col, DECO = TH.deco;
     items.forEach(function (it, i) {
       var c = i % 3, r = Math.floor(i / 3), x = c * cw, y = r * rh, w = c === 2 ? W - x : cw, col = COL[(c + r) % 2];
       var bx = x + 26, by = y + 30, bw = w - 52, bh = rh - 56;
@@ -13318,9 +13329,9 @@
       // 斜條紋（拐杖糖感，很淡）
       g.strokeStyle = 'rgba(255,255,255,.07)'; g.lineWidth = 34; for (var k = -bh; k < bw; k += 110) { g.beginPath(); g.moveTo(bx + k, by + bh); g.lineTo(bx + k + bh, by); g.stroke(); }
       // 頂上積雪
-      g.fillStyle = '#fbfdff'; g.beginPath(); g.moveTo(bx, by); g.lineTo(bx, by + 46);
+      if (TH.cap) { g.fillStyle = '#fbfdff'; g.beginPath(); g.moveTo(bx, by); g.lineTo(bx, by + 46);
       for (var sx = 0; sx <= bw; sx += 70) g.quadraticCurveTo(bx + sx + 35, by + 46 + (sx / 70 % 2 ? 40 : 18), bx + sx + 70, by + 46);
-      g.lineTo(bx + bw, by); g.closePath(); g.fill();
+      g.lineTo(bx + bw, by); g.closePath(); g.fill(); }
       g.restore();
       // 金邊
       g.lineWidth = 9; g.strokeStyle = '#f6c945'; rr(bx, by, bw, bh, 56); g.stroke();
@@ -13340,7 +13351,7 @@
     return cv.toDataURL('image/jpeg', 0.4);
   }
   function rainbowMenuPng(items) {
-    if (new Date().getMonth() === 11) return xmasMenuPng(items);
+    if (menuTheme()) return xmasMenuPng(items);
     var W = 2500, H = 1686, cw = Math.floor(W / 3), rh = H / 2, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
     var g = cv.getContext('2d');
     g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, H);
@@ -13389,26 +13400,26 @@
       : tabMenuPng([['❗', '未訂貨課程', '我還沒叫料的課'], ['🛒', '訂貨網站', '打開就能訂'], ['📄', '我的訂單', '送出的料單'],
         ['⏰', '截止時間', '什麼時候要訂好'], ['📋', '今天的課', '今天的料單'], ['🗓', '我的課表', '我哪幾堂課']], 0, 3);
   }
-  // 分頁版選單圖：上面一排分頁（高 260，跟伺服器 MENU_TAB_H 一樣），選中的那頁深色；下面按鈕 cols 欄、兩排。12 月是聖誕版
+  // 分頁版選單圖：上面一排分頁（高 260，跟伺服器 MENU_TAB_H 一樣），選中的那頁深色；下面按鈕 cols 欄、兩排。聖誕／新年期間換季節配色（menuTheme）
   var TEACHER_TABS = ['🛒 訂貨', '✨ 更多'];
   function tabMenuPng(items, active, cols, tabs) {
     var MENU_TABS = tabs || TEACHER_TABS;
-    var xmas = new Date().getMonth() === 11, TB = 260;
+    var TH = menuTheme(), xmas = !!TH, TB = 260;   // xmas＝有季節主題（聖誕或新年），顏色看 TH
     var W = 2500, H = 1686, cw = Math.floor(W / cols), rh = (H - TB) / 2, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
     var g = cv.getContext('2d'), EMO = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif', TC = '"Noto Sans TC","Microsoft JhengHei","PingFang TC",sans-serif';
     var rr = function (x, y, w, h, r, top) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); if (top) { g.lineTo(x + w, y + h); g.lineTo(x, y + h); } else { g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); } g.arcTo(x, y, x + w, y, r); g.closePath(); };
-    if (xmas) { var bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#0b3326'); bg.addColorStop(1, '#06231a'); g.fillStyle = bg; } else g.fillStyle = '#ffffff';
+    if (xmas) { var bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, TH.bg[0]); bg.addColorStop(1, TH.bg[1]); g.fillStyle = bg; } else g.fillStyle = '#ffffff';
     g.fillRect(0, 0, W, H);
     if (xmas) { var seed = 7, rnd = function () { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
-      for (var s = 0; s < 220; s++) { g.fillStyle = 'rgba(255,255,255,' + (0.25 + rnd() * 0.5) + ')'; g.beginPath(); g.arc(rnd() * W, TB + rnd() * (H - TB), 3 + rnd() * 7, 0, Math.PI * 2); g.fill(); } }
+      for (var s = 0; s < 220; s++) { g.fillStyle = 'rgba(' + TH.dot + ',' + (0.25 + rnd() * 0.5) + ')'; g.beginPath(); g.arc(rnd() * W, TB + rnd() * (H - TB), 3 + rnd() * 7, 0, Math.PI * 2); g.fill(); } }
     // 分頁列
     var tw = Math.floor(W / MENU_TABS.length);
-    g.fillStyle = xmas ? '#041a13' : '#e7e5e4'; g.fillRect(0, 0, W, TB);
+    g.fillStyle = xmas ? TH.bar : '#e7e5e4'; g.fillRect(0, 0, W, TB);
     MENU_TABS.forEach(function (t, i) {
       var on = i === active, x = i * tw + 10, w = (i === MENU_TABS.length - 1 ? W - i * tw : tw) - 20, ty = on ? 18 : 40;
       var gr = g.createLinearGradient(0, ty, 0, TB);
       if (on) { gr.addColorStop(0, xmas ? '#e8433f' : '#9a3a24'); gr.addColorStop(1, xmas ? '#a8121f' : '#6f1f10'); }
-      else { gr.addColorStop(0, xmas ? '#3b4a44' : '#a8a29e'); gr.addColorStop(1, xmas ? '#2a3531' : '#8a8580'); }
+      else { gr.addColorStop(0, xmas ? TH.off[0] : '#a8a29e'); gr.addColorStop(1, xmas ? TH.off[1] : '#8a8580'); }
       rr(x, ty, w, TB - ty, 44, true); g.fillStyle = gr; g.fill();
       if (on && xmas) { g.lineWidth = 8; g.strokeStyle = '#f6c945'; rr(x, ty, w, TB - ty, 44, true); g.stroke(); }
       g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -13416,7 +13427,7 @@
       g.fillText(t, x + w / 2, ty + (TB - ty) / 2 + 6);
     });
     if (!xmas) { g.fillStyle = '#6f1f10'; g.fillRect(0, TB - 10, W, 10); }
-    var COL = [['#e8433f', '#a8121f'], ['#2fa463', '#0f6a3c']], DECO = ['🎄', '🎁', '🔔', '⭐', '❄️', '🎅'];
+    var COL = xmas ? TH.col : null, DECO = xmas ? TH.deco : [];
     items.forEach(function (it, i) {
       var c = i % cols, r = Math.floor(i / cols), x = c * cw, y = TB + r * rh, w = c === cols - 1 ? W - x : cw;
       var col = xmas ? COL[(c + r) % 2] : RAINBOW[(active * 4 + i) % RAINBOW.length];
@@ -13426,9 +13437,9 @@
       g.save(); rr(bx, by, bw, bh, 52); g.clip();
       if (xmas) {
         g.strokeStyle = 'rgba(255,255,255,.07)'; g.lineWidth = 34; for (var k = -bh; k < bw; k += 110) { g.beginPath(); g.moveTo(bx + k, by + bh); g.lineTo(bx + k + bh, by); g.stroke(); }
-        g.fillStyle = '#fbfdff'; g.beginPath(); g.moveTo(bx, by); g.lineTo(bx, by + 40);
+        if (TH.cap) { g.fillStyle = '#fbfdff'; g.beginPath(); g.moveTo(bx, by); g.lineTo(bx, by + 40);
         for (var sx = 0; sx <= bw; sx += 70) g.quadraticCurveTo(bx + sx + 35, by + 40 + (sx / 70 % 2 ? 36 : 16), bx + sx + 70, by + 40);
-        g.lineTo(bx + bw, by); g.closePath(); g.fill();
+        g.lineTo(bx + bw, by); g.closePath(); g.fill(); }
       } else { var hl = g.createLinearGradient(x, y, x, y + rh * 0.55); hl.addColorStop(0, 'rgba(255,255,255,.28)'); hl.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = hl; g.fillRect(x, y, w, rh * 0.55); }
       g.restore();
       if (xmas) { g.lineWidth = 9; g.strokeStyle = '#f6c945'; rr(bx, by, bw, bh, 52); g.stroke(); }
@@ -15816,10 +15827,15 @@
     }
     requestAnimationFrame(frame);
   }
-  // 季節主題：依今天的月份自動換（12 月聖誕、1 月新年）。測試用：localStorage「ckOrder.theme」設 xmas／newyear／off
-  /** 現在是哪個季節主題：'xmas'（12 月）、'newyear'（1 月）、''；localStorage「ckOrder.theme」可以蓋掉（測試用） */
+  // 季節主題：依今天的日期自動換（12/1～12/25 聖誕、12/26～1/31 新年）；LINE 選單圖也照這個畫（menuTheme）。測試用：localStorage「ckOrder.theme」設 xmas／newyear／off
+  /** 現在是哪個季節主題：'xmas'（12/1～12/25）、'newyear'（12/26～1/31）、''；localStorage「ckOrder.theme」可以蓋掉（測試用） */
+  var SEASON_NAME = { xmas: '🎄 聖誕版', newyear: '🎆 新年版', '': '一般版' };
+  /** LINE 選單圖是不是舊季節的（ms：伺服器記的 MENU_SEASON；null＝還沒記過，季節期間就提醒） */
+  function menuSeasonOld(ms) { var t = seasonNow(); return ms == null ? t !== '' : ms !== t; }
+  function menuSeasonMsg() { return '季節換了：LINE 官方帳號選單要換成' + SEASON_NAME[seasonNow()] + '，請到「系統設定」按「設定官方帳號選單」（只要按一次）。'; }
   function seasonNow() {
-    var m = new Date().getMonth() + 1, t = m === 12 ? 'xmas' : m === 1 ? 'newyear' : '';
+    var d = new Date(), m = d.getMonth() + 1, md = m * 100 + d.getDate();
+    var t = md >= 1201 && md <= 1225 ? 'xmas' : md >= 1226 || m === 1 ? 'newyear' : '';   // 聖誕 12/1～12/25，新年 12/26～1/31
     try { var o = localStorage.getItem('ckOrder.theme'); if (o) t = o === 'off' ? '' : o; } catch (e) {}
     return t;
   }
