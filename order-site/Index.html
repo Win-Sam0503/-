@@ -2949,6 +2949,38 @@
     renderCart();
     updateDateHint();
     if (startPage === 'quick' && data.isAdmin) { quickOpen(); startPage = ''; return; }
+    if (/^cart-/.test(startPage)) {   // LINE 打字訂貨：放進購物車
+      var ctCode = startPage.slice(5); startPage = '';
+      msg('orderMsg', 'info', '正在把 LINE 打的東西放進購物車…');
+      call('getLineCart', token, ctCode).then(function (list) {
+        if (draft.editing && !safeConfirm('你正在修改另一張訂單，要先放棄那張的修改嗎？')) { msg('orderMsg', '', ''); return; }
+        if (draft.editing) { draft = emptyDraft(); writeInfo(); }
+        var add = 0;
+        (list || []).forEach(function (x, i) {
+          var cat = itemById[x.id]; if (!cat) return;
+          var same = draft.cart.filter(function (c) { return c.id === x.id; })[0];
+          var u = validUnit(x.unit) || '';
+          if (same) { same.qty = x.qty; if (u) same.unit = u; add++; return; }
+          draft.cart.push({ key: 'c' + Date.now() + i, id: x.id, name: cat.name, vendor: cat.vendor, qty: x.qty, unit: u, note: '', isNew: false, noOrder: false, section: '' });
+          add++;
+        });
+        saveDraft(); renderCart(); renderResults(); updateDateHint();
+        msg('orderMsg', add ? 'ok' : 'error', add ? '已放進 ' + add + ' 樣，請選上課日期、確認數量和單位後送出。' : '沒有可以放進去的食材。');
+        $('fDate').focus();
+      }).catch(function (e) { msg('orderMsg', 'error', e.message); });
+    }
+    if (/^edit-/.test(startPage)) {   // LINE「改訂單」：直接打開那張修改
+      var edNo = startPage.slice(5); startPage = '';
+      msg('orderMsg', 'info', '正在打開訂單…');
+      call('getMyOrders', token, 60).then(function (list) {
+        var o = (list || []).filter(function (x) { return x.orderNo === edNo; })[0];
+        if (!o) { msg('orderMsg', 'error', '找不到訂單 ' + edNo + '。'); return; }
+        if (!o.canEdit) { msg('orderMsg', 'error', '訂單 ' + edNo + ' 已經過截止或管理者處理了，不能自己改，請找管理者。'); return; }
+        if ((draft.cart.length || draft.tools.length) && !draft.editing && !safeConfirm('目前訂購清單裡還沒送出的內容會被取代，確定要修改這張訂單？')) { msg('orderMsg', '', ''); return; }
+        orderToDraft(o, true);
+        msg('orderMsg', 'info', '改好後按最下面的「儲存修改」。訂單編號不變。');
+      }).catch(function (e) { msg('orderMsg', 'error', '打開失敗：' + e.message); });
+    }
     if (/^copy-/.test(startPage)) {   // LINE「再訂一次」：登入後把那張料單帶到訂貨畫面
       var cpNo = startPage.slice(5); startPage = '';
       msg('orderMsg', 'info', '正在帶入料單…');

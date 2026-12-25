@@ -8114,12 +8114,161 @@ function lxMenu_(t, userId) {
     '・📝「待辦 明天 10點開會」→ 放上電視待辦；很急打「急件 …」\n・📢「公告 下週一停課」→ 電視公告\n・「待辦」看清單、「完成 1」打勾\n' +
     '・🥕「查 雞蛋」→ 單位、廠商\n・🔁「再訂一次」→ 照以前的料單再訂\n・👩‍🍳「今天誰有課」「這週誰有課」\n・❗「誰還沒訂」→ 下週還沒交料單的課（加「下下週」看更後面）\n・🚪「空教室」「明天空教室」\n・📷 傳照片 → 選要放到哪一筆核銷發票\n\n（老師只能用：查食材〔看不到廠商〕、再訂一次）',
     [{ label: '❗ 誰還沒訂', text: '誰還沒訂' }, { label: '📝 待辦', text: '待辦' }, { label: '🔁 再訂一次', text: '再訂一次' }, { label: '👩‍🍳 今天誰有課', text: '今天誰有課' }, { label: '🚪 空教室', text: '空教室' }, { label: '🥕 查食材', text: '查 雞蛋' }])];
-  return [lxText_('💬 在這裡打字就能用（免費）：\n・🔁「再訂一次」→ 照以前的料單再訂\n・🥕「查 雞蛋」→ 單位、別名\n・「今天的課」「明天的課」「我的訂單」',
-    [{ label: '🔁 再訂一次', text: '再訂一次' }, { label: '🥕 查食材', text: '查 雞蛋' }, { label: '今天的課', text: '今天的課' }])];
+  return [lxText_('💬 在這裡打字就能用（免費）：\n・🛒 直接打「洋蔥 2斤、雞蛋 30顆」→ 放進購物車\n・✏️「改訂單」→ 改還沒截止的料單\n・⏰「截止」→ 還剩多久、哪幾堂還沒訂\n・📋「今天料單」→ 今天訂了什麼（對貨用）\n・🆘「回報 雞蛋破了5顆」→ 告訴管理者（可附照片）\n・🔁「再訂一次」→ 照以前的料單再訂\n・🥕「查 雞蛋」→ 單位、別名\n・「我的訂單」',
+    [{ label: '🛒 打字訂貨', text: '打字訂貨' }, { label: '✏️ 改訂單', text: '改訂單' }, { label: '⏰ 截止', text: '截止' }, { label: '📋 今天料單', text: '今天料單' }, { label: '🆘 回報', text: '回報' }, { label: '🔁 再訂一次', text: '再訂一次' }, { label: '🥕 查食材', text: '查 雞蛋' }])];
 }
 function lineExtraReply_(text, userId) {
   const t = String(text || '').trim(), account = lineAccountOf_(userId);
-  return lxMenu_(t, userId) || lxTodo_(t, account) || lxReorder_(t, userId) || lxRooms_(t, userId) || lxItem_(t, userId);
+  return lxMenu_(t, userId) || lxTodo_(t, account) || lxReorder_(t, userId) || lxRooms_(t, userId) || lxItem_(t, userId) ||
+    lxEditList_(t, userId) || lxDeadline_(t, userId) || lxReport_(t, userId) || lxSheet_(t, userId) || lxTypeOrder_(t, userId);
+}
+
+// ---- 老師端 ----
+function lxNeedBind_() { return [lxText_('要先綁定 LINE 才能用（登入訂貨網 →「我的課」→「綁定我的 LINE」，或傳「你好」）。')]; }
+function lxMyOrders_(account, since) {
+  const rows = readTable_(SHEET.orders, ['訂單編號', '操作老師']).rows.filter(function (r) {
+    const d = toDate_(r['使用日期']);
+    return (String(r['操作老師']).trim() === account || String(r['代訂對象老師'] || '').trim() === account) && d && d >= since;
+  });
+  const hidden = hiddenOrders_();
+  return groupOrders_(rows, account).filter(function (o) { return !hidden[o.orderNo]; });
+}
+/** 1. 打字直接訂貨：「洋蔥 2斤、雞蛋 30顆」→ 對食材總表，點連結登入後放進購物車 */
+function lxParseLine_(t) {
+  const body = String(t).replace(/^(?:🛒\s*)?(?:我要訂|訂貨|訂|叫貨|叫)\s*[:：]?\s*/, '');
+  const parts = body.split(/[、，,;；\n]+/).map(function (x) { return x.trim(); }).filter(Boolean);
+  const out = [];
+  for (let i = 0; i < parts.length; i++) {
+    const m = parts[i].match(/^(.{1,30}?)\s*[x×*]?\s*(\d+(?:\.\d+)?|半)\s*([^\d\s]{0,4})$/);
+    if (!m || /^\d/.test(m[1])) return null;
+    out.push({ name: m[1].trim(), qty: m[2] === '半' ? 0.5 : Number(m[2]), unit: m[3].trim() });
+  }
+  return out;
+}
+function lxTypeOrder_(t, userId) {
+  const pre = /^(?:🛒\s*)?(?:我要訂|訂貨|訂|叫貨|叫)\s*[:：]?\s*\S/.test(t);
+  if (/^(?:🛒\s*)?(?:打字訂貨|我要訂|訂貨)$/.test(t)) return [lxText_('🛒 直接打要訂的東西和數量，用「、」或換行分開，例如：\n洋蔥 2斤、雞蛋 30顆、無鹽奶油 1條\n\n我會對食材總表，給你一個按鈕，點開訂貨網東西就放進購物車了，再選上課日期送出。')];
+  const list = lxParseLine_(t);
+  if (!list || !list.length || list.length > 40) return null;
+  const items = readItems_(), norm = function (x) { return String(x || '').replace(/\s+/g, ''); };
+  const find = function (n) {
+    const q = norm(n);
+    return items.filter(function (x) { return norm(x.name) === q; })[0] ||
+      items.filter(function (x) { return String(x.alias || '').split(/[、,，\s]+/).map(norm).indexOf(q) >= 0; })[0] || null;
+  };
+  const got = [], miss = [];
+  list.forEach(function (x) {
+    const c = find(x.name);
+    if (!c) { miss.push(x); return; }
+    const ok = !x.unit || x.unit === c.unit || (c.units || []).indexOf(x.unit) >= 0;
+    got.push({ id: c.id, name: c.name, vendor: c.vendor || '', qty: x.qty, unit: ok ? (x.unit || c.unit || '') : '', want: ok ? '' : x.unit });
+  });
+  if (!pre && got.length * 2 < list.length) return null;   // 不像在訂貨（例如聊天剛好有數字）就不理
+  const account = lineAccountOf_(userId);
+  if (!account) return lxNeedBind_();
+  if (!got.length) return [lxText_('食材總表裡找不到：' + miss.map(function (x) { return x.name; }).join('、') + '\n試試別的寫法（傳「查 名字」可以查），或到訂貨網直接打新的名字。')];
+  const code = Utilities.getUuid().replace(/-/g, '').slice(0, 16);
+  CacheService.getScriptCache().put('lxcart:' + code, JSON.stringify({ a: account, items: got }), 21600);
+  const link = lineLoginLink_(account, 'cart-' + code);
+  const rows = got.map(function (x) { return fxT_('・' + x.name + ' ' + x.qty + ' ' + (x.unit || '（單位請重選：' + x.want + ' 不能用）'), { size: 'sm', color: x.unit ? '#333333' : FX_BAD }); });
+  if (miss.length) rows.push(fxT_('找不到（要自己在訂貨網加）：' + miss.map(function (x) { return x.name; }).join('、'), { size: 'xs', color: FX_BAD }));
+  return [fxFlexMsg_('打字訂貨 ' + got.length + ' 樣', [fxB_('🛒 找到 ' + got.length + ' 樣', '點下面按鈕，放進購物車後選上課日期、送出', rows,
+    link ? [{ type: 'button', style: 'primary', color: FX_BRAND, height: 'sm', action: { type: 'uri', label: '🛒 放進購物車', uri: link } }] : null)])];
+}
+/** 訂貨網：拿 LINE 打字訂貨的清單（只給同一位老師） */
+function getLineCart(token, code) {
+  const account = auth_(token);
+  const raw = CacheService.getScriptCache().get('lxcart:' + String(code || '').replace(/[^0-9a-f]/g, ''));
+  if (!raw) throw new Error('這個連結過期了（6 小時），請在 LINE 再打一次。');
+  const o = JSON.parse(raw);
+  if (o.a !== account) throw new Error('這是別的老師的清單。');
+  return o.items;
+}
+/** 2. 改訂單：還沒截止、還沒處理的料單 */
+function lxEditList_(t, userId) {
+  if (!/^(?:✏️?\s*)?(改訂單|修改訂單|改料單|修改料單)$/.test(t)) return null;
+  const account = lineAccountOf_(userId);
+  if (!account) return lxNeedBind_();
+  const list = lxMyOrders_(account, today_()).filter(function (o) { return o.status !== '已取消'; })
+    .sort(function (a, b) { return String(a.useDate).localeCompare(String(b.useDate)); });
+  const can = list.filter(function (o) { return o.canEdit; });
+  if (!can.length) return [lxText_(account + ' 老師，現在沒有可以改的料單。' + (list.length ? '\n（' + list.length + ' 張已經過截止或管理者處理了，要改請找管理者）' : ''))];
+  const bubbles = can.slice(0, 10).map(function (o) {
+    const food = o.items.filter(function (i) { return i.status !== '已取消' && i.id !== TOOL_ID; });
+    const link = lineLoginLink_(account, 'edit-' + o.orderNo);
+    return fxB_(o.project || '（沒有實作項目）', shortDateTw_(parseDate_(o.useDate)) + ' ' + (o.className || '') + '・' + food.length + ' 樣',
+      [fxT_(food.slice(0, 8).map(function (i) { return i.name; }).join('、') + (food.length > 8 ? '…' : ''), { size: 'sm', color: FX_MUTED })],
+      link ? [{ type: 'button', style: 'primary', color: FX_BRAND, height: 'sm', action: { type: 'uri', label: '✏️ 改這張', uri: link } }] : null);
+  });
+  return [lxText_('要改哪一張？按下去直接打開那張，改好按「儲存修改」。（截止 ' + nextDeadline_(new Date()).label + '）'), fxFlexMsg_('改訂單', bubbles)];
+}
+/** 3. 截止倒數＋還沒訂的課 */
+function lxDeadline_(t, userId) {
+  if (!/^(?:⏰\s*)?(截止|截止時間|幾點截止|什麼時候截止|訂貨截止|截止倒數)[？?]?$/.test(t)) return null;
+  const now = new Date(), d = nextDeadline_(now), left = Math.max(0, d.at - now.getTime());
+  const day = Math.floor(left / 86400000), hr = Math.floor(left % 86400000 / 3600000), min = Math.floor(left % 3600000 / 60000);
+  let text = '⏰ 下次訂貨截止：' + d.label + '\n（' + shortDateTw_(parseDate_(d.from)) + '～' + shortDateTw_(parseDate_(d.to)) + ' 的課）\n還剩 ' + (day ? day + ' 天 ' : '') + hr + ' 小時 ' + min + ' 分';
+  const account = lineAccountOf_(userId);
+  if (account && !isAdmin_(account)) {
+    const todo = lessonsWithStatus_(d.from, d.to, account).filter(function (x) { return x.status === 'todo'; });
+    text += todo.length ? '\n\n⚠ 你還有 ' + todo.length + ' 堂沒訂：\n' + todo.slice(0, 10).map(function (x) { return '・' + shortDateTw_(parseDate_(x.date)) + x.session + ' ' + (x.course || '') + (x.className ? ' ' + x.className : ''); }).join('\n')
+      : '\n\n👍 你那週的課都訂好了。';
+  }
+  return [lxText_(text, [{ label: '✏️ 改訂單', text: '改訂單' }, { label: '🔁 再訂一次', text: '再訂一次' }])];
+}
+/** 4. 回報問題 → 記到許願箱（類型「其他」），10 分鐘內傳的照片一起附上 */
+function lxReport_(t, userId) {
+  const m = t.match(/^(?:🆘\s*)?(?:回報|問題回報)\s*[:：]?\s*([\s\S]*)$/);
+  if (!m) return null;
+  const account = lineAccountOf_(userId);
+  if (!account) return lxNeedBind_();
+  const body = m[1].trim().slice(0, 280);
+  if (!body) return [lxText_('🆘 在「回報」後面打發生什麼事，例如：\n回報 雞蛋破了5顆\n回報 烘焙教室烤箱不熱\n\n送出後可以再傳照片，會一起附上（10 分鐘內）。')];
+  const lock = scriptLock_(); lock.waitLock(20000);
+  const id = 'W' + Date.now() + Math.random().toString(36).slice(2, 5);
+  try {
+    ensureSheet_(WISH_SHEET_, WISH_HEADERS_);
+    appendRows_(WISH_SHEET_, [{ 'ID': id, '時間': new Date(), '老師': account, '類型': '其他', '內容': '【LINE回報】' + body, '狀態': '待處理' }], { '時間': 'yyyy/mm/dd hh:mm' });
+  } finally { lock.releaseLock(); }
+  CacheService.getScriptCache().put('lxrep:' + userId, id, 600);
+  return [lxText_('✅ 收到，已記到建議信箱，管理者會看到。\n有照片的話，現在直接傳（10 分鐘內），會附在這則回報。')];
+}
+function lxReportPhoto_(ev, userId, id) {
+  const lineToken = PropertiesService.getScriptProperties().getProperty('LINE_TOKEN');
+  const res = UrlFetchApp.fetch('https://api-data.line.me/v2/bot/message/' + encodeURIComponent(ev.message.id) + '/content', { muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + lineToken } });
+  if (res.getResponseCode() !== 200) { lineReply_(ev.replyToken, '照片下載失敗，請再傳一次。'); return; }
+  const week = dateStr_(today_()), blob = res.getBlob();
+  blob.setName(week + ' 老師回報 ' + Utilities.formatDate(new Date(), tz_(), 'HHmmss') + (/png/.test(blob.getContentType() || '') ? '.png' : '.jpg'));
+  const url = lxWeekFolder_(week).createFile(blob).getUrl();
+  const lock = scriptLock_(); lock.waitLock(20000);
+  try {
+    const r = wishRows_().filter(function (x) { return x.id === id; })[0];
+    if (r) {
+      const sh = ss_().getSheetByName(WISH_SHEET_), col = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].indexOf('內容') + 1;
+      if (col > 0) sh.getRange(r._row, col).setValue(r.text + '\n📷 ' + url);
+    }
+  } finally { lock.releaseLock(); }
+  lineReply_(ev.replyToken, '📷 照片已附在回報上。');
+}
+/** 5. 料單小抄：今天（明天、後天）我訂了什麼 */
+function lxSheet_(t, userId) {
+  const m = t.match(/^(?:📋\s*)?(今天|明天|後天)?\s*(?:的)?(料單|我的料單|料單小抄|訂了什麼)$/);
+  if (!m) return null;
+  const account = lineAccountOf_(userId);
+  if (account && isAdmin_(account) && /^(今天|明天|後天)?\s*料單$/.test(t)) return null;   // 管理者打「料單」走原本的全部料單
+  if (!account) return lxNeedBind_();
+  const w = m[1] || '今天', day = addDays_(today_(), w === '明天' ? 1 : w === '後天' ? 2 : 0), ds = dateStr_(day);
+  const list = lxMyOrders_(account, day).filter(function (o) { return o.useDate === ds && o.status !== '已取消'; });
+  const qr = [{ label: '今天料單', text: '今天料單' }, { label: '明天料單', text: '明天料單' }, { label: '後天料單', text: '後天料單' }];
+  if (!list.length) return [lxText_(account + ' 老師，' + w + '（' + shortDateTw_(day) + '）沒有料單。', qr)];
+  const bubbles = list.slice(0, 10).map(function (o) {
+    const live = o.items.filter(function (i) { return i.status !== '已取消'; });
+    const food = live.filter(function (i) { return i.id !== TOOL_ID; }), tools = live.filter(function (i) { return i.id === TOOL_ID; });
+    const rows = food.map(function (i) { return fxT_('・' + i.name + '　' + (i.qty || '') + ' ' + (i.unit || '') + (i.noOrder ? '（有貨）' : ''), { size: 'sm' }); });
+    if (tools.length) rows.push(fxT_('🍳 器具：' + tools.map(function (i) { return i.name + (i.qty ? ' ' + i.qty : ''); }).join('、'), { size: 'xs', color: FX_MUTED }));
+    return fxB_(o.project || '（沒有實作項目）', shortDateTw_(parseDate_(o.useDate)) + ' ' + (o.classTime || '') + ' ' + (o.className || '') + (o.room ? ' ' + o.room : ''), rows.slice(0, 40));
+  });
+  return [fxFlexMsg_(w + '料單', bubbles), lxText_('要對貨就照上面勾。', qr)];
 }
 
 // ---- 4. 📷 管理者傳照片 → 放到核銷發票 ----
@@ -8127,7 +8276,11 @@ const LX_PHOTO_ROOT = '三信家商餐飲科進貨銷貨單';   // 跟驗收系�
 const LX_PHOTO_COL = { inv: '發票照片', slip: '銷貨單照片', del: '送貨照片' };
 function lxPhotoEvent_(ev, userId) {
   const acc = lineAccountOf_(userId);
-  if (!acc || !isAdmin_(acc)) { lineReply_(ev.replyToken, '照片只有管理者可以傳（存到核銷發票）。'); return; }
+  if (!acc || !isAdmin_(acc)) {
+    const rep = acc ? CacheService.getScriptCache().get('lxrep:' + userId) : '';
+    if (rep) { lxReportPhoto_(ev, userId, rep); return; }
+    lineReply_(ev.replyToken, acc ? '要附照片，請先打「回報 發生什麼事」，再傳照片。' : '照片只有管理者可以傳（存到核銷發票）。'); return;
+  }
   const cache = CacheService.getScriptCache(), key = 'lxph:' + userId;
   let ids = []; try { ids = JSON.parse(cache.get(key) || '[]'); } catch (e) {}
   const first = !ids.length;
