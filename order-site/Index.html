@@ -9924,7 +9924,8 @@
     }
     var selText = function (id) { var e = $(id); return e.tagName === 'SELECT' && e.selectedIndex >= 0 ? e.options[e.selectedIndex].text : e.value; };
     var ok = safeConfirm('請確認上課資訊：\n\n' + shortDate($('fDate').value) + '　' + selText('fAmpm') + '\n' + selText('fDept') + '　' + $('fClass').value.trim() + ' 班　' + g + ' 組' +
-      '\n\n帶入「' + bjTitle(b) + ' ' + b.project + '」？' + ((draft.cart.length || draft.tools.length) ? '\n（目前的訂購清單會被取代）' : ''));
+      '\n\n帶入「' + bjTitle(b) + ' ' + b.project + '」？' + ((draft.cart.length || draft.tools.length) ? '\n（目前的訂購清單會被取代）' : '') +
+      (b.cat === '烘焙' ? '\n\n⚠ 這是範例配方：每個老師的配方不太一樣，請自行確認是否符合您的需求。' : ''));
     if (!ok) return;
     var skipped = [], round = function (n) { return Math.round(n * 100) / 100; };
     draft.cart = []; draft.tools = []; draft.sections = []; draft.activeSection = '';
@@ -9938,6 +9939,7 @@
     $('fProject').value = (bjTitle(b) + ' ' + b.project).slice(0, 60);
     saveDraft(); renderCart(); renderResults();
     $('bjMsg').innerHTML = '<span style="color:var(--ok)">已帶入「' + esc(bjTitle(b)) + '」× ' + g + ' 組，實作項目也填好了。</span>' +
+      (b.cat === '烘焙' ? '<div style="margin-top:6px;padding:8px 10px;border-radius:8px;background:#fef0c7;color:#93370d;font-weight:600">⚠ 這是範例配方：每個老師的配方不太一樣，請自行確認是否符合您的需求（數量、品項都可以在下面的訂購清單修改）。</div>' : '') +
       (skipped.length ? '<span style="color:var(--bad)"> 這些食材已停用，沒有帶入：' + esc(skipped.join('、')) + '</span>' : '');
   });
 
