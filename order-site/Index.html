@@ -1919,9 +1919,12 @@
         <div id="autoStatus" class="small" style="line-height:1.9"></div>
         <details id="lpPanel" style="margin:8px 0;border:1px solid var(--line,#e5e7eb);border-radius:10px;padding:6px 10px">
           <summary style="cursor:pointer;font-weight:600">🔗 幫老師綁定 LINE（加了好友但還沒綁定的人）</summary>
-          <div class="muted small" style="margin:6px 0">看暱稱和大頭貼，選「這是哪位老師」再按「綁定」，老師不用自己輸入綁定碼。綁好後系統會傳一則確認給老師，配錯了老師會發現。<br>
-            只有「加好友」或「傳過訊息給官方帳號」的人才會出現在這裡。很早就加好友、之後沒講過話的老師，請他傳一句「你好」給官方帳號，再按「重新整理」。</div>
-          <div class="actions" style="justify-content:flex-start;margin:4px 0"><button type="button" class="btn ghost small" id="lpReload">重新整理</button></div>
+          <div class="muted small" style="margin:6px 0">① 先按「📥 抓全部 LINE 好友」把已經加好友的人列出來 → ② 按「⚡ 自動配對」，LINE 暱稱有老師名字的直接綁好 → ③ 剩下的看大頭貼自己選。<br>
+            綁好後系統會傳一則確認給老師（配錯了老師會發現）。主任、管理者、校隊不會列在「還沒綁」裡；不用收提醒的老師可以按「不用綁」。</div>
+          <div class="actions" style="justify-content:flex-start;margin:4px 0;flex-wrap:wrap">
+            <button type="button" class="btn small" id="lpScan">📥 抓全部 LINE 好友</button>
+            <button type="button" class="btn secondary small" id="lpAuto">⚡ 自動配對（名字對得上的直接綁）</button>
+            <button type="button" class="btn ghost small" id="lpReload">重新整理</button></div>
           <div id="lpMsg"></div>
           <div id="lpList"></div>
         </details>
@@ -12766,16 +12769,21 @@
   var lpData = null;
   function lpShow(r) {
     lpData = r;
-    var opts = '<option value="">選這是哪位老師…</option>' + (r.teachers || []).map(function (t) { return '<option>' + esc(t) + '</option>'; }).join('');
-    $('lpList').innerHTML = !r.list.length ? '<div class="muted small">目前沒有「加了好友但還沒綁定」的人。' + (r.teachers.length ? '<br>還沒綁 LINE 的老師（' + r.teachers.length + ' 位）：' + esc(r.teachers.join('、')) : '') + '</div>'
+    var opt = function (sel) { return '<option value="">選這是哪位老師…</option>' + (r.teachers || []).map(function (t) { return '<option' + (t === sel ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join(''); };
+    var h = !r.list.length ? '<div class="muted small">清單是空的：目前沒有「加了好友但還沒綁定」的人。</div>'
       : r.list.map(function (x) {
         return '<div class="hol-item" data-lpuid="' + esc(x.uid) + '" style="align-items:center;gap:8px;flex-wrap:wrap">' +
           '<span style="display:flex;align-items:center;gap:8px;min-width:180px">' + (x.pic ? '<img src="' + esc(x.pic) + '" alt="" style="width:36px;height:36px;border-radius:50%;object-fit:cover" referrerpolicy="no-referrer">' : '<span style="width:36px;height:36px;border-radius:50%;background:#e5e7eb;display:inline-block"></span>') +
-          '<span><b>' + esc(x.name) + '</b><br><span class="muted small">' + esc(x.at) + (x.msg ? '　說：「' + esc(x.msg) + '」' : '　加好友') + '</span></span></span>' +
-          '<span style="display:flex;gap:6px;flex-wrap:wrap"><select class="lpPick">' + opts + '</select>' +
+          '<span><b>' + esc(x.name) + '</b>' + (x.guess ? ' <span class="badge ok">像是 ' + esc(x.guess) + '</span>' : '') + '<br><span class="muted small">' + esc(x.at) + (x.msg ? '　說：「' + esc(x.msg) + '」' : '　加好友') + '</span></span></span>' +
+          '<span style="display:flex;gap:6px;flex-wrap:wrap"><select class="lpPick">' + opt(x.guess) + '</select>' +
           '<button type="button" class="btn secondary small" data-lpact="bind">綁定</button>' +
-          '<button type="button" class="btn ghost small" data-lpact="drop" title="不是老師（例如學生、家長），從清單拿掉">不是老師</button></span></div>';
-      }).join('') + (r.teachers.length ? '<div class="muted small" style="margin-top:6px">還沒綁 LINE 的老師（' + r.teachers.length + ' 位）：' + esc(r.teachers.join('、')) + '</div>' : '');
+          '<button type="button" class="btn ghost small" data-lpact="drop" title="學生、家長、校隊…：從清單拿掉，之後不再列出">不是老師</button></span></div>';
+      }).join('');
+    if (r.teachers.length) h += '<div style="margin-top:10px"><b>還沒綁 LINE 的老師（' + r.teachers.length + ' 位）</b> <span class="muted small">不需要綁的（例如不用收提醒）按「不用綁」</span><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">' +
+      r.teachers.map(function (t) { return '<span class="badge" style="display:inline-flex;gap:4px;align-items:center">' + esc(t) + ' <button type="button" class="btn ghost small" data-lpskip="' + esc(t) + '" data-v="1" style="padding:0 6px">不用綁</button></span>'; }).join('') + '</div></div>';
+    if (r.skipped && r.skipped.length) h += '<div class="muted small" style="margin-top:8px">不用綁定（主任、管理者、你勾的）：' +
+      r.skipped.map(function (t) { return esc(t) + ' <button type="button" class="btn ghost small" data-lpskip="' + esc(t) + '" data-v="0" style="padding:0 6px">改回要綁</button>'; }).join('　') + '</div>';
+    $('lpList').innerHTML = h;
   }
   function lpLoad() {
     msg('lpMsg', 'info', '讀取中…');
@@ -12783,14 +12791,34 @@
   }
   $('lpPanel').addEventListener('toggle', function () { if (this.open) lpLoad(); });
   $('lpReload').addEventListener('click', lpLoad);
+  $('lpScan').addEventListener('click', function () {
+    var b = this; setBusy(b, true, '抓取中，可能要 1 分鐘…');
+    call('adminLineScanFollowers', token).then(function (r) {
+      lpShow(r);
+      if (r.scan && r.scan.ok) msg('lpMsg', 'ok', '官方帳號共有 ' + r.scan.total + ' 位好友，新列進清單 ' + r.scan.added + ' 位。可以按「⚡ 自動配對」，或自己一個一個選。');
+      else msg('lpMsg', 'error', 'LINE 不給好友名單（只有「認證帳號」或付費方案才給）。請老師傳一句「你好」給官方帳號，他就會出現在清單上。');
+    }).catch(function (e) { msg('lpMsg', 'error', e.message); }).then(function () { setBusy(b, false); });
+  });
+  $('lpAuto').addEventListener('click', function () {
+    var n = lpData ? lpData.list.filter(function (x) { return x.guess; }).length : 0;
+    if (!n) { msg('lpMsg', 'error', '目前清單裡沒有 LINE 暱稱對得上老師名字的人，請自己看大頭貼選。'); return; }
+    if (!confirm('有 ' + n + ' 位的 LINE 暱稱對得上老師名字，要直接綁定嗎？\n每位會收到一則確認訊息（每則算 1 則 LINE 則數）。')) return;
+    var b = this; setBusy(b, true, '綁定中…');
+    call('adminLineAutoBind', token).then(function (r) {
+      lpShow(r); msg('lpMsg', 'ok', r.auto.length ? '已自動綁定 ' + r.auto.length + ' 位：' + r.auto.join('、') + '。剩下的請自己選。' : '沒有可以自動綁定的（可能兩個 LINE 都像同一位老師），請自己選。');
+      loadAuto(true);
+    }).catch(function (e) { msg('lpMsg', 'error', e.message); }).then(function () { setBusy(b, false); });
+  });
   $('lpList').addEventListener('click', function (e) {
+    var sk = e.target.closest('[data-lpskip]');
+    if (sk) { call('adminLineSkip', token, sk.getAttribute('data-lpskip'), sk.getAttribute('data-v') === '1').then(lpShow).catch(function (er) { msg('lpMsg', 'error', er.message); }); return; }
     var b = e.target.closest('[data-lpact]'); if (!b) return;
     var row = b.closest('[data-lpuid]'), uid = row.getAttribute('data-lpuid'), act = b.getAttribute('data-lpact');
     var who = row.querySelector('.lpPick').value, nick = (row.querySelector('b') || {}).textContent || '';
     if (act === 'bind') {
       if (!who) { msg('lpMsg', 'error', '請先選「這是哪位老師」。'); return; }
       if (!confirm('確定把 LINE「' + nick + '」綁定成「' + who + '」老師嗎？\n綁好後會傳一則確認訊息給他。')) return;
-    } else if (!confirm('確定「' + nick + '」不是老師，從清單拿掉嗎？\n（之後他再傳訊息，還會再出現）')) return;
+    } else if (!confirm('確定「' + nick + '」不是老師，從清單拿掉嗎？')) return;
     setBusy(b, true);
     call('adminLineBindPending', token, uid, act === 'bind' ? who : '').then(function (r) {
       lpShow(r);

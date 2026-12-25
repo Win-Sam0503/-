@@ -7780,7 +7780,7 @@ function myLineUnbind(token) {
 }
 
 // ---- 🔗 管理者幫老師綁定 LINE：加好友（或傳訊息）但還沒綁定的人先記下來（LP:userId），管理者看暱稱選是哪位老師 ----
-const LINE_PENDING_MAX = 60;
+const LINE_PENDING_MAX = 150;
 function linePendingNote_(ev, props, lineToken) {
   const src = ev && ev.source, uid = src && src.type === 'user' && src.userId;
   if (!uid) return;
@@ -7788,7 +7788,7 @@ function linePendingNote_(ev, props, lineToken) {
   if (ev.type !== 'follow' && ev.type !== 'message') return;
   if (props.getProperty('LA:' + uid) || props.getProperty('CL:' + uid)) return;   // 已經是老師或校隊
   const old = props.getProperty('LP:' + uid);
-  if (old && ev.type !== 'follow') return;   // 已經記過（不用每則訊息都查一次暱稱）
+  if (old && (ev.type !== 'follow' || /"x":1/.test(old))) return;   // 已經記過；管理者說「不是老師」的不再列出來   // 已經記過（不用每則訊息都查一次暱稱）
   let name = '', pic = '';
   if (lineToken) {
     try {
@@ -7808,13 +7808,71 @@ function adminLinePending(token) {
   const props = PropertiesService.getScriptProperties().getProperties();
   const list = Object.keys(props).filter(function (k) { return k.indexOf('LP:') === 0; }).map(function (k) {
     let o = {}; try { o = JSON.parse(props[k]) || {}; } catch (e) {}
-    return { uid: k.slice(3), name: o.n || '（看不到暱稱）', pic: o.p || '', at: o.t || '', msg: o.m || '' };
-  }).filter(function (x) { return !props['LA:' + x.uid] && !props['CL:' + x.uid]; })
+    return { uid: k.slice(3), name: o.n || '（看不到暱稱）', pic: o.p || '', at: o.t || '', msg: o.m || '', hide: !!o.x };
+  }).filter(function (x) { return !x.hide && !props['LA:' + x.uid] && !props['CL:' + x.uid]; })
     .sort(function (a, b) { return a.at < b.at ? 1 : a.at > b.at ? -1 : 0; });
+  const skip = lineSkip_();
   const t = readTable_(SHEET.accounts, ['帳號', '啟用']);
-  const teachers = t.rows.filter(function (r) { const a = String(r['帳號']).trim(); return a && isTrue_(r['啟用']) && !isTrue_(r['校隊']) && !props['LU:' + a]; })
+  const all = t.rows.filter(function (r) { const a = String(r['帳號']).trim(); return a && isTrue_(r['啟用']) && !isTrue_(r['校隊']) && !props['LU:' + a]; })
     .map(function (r) { return String(r['帳號']).trim(); }).sort(function (a, b) { return a.localeCompare(b, 'zh-Hant'); });
-  return { list: list, teachers: teachers };
+  const teachers = all.filter(function (a) { return skip.indexOf(a) < 0 && !isAdmin_(a); });
+  const skipped = all.filter(function (a) { return teachers.indexOf(a) < 0; });
+  list.forEach(function (x) { x.guess = lineGuess_(x.name, teachers); });
+  return { list: list, teachers: teachers, skipped: skipped };
+}
+/** 不用綁 LINE 的老師（主任、管理者以外，管理者自己勾的） */
+function lineSkip_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('LINE_SKIP') || '[]') || []; } catch (e) { return []; } }
+function adminLineSkip(token, account, skip) {
+  auth_(token, true);
+  account = String(account || '').trim(); if (!account) throw new Error('沒有選老師。');
+  let list = lineSkip_().filter(function (a) { return a !== account; });
+  if (skip) list.push(account);
+  PropertiesService.getScriptProperties().setProperty('LINE_SKIP', JSON.stringify(list.slice(-200)));
+  return adminLinePending(token);
+}
+/** 用 LINE 暱稱猜是哪位老師：暱稱裡有老師的名字（去掉「老師」兩個字、至少 2 個字），而且只對得到一位 */
+function lineGuess_(nick, teachers) {
+  const n = String(nick || '').replace(/[\s\u3000·・.。_\-()（）\[\]【】]/g, '');
+  if (!n) return '';
+  const hit = teachers.filter(function (a) {
+    const k = String(a).replace(/老師$/, '').replace(/\s/g, '');
+    return k.length >= 2 && (n.indexOf(k) >= 0 || (n.length >= 2 && k.indexOf(n) >= 0 && n.length >= k.length - 1));
+  });
+  return hit.length === 1 ? hit[0] : '';
+}
+/** 管理者：⚡ 自動配對：名字對得上（只對到一位）的直接綁定 */
+function adminLineAutoBind(token) {
+  auth_(token, true);
+  const r = adminLinePending(token), done = [];
+  const used = {};
+  r.list.forEach(function (x) { if (x.guess) used[x.guess] = (used[x.guess] || 0) + 1; });
+  r.list.forEach(function (x) {
+    if (!x.guess || used[x.guess] > 1) return;   // 兩個 LINE 都像同一位老師：不猜，留給管理者選
+    try { adminLineBindPending(token, x.uid, x.guess); done.push(x.guess); } catch (e) {}
+  });
+  const out = adminLinePending(token); out.auto = done; return out;
+}
+/** 管理者：把「已經加好友」的人全部抓進清單（LINE 只有認證／付費帳號才給好友名單，抓不到就回 false） */
+function adminLineScanFollowers(token) {
+  auth_(token, true);
+  const P = PropertiesService.getScriptProperties(), lineToken = P.getProperty('LINE_TOKEN');
+  if (!lineToken) throw new Error('還沒設定 LINE 官方帳號。');
+  let start = '', ids = [], guard = 0, code = 200;
+  do {
+    const res = UrlFetchApp.fetch('https://api.line.me/v2/bot/followers/ids?limit=1000' + (start ? '&start=' + encodeURIComponent(start) : ''), { muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + lineToken } });
+    code = res.getResponseCode();
+    if (code !== 200) break;
+    const j = JSON.parse(res.getContentText()); ids = ids.concat(j.userIds || []); start = j.next || '';
+  } while (start && ++guard < 5);
+  if (code !== 200 && !ids.length) { const r = adminLinePending(token); r.scan = { ok: false, code: code }; return r; }
+  const props = P.getProperties(); let added = 0;
+  const t0 = Date.now();
+  ids.forEach(function (uid) {
+    if (Date.now() - t0 > 200000) return;   // 怕超過 Apps Script 時間：剩下的下次再按
+    if (props['LA:' + uid] || props['CL:' + uid] || props['LP:' + uid]) return;
+    linePendingNote_({ type: 'follow', source: { type: 'user', userId: uid } }, P, lineToken); added++;
+  });
+  const r = adminLinePending(token); r.scan = { ok: true, total: ids.length, added: added }; return r;
 }
 /** 管理者：把某個 LINE 好友綁成某位老師（teacher 空白＝不是老師，從清單拿掉） */
 function adminLineBindPending(token, uid, teacher) {
@@ -7822,7 +7880,7 @@ function adminLineBindPending(token, uid, teacher) {
   uid = String(uid || '').trim(); teacher = String(teacher || '').trim();
   if (!/^U[0-9a-f]{32}$/.test(uid)) throw new Error('這個 LINE 好友的資料不對，請按「重新整理」再試一次。');
   const props = PropertiesService.getScriptProperties();
-  if (!teacher) { props.deleteProperty('LP:' + uid); return adminLinePending(token); }
+  if (!teacher) { props.setProperty('LP:' + uid, JSON.stringify({ x: 1 })); return adminLinePending(token); }   // 不是老師：記住，掃好友名單時不再列出
   const t = readTable_(SHEET.accounts, ['帳號', '啟用']);
   if (!t.rows.some(function (r) { return String(r['帳號']).trim() === teacher && isTrue_(r['啟用']) && !isTrue_(r['校隊']); })) throw new Error('找不到「' + teacher + '」這位老師（或帳號已停用）。');
   const lock = LockService.getScriptLock(); lock.waitLock(10000);
