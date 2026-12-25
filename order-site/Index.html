@@ -426,6 +426,21 @@
   .note-card.st-cheer { background: linear-gradient(180deg, #fff 0%, #eff6ff 100%); border-top: 6px solid #2563eb; }
   .note-card.st- { border-top: 6px solid var(--brand); }
   #noteBtn { position: relative; }
+  /* 🚦 警示燈 */
+  #sosBtn { color: #b91c1c; font-weight: 700; }
+  #altNav { font-weight: 700; }
+  #altNav.r { background: #fee2e2; color: #b91c1c; animation: altNavB 1s infinite; }
+  #altNav.y { background: #fef9c3; color: #854d0e; }
+  @keyframes altNavB { 50% { box-shadow: 0 0 0 4px rgba(239,68,68,.35); } }
+  .alt-big { display: flex; align-items: center; gap: 14px; }
+  .alt-big i { width: 46px; height: 46px; border-radius: 50%; flex: none; background: #22c55e; box-shadow: 0 0 16px #22c55e; }
+  .alt-big.y i { background: #facc15; box-shadow: 0 0 18px #facc15; }
+  .alt-big.r i { background: #ef4444; box-shadow: 0 0 22px #ef4444; animation: altNavB 1s infinite; }
+  .alt-row { display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px; border-radius: 10px; margin-top: 6px; line-height: 1.5; }
+  .alt-row.r { background: #fef2f2; border-left: 5px solid #ef4444; }
+  .alt-row.y { background: #fefce8; border-left: 5px solid #facc15; }
+  .alt-row .x { flex: 1; }
+  @media (prefers-reduced-motion: reduce) { #altNav.r, .alt-big.r i { animation: none; } }
   /* ---- 彩蛋：節日、食材小提醒、送出成功動畫（不擋操作，幾秒後消失） ---- */
   .egg-layer { position: fixed; inset: 0; pointer-events: none; z-index: 950; overflow: hidden; }
   .egg-p { position: absolute; top: -8vh; font-size: 26px; line-height: 1; will-change: transform; animation: eggFall linear forwards; }
@@ -1187,6 +1202,8 @@
           <button type="button" data-view="viewGames" id="gameNav">🎮 遊戲</button>
           <button type="button" data-view="viewPassword">🔑 改密碼</button>
         </div></div>
+        <button type="button" id="sosBtn" class="hidden" title="上課遇到臨時狀況（缺料、時間改了、教室有問題），馬上通知管理者">🆘 臨時狀況</button>
+        <button type="button" id="altNav" class="hidden" title="警示燈：點了看是什麼事">🟢</button>
         <button type="button" id="noteBtn" class="hidden" title="給你的留言">💌 留言</button>
         <button type="button" id="helpBtn" data-help title="怎麼操作？看教學影片">▶ 教學</button>
         <button type="button" id="logoutBtn">👋 登出</button>
@@ -1936,6 +1953,15 @@
 
     <!-- 管理者：系統設定（自動化、管理者帳號、網址、LINE、更新程式） -->
     <section id="viewSettings" class="hidden">
+      <div class="panel noprint" id="altPanel">
+        <div class="alt-big g" id="altBig"><i></i><div style="flex:1"><h2 style="margin:0">🚦 警示燈</h2><div class="muted small" id="altSum">讀取中…</div></div><button type="button" class="btn ghost small" id="altRe">⟳ 重新檢查</button></div>
+        <div id="altList"></div>
+        <details class="muted small" style="margin-top:8px"><summary style="cursor:pointer">會亮哪些燈？</summary><div style="line-height:1.8;margin-top:4px">
+          🔴 <b>紅燈（要馬上處理）</b>：老師按「🆘 臨時狀況」、待辦有急件、網站 1 小時內出錯 5 次以上、最近 2 天驗收有問題、LINE 免費訊息用完<br>
+          🟡 <b>黃燈（提醒一下）</b>：網站有出錯、今天的貨下午 2 點還沒驗收、截止當天和前一天還有老師沒訂、LINE 快用完、自動排程沒開或沒跑<br>
+          📺 電視看板右下角也有同一顆燈（紅燈時整個畫面外框閃紅色，有幾件就閃幾下）；電視上不會顯示老師名字和錯誤內容。
+        </div></details>
+      </div>
       <details class="panel noprint" id="notePanel">
         <summary style="cursor:pointer"><h2 style="display:inline">💌 給老師的留言</h2> <span class="muted small">老師登入時跳出一張小卡（例如節日祝福、提醒），每則每位老師看一次</span></summary>
         <div class="tpl-row" style="margin-top:8px;align-items:flex-start">
@@ -2342,7 +2368,7 @@
   function snapNote(x) { var d = new Date(x.at); return '⚡ 先顯示 ' + (d.getMonth() + 1) + '/' + d.getDate() + ' ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2) + ' 的內容，正在更新成最新的…'; }
   // 錯誤紀錄只記「真的報錯」的：背景自己跑的（登入預讀、每隔一陣子問資料有沒有變）失敗了不記，使用者根本沒感覺；
   // 自動重試、同時送兩次有一次成功的也不記，最後還是失敗才記一筆
-  var BG_CALL = false, BG_FN = /^(getDataVer|ping|speed|logClientError|supaReg|supaFlush|mirrorFlush|reportSpeed)$/;
+  var BG_CALL = false, BG_FN = /^(adminAlertStatus|getDataVer|ping|speed|logClientError|supaReg|supaFlush|mirrorFlush|reportSpeed)$/;
   function call(fn) {
     var args = arguments, tries = 0, quiet = BG_CALL || BG_FN.test(fn);
     var rep = function (e) { if (!quiet) reportError(fn, e && (e.raw || e.message)); throw e; };
@@ -2957,6 +2983,7 @@
   });
 
   $('logoutBtn').addEventListener('click', function () {
+    clearInterval(altTimer); altTimer = null; $('altNav').classList.add('hidden'); $('sosBtn').classList.add('hidden');
     var unp = data && data.isAdmin && !$('viewSummary').classList.contains('hidden') ? unprintedList() : [];
     if (unp.length && !safeConfirm('⚠ 尚未列印此料單\n這段期間還有 ' + unp.length + ' 張已審核的料單還沒列印，確定要登出？')) return;
     saveDraft();
@@ -3022,6 +3049,52 @@
       return call('adminGetSchedule', token, wk).then(function (r) { if (!gridCache[key]) gridCache[key] = r; }).catch(function () {});
     });
   }
+  // 🚦 警示燈：管理者右上角一顆燈（2 分鐘更新一次）、系統設定最上面看詳細；老師按「🆘 臨時狀況」
+  var altData = null, altTimer = null;
+  function altApply(a) {
+    altData = a; if (!a) return;
+    var n = $('altNav'), L = a.items || [];
+    n.className = a.lv === 'g' ? '' : a.lv;
+    n.textContent = a.lv === 'r' ? '🔴 ' + a.red : a.lv === 'y' ? '🟡 ' + L.length : '🟢';
+    n.title = a.lv === 'g' ? '警示燈：一切正常' : '警示燈：' + L.map(function (x) { return x.icon + ' ' + x.text; }).join('\n');
+    $('altBig').className = 'alt-big ' + a.lv;
+    $('altSum').textContent = a.lv === 'g' ? '🟢 一切正常（' + (a.at || '') + ' 檢查）' : (a.red ? '🔴 ' + a.red + ' 件要馬上處理' : '') + (L.length - a.red ? (a.red ? '、' : '') + '🟡 ' + (L.length - a.red) + ' 件提醒' : '') + '（' + (a.at || '') + ' 檢查）';
+    $('altList').innerHTML = L.map(function (x) {
+      return '<div class="alt-row ' + x.lv + '"><span style="font-size:20px">' + x.icon + '</span><div class="x">' + esc(x.text) + '</div>' +
+        (x.sos ? '<button type="button" class="btn small" data-sosdone="' + esc(x.sos) + '">✓ 處理好了</button>' : '') + '</div>';
+    }).join('');
+  }
+  function altLoad() {
+    if (!data || !data.isAdmin || !token) return;
+    return call('adminAlertStatus', token).then(altApply).catch(function () {});
+  }
+  function altStart() {
+    var on = !!(data && data.isAdmin && !data.cview);
+    $('altNav').classList.toggle('hidden', !on);
+    $('sosBtn').classList.toggle('hidden', !data || !!(data.isAdmin || data.student || data.isCrew || data.crewOrder || data.cview));
+    clearInterval(altTimer); altTimer = null;
+    if (on) { altLoad(); altTimer = setInterval(function () { if (!document.hidden) altLoad(); }, 120000); }
+  }
+  $('altNav').addEventListener('click', function () { show('viewSettings'); setTimeout(function () { $('altPanel').scrollIntoView({ block: 'start' }); }, 50); });
+  $('altRe').addEventListener('click', function () { $('altSum').textContent = '檢查中…'; altLoad(); });
+  $('altList').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-sosdone]'); if (!b) return;
+    b.disabled = true;
+    call('adminSosDone', token, b.getAttribute('data-sosdone')).then(altApply).catch(function (err) { b.disabled = false; msg('globalMsg', 'error', err.message); });
+  });
+  $('sosBtn').addEventListener('click', function () {
+    var K = ['缺料、少東西', '上課時間臨時改', '教室、設備有問題', '其他'];
+    ask('', '🆘 送出', { html: '<div style="text-align:left"><b style="font-size:18px">🆘 臨時狀況</b><div class="muted small" style="margin:4px 0 10px">送出後管理者的警示燈會亮紅燈，也會收到 LINE 通知。</div>' +
+      '<label for="sosKind">是什麼狀況？</label><select id="sosKind" style="width:100%">' + K.map(function (k) { return '<option>' + k + '</option>'; }).join('') + '</select>' +
+      '<label for="sosText" style="margin-top:8px;display:block">說明一下（哪間教室、少什麼、改到幾點…）</label><textarea id="sosText" rows="3" maxlength="200" style="width:100%" placeholder="例如：中一教室 第3節 少了 2 盒雞蛋"></textarea></div>' }).then(function (ok) {
+      if (!ok) return;
+      var k = $('sosKind').value, t = String($('sosText').value || '').trim();
+      if (!t) { notice('請寫一下發生什麼事，管理者才知道怎麼幫忙。'); return; }
+      call('sendSos', token, k, t).then(function (r) {
+        notice('✅ 已經通知管理者' + (r && r.pushed ? '（LINE 也傳過去了）' : '') + '。\n管理者處理好之前，警示燈會一直亮著。');
+      }).catch(function (err) { notice('送不出去：' + err.message); });
+    });
+  });
   function setupApp() {
     $('who').textContent = data.account + (data.student ? '（' + data.student + '）' : '') + (data.isAdmin ? '（管理者）' : data.crewOrder ? '（校隊・代訂）' : '') + ' 已登入';
     $('who').removeAttribute('data-base');
@@ -3032,6 +3105,7 @@
       el.classList.toggle('hidden', !data.isAdmin);
     });
     syncPlaceNav();
+    altStart();
     var pwb = document.querySelector('#nav button[data-view="viewPassword"]'); if (pwb) pwb.classList.toggle('hidden', !!data.student);
     $('boardNav').classList.toggle('hidden', !!data.student);   // 網址不知道也顯示：按了會說明怎麼設定
     $('badgeNav').classList.toggle('hidden', !!(data.student || data.crewOrder));
