@@ -5146,6 +5146,11 @@
       '<div><b>' + played + '</b><span>位玩過遊戲</span></div>' +
       '<div><b>' + r.list.filter(function (x) { return x.level.lv >= 5; }).length + '</b><span>位 Lv.5 以上</span></div>' +
       '<div><b>' + r.list.reduce(function (a, x) { return a + x.nBadges; }, 0) + '</b><span>個徽章</span></div></div>';
+    if (r.pop) head += '<details class="ac-pop" style="margin:8px 0"><summary><b>🎮 遊戲人氣</b> <span class="small muted">每個遊戲有幾位老師玩過（過了第 1 關才算）</span></summary>' +
+      '<table class="tbl" style="margin-top:6px"><tr><th>遊戲</th><th>過過關的老師</th><th>5 關全破</th><th>過關次數 *</th><th>最近一次</th></tr>' +
+      r.pop.slice().sort(function (a, b) { return b.players - a.players || b.clears - a.clears; }).map(function (g) {
+        return '<tr' + (g.players ? '' : ' style="color:var(--muted)"') + '><td>' + esc(g.name) + '</td><td><b>' + g.players + '</b> 位</td><td>' + g.all + ' 位</td><td>' + g.clears + '</td><td>' + esc(g.last || '—') + '</td></tr>';
+      }).join('') + '</table><div class="small muted">* 過關次數、最近一次從 12/25 更新後才開始記；以前的只看得到「過過關的老師」。</div></details>';
     var th = function (k, t) { return '<th' + (k ? ' data-acsort="' + k + '" style="cursor:pointer;white-space:nowrap"' : '') + '>' + t + (acSort === k ? ' ▼' : '') + '</th>'; };
     var rows = L.map(function (x) {
       var lv = x.level, to = lv.to, pct = to ? Math.round((lv.xp - lv.from) / (to - lv.from) * 100) : 100;

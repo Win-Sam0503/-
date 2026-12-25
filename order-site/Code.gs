@@ -6236,6 +6236,8 @@ function gameClear(token, game, stage) {
     if (stage > max) { g[game] = stage; gained = stage * 10; first = true; }
     else if ((g.dayXp || 0) < GAME_DAILY_CAP_) { gained = Math.min(2, GAME_DAILY_CAP_ - (g.dayXp || 0)); g.dayXp = (g.dayXp || 0) + gained; }
     g.xp = (g.xp || 0) + gained;
+    g.n = g.n || {}; g.n[game] = (g.n[game] || 0) + 1;   // 過關次數（管理者看遊戲人氣用）
+    g.at = g.at || {}; g.at[game] = td;               // 最近一次過關
     PropertiesService.getScriptProperties().setProperty('GAME_' + account, JSON.stringify(g));
     return { game: game, stage: stage, max: g[game], first: first, gained: gained, capped: !first && gained === 0, xp: g.xp };
   } finally { lock.releaseLock(); }
@@ -6541,12 +6543,23 @@ function adminAchievements(token) {
         near: v.badges.filter(function (b) { return !b.got && !b.hidden && b.goal && b.cur && b.cur / b.goal >= 0.5; })
           .sort(function (a, b) { return b.cur / b.goal - a.cur / a.goal; }).slice(0, 3).map(function (b) { return { ico: b.ico, name: b.name, cur: b.cur, goal: b.goal, unit: b.unit || '' }; }) };
     });
+    // 🎮 遊戲人氣：每個遊戲幾位老師過過關、幾位全破、總共過關幾次（12/25 以後才開始記次數）、最近一次是哪天
+    const pop = games.map(function (k) {
+      const o = { k: k, name: GAME_NAMES_[k] || k, players: 0, all: 0, clears: 0, last: '' };
+      names.forEach(function (w) {
+        const g = gameState_(w), m = g[k] || 0;
+        if (m) o.players++; if (m >= GAME_STAGES_) o.all++;
+        o.clears += (g.n && g.n[k]) || 0;
+        const a = g.at && g.at[k]; if (a && a > o.last) o.last = a;
+      });
+      return o;
+    });
     // 規則：全部徽章怎麼拿（隱藏徽章管理者看得到條件）
     const rules = badgesOf_({ total: 0, on: 0, sem: { n: 0, on: 0 }, streak: 0, best: 0, game: {} }).map(function (b) {
       const how = b.k === 'night' ? '晚上 10 點後送出過訂單' : b.k === 'dawn' ? '早上 7 點前送出過訂單' : String(b.how || '').replace(/；?\s*目前[^）]*/g, '').replace(/（已[^）]*）/g, '').replace(/（\s*）/g, '');
       return { ico: b.ico, name: b.name, how: how, fam: b.famName || '', hidden: !!b.hidden, limited: !!b.limited };
     });
-    return { sem: all.sem, at: all.at, games: games.map(function (k) { return { k: k, name: GAME_NAMES_[k] || k }; }), stages: GAME_STAGES_, dailyCap: GAME_DAILY_CAP_,
+    return { sem: all.sem, at: all.at, pop: pop, games: games.map(function (k) { return { k: k, name: GAME_NAMES_[k] || k }; }), stages: GAME_STAGES_, dailyCap: GAME_DAILY_CAP_,
       levels: LEVELS_.map(function (L, i) { return { lv: i + 1, xp: L[0], name: L[1], ico: L[2] }; }), rules: rules, list: list };
   } finally { PROP_CACHE_ = null; }
 }
