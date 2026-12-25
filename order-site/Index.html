@@ -1957,8 +1957,8 @@
         <div class="alt-big g" id="altBig"><i></i><div style="flex:1"><h2 style="margin:0">🚦 警示燈</h2><div class="muted small" id="altSum">讀取中…</div></div><button type="button" class="btn ghost small" id="altRe">⟳ 重新檢查</button></div>
         <div id="altList"></div>
         <details class="muted small" style="margin-top:8px"><summary style="cursor:pointer">會亮哪些燈？</summary><div style="line-height:1.8;margin-top:4px">
-          🔴 <b>紅燈（要馬上處理）</b>：老師按「🆘 臨時狀況」、待辦有急件、網站 1 小時內出錯 5 次以上、最近 2 天驗收有問題、LINE 免費訊息用完<br>
-          🟡 <b>黃燈（提醒一下）</b>：網站有出錯、今天的貨下午 2 點還沒驗收、截止當天和前一天還有老師沒訂、LINE 快用完、自動排程沒開或沒跑<br>
+          🔴 <b>紅燈（要馬上處理）</b>：老師按「🆘 臨時狀況」、星期五早上 10 點後還有下週的料單沒印、待辦有急件、網站 1 小時內出錯 5 次以上、最近 2 天驗收有問題、LINE 免費訊息用完<br>
+          🟡 <b>黃燈（提醒一下）</b>：網站有出錯、下週的料單還沒印（星期五早上 10 點起變紅燈，中午 12 點前要印完）、今天的貨下午 2 點還沒驗收、截止當天和前一天還有老師沒訂、LINE 快用完、自動排程沒開或沒跑<br>
           📺 電視看板右下角也有同一顆燈（紅燈時整個畫面外框閃紅色，有幾件就閃幾下）；電視上不會顯示老師名字和錯誤內容。
         </div></details>
       </div>
@@ -4897,7 +4897,7 @@
     e.stopImmediatePropagation();
     var u = boardBase(data && data.boardUrl);
     if (!u) { msg('globalMsg', 'error', '還不知道網站網址：請管理者到「⚙️ 系統設定」貼上網頁應用程式網址並儲存，重新登入後再按一次「🏫 教室看板」。'); window.scrollTo(0, 0); return; }
-    var rows = [['🔁 電視・輪播（秒數在「系統設定 → 🔁 電視輪播設定」改）', u + '&tv=1&view=rotate'], ['🚄 電視・高鐵風格', u + '&tv=1&style=hsr'], ['📅 電視・這週總課表（看誰還沒訂貨）', u + '&tv=1&view=week']];
+    var rows = [['🚦 平板警示燈（一件事一格，立在桌上）', u.split('?')[0] + '?lights=1'], ['🔁 電視・輪播（秒數在「系統設定 → 🔁 電視輪播設定」改）', u + '&tv=1&view=rotate'], ['🚄 電視・高鐵風格', u + '&tv=1&style=hsr'], ['📅 電視・這週總課表（看誰還沒訂貨）', u + '&tv=1&view=week']];
     $('globalMsg').innerHTML = '<div class="msg info" id="boardBox"><b>🏫 教室看板網址</b>（不用登入；點「打開」看，或按「📋 複製」傳到平板、電視）' +
       '<button type="button" class="ghost" data-bx="close" style="float:right">✕ 關閉</button>' +
       rows.map(function (r, k) {
