@@ -10946,8 +10946,92 @@ function mirrorHourly(e) {
     if (!r.left.length) {
       const bad = mirrorCheck_().filter(function (x) { return !x.ok; });
       if (bad.length) logError_('（排程）', 'Supabase 每小時同步', '系統錯誤', '列數對不上：' + bad.map(function (x) { return x.sheet + '（試算表 ' + x.sheetRows + '、Supabase ' + (x.supaRows == null ? '沒有' : x.supaRows) + '）'; }).join('、').slice(0, 250), '');
+      try { mirrorTrial_(); } catch (e2) { console.error('Supabase 試跑：' + e2.message); }
     }
   });
+}
+// ---- 🧪 Supabase 搬家（第二階段）試跑：同一批資料「從試算表讀」和「從 Supabase 讀」各讀一次，比快慢、逐格比內容 ----
+// 只量、只比，網站還是照樣讀試算表，老師感覺不到。每小時同步完跑一次（在排程裡，不占老師的時間），結果存最近 48 次。
+const MIRROR_TRIAL_GROUPS_ = [
+  ['訂單彙整（7 張）', ['訂單總表', '叫貨紀錄', '列印紀錄', '銷貨單明細', '食材總表', '訂單異常', '驗收扣除']],
+  ['登入基本資料', ['單位', '科別替換', '廠商聯絡', '放假日', '班級人數', '單位換算']],
+  ['課表、驗收', ['課表', '驗收紀錄', '驗收明細', '銷貨單紀錄']]
+];
+function mirrorDecode_(v) { return v && typeof v === 'object' && v.$d !== undefined ? new Date(v.$d) : v; }
+/** 從 Supabase 一次讀好幾張分頁，回傳 {分頁: {values: 二維陣列（跟 getValues 一樣，第一列是標題）, hash, at}}；失敗回 null */
+function mirrorRead_(names) {
+  const w = supaW_(); if (!w) return null;
+  const r = supaRpc_('read_sheets', { s: w, names: names });
+  if (!r || typeof r !== 'object') return null;
+  const out = {};
+  Object.keys(r).forEach(function (n) {
+    const m = r[n], header = (m.header || []).map(mirrorDecode_);
+    out[n] = { values: [header].concat((m.rows || []).map(function (row) { return row.map(mirrorDecode_); })), hash: m.hash, at: m.at, n: Number(m.n) };
+  });
+  return out;
+}
+/** 跑一次試跑；回傳 {at, groups:[{g, sheetMs, supaMs, sheets, same, stale, bad:[]}]} */
+function mirrorTrial_() {
+  const res = { at: Date.now(), groups: [] };
+  MIRROR_TRIAL_GROUPS_.forEach(function (G) {
+    const names = G[1].filter(function (n) { return ss_().getSheetByName(n); });
+    if (!names.length) return;
+    const g = { g: G[0], sheets: names.length, same: 0, stale: [], bad: [] };
+    let t = Date.now(); const cur = {};
+    names.forEach(function (n) { cur[n] = retry_(function () { return ss_().getSheetByName(n).getDataRange().getValues(); }); });
+    g.sheetMs = Date.now() - t;
+    t = Date.now(); const sb = mirrorRead_(names); g.supaMs = Date.now() - t;
+    if (!sb) { g.bad.push('連不上 Supabase'); res.groups.push(g); return; }
+    names.forEach(function (n) {
+      const a = cur[n], m = sb[n];
+      if (!m) { g.bad.push(n + '：Supabase 沒有這張'); return; }
+      const enc = function (vals) { return supaHash_(JSON.stringify([(vals[0] || []).map(mirrorVal_), vals.slice(1).map(function (r) { return r.map(mirrorVal_); })])); };
+      const hSheet = enc(a), hSupa = enc(m.values);
+      if (hSupa !== m.hash) {   // Supabase 存的跟它當初收到的不一樣：真的有問題，找出第一格
+        let where = '';
+        for (let i = 0; i < Math.max(a.length, m.values.length) && !where; i++) {
+          const x = a[i] || [], y = m.values[i] || [];
+          for (let j = 0; j < Math.max(x.length, y.length); j++) if (JSON.stringify(mirrorVal_(x[j])) !== JSON.stringify(mirrorVal_(y[j]))) { where = '第 ' + (i + 1) + ' 列第 ' + (j + 1) + ' 欄'; break; }
+        }
+        g.bad.push(n + '：內容不一致' + (where ? '（' + where + '）' : ''));
+      } else if (hSheet !== hSupa) g.stale.push(n);   // 同步之後試算表又改了，等下一次同步，不算錯
+      else g.same++;
+    });
+    res.groups.push(g);
+  });
+  const props = PropertiesService.getScriptProperties();
+  let hist = []; try { hist = JSON.parse(props.getProperty('MIRROR_TRIAL') || '[]'); } catch (e) {}
+  hist.push(res); while (JSON.stringify(hist).length > 8000 && hist.length > 1) hist.shift();
+  props.setProperty('MIRROR_TRIAL', JSON.stringify(hist.slice(-48)));
+  const bad = []; res.groups.forEach(function (g) { g.bad.forEach(function (b) { bad.push(b); }); });
+  if (bad.length) logError_('（排程）', 'Supabase 試跑', '系統錯誤', '讀回來的資料不一致：' + bad.join('；').slice(0, 250), '');
+  return res;
+}
+/** 管理者：🧪 試跑報告（按下去先馬上跑一次，再列最近的平均） */
+function adminMirrorTrial(token) {
+  auth_(token, true);
+  if (!supaW_()) return { text: '⚠ Supabase 還沒連上。', error: true };
+  const now = mirrorTrial_();
+  let hist = []; try { hist = JSON.parse(PropertiesService.getScriptProperties().getProperty('MIRROR_TRIAL') || '[]'); } catch (e) {}
+  const sec = function (ms) { return (ms / 1000).toFixed(1) + ' 秒'; };
+  const lines = ['🧪 這次試跑：'];
+  now.groups.forEach(function (g) {
+    lines.push('・' + g.g + '：試算表 ' + sec(g.sheetMs) + '、Supabase ' + sec(g.supaMs) + (g.supaMs < g.sheetMs ? '（快 ' + Math.round((1 - g.supaMs / g.sheetMs) * 100) + '%）' : '（慢一點）'));
+    lines.push('　內容：' + g.same + '/' + g.sheets + ' 張完全一樣' + (g.stale.length ? '，' + g.stale.length + ' 張剛改過、等下次同步（' + g.stale.join('、') + '）' : '') + (g.bad.length ? '\n　⚠ ' + g.bad.join('\n　⚠ ') : ''));
+  });
+  if (hist.length > 1) {
+    lines.push('', '📊 最近 ' + hist.length + ' 次平均：');
+    now.groups.forEach(function (g0) {
+      const L = hist.map(function (h) { return (h.groups || []).filter(function (g) { return g.g === g0.g && !g.bad.length; })[0]; }).filter(Boolean);
+      if (!L.length) return;
+      const avg = function (k) { return L.reduce(function (a, g) { return a + g[k]; }, 0) / L.length; };
+      lines.push('・' + g0.g + '：試算表 ' + sec(avg('sheetMs')) + '、Supabase ' + sec(avg('supaMs')));
+    });
+    const badN = hist.filter(function (h) { return (h.groups || []).some(function (g) { return g.bad.length; }); }).length;
+    lines.push(badN ? '⚠ 有 ' + badN + ' 次內容不一致（錯誤紀錄有寫在哪一格）' : '✅ 每一次讀回來的內容都跟試算表一樣');
+  }
+  const bad = now.groups.some(function (g) { return g.bad.length; });
+  return { text: lines.join('\n'), error: bad };
 }
 function profRead_(name, src, ms, rows) { if (PROF_) PROF_.steps.push({ n: name, src: src, ms: ms, r: rows }); }
 function profStep_(label, ms) { if (PROF_) PROF_.steps.push({ n: label, src: 'step', ms: ms }); }
