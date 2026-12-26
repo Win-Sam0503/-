@@ -10906,6 +10906,8 @@ function prefetchTables_(names) {
     const t0 = Date.now(), got = batchValues_(need);
     if (!got) {
       profStep_('📦 一次讀完失敗，改一張一張讀' + (BATCH_ERR_ ? '（' + BATCH_ERR_ + '）' : ''), Date.now() - t0);
+      // Google 那邊沒開「試算表 API」（403 has not been used / disabled）：直接停用，不再每 6 小時記一次錯誤（一張一張讀照樣正常）
+      if (/has not been used|is disabled|SERVICE_DISABLED/i.test(BATCH_ERR_)) { props.setProperty('BATCH_OFF', '試算表 API 沒開，自動停用（一張一張讀）'); return; }
       try { const c = CacheService.getScriptCache(); if (BATCH_ERR_ && !c.get('batcherr')) { c.put('batcherr', '1', 21600); logError_('（系統）', '一次讀完多張表', '系統錯誤', BATCH_ERR_, ''); } } catch (e) {}
       return;
     }
