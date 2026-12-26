@@ -1963,7 +1963,7 @@
           ⚪ <b>有空再看（不算進燈號）</b>：老師還沒綁 LINE<br>
           📺 電視看板右下角也有同一顆燈（紅燈時整個畫面外框閃紅色，有幾件就閃幾下）；電視上不會顯示老師名字和錯誤內容。
         </div></details>
-        <details class="small" id="ntPanel" style="margin-top:8px;background:#f6f8fb;border-radius:8px;padding:8px"><summary style="cursor:pointer"><b>📲 手機提醒（ntfy，免費、不用 LINE 則數）</b> <span class="muted" id="ntSum"></span></summary><div id="ntBox" style="margin-top:6px">讀取中…</div></details>
+        <details class="small" id="ntPanel" style="margin-top:8px;background:#f6f8fb;border-radius:8px;padding:8px"><summary style="cursor:pointer"><b>📲 手機提醒（免費、不用 LINE 則數）</b> <span class="muted" id="ntSum"></span></summary><div id="ntBox" style="margin-top:6px">讀取中…</div></details>
       </div>
       <details class="panel noprint" id="notePanel">
         <summary style="cursor:pointer"><h2 style="display:inline">💌 給老師的留言</h2> <span class="muted small">老師登入時跳出一張小卡（例如節日祝福、提醒），每則每位老師看一次</span></summary>
@@ -3075,22 +3075,38 @@
     ['arr', '🚚 到貨提醒：貨到的時間過了 1 小時還沒驗收'], ['ded', '🧾 扣貨單：截止後提醒印下週的扣貨單給學生'],
     ['dl1', '⏰ 截止前一天中午：還有幾堂沒訂'], ['wk', '📊 星期五下午 4 點半：這週的週報（料單、叫貨、驗收問題）']];
   function ntShow(r) {
-    $('ntSum').textContent = r.topic ? '（已開）' : '（還沒設定）';
-    $('ntBox').innerHTML = !r.topic ? '<div>手機裝「<b>ntfy</b>」這個程式（免費），就能收到系統的提醒：亮紅燈馬上響、平日早上 7:30 一則今天要做的事。</div><button type="button" class="btn small" data-nt="new" style="margin-top:6px">＋ 產生我的頻道</button>' :
-      '<ol style="margin:4px 0;padding-left:20px;line-height:1.8"><li>手機打開 App Store／Play 商店，搜尋「<b>ntfy</b>」安裝。</li><li>打開後按右下角「<b>＋</b>」。</li><li>「Topic name」那格貼上：<br><input readonly id="ntTop" value="' + esc(r.topic) + '" style="width:100%;font-size:14px" onclick="this.select()"> <button type="button" class="btn ghost small" data-nt="copy">📋 複製</button></li><li>按「<b>Subscribe</b>」，再按下面「傳一則測試」看手機有沒有響。</li></ol>' +
+    var on = r.bark || r.topic;
+    $('ntSum').textContent = r.bark ? '（Bark 已開）' : r.topic ? '（ntfy 已開）' : '（還沒設定）';
+    var bark = '<div style="padding:8px;border:1.5px solid #fca5a5;border-radius:8px;background:#fff"><b>🔔 Bark（iPhone，免費，推薦）</b> ' + (r.bark ? '<span style="color:#15803d">（已設定 ✓）</span>' : '') +
+      (r.bark ? '<div class="row" style="margin-top:4px;gap:6px"><button type="button" class="btn ghost small" data-nt="barkdel">刪掉 Bark</button></div>' :
+        '<ol style="margin:4px 0;padding-left:20px;line-height:1.8"><li>iPhone 到 App Store 搜尋「<b>Bark</b>」，裝紅色圖示的「Bark - Custom Notifications」。</li><li>打開，允許通知。</li><li>首頁會有一串 <b>https://api.day.app/</b> 開頭的網址，按「Copy」（複製）。</li><li>貼在下面，按「儲存」。這串網址等於密碼，不要傳到群組。</li></ol>' +
+        '<input type="password" id="ntBark" autocomplete="off" placeholder="貼上 https://api.day.app/… 那串" style="width:100%;max-width:420px"> <button type="button" class="btn small" data-nt="bark">儲存</button>') + '</div>';
+    var ntfy = '<details style="margin-top:8px"><summary class="muted" style="cursor:pointer">ntfy（舊的方法；常被別人用光額度，不建議）</summary>' +
+      (!r.topic ? '<button type="button" class="btn ghost small" data-nt="new" style="margin-top:6px">＋ 產生 ntfy 頻道</button>' :
+      '<div style="margin-top:4px">ntfy 程式「Topic name」那格貼上：<br><input readonly id="ntTop" value="' + esc(r.topic) + '" style="width:100%;font-size:14px" onclick="this.select()"> <button type="button" class="btn ghost small" data-nt="copy">📋 複製</button> <button type="button" class="btn ghost small" data-nt="new">🔄 換新頻道</button></div>' +
+      '<div style="margin-top:6px"><b>🔑 ntfy 帳號金鑰</b> ' + (r.hasTok ? '<span style="color:#15803d">（已設定 ✓）</span>' : '') +
+        '<br><input type="password" id="ntTok" autocomplete="off" placeholder="貼上 tk_ 開頭的金鑰" style="width:100%;max-width:360px;margin-top:4px"> <button type="button" class="btn ghost small" data-nt="tok">儲存金鑰</button>' + (r.hasTok ? ' <button type="button" class="btn ghost small" data-nt="tokdel">刪掉金鑰</button>' : '') + '</div>') +
+      (r.bark && r.topic ? '<div class="muted">有設定 Bark 時，只會傳到 Bark。</div>' : '') + '</details>';
+    $('ntBox').innerHTML = bark + (on ? '<div style="margin-top:8px">' +
       NT_OPT.map(function (o) { return '<label><input type="checkbox" data-nto="' + o[0] + '"' + (r[o[0]] ? ' checked' : '') + '> ' + o[1] + '</label>' + (o[0] === 'arr' ? '　貨通常 <input type="time" id="ntArr" value="' + esc(r.arrT || '09:00') + '" style="width:auto;padding:2px 6px"> 前會到' : '') + '<br>'; }).join('') +
-      '<span class="muted">🆘 老師按臨時狀況：隨時馬上通知（通知上按「✓ 處理好了」紅燈就熄）。頻道名稱等於密碼，不要傳到群組；外流了按「換新頻道」。</span>' +
-      '<div style="margin-top:8px;padding:8px;border:1px dashed #cbd5e1;border-radius:8px"><b>🔑 ntfy 帳號金鑰</b> ' + (r.hasTok ? '<span style="color:#15803d">（已設定 ✓）</span>' : '<span class="muted">（還沒設定；出現「daily message quota reached」才需要）</span>') +
-        '<br><input type="password" id="ntTok" autocomplete="off" placeholder="貼上 tk_ 開頭的金鑰" style="width:100%;max-width:360px;margin-top:4px"> <button type="button" class="btn ghost small" data-nt="tok">儲存金鑰</button>' + (r.hasTok ? ' <button type="button" class="btn ghost small" data-nt="tokdel">刪掉金鑰</button>' : '') + '</div>' +
-      '<div class="row" style="margin-top:6px;gap:6px"><button type="button" class="btn small" data-nt="test">📲 傳一則測試</button><button type="button" class="btn ghost small" data-nt="new">🔄 換新頻道</button><button type="button" class="btn ghost small" data-nt="off">關掉</button></div>';
+      '<span class="muted">🆘 老師按臨時狀況：隨時馬上通知。' + (r.bark ? 'Bark 的通知有按鈕的，點通知會打開一頁，在那頁按「✓ 審核通過」等按鈕。' : '') + '</span></div>' +
+      '<div class="row" style="margin-top:6px;gap:6px"><button type="button" class="btn small" data-nt="test">📲 傳一則測試</button><button type="button" class="btn ghost small" data-nt="off">全部關掉</button></div>' : '') + ntfy;
   }
   $('ntPanel').addEventListener('toggle', function () { if (this.open && !this._ld) { this._ld = 1; call('adminNtfy', token, 'get').then(ntShow).catch(function (e) { $('ntBox').textContent = e.message; }); } });
-  $('ntBox').addEventListener('change', function (e) { if (e.target && e.target.id === 'ntTok') return; var v = {}; [].forEach.call($('ntBox').querySelectorAll('[data-nto]'), function (c) { v[c.dataset.nto] = c.checked; }); if ($('ntArr')) v.arrT = $('ntArr').value; call('adminNtfy', token, 'cfg', v).then(function (r) { ntShow(r); toast('已儲存'); }).catch(function (e) { toast(e.message); }); });
+  $('ntBox').addEventListener('change', function (e) { if (e.target && (e.target.id === 'ntTok' || e.target.id === 'ntBark')) return; var v = {}; [].forEach.call($('ntBox').querySelectorAll('[data-nto]'), function (c) { v[c.dataset.nto] = c.checked; }); if ($('ntArr')) v.arrT = $('ntArr').value; call('adminNtfy', token, 'cfg', v).then(function (r) { ntShow(r); toast('已儲存'); }).catch(function (e) { toast(e.message); }); });
   $('ntBox').addEventListener('click', function (e) {
     var b = e.target.closest('[data-nt]'); if (!b) return; var op = b.dataset.nt;
     if (op === 'copy') { var t = $('ntTop'); t.select(); try { navigator.clipboard.writeText(t.value); } catch (x) { document.execCommand('copy'); } toast('已複製'); return; }
     if (op === 'new' && $('ntTop') && !confirm('換新頻道後，手機要重新訂閱新的名稱。確定？')) return;
     if (op === 'off' && !confirm('關掉後手機就收不到提醒了。確定？')) return;
+    if (op === 'bark' || op === 'barkdel') {
+      var u = op === 'bark' ? ($('ntBark').value || '').trim() : '';
+      if (op === 'bark' && !u) { toast('先貼上 Bark 的網址'); return; }
+      if (op === 'barkdel' && !confirm('刪掉後 iPhone 就收不到 Bark 的通知了。確定？')) return;
+      b.disabled = true;
+      call('adminNtfy', token, 'bark', u).then(function (r) { ntShow(r); toast(u ? 'Bark 設定好了，按「傳一則測試」試試看' : 'Bark 刪掉了'); }).catch(function (x) { toast(x.message); b.disabled = false; });
+      return;
+    }
     if (op === 'tok' || op === 'tokdel') {
       var v = op === 'tok' ? ($('ntTok').value || '').trim() : '';
       if (op === 'tok' && !v) { toast('先貼上金鑰'); return; }
