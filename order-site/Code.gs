@@ -7411,15 +7411,19 @@ function alertStatus_(admin) {
       const t = '🧾 下週（' + shortDateTw_(start) + '～' + shortDateTw_(end) + '）的 ① 扣貨單還沒印給學生';
       add(lv, '🧾', t + '（廠商訂貨單 → ① 扣貨單 → 列印）', t, { sh: '下週的還沒印' });
     });
-    // ✅ 料單還沒審核（待處理）：7 天內要上課的＝紅燈，其他黃燈
+    // ✅ 料單還沒審核（待處理）：跟訂貨截止一樣的規則（預設每週一 12:00 截止下週的料單），截止前要審完
+    //   已經過截止、還沒審的＝紅燈；下一次截止要審完的那一週（例如週一 12:00 前要審完下週一～五）＝黃燈；更後面的週先不亮
     safe('approve', '料單審核', function () {
-      const seen = {}, wk = addDays_(td, 7); let n = 0, soon = 0;
+      const seen = {}, nd = nextDeadline_(now), first = earliestClassDate_(now); let late = 0, due = 0, later = 0;
       readTable_(SHEET.orders, ['訂單編號', '使用日期']).rows.forEach(function (r) {
         const no = String(r['訂單編號'] || '').trim(), d = toDate_(r['使用日期']);
         if (!no || seen[no] || String(r['狀態'] || '').trim() !== '待處理' || !d || d < td) return;
-        seen[no] = 1; n++; if (d <= wk) soon++;
+        seen[no] = 1; const ds = dateStr_(d);
+        if (d < first) late++; else if (ds >= nd.from && ds <= nd.to) due++; else later++;
       });
-      if (n) add(soon ? 'r' : 'y', '✅', n + ' 張料單還沒審核' + (soon ? '（' + soon + ' 張 7 天內就要上課）' : '') + '（訂單彙整 → 待處理）', '✅ ' + n + ' 張料單還沒審核' + (soon ? '，' + soon + ' 張 7 天內要上課' : ''), { sh: n + ' 張沒審' + (soon ? '（' + soon + ' 張快上課）' : '') });
+      const md = function (x) { const q = x.split('-'); return Number(q[1]) + '/' + Number(q[2]); }, wk = md(nd.from) + '～' + md(nd.to), more = later ? '，之後的週還有 ' + later + ' 張' : '';
+      if (late) add('r', '✅', late + ' 張料單已經過訂貨截止還沒審核' + (due ? '；' + due + ' 張（' + wk + '）要在 ' + nd.label + ' 前審完' : '') + more + '（訂單彙整 → 待處理）', '✅ ' + late + ' 張料單已過截止還沒審核', { sh: late + ' 張過截止' + (due ? '、' + due + ' 張快截止' : '') });
+      else if (due) add('y', '✅', due + ' 張料單（' + wk + ' 上課）要在 ' + nd.label + ' 前審完' + more + '（訂單彙整 → 待處理）', '✅ ' + due + ' 張料單要在 ' + nd.label + ' 前審完', { sh: due + ' 張 ' + nd.label + ' 前' });
     });
     // 🛒 今天要叫貨還沒叫（每家廠商哪天叫貨的設定）：下午 3 點起紅燈
     safe('order', '今天叫貨', function () {
