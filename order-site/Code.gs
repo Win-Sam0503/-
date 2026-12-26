@@ -270,9 +270,7 @@ function changePassword(token, oldPassword, newPassword) {
     if (!viaReset && String(r['密碼']) !== oldPassword) throw new Error('目前的密碼不正確。');
     if (viaReset && String(r['密碼']) === newPassword) throw new Error('新密碼不能跟原本的密碼一樣。');
     // 純文字格式，避免「0123」被試算表變成數字 123
-    const cell = t.sheet.getRange(r._row, t.cols['密碼']);
-    cell.setNumberFormat('@');
-    cell.setValue(newPassword);
+    wrSet_(t.sheet.getRange(r._row, t.cols['密碼']), [[newPassword]], '@');
     SpreadsheetApp.flush();
   } finally {
     lock.releaseLock();
@@ -343,7 +341,7 @@ function logLogin_(account, result) {
     if (!hd) { hd = sh.getRange(1, 1, 1, Math.max(sh.getLastColumn(), 1)).getValues()[0].map(function (h) { return String(h).trim(); }); c.put('loginHdr', JSON.stringify(hd), 21600); }
     const v = { '登入時間': Utilities.formatDate(new Date(), tz_(), 'yyyy/MM/dd HH:mm:ss'), '帳號': account, '結果': result };
     if (hd.indexOf('登入時間') < 0 || hd.indexOf('帳號') < 0) { c.remove('loginHdr'); throw new Error('登入資訊標題不對'); }
-    sh.appendRow(hd.map(function (h) { return v[h] !== undefined ? v[h] : ''; }));
+    wrAppendRow_(sh, hd.map(function (h) { return v[h] !== undefined ? v[h] : ''; }));
     profStep_('寫登入紀錄', Date.now() - t0);
   } catch (e) {
     console.error('登入紀錄寫入失敗：' + e.message);
@@ -1045,7 +1043,7 @@ function adminSetItemUnits(token, changes) {
       if (!(id in want) || String(r['可用單位'] || '') === want[id]) return;
       vals[r._row - 2][0] = want[id]; n++;
     });
-    if (n) { range.setValues(vals); clearItemsCache_(); }
+    if (n) { wrSet_(range, vals); clearItemsCache_(); }
   } finally { lock.releaseLock(); }
   return { saved: n };
 }
@@ -2720,7 +2718,6 @@ function approveOrderNos_(orderNos, admin) {
       return true;
     }).map(function (r) { return r._row; }).sort(function (a, b) { return a - b; });
     if (!nums.length) return { done: [] };
-    try { bootDirty_(t.sheet.getName()); } catch (e) {}
     memoClear_();
     // 同一張訂單的列通常連在一起：連續的列一次寫，比一格一格快很多
     const writeCol = function (h, v) {
@@ -2729,7 +2726,7 @@ function approveOrderNos_(orderNos, admin) {
       for (let i = 0; i < nums.length;) {
         let j = i;
         while (j + 1 < nums.length && nums[j + 1] === nums[j] + 1) j++;
-        t.sheet.getRange(nums[i], c, j - i + 1, 1).setValues(nums.slice(i, j + 1).map(function () { return [v]; }));
+        wrSet_(t.sheet.getRange(nums[i], c, j - i + 1, 1), nums.slice(i, j + 1).map(function () { return [v]; }));
         i = j + 1;
       }
     };
@@ -3103,7 +3100,7 @@ function adminSavePurchase(token, from, to, vendor, rows, confirm, quiet, mailVe
         live.forEach(function (x) { statusVals[x._row - 2][0] = '已叫貨'; });
         changedOrders++;
       });
-      if (changedOrders) { t.sheet.getRange(2, col, statusVals.length, 1).setValues(statusVals); dataBump_(); }
+      if (changedOrders) { wrSet_(t.sheet.getRange(2, col, statusVals.length, 1), statusVals); dataBump_(); }
     }
     SpreadsheetApp.flush();
   } finally {
@@ -3800,7 +3797,7 @@ function adminSetItemVendors(token, changes) {
       iv.values[r._row - 2][0] = v; iv.dirty = true;
       items++;
     });
-    if (iv.dirty) { iv.range.setValues(iv.values); clearItemsCache_(); }
+    if (iv.dirty) { wrSet_(iv.range, iv.values); clearItemsCache_(); }
     const o = readTable_(SHEET.orders, ['訂單編號', '食材ID', '廠商']);
     const ov = column(o, '廠商'), og = o.cols['送貨組別'] !== undefined ? column(o, '送貨組別') : null;
     const today = today_();
@@ -3816,8 +3813,8 @@ function adminSetItemVendors(token, changes) {
       if (og) { og.values[x._row - 2][0] = deliveryGroup_(groupVendor_(nv), d.getDay(), vendorGroups); og.dirty = true; }
       lines++;
     });
-    if (ov.dirty) { ov.range.setValues(ov.values); dataBump_(); }
-    if (og && og.dirty) og.range.setValues(og.values);
+    if (ov.dirty) { wrSet_(ov.range, ov.values); dataBump_(); }
+    if (og && og.dirty) wrSet_(og.range, og.values);
     return { items: items, lines: lines };
   } finally {
     lock.releaseLock();
@@ -4196,7 +4193,7 @@ function adminRemoveAlias(token, id, alias) {
     const list = String(r['別名'] || '').split(/[,，、]+/).map(function (a) { return a.trim(); }).filter(Boolean);
     const left = list.filter(function (a) { return a !== String(alias || '').trim(); });
     if (left.length === list.length) throw new Error('「' + alias + '」已經不在「' + r['食材名稱'] + '」的別名裡。');
-    t.sheet.getRange(r._row, t.cols['別名']).setNumberFormat('@').setValue(left.join(','));
+    wrSet_(t.sheet.getRange(r._row, t.cols['別名']), [[left.join(',')]], '@');
     clearItemsCache_();
     return adminGetAliases(token);
   } finally {
@@ -4223,7 +4220,7 @@ function addAlias_(id, alias) {
   list.push(alias);
   const v = list.join(',');
   if (v.length > 200) return false;
-  t.sheet.getRange(r._row, t.cols['別名']).setNumberFormat('@').setValue(v);
+  wrSet_(t.sheet.getRange(r._row, t.cols['別名']), [[v]], '@');
   clearItemsCache_();
   return true;
 }
@@ -4342,7 +4339,7 @@ function deleteTemplateRows_(account, name) {
   const rows = t.rows.filter(function (r) {
     return String(r['老師']).trim() === account && String(r['範本名稱']).trim() === name;
   }).map(function (r) { return r._row; }).sort(function (a, b) { return b - a; });
-  rows.forEach(function (row) { t.sheet.deleteRow(row); });   // 從下往上刪，列號才不會跑掉
+  if (rows.length) deleteRows_(t.sheet, rows);
   return rows.length;
 }
 
@@ -4403,7 +4400,7 @@ function saveBingji(token, list, remove) {
   lock.waitLock(20000);
   try {
     let sh = ss_().getSheetByName(SHEET.bingji);
-    if (!sh) { sh = ss_().insertSheet(SHEET.bingji); sh.getRange(1, 1, 1, BINGJI_HEADERS.length).setValues([BINGJI_HEADERS]).setFontWeight('bold'); sh.setFrozenRows(1); delete SHEETS_[SHEET.bingji]; }
+    if (!sh) { sh = ss_().insertSheet(SHEET.bingji); wrSet_(sh.getRange(1, 1, 1, BINGJI_HEADERS.length), [BINGJI_HEADERS]).setFontWeight('bold'); sh.setFrozenRows(1); delete SHEETS_[SHEET.bingji]; }
     const t = readTable_(SHEET.bingji, ['類別', '題號']);
     const del = t.rows.filter(function (r) { return keys[String(r['類別'] || '').trim() + '|' + String(r['題號'] || '').trim()]; }).map(function (r) { return r._row; });
     if (del.length) deleteRows_(t.sheet, del);
@@ -4597,7 +4594,7 @@ function logError_(account, fn, type, message, view) {
     appendRows_(SHEET.errors, [{ '時間': new Date(), '帳號': clean_(account, 30), '功能': clean_(fn, 40), '類型': type,
       '訊息': clean_(message, 300), '畫面': clean_(view, 100) }], { '時間': 'yyyy/mm/dd hh:mm:ss' });
     const extra = sh.getLastRow() - 1 - ERROR_KEEP;
-    if (extra > 200) sh.deleteRows(2, extra);
+    if (extra > 200) wrDeleteBlock_(sh, 2, extra);
   } catch (e) {
     console.error('錯誤紀錄寫入失敗：' + e.message);
   }
@@ -5327,13 +5324,13 @@ function archivePendingReviews_() {
     if (!file) {
       file = SpreadsheetApp.create(PENDING_ARCHIVE_NAME);
       DriveApp.getFileById(file.getId()).moveTo(folderNamed_(HISTORY_FOLDER_NAME));
-      file.getSheets()[0].getRange(1, 1, 1, header.length).setValues([header]).setFontWeight('bold');
+      file.getSheets()[0].getRange(1, 1, 1, header.length).setValues([header]).setFontWeight('bold');   // 別的檔案（不是訂貨表）
       file.getSheets()[0].setFrozenRows(1);
       props.setProperty('PEND_ARCHIVE_ID', file.getId());
     }
     const dst = file.getSheets()[0];
     const vals = old.map(function (r) { return raw[r._row - 1]; });
-    dst.getRange(dst.getLastRow() + 1, 1, vals.length, header.length).setValues(vals);
+    dst.getRange(dst.getLastRow() + 1, 1, vals.length, header.length).setValues(vals);   // 別的檔案（不是訂貨表）
     SpreadsheetApp.flush();
     deleteRows_(sh, old.map(function (r) { return r._row; }));   // 先寫進紀錄檔，成功了才刪
     return { rows: old.length, url: file.getUrl() };
@@ -5413,7 +5410,7 @@ function exportHistoryMonths_() {
         }
         const missing = old.filter(function (x) { return !have[x.no]; });
         if (missing.length) {
-          s2.getRange(s2.getLastRow() + 1, 1, missing.length, lastCol).setValues(missing.map(function (x) { return x.values; }));
+          s2.getRange(s2.getLastRow() + 1, 1, missing.length, lastCol).setValues(missing.map(function (x) { return x.values; }));   // 別的檔案（不是訂貨表）
         }
       }
       old.forEach(function (x) { del.push(x.row); });
@@ -5436,7 +5433,7 @@ function newHistoryFile_(year, month, header, rows, folder) {
   const s = file.getSheets()[0];
   s.setName('訂單');
   const all = [header].concat(rows);
-  s.getRange(1, 1, all.length, header.length).setValues(all);
+  s.getRange(1, 1, all.length, header.length).setValues(all);   // 別的檔案（不是訂貨表）
   s.getRange(1, 1, 1, header.length).setFontWeight('bold');
   s.setFrozenRows(1);
   header.forEach(function (h, i) {
@@ -5542,7 +5539,7 @@ function historySheet_(ordersSheet) {
   let sh = ss_().getSheetByName(SHEET.history);
   if (!sh) {
     sh = ss_().insertSheet(SHEET.history);
-    sh.getRange(1, 1, 1, headers.length).setValues([headers]).setFontWeight('bold');
+    wrSet_(sh.getRange(1, 1, 1, headers.length), [headers]).setFontWeight('bold');
     sh.setFrozenRows(1);
     return sh;
   }
@@ -5550,14 +5547,30 @@ function historySheet_(ordersSheet) {
   const missing = headers.filter(function (h) { return have.indexOf(h) < 0 && have.indexOf(HEADER_ALIASES[h]) < 0; });
   if (missing.length) {
     if (sh.getMaxColumns() < have.length + missing.length) sh.insertColumnsAfter(sh.getMaxColumns(), have.length + missing.length - sh.getMaxColumns());
-    sh.getRange(1, have.length + 1, 1, missing.length).setValues([missing]).setFontWeight('bold');
+    wrSet_(sh.getRange(1, have.length + 1, 1, missing.length), [missing]).setFontWeight('bold');
   }
   return sh;
 }
 
+// ---- ✍️ 寫入口：寫進「訂貨表」試算表的動作全部走這三個（appendRows_、setCells_、setCell_、deleteRows_ 也都是靠它們）----
+// 每次寫都會記下「哪張分頁改了」：清暫存、排 Supabase 同步、讓「從 Supabase 讀」知道這張剛改過。搬家第三階段只要改這裡。
+// 規則：不要在別的地方直接呼叫 setValue(s)／deleteRow(s)／appendRow（寫別的檔案除外，那一行後面要註明「別的檔案」）。
+let WR_COUNT_ = 0;
+function wrTouch_(sh) { WR_COUNT_++; try { bootDirty_(sh.getName()); } catch (e) {} memoClear_(); }
+/** 寫一塊格子（values 是二維陣列）；fmt 例如 '@' 先設成純文字。回傳那塊範圍（可以接 setFontWeight） */
+// 注意：要「寫完之後」才記，Supabase 同步才不會剛好在寫到一半時讀走舊的、卻以為是新的
+function wrSet_(range, values, fmt) {
+  if (fmt) range.setNumberFormat(fmt);
+  try { range.setValues(values); } finally { wrTouch_(range.getSheet()); }
+  return range;
+}
+/** 在最下面加一列（一次寫完，不會跟別人同時加的列撞在一起） */
+function wrAppendRow_(sh, values) { try { sh.appendRow(values); } finally { wrTouch_(sh); } }
+/** 刪掉從 start 開始的 n 列 */
+function wrDeleteBlock_(sh, start, n) { try { sh.deleteRows(start, n); } finally { wrTouch_(sh); } }
+
 /** 刪除多列（連續的列一次刪），從下往上刪列號才不會跑掉。 */
 function deleteRows_(sh, rows) {
-  try { bootDirty_(sh.getName()); } catch (e) {}
   memoClear_();
   rows = rows.slice().sort(function (a, b) { return b - a; });
   // 試算表至少要留一列沒凍結的列
@@ -5566,7 +5579,7 @@ function deleteRows_(sh, rows) {
   while (i < rows.length) {
     let j = i;
     while (j + 1 < rows.length && rows[j + 1] === rows[j] - 1) j++;
-    sh.deleteRows(rows[j], j - i + 1);
+    wrDeleteBlock_(sh, rows[j], j - i + 1);
     i = j + 1;
   }
 }
@@ -5789,7 +5802,7 @@ function ensureHeaders_(sh, headers) {
   const missing = headers.filter(function (h) { return have.indexOf(h) < 0; });
   if (!missing.length) return;
   const start = have.filter(Boolean).length ? lastCol + 1 : 1;
-  sh.getRange(1, start, 1, missing.length).setValues([missing]).setFontWeight('bold');
+  wrSet_(sh.getRange(1, start, 1, missing.length), [missing]).setFontWeight('bold');
 }
 
 
@@ -5969,7 +5982,7 @@ function adminSetTeacher(token, account, action) {
         appendRows_(SHEET.accounts, add.map(function (n) { return { '帳號': n, '密碼': DEFAULT_PASSWORD, '啟用': true }; }));
         // 密碼欄設成純文字，0000 才不會變成數字 0
         const t2 = readTable_(SHEET.accounts, ['帳號', '密碼']);
-        t2.rows.forEach(function (x) { if (add.indexOf(String(x['帳號']).trim()) >= 0) { const c = t2.sheet.getRange(x._row, t2.cols['密碼']); c.setNumberFormat('@'); c.setValue(DEFAULT_PASSWORD); } });
+        t2.rows.forEach(function (x) { if (add.indexOf(String(x['帳號']).trim()) >= 0) { wrSet_(t2.sheet.getRange(x._row, t2.cols['密碼']), [[DEFAULT_PASSWORD]], '@'); } });
       }
       out.added = add;
     } else {
@@ -5982,9 +5995,7 @@ function adminSetTeacher(token, account, action) {
         setCell_(t, r._row, '啟用', false);
       } else if (action === 'enable') setCell_(t, r._row, '啟用', true);
       else if (action === 'reset') {
-        const cell = t.sheet.getRange(r._row, t.cols['密碼']);
-        cell.setNumberFormat('@');
-        cell.setValue(DEFAULT_PASSWORD);
+        wrSet_(t.sheet.getRange(r._row, t.cols['密碼']), [[DEFAULT_PASSWORD]], '@');
       } else throw new Error('不明的動作。');
     }
     SpreadsheetApp.flush();
@@ -7726,9 +7737,7 @@ function adminSetCrew(token, account, action) {
         if (isTrue_(r['啟用'])) throw new Error('請先按「停用」再刪除「' + account + '」。');
         deleteRows_(t.sheet, [r._row]);
       } else if (action === 'reset') {
-        const cell = t.sheet.getRange(r._row, t.cols['密碼']);
-        cell.setNumberFormat('@');
-        cell.setValue(DEFAULT_PASSWORD);
+        wrSet_(t.sheet.getRange(r._row, t.cols['密碼']), [[DEFAULT_PASSWORD]], '@');
       } else throw new Error('不明的動作。');
     }
     SpreadsheetApp.flush();
@@ -7744,7 +7753,7 @@ function ensureSheet_(name, headers) {
   let sh = ss_().getSheetByName(name);
   if (!sh) {
     sh = ss_().insertSheet(name);
-    sh.getRange(1, 1, 1, headers.length).setValues([headers]).setFontWeight('bold');
+    wrSet_(sh.getRange(1, 1, 1, headers.length), [headers]).setFontWeight('bold');
     sh.setFrozenRows(1);
     try { CacheService.getScriptCache().remove(BOOT_CACHE_KEY); } catch (e) {}   // 「缺少分頁」提醒要重算
   }
@@ -9290,7 +9299,7 @@ function lxReportPhoto_(ev, userId, id) {
     const r = wishRows_().filter(function (x) { return x.id === id; })[0];
     if (r) {
       const sh = ss_().getSheetByName(WISH_SHEET_), col = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].indexOf('內容') + 1;
-      if (col > 0) sh.getRange(r._row, col).setValue(r.text + '\n📷 ' + url);
+      if (col > 0) wrSet_(sh.getRange(r._row, col), [[r.text + '\n📷 ' + url]]);
     }
   } finally { lock.releaseLock(); }
   lineReply_(ev.replyToken, '📷 照片已附在回報上。');
@@ -9408,7 +9417,7 @@ function lxPhotoSave_(userId, invId, f) {
       const col = head.indexOf(LX_PHOTO_COL[f]) + 1;
       if (col < 1) return '核銷發票分頁沒有「' + LX_PHOTO_COL[f] + '」欄，照片已存到雲端硬碟：\n' + urls.join('\n');
       const cell = sh.getRange(inv.row, col), old = String(cell.getValue() || '').trim();
-      cell.setValue((old ? old + '\n' : '') + urls.join('\n'));
+      wrSet_(cell, [[(old ? old + '\n' : '') + urls.join('\n')]]);
     } finally { lock.releaseLock(); }
     logError_(lineAccountOf_(userId), 'LINE 傳照片', '操作紀錄', urls.length + ' 張' + LX_PHOTO_COL[f] + ' → 核銷發票 ' + inv.id, 'LINE');
     return '✅ 已存 ' + urls.length + ' 張' + LX_PHOTO_COL[f] + '到「' + inv.vendor + ' ' + (inv.no || '') + ' ' + inv.date + '」。到驗收網「核銷」打開這筆就看得到。';
@@ -9456,9 +9465,9 @@ function lxSlipSave_(userId, id) {
     const who = lineAccountOf_(userId) + '（LINE）';
     if (rows.length) {
       const r = rows[0], c = col('銷貨單照片'), old = String(r['銷貨單照片'] || '').trim();
-      sh.getRange(r._row, c).setValue((old ? old + '\n' : '') + urls.join('\n'));
-      if (col('更新時間') > 0) sh.getRange(r._row, col('更新時間')).setValue(new Date());   // 別人正開著這張：存的時候會提醒「有人改過」，照片才不會被蓋掉
-      if (col('更新人') > 0) sh.getRange(r._row, col('更新人')).setValue(who);
+      wrSet_(sh.getRange(r._row, c), [[(old ? old + '\n' : '') + urls.join('\n')]]);
+      if (col('更新時間') > 0) wrSet_(sh.getRange(r._row, col('更新時間')), [[new Date()]]);   // 別人正開著這張：存的時候會提醒「有人改過」，照片才不會被蓋掉
+      if (col('更新人') > 0) wrSet_(sh.getRange(r._row, col('更新人')), [[who]]);
     } else appendRows_('銷貨單紀錄', [{ '驗收編號': b.id, '送貨日期（起）': b.mon, '廠商': b.vendor, '送貨組別': b.group, '銷貨單照片': urls.join('\n'), '更新時間': new Date(), '更新人': who }]);
   } finally { lock.releaseLock(); }
   logError_(lineAccountOf_(userId), 'LINE 傳照片', '操作紀錄', urls.length + ' 張銷貨單 → ' + b.id, 'LINE');
@@ -10338,7 +10347,7 @@ function runVendorOrders_() {
     const detailHead = rows.length + 1;
     rows.push(['上課日期', '組別', '上課班級', '食材', '數量', '單位', '老師', '備註']);
     d.lines.forEach(function (l) { rows.push(l); });
-    sh.getRange(1, 1, rows.length, 8).setNumberFormat('@').setValues(rows.map(function (row) {
+    sh.getRange(1, 1, rows.length, 8).setNumberFormat('@').setValues(rows.map(function (row) {   // 別的檔案（不是訂貨表）
       return row.map(function (c) { return c === '' ? '' : String(c); });
     }));
     sh.getRange(1, 1).setFontSize(14).setFontWeight('bold');
@@ -10891,12 +10900,13 @@ function adminMirrorSync(token) {
   return { text: lines.join('\n'), error: !!(r.fail.length || bad.length) };
 }
 // ---- ⚡ 改了馬上同步：寫入試算表時記下改了哪張分頁（bootDirty_），網頁存檔後在背景叫 mirrorFlush 只同步那幾張；每小時再全部核對補漏 ----
-let MIRROR_DIRTY_SEEN_ = {};
+let MIRROR_DIRTY_SEEN_ = {}, MIRW_LAST_ = {};
 function mirrorDirty_(name) {
   try {
     name = String(name || '');
     if (!name || MIRROR_SKIP_.indexOf(name) >= 0) return;
-    try { CacheService.getScriptCache().put('mirw:' + name, String(Date.now()), 21600); } catch (e) {}   // 最後一次寫入的時間：比 Supabase 讀的時間新，就不能從 Supabase 讀
+    const nowMs = Date.now();   // 同一次執行連續寫很多次：0.5 秒內只記一次，少連幾次 Google 暫存
+    if (!(nowMs - (MIRW_LAST_[name] || 0) < 500)) { MIRW_LAST_[name] = nowMs; try { CacheService.getScriptCache().put('mirw:' + name, String(nowMs), 21600); } catch (e) {} }   // 最後一次寫入的時間：比 Supabase 讀的時間新，就不能從 Supabase 讀
     if (MIRROR_DIRTY_SEEN_[name]) return;
     MIRROR_DIRTY_SEEN_[name] = 1;
     const props = PropertiesService.getScriptProperties();
@@ -10981,7 +10991,11 @@ function mirrorRead_(names) {
 // 只有「Supabase 那份是在最後一次寫入之後才讀的」分頁才從 Supabase 讀；剛改過還沒同步、或暫存不見了，都照舊讀試算表。
 // 連不上、出錯都自動改讀試算表。試跑發現內容不一致會自動關掉（指令碼屬性 MIRROR_READ_OFF），寫錯誤紀錄。
 var TABLE_SUPA_ = {};
+// 驗收網也會寫這幾張，但驗收網是另一個程式，改了不會通知這邊，所以先一律讀試算表（之後驗收網也接上寫入口再打開）
+const MIRROR_EXT_ = ['登入資訊', '銷貨單紀錄', '銷貨單明細', '驗收紀錄', '驗收明細', '驗收扣除', '單價表', '食材總表', '經費編號',
+  '核銷類別', '核銷發票', '核銷分配', '核銷另外叫料', '核銷發票明細', '核銷預算', '月結對帳'];
 function mirrorFresh_(names) {
+  names = names.filter(function (n) { return MIRROR_EXT_.indexOf(n) < 0; });
   const keys = []; names.forEach(function (n) { keys.push('mirok:' + n, 'mirw:' + n); });
   const c = CacheService.getScriptCache().getAll(keys);
   return names.filter(function (n) { const ok = Number(c['mirok:' + n] || 0), w = Number(c['mirw:' + n] || 0); return ok > 0 && ok > w; });
@@ -11146,7 +11160,6 @@ function readTable_(name, required) {
 /** 依標題名稱新增多列；formats 指定某些欄位的數字格式。 */
 function appendRows_(name, objs, formats) {
   if (!objs.length) return;
-  bootDirty_(name);
   memoClear_();
   const sh = sheet_(name);
   const lastCol = Math.max(sh.getLastColumn(), 1);
@@ -11168,7 +11181,8 @@ function appendRows_(name, objs, formats) {
     if (fmt) sh.getRange(start, i + 1, objs.length, 1).setNumberFormat(fmt);
     else if (isText) sh.getRange(start, i + 1, objs.length, 1).setNumberFormat('@');
   });
-  retry_(function () { sh.getRange(start, 1, objs.length, headers.length).setValues(data); });
+  const dst = sh.getRange(start, 1, objs.length, headers.length);
+  retry_(function () { wrSet_(dst, data); });
 }
 
 /** 同一列改好幾格：相鄰的欄一次寫（少連幾次 Google） */
@@ -11178,12 +11192,10 @@ function setCells_(table, row, values) {
     if (c === undefined) throw new Error('分頁缺少「' + h + '」欄位。');
     return { c: c, v: values[h] };
   }).sort(function (a, b) { return a.c - b.c; });
-  try { bootDirty_(table.sheet.getName()); } catch (e) {}
-  memoClear_();
   for (let i = 0; i < list.length;) {
     let j = i;
     while (j + 1 < list.length && list[j + 1].c === list[j].c + 1) j++;
-    table.sheet.getRange(row, list[i].c, 1, j - i + 1).setValues([list.slice(i, j + 1).map(function (x) { return x.v; })]);
+    wrSet_(table.sheet.getRange(row, list[i].c, 1, j - i + 1), [list.slice(i, j + 1).map(function (x) { return x.v; })]);
     i = j + 1;
   }
 }
@@ -11191,9 +11203,7 @@ function setCells_(table, row, values) {
 function setCell_(table, row, header, value) {
   const c = table.cols[header];
   if (c === undefined) throw new Error('分頁缺少「' + header + '」欄位。');
-  try { bootDirty_(table.sheet.getName()); } catch (e) {}
-  memoClear_();
-  table.sheet.getRange(row, c).setValue(value);
+  wrSet_(table.sheet.getRange(row, c), [[value]]);
 }
 
 // =====================================================================

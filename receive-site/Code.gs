@@ -79,7 +79,7 @@ function rcvLoginByLink(code) {
   try {
     const sh = ss_().getSheetByName('LINE登入碼'), t = readTableNow_('LINE登入碼', ['碼', '帳號', '期限']);
     const r = t.rows.filter(function (x) { return String(x['碼']).trim() === code && String(x['系統'] || '').trim() === '驗收'; })[0];
-    if (r) { sh.deleteRows(r._row, 1); SpreadsheetApp.flush(); }   // 用過就刪掉
+    if (r) { wrDeleteBlock_(sh, r._row, 1); SpreadsheetApp.flush(); }   // 用過就刪掉
     if (r && r['期限'] instanceof Date && r['期限'].getTime() > Date.now()) account = String(r['帳號']).trim();
   } finally { lock.releaseLock(); }
   if (!account) throw new Error('這個登入連結已經過期或用過了，請在 LINE 再按一次，或用帳號密碼登入。');
@@ -2292,7 +2292,7 @@ function addItemAlias_(itemName, alias) {
     if (list.indexOf(alias) < 0) list.push(alias);
     const v = list.join(',');
     if (v.length > 200) throw new Error('「' + itemName + '」的別名太多了。');
-    t.sheet.getRange(r._row, t.cols['別名']).setNumberFormat('@').setValue(v);
+    wrSet_(t.sheet.getRange(r._row, t.cols['別名']), [[v]], '@');
     tableMemoClear_();
     CacheService.getScriptCache().remove('hxItems2');
   } finally {
@@ -2657,16 +2657,28 @@ function ensureSheet_(name, headers) {
   let sh = ss_().getSheetByName(name);
   if (!sh) {
     sh = ss_().insertSheet(name);
-    sh.getRange(1, 1, 1, headers.length).setValues([headers]).setFontWeight('bold');
+    wrSet_(sh.getRange(1, 1, 1, headers.length), [headers]).setFontWeight('bold');
     sh.setFrozenRows(1);
   } else if (sh.getLastColumn()) {
     // 舊的分頁缺新欄位：補在最後面
     const have = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(function (h) { return String(h).trim(); });
     const miss = headers.filter(function (h) { return have.indexOf(h) < 0; });
-    if (miss.length) sh.getRange(1, have.length + 1, 1, miss.length).setValues([miss]).setFontWeight('bold');
+    if (miss.length) wrSet_(sh.getRange(1, have.length + 1, 1, miss.length), [miss]).setFontWeight('bold');
   }
   return sh;
 }
+
+// ---- ✍️ 寫入口：寫進「訂貨表」試算表的動作全部走這兩個（appendRows_、setCell_、deleteRows_ 也都是靠它們）----
+// 搬家第三階段只要改這裡。規則：不要在別的地方直接呼叫 setValue(s)／deleteRow(s)／appendRow（寫別的檔案除外，那一行後面要註明「別的檔案」）。
+// 要「寫完之後」才記。WR_SHEETS_ 記下這次執行改了哪幾張（之後讓訂貨網知道，Supabase 才會馬上同步）。
+let WR_SHEETS_ = {};
+function wrTouch_(sh) { try { WR_SHEETS_[sh.getName()] = Date.now(); } catch (e) {} tableMemoClear_(); }
+function wrSet_(range, values, fmt) {
+  if (fmt) range.setNumberFormat(fmt);
+  try { range.setValues(values); } finally { wrTouch_(range.getSheet()); }
+  return range;
+}
+function wrDeleteBlock_(sh, start, n) { try { sh.deleteRows(start, n); } finally { wrTouch_(sh); } }
 
 function appendRows_(name, objs) {
   tableMemoClear_();
@@ -2676,14 +2688,15 @@ function appendRows_(name, objs) {
   const headers = sh.getRange(1, 1, 1, lastCol).getValues()[0].map(function (h) { return String(h).trim(); });
   const data = objs.map(function (o) { return headers.map(function (h) { return o[h] === undefined ? '' : o[h]; }); });
   const start = sh.getLastRow() + 1;
-  retry_(function () { sh.getRange(start, 1, data.length, headers.length).setValues(data); });
+  const dst = sh.getRange(start, 1, data.length, headers.length);
+  retry_(function () { wrSet_(dst, data); });
 }
 
 function setCell_(table, row, header, value) {
   tableMemoClear_();
   const c = table.cols[header];
   if (c === undefined) throw new Error('分頁缺少「' + header + '」欄位。');
-  table.sheet.getRange(row, c).setValue(value);
+  wrSet_(table.sheet.getRange(row, c), [[value]]);
 }
 
 /** 從下往上刪，列號才不會跑掉 */
@@ -2694,7 +2707,7 @@ function deleteRows_(sh, rows) {
   for (let i = 0; i < list.length;) {
     let j = i;
     while (j + 1 < list.length && list[j + 1] === list[j] - 1) j++;
-    sh.deleteRows(list[j], j - i + 1);
+    wrDeleteBlock_(sh, list[j], j - i + 1);
     i = j + 1;
   }
 }
