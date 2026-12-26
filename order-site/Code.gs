@@ -7344,12 +7344,21 @@ function alertStatus_(admin) {
     // 4. 📦 進貨：最近 2 天驗收有問題（少送、沒送、品質不好…）；下午 2 點後今天的貨還沒驗收
     safe('rcv', '驗收', function () {
       if (!ss_().getSheetByName('驗收紀錄')) return;
-      const since = new Date(now.getTime() - 2 * 86400000), bad = [];
+      // 看「驗收明細」每一項的處理狀態：在驗收網「問題追蹤」記了處理結果的（不是「待處理」）就不算。最近 2 天的紅燈，2～30 天還沒處理的黃燈
+      const since = new Date(now.getTime() - 2 * 86400000), old = new Date(now.getTime() - 30 * 86400000), chk = {}, bad = {}, late = {};
       readTable_('驗收紀錄', ['驗收編號']).rows.forEach(function (r) {
-        const n = Number(r['問題數']) || 0, t = errTime_(r['驗收時間']);
-        if (n > 0 && t && t > since) bad.push(String(r['廠商'] || '').trim() + (String(r['送貨組別'] || '').trim() ? '（' + String(r['送貨組別']).trim() + '）' : '') + ' ' + n + ' 項');
+        chk[String(r['驗收編號'] || '').trim()] = { t: errTime_(r['驗收時間']), v: String(r['廠商'] || '').trim() + (String(r['送貨組別'] || '').trim() ? '（' + String(r['送貨組別']).trim() + '）' : '') };
       });
-      if (bad.length) add('r', '📦', '最近 2 天驗收有問題：' + bad.join('、'), '📦 進貨有問題 ' + bad.length + ' 家，請到驗收網看', { sh: bad.length + ' 家有問題' });
+      if (ss_().getSheetByName('驗收明細')) readTable_('驗收明細', ['驗收編號', '狀態']).rows.forEach(function (r) {
+        const st = String(r['狀態'] || '').trim(), ps = String(r['處理狀態'] || '').trim();
+        if (!st || st === '到齊' || st === '停送' || (ps && ps !== '待處理')) return;
+        const c = chk[String(r['驗收編號'] || '').trim()]; if (!c || !c.t || c.t < old) return;
+        const m = c.t > since ? bad : late; m[c.v] = (m[c.v] || 0) + 1;
+      });
+      const fmt = function (m) { return Object.keys(m).map(function (v) { return v + ' ' + m[v] + ' 項'; }).join('、'); };
+      const nb = Object.keys(bad).length, nl = Object.keys(late).length;
+      if (nb) add('r', '📦', '最近 2 天驗收有問題還沒處理：' + fmt(bad) + '（驗收網 → 問題追蹤）', '📦 進貨有問題 ' + nb + ' 家還沒處理，請到驗收網看', { sh: nb + ' 家沒處理' });
+      if (nl) add('y', '📦', '驗收問題超過 2 天還沒處理：' + fmt(late) + '（驗收網 → 問題追蹤）', '📦 ' + nl + ' 家驗收問題還沒處理', { sh: nl + ' 家還沒處理' });
       if (wd >= 1 && wd <= 5 && hr >= 14) {
         const t = todayTasks_(), miss = t.deliveries.filter(function (x) { return !x.checked; }).map(function (x) { return x.vendor + (x.group ? '（' + x.group + '）' : ''); });
         // 星期五：一週只進一次的（蛋、乾貨、飲調、統清）下週用的今天送到
