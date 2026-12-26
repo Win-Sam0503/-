@@ -6578,10 +6578,10 @@ function adminNtfy(token, op, v) {
   else if (op === 'off') { props.deleteProperty('NTFY_TOPIC'); props.deleteProperty('BARK_URL'); ntfyTrigger_(false); }
   else if (op === 'cfg') { v = v || {}; const o = {}; NTFY_OPTS_.forEach(function (k) { o[k] = v[k] !== false; }); o.arrT = /^\d{1,2}:\d{2}$/.test(String(v.arrT || '')) ? String(v.arrT) : (ntfyCfg_().arrT || '09:00'); props.setProperty('NTFY_CFG', JSON.stringify(o)); }
   else if (op === 'bark') {
-    const u = String(v || '').trim().replace(/\s+/g, '');
-    if (!u) props.deleteProperty('BARK_URL');
-    else if (!/^https:\/\/[^\/\s]+\/[A-Za-z0-9]{10,}/.test(u)) throw new Error('網址不對：要是 Bark 裡「https://api.day.app/」開頭的那串。');
-    else { props.setProperty('BARK_URL', u); ntfyTrigger_(true); }
+    const raw = String(v || '').trim(), m = raw.match(/https:\/\/[^\/\s'"]+\/[A-Za-z0-9]{10,}/);   // Bark 的「複製」會連 curl 指令一起複製：挑出網址就好
+    if (!raw) props.deleteProperty('BARK_URL');
+    else if (!m) throw new Error('網址不對：要有 Bark 裡「https://api.day.app/」開頭的那串。');
+    else { props.setProperty('BARK_URL', m[0]); ntfyTrigger_(true); }
   }
   else if (op === 'tok') {
     const k = String(v || '').trim();
