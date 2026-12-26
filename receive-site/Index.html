@@ -297,9 +297,10 @@
     <div class="panel">
       <div class="row" style="justify-content:space-between">
         <div><b id="slTitle" style="font-size:20px"></b><div id="slSub" class="muted small"></div></div>
-        <span><button type="button" class="btn ghost small" id="slNoSlip" title="颱風假、停課：廠商整張沒送，沒有銷貨單">⛔ 這次沒有銷貨單</button>
-        <button type="button" class="btn ghost small" id="slBack">← 回列表</button></span>
+        <button type="button" class="btn ghost small" id="slBack">← 回列表</button>
       </div>
+      <!-- 「這次沒有銷貨單」跟「回列表」分開放，免得按錯 -->
+      <div style="margin:4px 0 2px"><button type="button" class="btn ghost small" id="slNoSlip" title="颱風假、停課：廠商整張沒送，沒有銷貨單">⛔ 這次沒有銷貨單（颱風假、停課）</button></div>
       <div id="slDraftMsg"></div><div id="slStopMsg"></div><div id="bFarMsg"></div><div id="bDateMsg"></div>
         <div class="row">
           <label class="btn ghost small" for="photoIn" style="cursor:pointer">📷 拍銷貨單</label>
@@ -1089,8 +1090,10 @@
     var b = cur.b, btn = this;
     if (uploading(b)) { msg('slMsg', 'error', '照片還在上傳，等上傳完再按。'); return; }
     if (slipHasData() && !window.confirm('這張已經有填金額，標成「這次沒有銷貨單」會清掉填的金額。確定？')) return;
-    var r = window.prompt('這次沒有銷貨單（廠商整張沒送，不算錢）。原因：', b.stopNote || '颱風假');
+    // 不預先填原因（以前預設「颱風假」，按錯直接按「好」就存了）：一定要自己打原因才會存
+    var r = window.prompt('確定這次「沒有銷貨單」嗎？（廠商整張沒送，不算錢）\n請打原因，例如：颱風假、停課。\n按錯了就按「取消」。', b.stopNote || '');
     if (r === null) return;
+    if (r.trim().length < 2) { msg('slMsg', 'error', '沒有打原因，所以沒有存。真的沒有銷貨單的話，再按一次並打上原因。'); return; }
     btn.disabled = true;
     saveNoSlip(r.trim() || '停送').then(function () {
       try { localStorage.removeItem(slipDraftKey(b)); } catch (x) {}
