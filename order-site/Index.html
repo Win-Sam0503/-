@@ -2200,6 +2200,7 @@
           <div style="flex:1;min-width:200px"><label for="tchNew">新增老師（可以一次好幾位，用「、」隔開）</label><input id="tchNew" type="text" maxlength="200" autocomplete="off" placeholder="例如：王小明、陳美華"></div>
           <button type="button" class="btn secondary small" id="tchAdd">新增帳號</button>
         </div>
+        <div id="pwEncBox" class="msg small" style="margin:8px 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center"></div>
         <div id="tchMsg" class="small" style="margin-top:4px"></div>
         <div class="row" style="margin-top:6px;gap:6px"><input id="tchQ" type="search" placeholder="🔍 找老師" style="max-width:180px"><label class="small" style="display:flex;gap:4px;align-items:center"><input type="checkbox" id="tchOff" style="width:auto"> 顯示停用的</label></div>
         <div id="tchList" class="hol-list small"></div>
@@ -13631,7 +13632,26 @@
         '<span>' + (x.enabled ? '<button type="button" class="btn ghost small" data-tchact="reset">重設密碼</button>' + (x.builtin ? '' : '<button type="button" class="btn ghost small" data-tchact="disable" style="color:var(--bad)">停用</button>') : '<button type="button" class="btn ghost small" data-tchact="enable">啟用</button>') + '</span></div>';
     }).join('') || '<div class="muted">沒有符合的老師</div>';
   }
-  function loadTeachers() { call('adminListTeachers', token).then(renderTeachers).catch(function (e) { $('tchList').textContent = '讀取失敗：' + e.message; }); }
+  // 🔒 密碼加密：試算表上只看得到亂碼
+  function renderPwEnc(s) {
+    var on = s.on, h = on && !s.plain ? '<span style="flex:1;min-width:200px">🔒 <b>密碼已加密</b>：試算表上只看得到亂碼。要看密碼，按下面的「👁 顯示密碼」。</span>'
+      : '<span style="flex:1;min-width:200px">🔓 ' + (on ? '<b>有 ' + s.plain + ' 個帳號的密碼還沒加密</b>' : '<b>密碼還沒加密</b>：打開試算表的人都看得到老師的密碼。') + (s.ready ? '' : '<br><b>先做這一步：</b>到「⟳ 更新程式」按「⟳ 更新進貨驗收」，再回來按加密。') + '</span>';
+    if (s.bad.length) h += '<span style="color:var(--bad);width:100%">⚠ 讀不出密碼：' + esc(s.bad.join('、')) + '，請按「重設密碼」。</span>';
+    if (!on || s.plain) h += '<button type="button" class="btn small" data-pwenc="1"' + (s.ready ? '' : ' disabled') + '>🔒 加密全部密碼</button>';
+    if (on) h += '<button type="button" class="btn ghost small" data-pwenc="0">改回不加密</button>';
+    $('pwEncBox').className = 'msg small ' + (on && !s.plain ? 'ok' : 'warn'); $('pwEncBox').innerHTML = h;
+  }
+  function loadPwEnc() { call('adminGetPwState', token).then(renderPwEnc).catch(function (e) { $('pwEncBox').textContent = '讀取失敗：' + e.message; }); }
+  $('pwEncBox').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-pwenc]'); if (!b) return;
+    var on = b.getAttribute('data-pwenc') === '1';
+    var p = window.prompt((on ? '加密後，試算表上的密碼會變成亂碼。老師照原本的密碼登入，不用改。' : '改回後，打開試算表就看得到老師的密碼。') + '\n\n請輸入一次「你自己」的登入密碼：');
+    if (p === null) return;
+    setBusy(b, true, '處理中…');
+    call('adminSetPwEnc', token, on, p).then(function (r) { renderPwEnc(r); notice(on ? '✅ 已加密 ' + r.n + ' 個帳號的密碼。\n老師照原本的密碼登入。' : '已改回不加密（' + r.n + ' 個帳號）。'); })
+      .catch(function (er) { setBusy(b, false); notice(er.message); });
+  });
+  function loadTeachers() { loadPwEnc(); call('adminListTeachers', token).then(renderTeachers).catch(function (e) { $('tchList').textContent = '讀取失敗：' + e.message; }); }
   $('tchQ').addEventListener('input', function () { renderTeachers(); });
   (function () {   // 「👁 顯示密碼」按鈕放在找老師旁邊
     var b = document.createElement('button'); b.type = 'button'; b.className = 'btn ghost small'; b.id = 'tchPwBtn'; b.textContent = '👁 顯示密碼';

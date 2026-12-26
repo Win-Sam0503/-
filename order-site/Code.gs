@@ -214,7 +214,7 @@ function login(account, password) {
     if (same.length === 1) acc = same[0];
   }
   if (acc) account = String(acc['帳號']).trim();   // 之後一律用試算表上的寫法
-  const ok = acc && isTrue_(acc['啟用']) && String(acc['密碼']) === password;
+  const ok = acc && isTrue_(acc['啟用']) && pwIs_(acc['密碼'], password);
   logLogin_(account, ok ? '成功' : '失敗');
 
   if (!ok) {
@@ -245,6 +245,102 @@ function accountKey_(name) {
     .replace(/./g, function (c) { return NAME_VARIANTS_[c] || c; });
 }
 
+// ---------------------------------------------------------------------
+// 密碼加密：試算表「帳號設定」的密碼存成 enc1:亂碼（鑰匙放在程式的設定裡，不在試算表）。
+// 沒加密的密碼照樣能登入，所以萬一出問題：在試算表的密碼格直接打新密碼就好。訂貨網、驗收網這一段要一樣。
+// ---------------------------------------------------------------------
+const PW_MARK_ = 'enc1:';
+/** 一把鑰匙＋一次性號碼 → 32 個數字（加密用的亂數） */
+function pwBlock_(key, s) { return Utilities.computeHmacSha256Signature(s, key).map(function (b) { return b & 255; }); }
+function pwHex_(a) { return a.map(function (b) { return ('0' + b.toString(16)).slice(-2); }).join(''); }
+function pwXor_(key, nonce, bytes) {
+  const out = [];
+  for (let i = 0; i < bytes.length; i += 32) { const k = pwBlock_(key, 'ks|' + nonce + '|' + i / 32); for (let j = i; j < Math.min(i + 32, bytes.length); j++) out.push(bytes[j] ^ k[j - i]); }
+  return out;
+}
+/** 試算表上的密碼 → 真正的密碼。沒加密的原樣回傳；讀不出來回傳 null */
+function pwDec_(stored) {
+  const s = String(stored == null ? '' : stored).trim();
+  if (s.indexOf(PW_MARK_) !== 0) return String(stored == null ? '' : stored);
+  const key = pwKey_(), p = s.slice(PW_MARK_.length).split(':');
+  if (!key || p.length !== 3 || !/^([0-9a-f]{64})+$/.test(p[1])) return null;
+  if (pwHex_(pwBlock_(key, 'mac|' + p[0] + '|' + p[1])).slice(0, 32) !== p[2]) return null;
+  const b = pwXor_(key, p[0], p[1].match(/../g).map(function (h) { return parseInt(h, 16); }));
+  try { return decodeURIComponent(b.slice(1, 1 + b[0]).map(function (x) { return '%' + ('0' + x.toString(16)).slice(-2); }).join('')); } catch (e) { return null; }
+}
+/** 打的密碼對不對 */
+function pwIs_(stored, typed) { const p = pwDec_(stored); return p !== null && p === String(typed == null ? '' : typed); }
+/** 鑰匙放在指令碼屬性（make＝沒有就產生一把） */
+function pwKey_(make) {
+  const p = PropertiesService.getScriptProperties();
+  let k = p.getProperty('PW_KEY') || '';
+  if (!k && make) { k = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, ''); p.setProperty('PW_KEY', k); }
+  return k;
+}
+function pwEncOn_() { return PropertiesService.getScriptProperties().getProperty('PW_ENC') === '1'; }
+/** 密碼 → 要寫進試算表的字（還沒打開加密就原樣） */
+function pwEnc_(plain, force) {
+  plain = String(plain);
+  if (!force && !pwEncOn_()) return plain;
+  const key = pwKey_(true), nonce = Utilities.getUuid().replace(/-/g, '').slice(0, 16), b = [];
+  encodeURIComponent(plain).replace(/%([0-9A-F]{2})|[^%]/g, function (m, h) { b.push(h ? parseInt(h, 16) : m.charCodeAt(0)); return ''; });
+  if (b.length > 200) throw new Error('密碼太長。');
+  b.unshift(b.length);
+  while (b.length % 32) b.push(0);   // 補滿，看不出密碼有幾個字
+  const ct = pwHex_(pwXor_(key, nonce, b));
+  return PW_MARK_ + nonce + ':' + ct + ':' + pwHex_(pwBlock_(key, 'mac|' + nonce + '|' + ct)).slice(0, 32);
+}
+/** 管理者：密碼加密的狀態 */
+function adminGetPwState(token) {
+  auth_(token, true);
+  const p = PropertiesService.getScriptProperties(), out = { on: pwEncOn_(), ready: !p.getProperty('RECEIVE_URL') || p.getProperty('RECEIVE_PW') === '1', plain: 0, bad: [] };
+  readTable_(SHEET.accounts, ['帳號', '密碼']).rows.forEach(function (r) {
+    const s = String(r['密碼'] == null ? '' : r['密碼']).trim(); if (!s || !String(r['帳號']).trim()) return;
+    if (s.indexOf(PW_MARK_) !== 0) out.plain++; else if (pwDec_(s) === null) out.bad.push(String(r['帳號']).trim());
+  });
+  return out;
+}
+/** 管理者：把全部密碼加密（on）／改回看得懂的字（off）。要打自己的密碼 */
+function adminSetPwEnc(token, on, myPassword) {
+  const me = auth_(token, true), p = PropertiesService.getScriptProperties();
+  on = on === true;
+  if (on && p.getProperty('RECEIVE_URL') && p.getProperty('RECEIVE_PW') !== '1') throw new Error('請先按「⟳ 更新程式」裡的「⟳ 更新進貨驗收」，不然驗收網會登不進去。更新好再按一次加密。');
+  const lock = scriptLock_();
+  lock.waitLock(20000);
+  let n = 0, bad = 0;
+  try {
+    const t = readTable_(SHEET.accounts, ['帳號', '密碼', '啟用']);
+    const mine = t.rows.find(function (x) { return String(x['帳號']).trim() === me; });
+    if (!mine || !pwIs_(mine['密碼'], myPassword)) { logError_(me, '密碼加密', '操作紀錄', '密碼打錯，沒有改', '系統設定'); throw new Error('你的密碼不正確，沒有改。'); }
+    const jobs = [];
+    t.rows.forEach(function (r) {
+      const raw = String(r['密碼'] == null ? '' : r['密碼']), isEnc = raw.trim().indexOf(PW_MARK_) === 0;
+      if (!raw || !String(r['帳號']).trim() || isEnc === on) return;
+      const plain = pwDec_(raw);
+      if (plain === null) { bad++; return; }
+      const next = on ? pwEnc_(plain, true) : plain;
+      if (pwDec_(next) !== plain) throw new Error('加密後讀回來不一樣，全部都沒有改。');   // 先全部算好、對過，才開始寫
+      jobs.push([r._row, next]);
+    });
+    if (on) p.setProperty('PW_ENC', '1');
+    // 連在一起的列一次寫完
+    for (let i = 0; i < jobs.length;) {
+      let j = i + 1; while (j < jobs.length && jobs[j][0] === jobs[j - 1][0] + 1) j++;
+      wrSet_(t.sheet.getRange(jobs[i][0], t.cols['密碼'], j - i, 1), jobs.slice(i, j).map(function (x) { return [x[1]]; }), '@');
+      i = j;
+    }
+    n = jobs.length;
+    SpreadsheetApp.flush();
+    if (!on) p.deleteProperty('PW_ENC');
+  } finally { lock.releaseLock(); }
+  logError_(me, '密碼加密', '操作紀錄', (on ? '加密了 ' : '改回不加密 ') + n + ' 個帳號的密碼', '系統設定');
+  const out = adminGetPwState(token); out.n = n; return out;
+}
+/** 要換上的程式看不懂加密的密碼：擋下來，不然大家都登不進去 */
+function pwGuard_(src) {
+  if (pwEncOn_() && !/function pwDec_\s*\(/.test(String(src || ''))) throw new Error('這一版的程式看不懂加密的密碼，換上去大家會登不進去。請先到「系統設定 → 老師帳號」按「改回不加密」。');
+}
+
 /**
  * 老師自己改密碼。
  * 規則：至少 MIN_PASSWORD_LENGTH 碼、不能跟舊密碼一樣、不能是預設密碼。
@@ -267,10 +363,10 @@ function changePassword(token, oldPassword, newPassword) {
     const r = t.rows.find(function (x) { return String(x['帳號']).trim() === account; });
     if (!r || !isTrue_(r['啟用'])) throw new Error('找不到你的帳號，請聯絡管理者。');
     const viaReset = !!CacheService.getScriptCache().get('pwresettok:' + token);   // LINE「忘記密碼」連結登入的：不用舊密碼
-    if (!viaReset && String(r['密碼']) !== oldPassword) throw new Error('目前的密碼不正確。');
-    if (viaReset && String(r['密碼']) === newPassword) throw new Error('新密碼不能跟原本的密碼一樣。');
+    if (!viaReset && !pwIs_(r['密碼'], oldPassword)) throw new Error('目前的密碼不正確。');
+    if (viaReset && pwIs_(r['密碼'], newPassword)) throw new Error('新密碼不能跟原本的密碼一樣。');
     // 純文字格式，避免「0123」被試算表變成數字 123
-    wrSet_(t.sheet.getRange(r._row, t.cols['密碼']), [[newPassword]], '@');
+    wrSet_(t.sheet.getRange(r._row, t.cols['密碼']), [[pwEnc_(newPassword)]], '@');
     SpreadsheetApp.flush();
   } finally {
     lock.releaseLock();
@@ -5110,6 +5206,7 @@ function adminRunUpdate(token, branch, sha, code) {
       try { src[name] = gh_('contents/' + UPDATE_DIR + '/' + UPDATE_FILES[name][0] + '?ref=' + sha, true); } catch (e) { if (name !== 'RichMenu') throw e; }
     });
     if (!/function doGet\s*\(/.test(src.Code || '') || src.Code.length < 50000) throw new Error('GitHub 上的 Code.gs 看起來不完整，沒有更新。');
+    pwGuard_(src.Code);
     if (!/<\/html>\s*$/i.test(src.Index || '') || src.Index.length < 50000) throw new Error('GitHub 上的 Index.html 看起來不完整，沒有更新。');
     const manifest = gh_('contents/' + UPDATE_DIR + '/appsscript.json?ref=' + sha, true);
     const before = gas_('get', '/content');
@@ -5175,6 +5272,9 @@ function adminReceiveSite(token, branch, sha, code) {
     const files = [{ name: 'appsscript', type: 'JSON', source: get('appsscript.json') },
       { name: 'Code', type: 'SERVER_JS', source: get('Code.gs') }, { name: 'Index', type: 'HTML', source: get('Index.html') }];
     if (!/function doGet\s*\(/.test(files[1].source) || !/<\/html>\s*$/i.test(files[2].source)) throw new Error('GitHub 上的進貨驗收程式看起來不完整，沒有更新。');
+    pwGuard_(files[1].source);
+    const pwOk = /function pwDec_\s*\(/.test(files[1].source);
+    if (pwOk) files.push({ name: 'PwKey', type: 'SERVER_JS', source: '// 老師密碼的鑰匙（訂貨網更新時自動放的），不要給別人看\nconst PW_KEY_SHARED_ = ' + JSON.stringify(pwKey_(true)) + ';\n' });
     let id = p.getProperty('RECEIVE_SCRIPT_ID'), created = false;
     if (!id) {
       id = gasAt_('', 'post', '', { title: '進貨驗收' }).scriptId;
@@ -5193,7 +5293,7 @@ function adminReceiveSite(token, branch, sha, code) {
     if (!dep) { dep = gasAt_(id, 'post', '/deployments', cfg.deploymentConfig); depId = dep.deploymentId; }
     const web = (dep.entryPoints || []).filter(function (x) { return x.entryPointType === 'WEB_APP'; })[0];
     const url = web && web.webApp && web.webApp.url || 'https://script.google.com/macros/s/' + depId + '/exec';
-    p.setProperties({ RECEIVE_DEPLOY_ID: depId, RECEIVE_URL: url, RECEIVE_SHA: sha, RECEIVE_AT: fmtDateTime_(new Date()) });
+    p.setProperties({ RECEIVE_DEPLOY_ID: depId, RECEIVE_URL: url, RECEIVE_SHA: sha, RECEIVE_PW: pwOk ? '1' : '0', RECEIVE_AT: fmtDateTime_(new Date()) });
     updateLog_(created ? '建立進貨驗收網站' : '更新進貨驗收網站', short, msg, '成功（版本 ' + ver + '）', who);
     return { ok: true, created: created, url: url, info: adminUpdateInfo(token, branch) };
   } catch (e) {
@@ -5214,6 +5314,7 @@ function adminRollbackUpdate(token, code) {
   if (!lock.tryLock(5000)) throw new Error('有人正在更新，請稍等一下再試。');
   try {
     const old = gas_('get', '/content?versionNumber=' + st.prevVersion);
+    pwGuard_(((old.files || []).filter(function (f) { return f.name === 'Code'; })[0] || {}).source);
     gas_('put', '/content', { files: old.files });
     deployVersion_(st.prevVersion, '還原到版本 ' + st.prevVersion);
     PropertiesService.getScriptProperties().setProperties({ UPDATE_VERSION: String(st.prevVersion), UPDATE_SHA: st.prevSha,
@@ -6088,7 +6189,7 @@ function adminListTeachers(token) {
   const t = readTable_(SHEET.accounts, ['帳號', '密碼', '啟用']);
   return t.rows.filter(function (r) { return String(r['帳號']).trim() && !isTrue_(r['校隊']); }).map(function (r) {
     const a = String(r['帳號']).trim();
-    return { account: a, enabled: isTrue_(r['啟用']), admin: ADMIN_ACCOUNTS.indexOf(a) >= 0 || isTrue_(r['管理者']), builtin: ADMIN_ACCOUNTS.indexOf(a) >= 0, isDefault: String(r['密碼']) === DEFAULT_PASSWORD };
+    return { account: a, enabled: isTrue_(r['啟用']), admin: ADMIN_ACCOUNTS.indexOf(a) >= 0 || isTrue_(r['管理者']), builtin: ADMIN_ACCOUNTS.indexOf(a) >= 0, isDefault: pwIs_(r['密碼'], DEFAULT_PASSWORD) };
   }).sort(function (a, b) { return (b.enabled - a.enabled) || a.account.localeCompare(b.account, 'zh-Hant'); });
 }
 
@@ -6099,13 +6200,13 @@ function adminRevealPasswords(token, myPassword) {
   const me = auth_(token, true);
   const t = readTable_(SHEET.accounts, ['帳號', '密碼', '啟用']);
   const mine = t.rows.find(function (x) { return String(x['帳號']).trim() === me; });
-  if (!mine || String(mine['密碼']) !== String(myPassword || '')) {
+  if (!mine || !pwIs_(mine['密碼'], myPassword)) {
     logError_(me, '查看老師密碼', '操作紀錄', '密碼打錯，沒有顯示', '系統設定');
     throw new Error('你的密碼不正確，沒有顯示。');
   }
   logError_(me, '查看老師密碼', '操作紀錄', '查看了全部帳號的密碼', '系統設定');
   const out = {};
-  t.rows.forEach(function (r) { const a = String(r['帳號']).trim(); if (a) out[a] = String(r['密碼']); });
+  t.rows.forEach(function (r) { const a = String(r['帳號']).trim(); if (a) { const w = pwDec_(r['密碼']); out[a] = w === null ? '（讀不出來，請重設）' : w; } });
   return out;
 }
 
@@ -6135,10 +6236,10 @@ function adminSetTeacher(token, account, action) {
         } else if (add.indexOf(n) < 0) add.push(n);
       });
       if (add.length) {
-        appendRows_(SHEET.accounts, add.map(function (n) { return { '帳號': n, '密碼': DEFAULT_PASSWORD, '啟用': true }; }));
+        appendRows_(SHEET.accounts, add.map(function (n) { return { '帳號': n, '密碼': pwEnc_(DEFAULT_PASSWORD), '啟用': true }; }));
         // 密碼欄設成純文字，0000 才不會變成數字 0
         const t2 = readTable_(SHEET.accounts, ['帳號', '密碼']);
-        t2.rows.forEach(function (x) { if (add.indexOf(String(x['帳號']).trim()) >= 0) { wrSet_(t2.sheet.getRange(x._row, t2.cols['密碼']), [[DEFAULT_PASSWORD]], '@'); } });
+        t2.rows.forEach(function (x) { if (add.indexOf(String(x['帳號']).trim()) >= 0) { wrSet_(t2.sheet.getRange(x._row, t2.cols['密碼']), [[pwEnc_(DEFAULT_PASSWORD)]], '@'); } });
       }
       out.added = add;
     } else {
@@ -6151,7 +6252,7 @@ function adminSetTeacher(token, account, action) {
         setCell_(t, r._row, '啟用', false);
       } else if (action === 'enable') setCell_(t, r._row, '啟用', true);
       else if (action === 'reset') {
-        wrSet_(t.sheet.getRange(r._row, t.cols['密碼']), [[DEFAULT_PASSWORD]], '@');
+        wrSet_(t.sheet.getRange(r._row, t.cols['密碼']), [[pwEnc_(DEFAULT_PASSWORD)]], '@');
       } else throw new Error('不明的動作。');
     }
     SpreadsheetApp.flush();
@@ -8090,7 +8191,7 @@ function adminSetCrew(token, account, action) {
     if (action === 'add') {
       if (r && !isTrue_(r['校隊'])) throw new Error('「' + account + '」已經是老師的帳號，請換一個名字（例如加上「校隊」）。');
       if (r) setCells_(t, r._row, { '啟用': true });
-      else appendRows_(SHEET.accounts, [{ '帳號': account, '密碼': DEFAULT_PASSWORD, '啟用': true, '校隊': true }]);
+      else appendRows_(SHEET.accounts, [{ '帳號': account, '密碼': pwEnc_(DEFAULT_PASSWORD), '啟用': true, '校隊': true }]);
       if (r) setCell_(t, r._row, '校隊', true);
     } else {
       if (!r || !isTrue_(r['校隊'])) throw new Error('找不到校隊帳號「' + account + '」。');
@@ -8104,7 +8205,7 @@ function adminSetCrew(token, account, action) {
         if (isTrue_(r['啟用'])) throw new Error('請先按「停用」再刪除「' + account + '」。');
         deleteRows_(t.sheet, [r._row]);
       } else if (action === 'reset') {
-        wrSet_(t.sheet.getRange(r._row, t.cols['密碼']), [[DEFAULT_PASSWORD]], '@');
+        wrSet_(t.sheet.getRange(r._row, t.cols['密碼']), [[pwEnc_(DEFAULT_PASSWORD)]], '@');
       } else throw new Error('不明的動作。');
     }
     SpreadsheetApp.flush();

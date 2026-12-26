@@ -48,6 +48,34 @@ const RCV_SESSION_HOURS = 12;               // 登入後幾小時內不用再登
 const RCV_MAX_FAILS = 5, RCV_LOCK_MINUTES = 15;
 let CURRENT_USER_ = '';                      // 這次呼叫是誰（驗收人、浮水印用）
 
+// ---------------------------------------------------------------------
+// 密碼加密：試算表「帳號設定」的密碼存成 enc1:亂碼（鑰匙放在程式的設定裡，不在試算表）。
+// 沒加密的密碼照樣能登入，所以萬一出問題：在試算表的密碼格直接打新密碼就好。訂貨網、驗收網這一段要一樣。
+// ---------------------------------------------------------------------
+const PW_MARK_ = 'enc1:';
+/** 一把鑰匙＋一次性號碼 → 32 個數字（加密用的亂數） */
+function pwBlock_(key, s) { return Utilities.computeHmacSha256Signature(s, key).map(function (b) { return b & 255; }); }
+function pwHex_(a) { return a.map(function (b) { return ('0' + b.toString(16)).slice(-2); }).join(''); }
+function pwXor_(key, nonce, bytes) {
+  const out = [];
+  for (let i = 0; i < bytes.length; i += 32) { const k = pwBlock_(key, 'ks|' + nonce + '|' + i / 32); for (let j = i; j < Math.min(i + 32, bytes.length); j++) out.push(bytes[j] ^ k[j - i]); }
+  return out;
+}
+/** 試算表上的密碼 → 真正的密碼。沒加密的原樣回傳；讀不出來回傳 null */
+function pwDec_(stored) {
+  const s = String(stored == null ? '' : stored).trim();
+  if (s.indexOf(PW_MARK_) !== 0) return String(stored == null ? '' : stored);
+  const key = pwKey_(), p = s.slice(PW_MARK_.length).split(':');
+  if (!key || p.length !== 3 || !/^([0-9a-f]{64})+$/.test(p[1])) return null;
+  if (pwHex_(pwBlock_(key, 'mac|' + p[0] + '|' + p[1])).slice(0, 32) !== p[2]) return null;
+  const b = pwXor_(key, p[0], p[1].match(/../g).map(function (h) { return parseInt(h, 16); }));
+  try { return decodeURIComponent(b.slice(1, 1 + b[0]).map(function (x) { return '%' + ('0' + x.toString(16)).slice(-2); }).join('')); } catch (e) { return null; }
+}
+/** 打的密碼對不對 */
+function pwIs_(stored, typed) { const p = pwDec_(stored); return p !== null && p === String(typed == null ? '' : typed); }
+/** 鑰匙：訂貨網「更新進貨驗收」時一起放進這個專案的 PwKey 檔 */
+function pwKey_() { return typeof PW_KEY_SHARED_ === 'string' ? PW_KEY_SHARED_ : ''; }
+
 function rcvLogin(account, password) {
   account = clean_(account, 30);
   password = String(password == null ? '' : password);
@@ -57,7 +85,8 @@ function rcvLogin(account, password) {
   if (fails >= RCV_MAX_FAILS) throw new Error('密碼錯誤次數過多，請 ' + RCV_LOCK_MINUTES + ' 分鐘後再試。');
   const t = readTable_('帳號設定', ['帳號', '密碼', '啟用']);
   const acc = t.rows.find(function (r) { return String(r['帳號']).trim() === account; });
-  const ok = acc && isTrue_(acc['啟用']) && String(acc['密碼']) === password;
+  if (acc && isTrue_(acc['啟用']) && pwDec_(acc['密碼']) === null) throw new Error('驗收網還讀不懂加密的密碼：請到訂貨網「系統設定」按「⟳ 更新進貨驗收」。');
+  const ok = acc && isTrue_(acc['啟用']) && pwIs_(acc['密碼'], password);
   const admin = ok && (ADMIN_ACCOUNTS.indexOf(account) >= 0 || (t.cols['管理者'] !== undefined && isTrue_(acc['管理者'])));
   rcvLog_(account, ok ? (admin ? '成功（驗收系統）' : '不是管理者（驗收系統）') : '失敗（驗收系統）');
   if (!ok) {
