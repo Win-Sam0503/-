@@ -3070,17 +3070,20 @@
   // 📲 手機提醒（ntfy）
   var NT_OPT = [['red', '🔴 亮紅燈馬上通知（平日 6:30～22:00，同一件事一天一次）'], ['am', '☀️ 平日早上 7:30 傳今天要做的事'],
     ['todo', '📝 你的待辦：急件、過期、今天到期，下午 4 點提醒明天到期的（通知上可以直接按「✓ 做完了」）'], ['news', '📦 新的料單要審核、新食材申請、建議信箱新留言'],
-    ['rcv', '🤖 下午 5 點自動驗收的結果'], ['fri', '🖨️ 星期五早上 9 點料單還沒印的倒數、截止當天中午還有幾堂沒訂']];
+    ['rcv', '🤖 下午 5 點自動驗收的結果'], ['fri', '🖨️ 星期五早上 9 點料單還沒印的倒數、截止當天中午還有幾堂沒訂'],
+    ['sub', '📋 老師送料單馬上通知（通知上可以直接按「✓ 審核通過」）'], ['pm', '🌇 下午 4 點收工摘要：還沒做完的事、明天到期的待辦'],
+    ['arr', '🚚 到貨提醒：貨到的時間過了 1 小時還沒驗收'], ['ded', '🧾 扣貨單：截止後提醒印下週的扣貨單給學生'],
+    ['dl1', '⏰ 截止前一天中午：還有幾堂沒訂'], ['wk', '📊 星期五下午 4 點半：這週的週報（料單、叫貨、驗收問題）']];
   function ntShow(r) {
     $('ntSum').textContent = r.topic ? '（已開）' : '（還沒設定）';
     $('ntBox').innerHTML = !r.topic ? '<div>手機裝「<b>ntfy</b>」這個程式（免費），就能收到系統的提醒：亮紅燈馬上響、平日早上 7:30 一則今天要做的事。</div><button type="button" class="btn small" data-nt="new" style="margin-top:6px">＋ 產生我的頻道</button>' :
       '<ol style="margin:4px 0;padding-left:20px;line-height:1.8"><li>手機打開 App Store／Play 商店，搜尋「<b>ntfy</b>」安裝。</li><li>打開後按右下角「<b>＋</b>」。</li><li>「Topic name」那格貼上：<br><input readonly id="ntTop" value="' + esc(r.topic) + '" style="width:100%;font-size:14px" onclick="this.select()"> <button type="button" class="btn ghost small" data-nt="copy">📋 複製</button></li><li>按「<b>Subscribe</b>」，再按下面「傳一則測試」看手機有沒有響。</li></ol>' +
-      NT_OPT.map(function (o) { return '<label><input type="checkbox" data-nto="' + o[0] + '"' + (r[o[0]] ? ' checked' : '') + '> ' + o[1] + '</label><br>'; }).join('') +
+      NT_OPT.map(function (o) { return '<label><input type="checkbox" data-nto="' + o[0] + '"' + (r[o[0]] ? ' checked' : '') + '> ' + o[1] + '</label>' + (o[0] === 'arr' ? '　貨通常 <input type="time" id="ntArr" value="' + esc(r.arrT || '09:00') + '" style="width:auto;padding:2px 6px"> 前會到' : '') + '<br>'; }).join('') +
       '<span class="muted">🆘 老師按臨時狀況：隨時馬上通知（通知上按「✓ 處理好了」紅燈就熄）。頻道名稱等於密碼，不要傳到群組；外流了按「換新頻道」。</span>' +
       '<div class="row" style="margin-top:6px;gap:6px"><button type="button" class="btn small" data-nt="test">📲 傳一則測試</button><button type="button" class="btn ghost small" data-nt="new">🔄 換新頻道</button><button type="button" class="btn ghost small" data-nt="off">關掉</button></div>';
   }
   $('ntPanel').addEventListener('toggle', function () { if (this.open && !this._ld) { this._ld = 1; call('adminNtfy', token, 'get').then(ntShow).catch(function (e) { $('ntBox').textContent = e.message; }); } });
-  $('ntBox').addEventListener('change', function () { var v = {}; [].forEach.call($('ntBox').querySelectorAll('[data-nto]'), function (c) { v[c.dataset.nto] = c.checked; }); call('adminNtfy', token, 'cfg', v).then(function (r) { ntShow(r); toast('已儲存'); }).catch(function (e) { toast(e.message); }); });
+  $('ntBox').addEventListener('change', function () { var v = {}; [].forEach.call($('ntBox').querySelectorAll('[data-nto]'), function (c) { v[c.dataset.nto] = c.checked; }); if ($('ntArr')) v.arrT = $('ntArr').value; call('adminNtfy', token, 'cfg', v).then(function (r) { ntShow(r); toast('已儲存'); }).catch(function (e) { toast(e.message); }); });
   $('ntBox').addEventListener('click', function (e) {
     var b = e.target.closest('[data-nt]'); if (!b) return; var op = b.dataset.nt;
     if (op === 'copy') { var t = $('ntTop'); t.select(); try { navigator.clipboard.writeText(t.value); } catch (x) { document.execCommand('copy'); } toast('已複製'); return; }

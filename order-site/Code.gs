@@ -1174,6 +1174,7 @@ function submitOrder(token, payload) {
     res.rounded = o.rounded;
     SpreadsheetApp.flush();
     res.line = lineSyncInfo_(account);   // 送出成功畫面：告訴老師可以在 LINE 查看這張料單
+    if (!isAdmin_(account)) try { ntfyNewOrder_(o, res); } catch (e) { console.error('ntfy：' + e.message); }
     return res;
   } finally {
     lock.releaseLock();
@@ -6460,15 +6461,20 @@ function ntfyAct_(b) {
     } else if (b.op === 'todo') {
       const L = boardTodo_(), it = L.filter(function (x) { return x.id === b.id; })[0];
       if (it && !it.done) { it.done = true; it.doneBy = todoOwners_()[0] || '管理者'; it.doneAt = todoNow_(); todoSave_(L); }
+    } else if (b.op === 'ok') {
+      lock.releaseLock();
+      const r = approveOrderNos_([b.id], (todoOwners_()[0] || '管理者') + '（手機）');
+      try { CacheService.getScriptCache().remove('alertStatus'); } catch (e) {}
+      return { ok: true, r: r };
     } else throw new Error('不支援的動作');
-  } finally { lock.releaseLock(); }
+  } finally { try { lock.releaseLock(); } catch (e) {} }
   try { CacheService.getScriptCache().remove('alertStatus'); } catch (e) {}
   return { ok: true };
 }
-function ntfySend_(title, msg, pri, tags, actions) {
+function ntfySend_(title, msg, pri, tags, actions, site) {
   const t = ntfyTopic_(); if (!t) return false;
   const body = { topic: t, title: String(title).slice(0, 100), message: String(msg || '').slice(0, 3000), priority: pri || 3, tags: tags || [] };
-  const u = webAppUrl_(); if (u) body.click = u.split('?')[0] + '?lights=1';
+  const u = webAppUrl_(); if (u) body.click = u.split('?')[0] + (site ? '' : '?lights=1');
   actions = (actions || []).filter(Boolean).slice(0, 3); if (actions.length) body.actions = actions;
   const r = UrlFetchApp.fetch('https://ntfy.sh/', { method: 'post', contentType: 'application/json', payload: JSON.stringify(body), muteHttpExceptions: true });
   return r.getResponseCode() < 300;
@@ -6483,14 +6489,14 @@ function adminNtfy(token, op, v) {
   const props = PropertiesService.getScriptProperties();
   if (op === 'new') { props.setProperty('NTFY_TOPIC', 'skf-' + Utilities.getUuid().replace(/-/g, '').slice(0, 20)); props.deleteProperty('NTFY_SENT'); ntfyTrigger_(true); }
   else if (op === 'off') { props.deleteProperty('NTFY_TOPIC'); ntfyTrigger_(false); }
-  else if (op === 'cfg') { v = v || {}; const o = {}; NTFY_OPTS_.forEach(function (k) { o[k] = v[k] !== false; }); props.setProperty('NTFY_CFG', JSON.stringify(o)); }
+  else if (op === 'cfg') { v = v || {}; const o = {}; NTFY_OPTS_.forEach(function (k) { o[k] = v[k] !== false; }); o.arrT = /^\d{1,2}:\d{2}$/.test(String(v.arrT || '')) ? String(v.arrT) : (ntfyCfg_().arrT || '09:00'); props.setProperty('NTFY_CFG', JSON.stringify(o)); }
   else if (op === 'test') { if (!ntfySend_('✅ 測試成功', '收到這則就設定好了！之後系統亮紅燈、平日早上的摘要都會傳到這裡。', 3, ['white_check_mark'])) throw new Error('傳不出去：請先按「產生我的頻道」。'); }
   const c = ntfyCfg_(), t = ntfyTopic_();
   if (t && !ScriptApp.getProjectTriggers().some(function (x) { return x.getHandlerFunction() === 'ntfyTick'; })) ntfyTrigger_(true);
-  const out = { topic: t }; NTFY_OPTS_.forEach(function (k) { out[k] = c[k] !== false; });
+  const out = { topic: t, arrT: c.arrT || '09:00' }; NTFY_OPTS_.forEach(function (k) { out[k] = c[k] !== false; });
   return out;
 }
-const NTFY_OPTS_ = ['red', 'am', 'todo', 'news', 'rcv', 'fri'];
+const NTFY_OPTS_ = ['red', 'am', 'todo', 'news', 'rcv', 'fri', 'pm', 'arr', 'ded', 'dl1', 'wk', 'sub'];
 /** 每 10 分鐘：新的紅燈傳一次（同一件事一天一次；平日 6:30～22:00）；平日 7:30 後傳一則早上摘要 */
 function ntfyTick() {
   if (!ntfyTopic_()) return;
@@ -6541,7 +6547,72 @@ function ntfyTick() {
     // ⏰ 截止當天中午：還有幾堂沒訂
     if (hm >= 720 && hm < 1080) { const D = it.filter(function (x) { return x.k === 'dl' && /今天/.test(one(x)); }); if (D.length && once('dl|noon')) ntfySend_('⏰ 今天截止', D.map(one).join('\n'), 3, ['alarm_clock']); }
   }
+  // 🌇 下午 4 點收工摘要：今天還沒做完的、明天到期的待辦
+  if (cfg.pm !== false && hm >= 960 && hm < 1140 && once('pm')) {
+    const tmr = dateStr_(addDays_(td, 1)), ow0 = todoOwners_()[0] || '';
+    const T = boardTodo_().filter(function (x) { return !x.done && x.due === tmr && (!ow0 || !x.who || x.who === ow0); });
+    const parts = [];
+    if (R.length) parts.push('🔴 還沒處理：\n' + R.map(one).join('\n'));
+    if (Y.length) parts.push('🟡 還沒做完：\n' + Y.map(one).join('\n'));
+    if (T.length) parts.push('📅 明天到期的待辦：\n' + T.map(function (x) { return '・' + x.text; }).join('\n'));
+    ntfySend_('🌇 收工前看一下：🔴 ' + R.length + ' 件、🟡 ' + Y.length + ' 件', parts.join('\n\n') || '今天的事都做完了，辛苦了 👏', R.length ? 4 : 2, ['city_sunset']);
+  }
+  // 🚚 到貨提醒：貨通常幾點到（系統設定填），過了 1 小時還有沒驗收的就提醒一次
+  if (cfg.arr !== false) {
+    const a = String(cfg.arrT || '09:00').split(':'), at = Number(a[0]) * 60 + Number(a[1] || 0) + 60;
+    if (hm >= at && hm < at + 240 && sent.k.indexOf('arr') < 0) {
+      const miss = todayTasks_().deliveries.filter(function (x) { return !x.checked; }).map(function (x) { return '・' + x.vendor + (x.group ? '（' + x.group + '）' : ''); });
+      if (once('arr') && miss.length) ntfySend_('🚚 今天的貨還有 ' + miss.length + ' 家沒驗收', miss.join('\n') + '\n\n到了的話記得到驗收網點貨。', 3, ['truck']);
+    }
+  }
+  // 🧾 扣貨單：截止後要印下週的扣貨單給學生，一出現就提醒一次（一週一次）
+  if (cfg.ded !== false && day) {
+    const D = it.filter(function (x) { return x.k === 'deduct'; }), mon = dateStr_(addDays_(td, -((wd + 6) % 7)));
+    if (D.length && once('ded|' + mon)) ntfySend_('🧾 記得印扣貨單給學生', D.map(one).join('\n') + '\n\n廠商訂貨單 → ① 扣貨單 → 列印', 4, ['receipt']);
+  }
+  // ⏰ 截止前一天中午：還有幾堂沒訂
+  if (cfg.dl1 !== false && hm >= 720 && hm < 1080) {
+    const D = it.filter(function (x) { return x.k === 'dl' && /明天/.test(one(x)); });
+    if (D.length && once('dl|tmr')) ntfySend_('⏰ 明天截止', D.map(one).join('\n') + '\n\n可以先在 LINE 群組提醒老師。', 3, ['alarm_clock']);
+  }
+  // 📊 星期五下午 4 點半：這週的週報
+  if (cfg.wk !== false && wd === 5 && hm >= 990 && hm < 1260 && once('wk')) {
+    try { const w = ntfyWeek_(td); ntfySend_('📊 這週的週報（' + w.range + '）', w.text, 2, ['bar_chart']); } catch (e) {}
+  }
   if (changed) { sent.k = sent.k.slice(-80); props.setProperty('NTFY_SENT', JSON.stringify(sent)); }
+}
+/** 📋 老師剛送出料單：手機馬上響，通知上可以直接按「✓ 審核通過」（不寫老師名字） */
+function ntfyNewOrder_(o, res) {
+  if (!ntfyTopic_() || ntfyCfg_().sub === false) return;
+  const d = o.useDate, md = (d.getMonth() + 1) + '/' + d.getDate() + '（' + '日一二三四五六'.charAt(d.getDay()) + '）';
+  const msg = md + ' ' + (o.className ? o.className + ' 班　' : '') + (o.project || '') + '\n食材 ' + res.count + ' 樣' + (res.tools ? '、器具 ' + res.tools + ' 樣' : '') +
+    (res.pending ? '\n⚠️ 有 ' + res.pending + ' 樣新食材，要先到網站審核新食材' : '');
+  ntfySend_('📋 新料單送來了', msg, 3, ['clipboard'], res.pending ? [] : [ntfyBtn_('✓ 審核通過', 'ok', res.orderNo)], true);
+}
+/** 這週（星期一～五）的數字：料單幾張、叫貨幾次、驗收有問題的廠商 */
+function ntfyWeek_(td) {
+  const mon = addDays_(td, -((td.getDay() + 6) % 7)), fri = addDays_(mon, 4), ms = dateStr_(mon), fs = dateStr_(fri);
+  const ord = {}, pur = {}, ven = {}, bad = {};
+  readTable_(SHEET.orders, ['訂單編號', '使用日期']).rows.forEach(function (r) {
+    const d = toDate_(r['使用日期']), no = String(r['訂單編號'] || '').trim();
+    if (no && d && d >= mon && d <= fri && String(r['狀態'] || '').trim() !== '已取消') ord[no] = 1;
+  });
+  readTable_(SHEET.purchase, ['送貨日期', '廠商']).rows.forEach(function (x) {
+    const d = purchaseDate_(x['送貨日期']), v = String(x['廠商'] || '').trim();
+    if (!v || d < ms || d > fs || String(x['狀態'] || '').trim() === '草稿') return;
+    pur[v + '|' + d + '|' + String(x['送貨組別'] || '').trim()] = 1; ven[v] = (ven[v] || 0) + 1;
+  });
+  if (ss_().getSheetByName('驗收紀錄')) {
+    const end = addDays_(fri, 1);
+    readTable_('驗收紀錄', ['驗收編號']).rows.forEach(function (r) {
+      const n = Number(r['問題數']) || 0, t = errTime_(r['驗收時間']), v = String(r['廠商'] || '').trim();
+      if (n > 0 && t && t >= mon && t < end && v) bad[v] = (bad[v] || 0) + n;
+    });
+  }
+  const bv = Object.keys(bad).sort(function (a, b) { return bad[b] - bad[a]; });
+  const lines = ['📋 料單：' + Object.keys(ord).length + ' 張', '🛒 叫貨：' + Object.keys(pur).length + ' 次（' + Object.keys(ven).length + ' 家廠商）',
+    bv.length ? '📦 驗收有問題：\n' + bv.map(function (v) { return '・' + v + ' ' + bad[v] + ' 項'; }).join('\n') : '📦 驗收：這週都沒問題 👍'];
+  return { range: shortDateTw_(mon) + '～' + shortDateTw_(fri), text: lines.join('\n') };
 }
 /** 管理者：臨時狀況處理好了（id 空白＝全部） */
 function adminSosDone(token, id) {
