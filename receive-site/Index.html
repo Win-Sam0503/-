@@ -5235,8 +5235,10 @@
     rToken = ''; try { localStorage.removeItem('rcvToken'); } catch (e) {}
     showLogin('已登出。');
   });
+  var goView = '';   // 網址 ?go=hx：一打開（登入後）直接到「核銷」（平板警示燈 ☰ 選單用）
   function start() {
     setWeek(0);
+    if (goView === 'hx') { goView = ''; setTimeout(function () { var b = document.querySelector('header nav button[data-v="vHx"]'); if (b) b.click(); }, 300); }
     refreshIssueCount();
     call('whoAmI').then(function (e) { wmWho = e || ''; drawWatermark(); }).catch(function () {});
   }
@@ -5247,6 +5249,7 @@
       if (!(window.google && google.script && google.script.url)) { go(); return; }
       google.script.url.getLocation(function (loc) {
         var lt = loc && loc.parameter && loc.parameter.lt;
+        goView = String(loc && loc.parameter && loc.parameter.go || '');
         if (!lt) { go(); return; }
         google.script.run.withSuccessHandler(function (r) {
           rToken = r.token;
