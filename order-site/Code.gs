@@ -1175,7 +1175,8 @@ function submitOrder(token, payload) {
     SpreadsheetApp.flush();
     res.line = lineSyncInfo_(account);   // 送出成功畫面：告訴老師可以在 LINE 查看這張料單
     if (!isAdmin_(account)) try { ntfyNewOrder_(o, res); } catch (e) { console.error('ntfy：' + e.message); }
-    if (!isAdmin_(account)) try { subLog_(o, res, account); } catch (e) { console.error('新料單播報：' + e.message); }
+    // 平板大字報：老師自己送的，還有管理者幫老師代訂的（老師欄寫「（管理者代訂）」）
+    if (!isAdmin_(account) || o.onBehalfOf) try { subLog_(o, res, account, isAdmin_(account)); } catch (e) { console.error('新料單播報：' + e.message); }
     return res;
   } finally {
     lock.releaseLock();
@@ -7257,7 +7258,7 @@ function getLightsData() {
     }).concat([actLightCat_()]), subs: subList_() };
 }
 /** 📝 平板大字報＋語音：最近送出的新料單（留 2 小時、最多 15 張，放 Google 暫存）。平板畫面顯示老師名字和內容（管理者同意），語音不唸名字 */
-function subLog_(o, res, account) {
+function subLog_(o, res, account, byAdmin) {
   const d = o.useDate, lock = LockService.getScriptLock(); lock.waitLock(5000);
   try {
     const c = CacheService.getScriptCache();
@@ -7266,7 +7267,7 @@ function subLog_(o, res, account) {
     const lines = o.lines || [], food = lines.filter(function (l) { return l.id !== TOOL_ID; }), tools = lines.filter(function (l) { return l.id === TOOL_ID; });
     const q = function (l) { return String(Math.round(Number(l.qty) * 1000) / 1000) + (l.unit || ''); };
     L.push({ id: String(res.orderNo || Date.now()), ms: Date.now(), m: d.getMonth() + 1, d: d.getDate(), md: (d.getMonth() + 1) + '/' + d.getDate() + '（' + '日一二三四五六'.charAt(d.getDay()) + '）',
-      cls: String(o.className || '').slice(0, 20), proj: String(o.project || '').slice(0, 30), who: String(o.onBehalfOf || account || '').slice(0, 20),
+      cls: String(o.className || '').slice(0, 20), proj: String(o.project || '').slice(0, 30), who: String(o.onBehalfOf || account || '').slice(0, 20) + (byAdmin ? '（管理者代訂）' : ''),
       time: String(o.classTime || '').slice(0, 20), room: String(o.room || '').slice(0, 20), groups: Number(o.groups) || '', pend: Number(res.pending) || 0,
       items: food.slice(0, 40).map(function (l) { return [String(l.name).slice(0, 20), q(l), l.noOrder ? 1 : 0]; }), more: Math.max(food.length - 40, 0),
       tools: tools.slice(0, 15).map(function (l) { return String(l.name).slice(0, 20) + ' ' + q(l); }) });
