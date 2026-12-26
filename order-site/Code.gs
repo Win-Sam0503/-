@@ -7031,7 +7031,8 @@ function slipLate_(now) {
   const has = {}, a = new Date(now.getTime() - 30 * 86400000);
   if (ss_().getSheetByName('銷貨單紀錄')) readTable_('銷貨單紀錄', ['驗收編號']).rows.forEach(function (r) {
     const amt = String(r['銷貨單金額'] == null ? '' : r['銷貨單金額']).trim() || String(r['銷貨單合計'] == null ? '' : r['銷貨單合計']).trim();
-    if (amt || isTrue_(r['沒有銷貨單']) || String(r['銷貨單照片'] || '').trim()) has[String(r['驗收編號'] || '').trim()] = 1;
+    const ns = String(r['沒有銷貨單'] == null ? '' : r['沒有銷貨單']).trim();   // 驗收網存的是「原因」文字（例如：颱風假、已送核銷），不是打勾
+    if (amt || (ns && !/^(false|否|0)$/i.test(ns)) || String(r['銷貨單照片'] || '').trim()) has[String(r['驗收編號'] || '').trim()] = 1;
   });
   const seen = {};
   readTable_('驗收紀錄', ['驗收編號']).rows.forEach(function (r) {
@@ -7567,7 +7568,7 @@ function adminWeekReport(token, from, to) {
   if (has('銷貨單紀錄')) readTable_('銷貨單紀錄', ['驗收編號']).rows.forEach(function (r) {
     const id = String(r['驗收編號'] || '').trim(); if (!inWeek(id)) return;
     const amt = r['銷貨單金額'] !== '' && r['銷貨單金額'] !== undefined ? Number(r['銷貨單金額']) : r['銷貨單合計'] !== '' && r['銷貨單合計'] !== undefined ? Number(r['銷貨單合計']) : '';
-    slips[id] = { id: id, vendor: String(r['廠商'] || ''), group: String(r['送貨組別'] || ''), amount: amt, none: isTrue_(r['沒有銷貨單']),
+    slips[id] = { id: id, vendor: String(r['廠商'] || ''), group: String(r['送貨組別'] || ''), amount: amt, none: !!String(r['沒有銷貨單'] == null ? '' : r['沒有銷貨單']).trim() && !/^(false|否|0)$/i.test(String(r['沒有銷貨單']).trim()),
       code: String(r['經費編號'] || '').trim().toUpperCase() || codeIn(r['備註']), invoice: String(r['發票號碼'] || '').replace(/\n/g, '、') };
   });
   // 4. 問題品項（少送、沒送、送錯、多送、品質不好、缺貨、其他；停送不算）
