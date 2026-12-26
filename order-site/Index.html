@@ -3089,7 +3089,7 @@
       (r.bark && r.topic ? '<div class="muted">有設定 Bark 時，只會傳到 Bark。</div>' : '') + '</details>';
     $('ntBox').innerHTML = bark + (on ? '<div style="margin-top:8px">' +
       NT_OPT.map(function (o) { return '<label><input type="checkbox" data-nto="' + o[0] + '"' + (r[o[0]] ? ' checked' : '') + '> ' + o[1] + '</label>' + (o[0] === 'arr' ? '　貨通常 <input type="time" id="ntArr" value="' + esc(r.arrT || '09:00') + '" style="width:auto;padding:2px 6px"> 前會到' : '') + '<br>'; }).join('') +
-      '<span class="muted">🆘 老師按臨時狀況：隨時馬上通知。' + (r.bark ? 'Bark 的通知有按鈕的，點通知會打開一頁，在那頁按「✓ 審核通過」等按鈕。' : '') + '</span></div>' +
+      '<span class="muted">🆘 老師按臨時狀況：隨時馬上通知。' + (r.bark ? 'Bark 的通知有按鈕的，點通知會打開一頁，在那頁按「✓ 審核通過」等按鈕。<br>🔔 Bark 歷史消息會自動分類（臨時狀況、紅燈、料單、待辦、摘要、進貨、提醒），不同種類不同鈴聲。<br>🌙 晚上 10 點～早上 6 點半：除了臨時狀況，其他通知都安靜送到，不響鈴。' : '') + '</span></div>' +
       '<div class="row" style="margin-top:6px;gap:6px"><button type="button" class="btn small" data-nt="test">📲 傳一則測試</button><button type="button" class="btn ghost small" data-nt="off">全部關掉</button></div>' : '') + ntfy;
   }
   $('ntPanel').addEventListener('toggle', function () { if (this.open && !this._ld) { this._ld = 1; call('adminNtfy', token, 'get').then(ntShow).catch(function (e) { $('ntBox').textContent = e.message; }); } });

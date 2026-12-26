@@ -6499,7 +6499,7 @@ function ntfyAct_(b) {
   return { ok: true };
 }
 function ntfySend_(title, msg, pri, tags, actions, site) {
-  const bk = barkOf_(); if (bk) return barkSend_(bk, title, msg, pri, actions, site);
+  const bk = barkOf_(); if (bk) return barkSend_(bk, title, msg, pri, actions, site, tags);
   const t = ntfyTopic_(); if (!t) return false;
   const body = { topic: t, title: String(title).slice(0, 100), message: String(msg || '').slice(0, 3000), priority: pri || 3, tags: tags || [] };
   const u = webAppUrl_(); if (u) body.click = u.split('?')[0] + (site ? '' : '?lights=1');
@@ -6517,7 +6517,15 @@ function ntfySend_(title, msg, pri, tags, actions, site) {
 }
 let NTFY_ERR_ = '';
 /** Bark 沒有按鈕：有按鈕的通知，點下去打開一頁「按鈕頁」在網頁上按 */
-function barkSend_(bk, title, msg, pri, actions, site) {
+// Bark 的分類（歷史消息裡分組）和鈴聲：照通知的種類
+const BARK_KIND_ = {
+  sos: ['🆘 臨時狀況', 'alarm'], rotating_light: ['🔴 紅燈', 'electronic'],
+  clipboard: ['📋 料單', 'bell'], warning: ['📋 料單', 'bell'], information_source: ['📋 料單', 'bell'], inbox_tray: ['📦 新消息', 'newmail'],
+  memo: ['📝 待辦', 'chime'], sunny: ['☀️ 摘要', 'minuet'], city_sunset: ['☀️ 摘要', 'minuet'], bar_chart: ['☀️ 摘要', 'minuet'],
+  truck: ['🚚 進貨', 'telegraph'], robot: ['🚚 進貨', 'telegraph'], receipt: ['⏰ 提醒', 'calypso'], printer: ['⏰ 提醒', 'calypso'], alarm_clock: ['⏰ 提醒', 'calypso'],
+  white_check_mark: ['⚙️ 系統', 'healthnotification']
+};
+function barkSend_(bk, title, msg, pri, actions, site, tags) {
   const u = (webAppUrl_() || '').split('?')[0];
   const acts = (actions || []).filter(Boolean), http = [], views = [];
   acts.forEach(function (a) {
@@ -6527,8 +6535,13 @@ function barkSend_(bk, title, msg, pri, actions, site) {
   let click = u ? u + (site ? '' : '?lights=1') : '';
   if (http.length && u) click = u + '?nact=1&k=' + encodeURIComponent(ntfyKey_()) + '&t=' + encodeURIComponent(String(title).slice(0, 60)) + '&a=' + encodeURIComponent(Utilities.base64EncodeWebSafe(Utilities.newBlob(JSON.stringify(http.concat(views))).getBytes()));
   else if (views.length) click = views[0].u;
-  const body = { device_key: bk.key, title: String(title).slice(0, 100), body: String(msg || '').slice(0, 3000), group: '訂貨系統', level: pri >= 4 ? 'timeSensitive' : pri <= 1 ? 'passive' : 'active' };
+  const kd = BARK_KIND_[(tags || [])[0]] || ['🔔 其他', ''];
+  const now = new Date(), hm = Number(Utilities.formatDate(now, tz_(), 'H')) * 60 + Number(Utilities.formatDate(now, tz_(), 'm'));
+  const night = (hm >= 1320 || hm < 390) && !(pri >= 5);   // 🌙 晚上 10 點～早上 6 點半：除了臨時狀況，都安靜送到（不響鈴）
+  const body = { device_key: bk.key, title: String(title).slice(0, 100), body: String(msg || '').slice(0, 3000), group: kd[0],
+    level: night || pri <= 1 ? 'passive' : pri >= 4 ? 'timeSensitive' : 'active' };
   if (click) body.url = click;
+  if (!night && kd[1]) body.sound = kd[1];
   if (pri >= 5) body.sound = 'alarm';
   let err = '';
   for (let i = 0; i < 2; i++) {
