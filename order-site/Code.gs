@@ -8969,6 +8969,7 @@ function lxTodo_(t, account) {
 }
 /** 2. 查食材 */
 function lxItem_(t, userId) {
+  if (/^(?:🥕\s*)?(查食材|查|食材)$/.test(t)) return [lxText_('🥕 在「查」後面打食材名稱，例如：\n查 雞蛋\n查 奶油\n\n會告訴你要用什麼單位、有哪些別名。', [{ label: '🥚 查 雞蛋', text: '查 雞蛋' }, { label: '🧈 查 奶油', text: '查 奶油' }])];
   const m = t.match(/^(?:🥕\s*)?(?:查食材|查|食材)\s*(.{1,20})$/);
   if (!m || /^(老師|詢老師)/.test(m[1])) return null;
   const ia = lineAccountOf_(userId), adm = !!ia && isAdmin_(ia);
@@ -9488,15 +9489,15 @@ function lineAutoReply_(text, userId) {
 
 /** 管理者：建立官方帳號圖文選單並設為預設。
  *  有 teacherPng2 → 老師選單做成兩個分頁「訂貨｜更多」：上面一排分頁（點了切換），下面是按鈕；沒有就是舊的 6 格 */
-function adminSetupRichMenu(token, adminPng, crewPng, teacherPng, teacherPng2, season) {
+function adminSetupRichMenu(token, adminPng, crewPng, teacherPng, teacherPng2, season, teacherPng3) {
   return prof_('adminSetupRichMenu', function () {
-    const r = adminSetupRichMenu0_(token, adminPng, crewPng, teacherPng, teacherPng2);
+    const r = adminSetupRichMenu0_(token, adminPng, crewPng, teacherPng, teacherPng2, teacherPng3);
     PropertiesService.getScriptProperties().setProperty('MENU_SEASON', ['xmas', 'newyear'].indexOf(String(season || '')) >= 0 ? String(season) : '');   // 記下這次選單圖是哪個季節
     r.menuSeason = PropertiesService.getScriptProperties().getProperty('MENU_SEASON');
     return r;
   });
 }
-function adminSetupRichMenu0_(token, adminPng, crewPng, teacherPng, teacherPng2) {
+function adminSetupRichMenu0_(token, adminPng, crewPng, teacherPng, teacherPng2, teacherPng3) {
   let t0 = Date.now();
   const step = function (label) { profStep_(label, Date.now() - t0); t0 = Date.now(); };
   auth_(token, true);
@@ -9522,14 +9523,25 @@ function adminSetupRichMenu0_(token, adminPng, crewPng, teacherPng, teacherPng2)
     { type: 'message', label: '教學影片', text: '教學影片' },
     { type: 'message', label: '忘記密碼', text: '忘記密碼' },
   ];
-  const tabbed = lineImg_(teacherPng2) && lineImg_(teacherPng);
-  let id, idB = '';
+  // 第 3 頁「好用」：原本要自己打字的功能（調課、再訂一次、今天料單、回報、查食材、全部功能）
+  const btnC = [
+    { type: 'message', label: '調課', text: '調課' },
+    { type: 'message', label: '再訂一次', text: '再訂一次' },
+    { type: 'message', label: '今天料單', text: '今天料單' },
+    { type: 'message', label: '回報', text: '回報' },
+    { type: 'message', label: '查食材', text: '查食材' },
+    { type: 'message', label: '全部功能', text: '功能' },
+  ];
+  const tabbed = lineImg_(teacherPng2) && lineImg_(teacherPng), three = tabbed && lineImg_(teacherPng3);
+  let id, idB = '', idC = '';
   if (tabbed) {
     const tabs = [{ type: 'richmenuswitch', label: '訂貨', richMenuAliasId: TEACHER_TAB_A, data: 'tab=a' }, { type: 'richmenuswitch', label: '更多', richMenuAliasId: TEACHER_TAB_B, data: 'tab=b' }];
+    if (three) tabs.push({ type: 'richmenuswitch', label: '好用', richMenuAliasId: TEACHER_TAB_C, data: 'tab=c' });
     id = lineMakeMenu_(auth, '訂貨系統選單（訂貨）', '訂貨選單', lineTabAreas_(tabs, btnA, 3), teacherPng);
     idB = lineMakeMenu_(auth, '訂貨系統選單（更多）', '訂貨選單', lineTabAreas_(tabs, btnB, 3), teacherPng2);
-    lineAlias_(auth, TEACHER_TAB_A, id); lineAlias_(auth, TEACHER_TAB_B, idB);
-    step('老師選單（2 頁，建立＋上傳圖片）');
+    if (three) idC = lineMakeMenu_(auth, '訂貨系統選單（好用）', '訂貨選單', lineTabAreas_(tabs, btnC, 3), teacherPng3);
+    lineAlias_(auth, TEACHER_TAB_A, id); lineAlias_(auth, TEACHER_TAB_B, idB); if (three) lineAlias_(auth, TEACHER_TAB_C, idC);
+    step('老師選單（' + (three ? 3 : 2) + ' 頁，建立＋上傳圖片）');
   } else {
     // 舊版（6 格）：網頁沒畫圖就用舊的 RichMenu 檔
     const png = lineImg_(teacherPng) ? teacherPng : 'data:image/png;base64,' + HtmlService.createHtmlOutputFromFile('RichMenu').getContent().replace(/\s+/g, '');
@@ -9539,11 +9551,12 @@ function adminSetupRichMenu0_(token, adminPng, crewPng, teacherPng, teacherPng2)
   step('設成預設選單');
   if (def.getResponseCode() !== 200) throw new Error('設定預設選單失敗：' + def.getContentText().slice(0, 200));
   // 刪掉舊的選單（分頁的別名已經指到新的，才刪）
-  [['RICH_MENU_ID', id], ['RICH_MENU_ID_B', idB]].forEach(function (x) {
+  [['RICH_MENU_ID', id], ['RICH_MENU_ID_B', idB], ['RICH_MENU_ID_C', idC]].forEach(function (x) {
     const old = props.getProperty(x[0]);
     if (old && old !== x[1]) UrlFetchApp.fetch('https://api.line.me/v2/bot/richmenu/' + old, { method: 'delete', muteHttpExceptions: true, headers: auth });
     if (x[1]) props.setProperty(x[0], x[1]); else props.deleteProperty(x[0]);
   });
+  if (!three) UrlFetchApp.fetch('https://api.line.me/v2/bot/richmenu/alias/' + TEACHER_TAB_C, { method: 'delete', muteHttpExceptions: true, headers: auth });
   if (!tabbed) [TEACHER_TAB_A, TEACHER_TAB_B].forEach(function (a) { UrlFetchApp.fetch('https://api.line.me/v2/bot/richmenu/alias/' + a, { method: 'delete', muteHttpExceptions: true, headers: auth }); });
   step('刪掉舊選單');
   if (adminPng) { lineSetupAdminMenu_(adminPng); step('管理者選單（建立＋換到每位管理者）'); }
@@ -9552,7 +9565,7 @@ function adminSetupRichMenu0_(token, adminPng, crewPng, teacherPng, teacherPng2)
   step('讀自動化狀態');
   return st;
 }
-const TEACHER_TAB_A = 'teacher-order', TEACHER_TAB_B = 'teacher-more', MENU_TAB_H = 260;
+const TEACHER_TAB_A = 'teacher-order', TEACHER_TAB_B = 'teacher-more', TEACHER_TAB_C = 'teacher-tools', MENU_TAB_H = 260;
 /** 網頁畫好的選單圖（data URL）→ 合不合用（LINE 最大 1 MB） */
 function lineImg_(d) { const b = String(d || '').replace(/^data:image\/(png|jpeg);base64,/, ''); return b.length > 1000 && b.length < 1300000; }
 /** 選單按鈕位置：有分頁時上面一排 MENU_TAB_H 高放分頁，下面兩排按鈕（cols 欄） */
