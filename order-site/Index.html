@@ -1237,7 +1237,8 @@
         <h2>📚 丙級題庫 <span class="muted small" style="font-weight:normal">選題號，整題的材料自動乘以組數帶入</span></h2>
         <div class="tpl-row">
           <div><label for="bjCat">類別</label><select id="bjCat" style="width:auto"></select></div>
-          <div><label for="bjSelect">題號</label><select id="bjSelect"></select></div>
+          <div><label for="bjProj">題目</label><select id="bjProj"></select></div>
+          <div id="bjVarW"><label for="bjSelect">份量</label><select id="bjSelect" style="width:auto"></select></div>
           <button type="button" class="btn secondary small" id="bjApply">帶入</button>
         </div>
         <div id="bjPeek" class="small muted" style="margin-top:6px"></div>
@@ -10410,13 +10411,31 @@
       if (data && data.isAdmin) bjAdmFillPick();
     }).catch(function (e) { $('bjMsg').textContent = '丙級題庫載入失敗：' + e.message; });
   }
+  // 題號「301E-3條」＋題目「圓頂土司（560g×3 條）」拆成：題目「301E 圓頂土司」、份量「3條・560g×3 條」
+  function bjSplit(b) {
+    var code = String(b.code || ''), pj = String(b.project || '');
+    var m = code.match(/^([^-－]+)[-－](.+)$/), base = m ? m[1].trim() : code, v = m ? m[2].trim() : '';
+    var n = pj.match(/^(.*?)\s*[（(](.*)[）)]\s*$/), name = n ? n[1].trim() : pj, det = n ? n[2].trim() : '';
+    return { g: base + '　' + name, v: [v, det].filter(String).join('・') || '（只有一種）' };
+  }
   function bjFillCodes() {
-    var cat = $('bjCat').value, cur = $('bjSelect').value;
+    var cat = $('bjCat').value, cur = $('bjSelect').value, curB = cur && bjFind(cur);
     var list = bingji.filter(function (b) { return b.cat === cat; });
-    $('bjSelect').innerHTML = list.map(function (b) { return '<option value="' + esc(bjKey(b)) + '">' + esc(b.code + '　' + b.project) + '</option>'; }).join('');
+    var gs = [];
+    list.forEach(function (b) { var g = bjSplit(b).g; if (gs.indexOf(g) < 0) gs.push(g); });
+    $('bjProj').innerHTML = gs.map(function (g) { return '<option>' + esc(g) + '</option>'; }).join('');
+    if (curB && curB.cat === cat) $('bjProj').value = bjSplit(curB).g;
+    bjFillVars(cur);
+  }
+  function bjFillVars(cur) {
+    var cat = $('bjCat').value, g = $('bjProj').value;
+    var list = bingji.filter(function (b) { return b.cat === cat && bjSplit(b).g === g; });
+    $('bjSelect').innerHTML = list.map(function (b) { return '<option value="' + esc(bjKey(b)) + '">' + esc(bjSplit(b).v) + '</option>'; }).join('');
     if (cur && list.some(function (b) { return bjKey(b) === cur; })) $('bjSelect').value = cur;
+    $('bjVarW').style.display = list.length > 1 ? '' : 'none';
     bjPeek();
   }
+  $('bjProj').addEventListener('change', function () { bjFillVars(); });
   function bjFind(k) { return bingji.filter(function (b) { return bjKey(b) === k; })[0] || null; }
   function bjPeek() {
     var b = bjFind($('bjSelect').value);
