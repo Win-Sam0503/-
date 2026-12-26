@@ -3067,17 +3067,19 @@
     }).join('');
   }
   // 📲 手機提醒（ntfy）
+  var NT_OPT = [['red', '🔴 亮紅燈馬上通知（平日 6:30～22:00，同一件事一天一次）'], ['am', '☀️ 平日早上 7:30 傳今天要做的事'],
+    ['todo', '📝 你的待辦：急件、過期、今天到期，下午 4 點提醒明天到期的（通知上可以直接按「✓ 做完了」）'], ['news', '📦 新的料單要審核、新食材申請、建議信箱新留言'],
+    ['rcv', '🤖 下午 5 點自動驗收的結果'], ['fri', '🖨️ 星期五早上 9 點料單還沒印的倒數、截止當天中午還有幾堂沒訂']];
   function ntShow(r) {
     $('ntSum').textContent = r.topic ? '（已開）' : '（還沒設定）';
     $('ntBox').innerHTML = !r.topic ? '<div>手機裝「<b>ntfy</b>」這個程式（免費），就能收到系統的提醒：亮紅燈馬上響、平日早上 7:30 一則今天要做的事。</div><button type="button" class="btn small" data-nt="new" style="margin-top:6px">＋ 產生我的頻道</button>' :
       '<ol style="margin:4px 0;padding-left:20px;line-height:1.8"><li>手機打開 App Store／Play 商店，搜尋「<b>ntfy</b>」安裝。</li><li>打開後按右下角「<b>＋</b>」。</li><li>「Topic name」那格貼上：<br><input readonly id="ntTop" value="' + esc(r.topic) + '" style="width:100%;font-size:14px" onclick="this.select()"> <button type="button" class="btn ghost small" data-nt="copy">📋 複製</button></li><li>按「<b>Subscribe</b>」，再按下面「傳一則測試」看手機有沒有響。</li></ol>' +
-      '<label><input type="checkbox" id="ntRed"' + (r.red ? ' checked' : '') + '> 🔴 亮紅燈馬上通知（平日 6:30～22:00，同一件事一天一次）</label><br>' +
-      '<label><input type="checkbox" id="ntAm"' + (r.am ? ' checked' : '') + '> ☀️ 平日早上 7:30 傳今天要做的事</label><br>' +
-      '<span class="muted">🆘 老師按臨時狀況：隨時馬上通知。頻道名稱等於密碼，不要傳到群組；外流了按「換新頻道」。</span>' +
+      NT_OPT.map(function (o) { return '<label><input type="checkbox" data-nto="' + o[0] + '"' + (r[o[0]] ? ' checked' : '') + '> ' + o[1] + '</label><br>'; }).join('') +
+      '<span class="muted">🆘 老師按臨時狀況：隨時馬上通知（通知上按「✓ 處理好了」紅燈就熄）。頻道名稱等於密碼，不要傳到群組；外流了按「換新頻道」。</span>' +
       '<div class="row" style="margin-top:6px;gap:6px"><button type="button" class="btn small" data-nt="test">📲 傳一則測試</button><button type="button" class="btn ghost small" data-nt="new">🔄 換新頻道</button><button type="button" class="btn ghost small" data-nt="off">關掉</button></div>';
   }
   $('ntPanel').addEventListener('toggle', function () { if (this.open && !this._ld) { this._ld = 1; call('adminNtfy', token, 'get').then(ntShow).catch(function (e) { $('ntBox').textContent = e.message; }); } });
-  $('ntBox').addEventListener('change', function () { call('adminNtfy', token, 'cfg', { red: $('ntRed').checked, am: $('ntAm').checked }).then(function (r) { ntShow(r); toast('已儲存'); }).catch(function (e) { toast(e.message); }); });
+  $('ntBox').addEventListener('change', function () { var v = {}; [].forEach.call($('ntBox').querySelectorAll('[data-nto]'), function (c) { v[c.dataset.nto] = c.checked; }); call('adminNtfy', token, 'cfg', v).then(function (r) { ntShow(r); toast('已儲存'); }).catch(function (e) { toast(e.message); }); });
   $('ntBox').addEventListener('click', function (e) {
     var b = e.target.closest('[data-nt]'); if (!b) return; var op = b.dataset.nt;
     if (op === 'copy') { var t = $('ntTop'); t.select(); try { navigator.clipboard.writeText(t.value); } catch (x) { document.execCommand('copy'); } toast('已複製'); return; }
