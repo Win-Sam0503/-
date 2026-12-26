@@ -9667,8 +9667,9 @@ function lxTypeOrder_(t, userId) {
   list.forEach(function (x) {
     const c = find(x.name);
     if (!c) { miss.push(x); return; }
-    const ok = !x.unit || x.unit === c.unit || (c.units || []).indexOf(x.unit) >= 0;
-    got.push({ id: c.id, name: c.name, vendor: c.vendor || '', qty: x.qty, unit: ok ? (x.unit || c.unit || '') : '', want: ok ? '' : x.unit });
+    // 食材有設「可用單位」就照它；沒設＝不限制，單位選單裡有的都可以
+    const u = normUnit_(x.unit), ok = !u || u === c.unit || (c.units.length ? c.units.indexOf(u) >= 0 : unitLists_().all.indexOf(u) >= 0);
+    got.push({ id: c.id, name: c.name, vendor: c.vendor || '', qty: x.qty, unit: ok ? (u || c.unit || '') : '', want: ok ? '' : x.unit });
   });
   if (!pre && got.length * 2 < list.length) return null;   // 不像在訂貨（例如聊天剛好有數字）就不理
   const account = lineAccountOf_(userId);
