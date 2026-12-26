@@ -2863,6 +2863,25 @@ function adminQtyCheckTrial(token, days) {
   return { days: days, orders: orders.length, flagged: hits.length, items: hits.reduce(function (s, h) { return s + h.warnings.length; }, 0), list: hits };
 }
 
+/** 一張料單要人確認的地方 [{ k: 種類, t: 說明 }]（自動審核、問題總整理共用）。seen＝dupKey_ 出現幾次 */
+function dupKey_(o) { return (o.onBehalfOf || o.teacher) + '|' + o.useDate + '|' + o.classTime + '|' + o.className; }
+function orderWhy_(o, flags, seen, stats) {
+  const act = o.items.filter(function (i) { return i.status !== '已取消'; });
+  const food = act.filter(function (i) { return i.id !== TOOL_ID; });
+  const why = [], add = function (k, t) { why.push({ k: k, t: t }); };
+  if (act.some(function (i) { return i.id === PENDING_ID; })) add('new', '有新食材待審核');
+  if (flags.orders[o.orderNo] || flags.items[o.orderNo]) add('flag', '有異常標記');
+  if (!food.length) add('empty', '沒有食材');
+  // 數量、單位跟以前差很多（以前是「食材 5 樣以下」就留下來，太多單要人看）
+  const ns = act.filter(function (i) { return !i.noOrder && noSellText_(i.name, i.vendor); });
+  if (ns.length) add('nosell', ns.map(function (i) { return noSellText_(i.name, i.vendor) + '：' + i.name; }).join('、'));
+  const qw = stats ? qtyWarnings_(act, o.groups, stats) : [];
+  if (qw.length) add('qty', '數量要確認：' + qw.map(function (x) { return x.text; }).join('；'));
+  if (!stats && food.length <= 5) add('few', '食材只有 ' + food.length + ' 樣');   // 數量統計失敗時照舊
+  if (seen[dupKey_(o)] > 1) add('dup', '同一堂課有重複訂單');
+  return why;
+}
+
 /** 自動審核：期間內「待處理」且沒有問題的訂單直接審核，有疑問的留給管理者看。
  *  留下來的：有待審核新食材、有異常標記、品項太少（5 樣以下）、同老師同天同班重複 */
 function autoApproveOrders_(from, to, who) {
@@ -2871,26 +2890,14 @@ function autoApproveOrders_(from, to, who) {
   const flags = flagsFor_(orders.map(function (o) { return o.orderNo; }));
   const seen = {};
   orders.forEach(function (o) {
-    const k = (o.onBehalfOf || o.teacher) + '|' + o.useDate + '|' + o.classTime + '|' + o.className;
+    const k = dupKey_(o);
     seen[k] = (seen[k] || 0) + 1;
   });
   const ok = [], held = [];
   let stats = null;
   try { stats = qtyStats_(); } catch (e) { console.error('數量統計 ' + e.message); }
   orders.forEach(function (o) {
-    const act = o.items.filter(function (i) { return i.status !== '已取消'; });
-    const food = act.filter(function (i) { return i.id !== TOOL_ID; });
-    const why = [];
-    if (act.some(function (i) { return i.id === PENDING_ID; })) why.push('有新食材待審核');
-    if (flags.orders[o.orderNo] || flags.items[o.orderNo]) why.push('有異常標記');
-    if (!food.length) why.push('沒有食材');
-    // 數量、單位跟以前差很多（以前是「食材 5 樣以下」就留下來，太多單要人看）
-    const ns = act.filter(function (i) { return !i.noOrder && noSellText_(i.name, i.vendor); });
-    if (ns.length) why.push(ns.map(function (i) { return noSellText_(i.name, i.vendor) + '：' + i.name; }).join('、'));
-    const qw = stats ? qtyWarnings_(act, o.groups, stats) : [];
-    if (qw.length) why.push('數量要確認：' + qw.map(function (x) { return x.text; }).join('；'));
-    if (!stats && food.length <= 5) why.push('食材只有 ' + food.length + ' 樣');   // 數量統計失敗時照舊
-    if (seen[(o.onBehalfOf || o.teacher) + '|' + o.useDate + '|' + o.classTime + '|' + o.className] > 1) why.push('同一堂課有重複訂單');
+    const why = orderWhy_(o, flags, seen, stats).map(function (x) { return x.t; });
     const label = shortDateTw_(parseDate_(o.useDate)) + ' ' + (o.onBehalfOf || o.teacher) + ' ' + o.className + ' ' + o.project;
     if (why.length) held.push({ no: o.orderNo, text: label, why: why.join('、') });
     else ok.push({ no: o.orderNo, text: label });
@@ -2913,7 +2920,7 @@ function purchaseRange_(from, to) {
   let start = parseDate_(from), end = parseDate_(to) || start;
   if (!start) throw new Error('請選擇日期。');
   if (end < start) { const t = start; start = end; end = t; }
-  if ((end - start) / 86400000 > 62) throw new Error('一次最多確定兩個月內的叫貨。');
+  if ((end - start) / 86400000 > 62) throw new Error('日期範圍太長，請選兩個月以內。');
   return { from: dateStr_(start), to: dateStr_(end) };
 }
 
@@ -3055,7 +3062,7 @@ function adminSavePurchase(token, from, to, vendor, rows, confirm, quiet, mailVe
 
   const lock = scriptLock_();
   lock.waitLock(20000);
-  let changedOrders = 0;
+  let changedOrders = 0, waitLeft;
   try {
     // 1. 叫貨紀錄：這段期間這家廠商的舊紀錄刪掉，換成這次的
     const sh = ensureSheet_(SHEET.purchase, PURCHASE_HEADERS);
@@ -3081,6 +3088,7 @@ function adminSavePurchase(token, from, to, vendor, rows, confirm, quiet, mailVe
       const t = readTable_(SHEET.orders, ['訂單編號', '使用日期', '狀態']);
       const start = parseDate_(r.from), end = parseDate_(r.to);
       const byNo = {};
+      waitLeft = 0;
       t.rows.forEach(function (x) {
         const d = toDate_(x['使用日期']);
         if (!d || d < start || d > end) return;
@@ -3091,6 +3099,8 @@ function adminSavePurchase(token, from, to, vendor, rows, confirm, quiet, mailVe
       const statusVals = lastRow >= 2 ? t.sheet.getRange(2, col, lastRow - 1, 1).getValues() : [];
       Object.keys(byNo).forEach(function (no) {
         const live = byNo[no].filter(function (x) { return String(x['狀態']).trim() !== '已取消'; });
+        const isWait = live.some(function (x) { return String(x['狀態']).trim() === '待處理'; });
+        if (isWait) waitLeft++;
         if (!live.some(function (x) { return ['待處理', '已審核'].indexOf(String(x['狀態']).trim()) >= 0; })) return;
         const need = {};
         live.forEach(function (x) {
@@ -3100,6 +3110,7 @@ function adminSavePurchase(token, from, to, vendor, rows, confirm, quiet, mailVe
         const vs = Object.keys(need);
         if (!vs.length || vs.indexOf(vendor) < 0 || !vs.every(function (v) { return confirmed[v]; })) return;
         live.forEach(function (x) { statusVals[x._row - 2][0] = '已叫貨'; });
+        if (isWait) waitLeft--;
         changedOrders++;
       });
       if (changedOrders) { wrSet_(t.sheet.getRange(2, col, statusVals.length, 1), statusVals); dataBump_(); }
@@ -3108,7 +3119,7 @@ function adminSavePurchase(token, from, to, vendor, rows, confirm, quiet, mailVe
   } finally {
     lock.releaseLock();
   }
-  if (!confirm || quiet) return { saved: out.length, orders: changedOrders, notify: null, status: status };
+  if (!confirm || quiet) return { saved: out.length, orders: changedOrders, notify: null, status: status, wait: waitLeft };
 
   // 3. 叫貨摘要傳給管理者
   const range = shortDateTw_(parseDate_(r.from)) + (r.from !== r.to ? '～' + shortDateTw_(parseDate_(r.to)) : '');
@@ -3123,15 +3134,18 @@ function adminSavePurchase(token, from, to, vendor, rows, confirm, quiet, mailVe
     .filter(Boolean).map(function (x) { return '，' + x; }).join('');
   let notify = null;
   try {
-    notify = notify_('【叫貨確定】' + vendor + ' ' + range,
+    // 傳到手機（Bark／ntfy，不花 LINE 則數）；沒設定或傳不出去才寄 Email
+    if (pushOn_() && ntfySend_('📦 ' + vendor + ' 叫貨確定了', range + '\n' + line + (changedOrders ? '\n' + changedOrders + ' 張料單改成「已叫貨」' : ''), 2, ['inbox_tray'], [], true)) notify = { email: '', line: '摘要已傳到你的手機。' };
+    else notify = notify_('【叫貨確定】' + vendor + ' ' + range,
       '<p>' + escHtml_(admin) + ' 已確定 ' + escHtml_(range) + ' 的叫貨。</p><p>' + escHtml_(line) + '</p>' +
         (changedOrders ? '<p>' + changedOrders + ' 張訂單的廠商都確定了，改成「已叫貨」。</p>' : '') +
         '<p>明細在試算表「' + SHEET.purchase + '」分頁。</p>',
       null /* 只寄 Email，不傳 LINE（省則數）*/);
+    if (notify.email) notify.line = '摘要' + (/^已寄到/.test(notify.email) ? '已寄 Email 給你（手機通知沒有傳到）。' : '沒有傳出去。');
   } catch (e) { console.error(e.message); }
   let mailed = '';
   if (mailVendor) { try { mailed = mailVendorOrder_(vendor, range, out); } catch (e) { mailed = '寄給廠商失敗：' + e.message; } }
-  return { saved: out.length, orders: changedOrders, notify: notify, status: status, mailed: mailed };
+  return { saved: out.length, orders: changedOrders, notify: notify, status: status, mailed: mailed, wait: waitLeft };
 }
 
 /** 📧 確定叫貨後把叫貨單（合計＋備註）用 Email 寄給廠商。廠商聯絡要有「電子郵件」。回傳結果文字 */
@@ -3293,6 +3307,12 @@ function adminBatchReturn(token, orderNos, reason) {
     catch (e) { fail.push(no + '：' + e.message); }
   });
   return { done: done, fail: fail };
+}
+
+/** 實到只打數字的：補上應到的單位（應到 1 斤、實到 0.5 → 0.5 斤） */
+function gotText_(got, expect) {
+  const g = String(got === undefined || got === null ? '' : got).trim(), m = String(expect || '').trim().match(/^[\d.\/\s]+([^\d\s.\/]+)$/);
+  return /^\d+(\.\d+)?$/.test(g) && m ? g + ' ' + m[1] : g;
 }
 
 /**
@@ -4606,7 +4626,7 @@ function logError_(account, fn, type, message, view) {
 function logClientError(token, fn, message, view) {
   const account = (token && CacheService.getScriptCache().get('session:' + token)) || '（未登入）';
   const msg = String(message || '');
-  if (!msg || /SESSION_EXPIRED|MUST_CHANGE_PASSWORD/.test(msg)) return false;
+  if (!msg || /SESSION_EXPIRED|MUST_CHANGE_PASSWORD|登入已逾時|請先修改密碼/.test(msg)) return false;
   const stu = token ? CacheService.getScriptCache().get('sessstu:' + token) : '';
   logError_(account, String(fn || ''), fn === '料單沒送出' ? '操作紀錄' : fn === '輸入被打斷' || fn === '看板' ? '偵錯紀錄' : errorType_(msg), (stu ? '［' + stu + '］' : '') + msg, String(view || ''));   // 沒送出的料單不算系統錯誤
   return true;
@@ -6574,9 +6594,10 @@ const SOS_TYPES_ = ['有人受傷、身體不舒服', '火災、瓦斯味、冒�
 /** 老師：送出臨時狀況（kind＝SOS_TYPES_ 其中一個，text＝說明） */
 function sendSos(token, kind, text) {
   const account = auth_(token, false, false, true);
-  kind = SOS_TYPES_.indexOf(String(kind)) >= 0 ? String(kind) : '其他';
+  const kd = SOS_TYPES_.indexOf(String(kind)) >= 0;
+  kind = kd ? String(kind) : '其他';
   text = String(text || '').trim().slice(0, 200);
-  if (!text) throw new Error('請寫一下發生什麼事。');
+  if (!text) { if (!kd) throw new Error('請選是什麼狀況，或寫一下發生什麼事。'); text = '（沒有寫說明，請直接問老師）'; }
   const lock = LockService.getScriptLock(); lock.waitLock(10000);
   const sid = 's' + Date.now();
   try {
@@ -6879,6 +6900,140 @@ function ntfyNewOrder_(o, res) {
   ntfySend_('📋 新料單送來了', msg, 3, ['clipboard'], res.pending ? [] : [ntfyBtn_('✓ 審核通過', 'ok', res.orderNo), ntfyBtn_('✗ 取消', 'nok', res.orderNo)], true);
 }
 // =====================================================================
+// 🔎 問題總整理（管理者）：要處理的事全部列在一頁，不用自己一頁一頁找
+//   調課申請、材料有問題的料單、叫貨後又改過的、下週和下下週還沒訂的課
+//   每一行有自己的編號（內容變了編號就變，會再跳出來）；處理好了、問過老師記在指令碼屬性 PROB_MARK：{ 編號: 'd1226'（好了）｜'a1226'（問了） }
+// =====================================================================
+const PROB_KEY_ = 'PROB_MARK';
+function probMarks_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty(PROB_KEY_) || '{}') || {}; } catch (e) { return {}; } }
+function probId_(s) {
+  return Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, String(s), Utilities.Charset.UTF_8).slice(0, 4).map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join('');
+}
+/** kind：d 處理好了、a 問過老師了、空白＝放回來 */
+function probMark_(ids, kind) {
+  ids = (Array.isArray(ids) ? ids : []).map(String).filter(function (x) { return /^[0-9a-f]{8}$/.test(x); }).slice(0, 100);
+  if (!ids.length) return;
+  const lock = scriptLock_(); lock.waitLock(20000);
+  try {
+    const m = probMarks_(), md = Utilities.formatDate(new Date(), tz_(), 'MMdd');
+    ids.forEach(function (x) { delete m[x]; if (kind) m[x] = kind + md; });   // 刪掉再放＝排到最後面（最新）
+    const k = Object.keys(m), out = {};
+    // 指令碼屬性一格最多 9KB：只留最新的 380 筆（純數字的編號物件會排前面，照日期排最保險）
+    const age = function (v) { const n = Number(md.slice(0, 2)) * 31 + Number(md.slice(2)) - Number(v.slice(1, 3)) * 31 - Number(v.slice(3)); return n < 0 ? n + 12 * 31 : n; };
+    k.sort(function (a, b) { return age(m[a]) - age(m[b]); }).slice(0, 380).forEach(function (x) { if (age(m[x]) < 45) out[x] = m[x]; });
+    PropertiesService.getScriptProperties().setProperty(PROB_KEY_, JSON.stringify(out));
+  } finally { lock.releaseLock(); }
+}
+function adminGetProblems(token) { auth_(token, true); return problems_(); }
+function problems_() {
+  const now = new Date(), td = today_(now), tds = dateStr_(td), marks = probMarks_(), groups = [], bad = [];
+  const orders = ordersBetween_(td, addDays_(td, 75)), live = orders.filter(function (o) { return o.status !== '已取消' && !o.archived; });
+  const whoOf = function (o) { return o.onBehalfOf || o.teacher; };
+  const lab = function (o) { return shortDateTw_(parseDate_(o.useDate)) + ' ' + sessionOf_(o.classTime) + ' ' + (o.className || '') + '「' + (o.project || '沒有實作項目') + '」'; };
+  const grp = function (k, icon, title, hint, what, fn) {
+    const g = { k: k, icon: icon, title: title, hint: hint, items: [] };
+    try { g.items = fn(); } catch (e) { bad.push(what + '：' + (e && e.message || e)); }
+    g.items.forEach(function (x) { x.lines.forEach(function (l) { l.st = marks[l.id] || ''; }); });
+    groups.push(g);
+  };
+  // 1. 🔁 調課申請
+  grp('resch', '🔁', '老師申請調課', '同意後系統自己改好料單，並用 LINE 告訴老師結果', '調課申請', function () {
+    return reschList_().filter(function (x) { return !x.done; }).map(function (x) {
+      const o = orders.filter(function (y) { return y.orderNo === x.no; })[0] || orderOf_(x.no), d = parseDate_(x.d);
+      return { who: x.by, title: o ? lab(o) : x.no, no: x.no, date: o ? o.useDate : '', req: x.id,
+        lines: [{ id: probId_('rs|' + x.id), t: '改到 ' + shortDateTw_(d) + ' ' + x.s + (o ? reschWeekWarn_(o, d).replace(/\n/g, ' ') : '') }] };
+    });
+  });
+  // 2. 🥬 材料有問題：待處理的照自動審核的規則檢查；其他狀態只列標了異常、還沒解決的
+  grp('mat', '🥬', '料單的材料要確認', '數量、單位怪怪的，新食材，重複訂，或標了異常還沒解決', '材料檢查', function () {
+    const flags = flagsFor_(live.map(function (o) { return o.orderNo; })), seen = {};
+    live.forEach(function (o) { const k = dupKey_(o); seen[k] = (seen[k] || 0) + 1; });
+    const stats = qtyStats_(), out = [];
+    live.forEach(function (o) {
+      const L = [], add = function (t) { L.push({ id: probId_(o.orderNo + '|' + t), t: t }); };
+      const fo = flags.orders[o.orderNo], fi = flags.items[o.orderNo] || {};
+      if (fo) add('🚩 標了異常：' + fo.note);
+      Object.keys(fi).forEach(function (n) { add('🚩 ' + n + ' 標了異常：' + fi[n].note); });
+      if (o.status === '待處理') {
+        const act = o.items.filter(function (i) { return i.status !== '已取消'; });
+        orderWhy_(o, flags, seen, stats).forEach(function (w) {
+          if (w.k === 'flag') return;
+          if (w.k === 'qty') qtyWarnings_(act, o.groups, stats).forEach(function (q) { add(q.text); });
+          else if (w.k === 'new') add('新食材還沒審核：' + act.filter(function (i) { return i.id === PENDING_ID; }).map(function (i) { return i.name; }).join('、'));
+          else add(w.t);
+        });
+      }
+      if (L.length) out.push({ who: whoOf(o), title: lab(o), no: o.orderNo, date: o.useDate, status: o.status, lines: L });
+    });
+    return out.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
+  });
+  // 3. 📦 確定叫貨後又改過的：照廠商、那一週整理，附一段可以貼給廠商的文字
+  grp('chg', '📦', '叫貨後又增加或減少', '要通知廠商。到「② 訂貨單」改好再按一次「確定叫貨」，就會自己消失', '叫貨後變動', function () { return purchaseChanges_(live, tds); });
+  // 4. 📅 下週、下下週課表有課、還沒訂的
+  grp('noorder', '📅', '下週、下下週還沒訂貨', '一位老師一格', '還沒訂的課', function () {
+    const mon = addDays_(td, 7 - ((td.getDay() + 6) % 7)), first = dateStr_(earliestClassDate_(now)), by = {};
+    [0, 7].forEach(function (n) {
+      lessonsWithStatus_(addDays_(mon, n), addDays_(mon, n + 4), null).forEach(function (x) {
+        if (x.status !== 'todo') return;
+        const a = by[x.teacher] = by[x.teacher] || { who: x.teacher, title: '', lines: [], date: x.date };
+        a.lines.push({ id: probId_('no|' + x.teacher + '|' + x.date + '|' + x.session + '|' + x.course), late: x.date < first ? 1 : 0,
+          t: shortDateTw_(parseDate_(x.date)) + ' ' + x.session + ' ' + x.course + (x.className ? ' ' + x.className : '') });
+      });
+    });
+    return Object.keys(by).map(function (k) { return by[k]; }).sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : a.who.localeCompare(b.who, 'zh-Hant'); });
+  });
+  return { at: Utilities.formatDate(now, tz_(), 'M/d HH:mm'), groups: groups, bad: bad, deadline: nextDeadline_(now).label };
+}
+/** 確定叫貨後，料單又新增、改數量、取消的食材。只比同一家廠商、同一週、同一個送貨組別已經按過「確定叫貨」的 */
+function purchaseChanges_(live, tds) {
+  if (!ss_().getSheetByName(SHEET.purchase)) return [];
+  const monOf = function (ds) { const d = parseDate_(ds); return dateStr_(addDays_(d, -((d.getDay() + 6) % 7))); };
+  const r2 = function (n) { return Math.round(n * 100) / 100; };
+  const batch = {}, have = {}, reschd = {}, out = {};
+  readTable_(SHEET.purchase, ['送貨日期', '廠商', '食材名稱', '叫貨量']).rows.forEach(function (x) {
+    const d = purchaseDate_(x['送貨日期']);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || d < tds || String(x['狀態'] || '').trim() === '草稿') return;
+    const v = String(x['廠商'] || '').trim(), g = String(x['送貨組別'] || '').trim();
+    batch[monOf(d) + '|' + v + '|' + g] = 1;
+    const no = String(x['訂單編號'] || '').trim(), kind = String(x['類型'] || '訂單').trim() || '訂單';
+    if (kind !== '訂單' || !no || x['需求量'] === '') return;
+    have[[no, String(x['食材名稱']).trim(), String(x['需求單位'] || '').trim(), g].join('|')] = { d: d, v: v, g: g, no: no, n: String(x['食材名稱']).trim(), need: Number(x['需求量']) || 0, u: String(x['需求單位'] || '').trim(),
+      q: Number(x['叫貨量']) || 0, qu: String(x['叫貨單位'] || '').trim(), c: String(x['上課班級'] || '').trim() };
+  });
+  const need = {};
+  live.forEach(function (o) {
+    o.items.forEach(function (it) {
+      if (String(it.note || '').indexOf('調課：貨') >= 0) reschd[o.orderNo] = 1;   // 已經叫貨才調課的：貨照原本日期送，不算取消
+      if (it.id === TOOL_ID || it.status === '已取消' || it.noOrder) return;
+      const k = [o.orderNo, String(it.name).trim(), String(it.unit).trim(), String(it.group || '').trim()].join('|');
+      const a = need[k] = need[k] || { d: o.useDate, v: String(it.vendor).trim(), g: String(it.group || '').trim(), no: o.orderNo, n: String(it.name).trim(), need: 0, u: String(it.unit).trim(), c: o.className };
+      a.need = r2(a.need + it.qty);
+    });
+  });
+  const put = function (x, w, t, say) {
+    const wk = monOf(x.d), k = wk + '|' + x.v, a = out[k] = out[k] || { vendor: x.v, title: x.v, wk: wk, date: wk, lines: [] };
+    const cls = x.c ? '（' + x.c + '）' : '';
+    a.lines.push({ id: probId_('ch|' + x.no + '|' + x.n + '|' + x.d + '|' + t), t: w + ' ' + shortDateTw_(parseDate_(x.d)) + ' ' + x.n + '：' + t + cls, say: shortDateTw_(parseDate_(x.d)) + ' ' + say + cls, no: x.no });
+  };
+  Object.keys(need).forEach(function (k) {
+    const a = need[k], h = have[k];
+    if (h) {
+      if (r2(h.need) !== a.need) put(a, a.need > h.need ? '🔺' : '🔻', r2(h.need) + a.u + ' → ' + a.need + a.u, a.n + ' ' + r2(h.need) + a.u + ' 改成 ' + a.need + a.u);
+      delete have[k];
+    } else if (batch[monOf(a.d) + '|' + a.v + '|' + a.g]) put(a, '➕', '增加 ' + a.need + a.u, '增加 ' + a.n + ' ' + a.need + a.u);
+  });
+  Object.keys(have).forEach(function (k) { const h = have[k]; if (h.q > 0 && !reschd[h.no]) put(h, '➖', '不用了（叫了 ' + h.q + h.qu + '）', '取消 ' + h.n + ' ' + h.q + h.qu); });
+  return Object.keys(out).sort().map(function (k) { const a = out[k]; a.to = dateStr_(addDays_(parseDate_(a.wk), 4)); return a; });
+}
+/** 記下來：kind＝d 處理好了、a 問過老師了、空白＝放回來。問老師是管理者自己傳（複製或用自己的 LINE），不用官方帳號，不算則數 */
+function adminProbMark(token, ids, kind) { auth_(token, true); probMark_(ids, kind === 'd' || kind === 'a' ? kind : ''); return true; }
+/** 調課申請：同意／不同意（跟手機通知上的按鈕一樣） */
+function adminProbResch(token, id, ok) {
+  const me = auth_(token, true);
+  return { msg: ok ? reschApply_(String(id || ''), me) : reschReject_(String(id || ''), me) };
+}
+
+// =====================================================================
 // 🔁 調課申請：老師在 LINE 打「調課」→ 選料單 → 選新日期、節次 → 管理者 Bark 按「✓ 同意」系統自己改好
 //   已經叫貨的料單：貨照原本日期送、放冰箱，料單的食材改成「有貨」（新的那週不會再叫一次）
 // =====================================================================
@@ -6886,6 +7041,15 @@ const RESCH_KEY_ = 'RESCH_REQ';
 function reschList_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty(RESCH_KEY_) || '[]') || []; } catch (e) { return []; } }
 function reschSave_(L) { PropertiesService.getScriptProperties().setProperty(RESCH_KEY_, JSON.stringify(L.slice(-30))); }
 function reschMine_(o, account) { return !!o && (o.teacher === account || o.onBehalfOf === account); }
+/** 最近 14 天申請的結果（老師打「調課」時一起回，回覆不算則數） */
+function reschResults_(acc) {
+  const since = fmtDateTime_(addDays_(today_(), -14));
+  const L = reschList_().filter(function (x) { return x.by === acc && x.at >= since; });
+  return L.length ? '📨 你之前的申請：\n' + L.slice(-5).map(function (x) {
+    const o = orderOf_(x.no);
+    return (!x.done ? '⏳ 還在等管理者同意' : /^同意/.test(x.done) ? '✅ 已同意' : /^不同意/.test(x.done) ? '❌ 沒有同意，請找管理者討論' : '➖ ' + x.done) + '：' + ((o && o.project) || x.no) + ' → ' + shortDateTw_(parseDate_(x.d)) + ' ' + x.s;
+  }).join('\n') : '';
+}
 /** LINE「調課」：列出自己今天以後的料單 */
 function lxResch_(t, userId) {
   if (!/^(?:🔁\s*)?(調課|調課申請|改上課日期|換上課日期|改日期|換日期)$/.test(t)) return null;
@@ -6898,14 +7062,16 @@ function lxResch_(t, userId) {
   });
   const orders = groupOrders_(rows, acc).filter(function (o) { return o.status !== '已取消'; })
     .sort(function (a, b) { return String(a.useDate).localeCompare(String(b.useDate)); });
-  if (!orders.length) return [lxText_('今天以後沒有你的料單。要調的課還沒訂料的話，直接到訂貨網訂新的日期就好。')];
+  let past = ''; try { past = reschResults_(acc); } catch (e) {}
+  if (past) past += '\n\n';
+  if (!orders.length) return [lxText_(past + '今天以後沒有你的料單。要調的課還沒訂料的話，直接到訂貨網訂新的日期就好。')];
   const bubbles = orders.slice(0, 10).map(function (o) {
     const food = o.items.filter(function (i) { return i.status !== '已取消' && i.id !== TOOL_ID; });
     return fxB_((o.project || '（沒有實作項目）'), shortDateTw_(parseDate_(o.useDate)) + ' ' + sessionOf_(o.classTime) + ' ' + (o.className || '') + '・' + food.length + ' 樣',
       [fxT_(o.status === '已叫貨' || o.status === '已到貨' ? '已經叫貨了：調課後貨照原本日期送，先放冰箱' : '還沒叫貨', { size: 'xs', color: FX_MUTED, wrap: true })],
       [{ type: 'button', style: 'primary', color: FX_BRAND, height: 'sm', action: { type: 'postback', label: '🔁 調這堂', data: 'rs=pick&no=' + encodeURIComponent(o.orderNo), displayText: '調課：' + shortDateTw_(parseDate_(o.useDate)) + ' ' + (o.project || '') } }]);
   });
-  return [lxText_('要調哪一堂？按「🔁 調這堂」，再選新的日期和節次，送給管理者同意。'), fxFlexMsg_('調課', bubbles)];
+  return [lxText_(past + '要調哪一堂？按「🔁 調這堂」，再選新的日期和節次，送給管理者同意。'), fxFlexMsg_('調課', bubbles)];
 }
 /** LINE 調課的按鈕（rs=pick／date／ses／x） */
 function lxReschPostback_(ev, userId, p) {
@@ -6944,7 +7110,7 @@ function lxReschPostback_(ev, userId, p) {
       '\n→ 改到 ' + shortDateTw_(d) + ' ' + p.s + (bought ? '\n📦 已經叫貨了：同意後貨照原本日期送，先放冰箱（新的那週不會再叫）' : '') + reschWeekWarn_(o, d);
     try { ntfySend_('🔁 老師申請調課', txt, 4, ['clipboard'], [ntfyBtn_('✓ 同意調課', 'rsok', req.id), ntfyBtn_('✗ 不同意', 'rsno', req.id)], true); } catch (e) { console.error(e.message); }
     actLog_('🔁', '老師申請調課：' + (o.project || '') + ' → ' + shortDateTw_(d) + ' ' + p.s, true);
-    lineReply_(ev.replyToken, '📨 已經送給管理者：\n' + txt.replace(/\n⚠️.*$/s, '') + '\n\n管理者同意後，系統會自己改好，再用 LINE 通知你。');
+    lineReply_(ev.replyToken, '📨 已經送給管理者：\n' + txt.replace(/\n⚠️.*$/s, '') + '\n\n管理者同意後，系統會自己改好，並用 LINE 告訴您。也可以再打一次「調課」看結果。');
   }
 }
 /** 新日期那週，這張料單的廠商已經叫過貨了 → 提醒要補叫（還沒叫貨的料單才需要） */
@@ -7000,9 +7166,9 @@ function reschApply_(id, admin) {
     req.done = '同意 ' + fmtDateTime_(new Date()); reschSave_(L);
   } finally { lock.releaseLock(); }
   try { changes = diffOrders_(before, orderOf_(no)); if (bought) changes.push('貨照原本日期送，先放冰箱（食材改成「有貨」）'); logOrderEdit_(no, admin, changes, '老師用 LINE 申請調課'); } catch (e) { console.error(e.message); }
-  try { notifyTeacherOfEdit_(no, admin, changes.length ? changes : ['上課日期改到 ' + shortDateTw_(d) + ' ' + req.s], '調課申請同意了'); } catch (e) {}
   try { actLog_('🔁', '調課好了：' + ((before && before.project) || no) + ' → ' + shortDateTw_(d) + ' ' + req.s, false); } catch (e) {}
-  return '調課好了' + (bought ? '（貨照原本日期送，放冰箱）' : '') + '，已用 LINE 通知老師';
+  let told = ''; try { told = notifyTeacherOfEdit_(no, admin, changes.length ? changes : ['上課日期改到 ' + shortDateTw_(d) + ' ' + req.s], '調課申請同意了'); } catch (e) {}
+  return '調課好了' + (bought ? '（貨照原本日期送，放冰箱）' : '') + (/^已用 LINE/.test(told) ? '，已用 LINE 通知老師' : '。LINE 沒有傳到，記得跟老師說一聲');
 }
 /** 管理者按「✗ 不同意」 */
 function reschReject_(id, admin) {
@@ -7010,13 +7176,12 @@ function reschReject_(id, admin) {
   if (!req) return '找不到這個申請。';
   if (req.done) return '這個申請已經處理過了（' + req.done + '）。';
   req.done = '不同意 ' + fmtDateTime_(new Date()); reschSave_(L);
-  const o = orderOf_(req.no), uid = lineUserOf_(req.by) || req.uid;
-  const q = lineQuota_();
+  const uid = lineUserOf_(req.by) || req.uid, q = lineQuota_();
   if (uid && !(q && q.limit && q.limit - q.used - 1 < LINE_RESERVE)) {
-    linePush_(uid, '【調課申請】' + req.by + ' 老師您好，「' + ((o && o.project) || req.no) + '」改到 ' + shortDateTw_(parseDate_(req.d)) + ' ' + req.s + ' 的申請，管理者沒有同意。請直接找管理者討論。');
-    return '已用 LINE 告訴老師沒有同意';
+    const o = orderOf_(req.no);
+    if (linePush_(uid, '【調課申請】' + req.by + ' 老師您好，「' + ((o && o.project) || req.no) + '」改到 ' + shortDateTw_(parseDate_(req.d)) + ' ' + req.s + ' 的申請，管理者沒有同意。請直接找管理者討論。')) return '已用 LINE 告訴老師沒有同意';
   }
-  return '記下來了（LINE 則數不夠或老師沒綁定，沒有通知老師，請自己跟老師說）';
+  return '記下來了：不同意。LINE 沒有傳到，記得跟老師說一聲';
 }
 /** 驗收後過了幾個上班日（不含六日；驗收那天不算） */
 function workDaysSince_(t, now) {
@@ -7123,7 +7288,7 @@ function actWatch_(cfg) {
       if (nw.length && !first) {
         if (ss_().getSheetByName('驗收明細')) readTable_('驗收明細', ['驗收編號']).rows.forEach(function (r) {
           const id = String(r['驗收編號'] || '').trim(), st = String(r['狀態'] || '').trim();
-          if (st && st !== '到齊' && st !== '停送') (probs[id] = probs[id] || []).push('・' + String(r['食材名稱'] || '') + (r['班級'] ? '（' + r['班級'] + '）' : '') + '：' + st + (r['應到'] !== '' && r['實到'] !== '' ? '（應到 ' + r['應到'] + '、實到 ' + r['實到'] + '）' : ''));
+          if (st && st !== '到齊' && st !== '停送') (probs[id] = probs[id] || []).push('・' + String(r['食材名稱'] || '') + (r['班級'] ? '（' + r['班級'] + '）' : '') + '：' + st + (r['應到'] !== '' && r['實到'] !== '' ? '（應到 ' + r['應到'] + '、實到 ' + gotText_(r['實到'], r['應到']) + '）' : ''));
         });
         nw.forEach(function (r) {
           const id = String(r['驗收編號'] || '').trim(), v = String(r['廠商'] || '').trim() + (r['送貨組別'] ? '（' + r['送貨組別'] + '）' : ''), n = Number(r['問題數']) || 0;

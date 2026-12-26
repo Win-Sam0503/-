@@ -869,13 +869,18 @@ function saveCheck_(p) {
   return { id: id, items: items.length, issues: issues.length, mail: mail, amount: slip.length ? Math.round(slipSum * 100) / 100 : 0 };
 }
 
+/** 實到只打數字的：補上應到的單位（應到 1 斤、實到 0.5 → 0.5 斤） */
+function gotText_(got, expect) {
+  const g = String(got === undefined || got === null ? '' : got).trim(), m = String(expect || '').trim().match(/^[\d.\/\s]+([^\d\s.\/]+)$/);
+  return /^\d+(\.\d+)?$/.test(g) && m ? g + ' ' + m[1] : g;
+}
 function issueText_(x) {
   if (x.status === '沒送') return '沒送（應到 ' + x.expect + '）' + (x.note ? '，' + x.note : '');
   if (x.status === '送錯') return '送錯（應到 ' + x.expect + '）' + (x.note ? '，' + x.note : '');
   if (x.status === '缺貨') return '廠商缺貨（應到 ' + x.expect + '）' + (x.note ? '，' + x.note : '');
-  if (x.status === '其他') return '其他：' + x.note + (x.got !== x.expect ? '（實到 ' + x.got + '）' : '');
-  if (x.status === '品質不好') return '品質不好（' + x.got + '）' + (x.note ? '，' + x.note : '') + (x.photos && x.photos.length ? '（有拍照）' : '');
-  return x.status + '：應到 ' + x.expect + '，實到 ' + x.got + (x.note ? '，' + x.note : '');
+  if (x.status === '其他') return '其他：' + x.note + (x.got !== x.expect ? '（實到 ' + gotText_(x.got, x.expect) + '）' : '');
+  if (x.status === '品質不好') return '品質不好（' + gotText_(x.got, x.expect) + '）' + (x.note ? '，' + x.note : '') + (x.photos && x.photos.length ? '（有拍照）' : '');
+  return x.status + '：應到 ' + x.expect + '，實到 ' + gotText_(x.got, x.expect) + (x.note ? '，' + x.note : '');
 }
 
 // ---------------------------------------------------------------------

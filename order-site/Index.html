@@ -907,7 +907,7 @@
   .vedit .pd-add { background: #e8f4ea; padding: 0 4px; }
   .vedit .pflag { color: var(--bad); font-size: 13px; }
   .vedit .vpart-detail { margin-top: 18px; }
-  .pfind-bar { position: sticky; top: var(--hdr-h, 0px); z-index: 5; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; background: var(--bg, #fff); padding: 8px 0; margin-bottom: 8px; }
+  .pfind-bar { position: sticky; top: calc(var(--hdr-h, 0px) / var(--fsz, 1)); z-index: 5; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; background: var(--bg, #fff); padding: 8px 0; margin-bottom: 8px; }
   .pfind-bar input { max-width: 260px; }
   .vedit tr.pfind-hit > td { background: #fff3b0 !important; }
   .vedit tr.pfind-cur > td { outline: 2px solid #d97706; outline-offset: -2px; }
@@ -1092,6 +1092,8 @@
   /* 深藍夜空背景：直接放在背景上的字改成淺色 */
   body.theme-newyear .login-top .help-btn { background: rgba(255,255,255,.1); color: #ffe08a; border-color: #d4a72c; }
   body.theme-newyear footer.copyright, body.theme-newyear footer.copyright * { color: #c9d1ec !important; }
+  body.theme-newyear .mine-dates .muted, body.theme-newyear #mineList > .muted, body.theme-newyear #mineList .status-chips > .muted, body.theme-newyear .mine-sep, body.theme-newyear .mine-sep .small { color: #e8edff; }
+  body.theme-newyear .mine-sep { border-top-color: rgba(255,255,255,.35); }
   body.theme-newyear header { background: linear-gradient(180deg, #050a24 0%, #101b4a 100%); border-bottom: 3px solid #d4a72c; position: sticky; }
   body.theme-newyear header > *:not(#hdrFireworks):not(#nyLights) { position: relative; z-index: 1; }   /* 標題、按鈕在小煙火上面 */
   #hdrFireworks { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
@@ -1183,13 +1185,43 @@
   .sw-end{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;font-size:64px}
   .sw-end b{font-size:28px}.sw-end span{font-size:16px;opacity:.85}
   .sw-b2{margin-top:10px;background:#fff;color:#8c2d19;border:0;border-radius:999px;padding:12px 26px;font:inherit;font-size:17px;font-weight:900;cursor:pointer}
+  /* 🔠 字的大小（小／中／大）：整頁一起放大，記在這台手機、電腦；列印不受影響 */
+  .fs-sw { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; white-space: nowrap; }
+  .fs-sw button { border: 1px solid rgba(255,255,255,.55); background: rgba(255,255,255,.15); color: #fff; border-radius: 999px; min-width: 32px; height: 30px; padding: 0 8px; font: inherit; font-weight: 700; cursor: pointer; line-height: 1; }
+  .fs-sw button[data-fs="m"] { font-size: 16px; } .fs-sw button[data-fs="l"] { font-size: 19px; }
+  .fs-sw button.on { background: #fff; color: #14213d; border-color: #fff; }
+  @media (max-width: 600px) { header .fs-sw .fs-t { display: none; } header .fs-sw button { min-width: 30px; padding: 0 6px; } }
+  #bjPanel > summary { list-style: none; } #bjPanel > summary h2 { display: inline; } #bjPanel[open] > summary { margin-bottom: 10px; } #bjPanel > summary::-webkit-details-marker { display: none; }
+  #bjPanel > summary::after { content: '▾ 點開'; float: right; color: var(--brand); font-weight: 700; font-size: 14px; } #bjPanel[open] > summary::after { content: '▴ 收起'; }
+  .login-top .fs-sw { float: left; } .login-top .fs-sw button { color: var(--brand); border-color: var(--brand); background: #fff; } .login-top .fs-sw button.on { background: var(--brand); color: #fff; }
+  body.theme-newyear .login-top .fs-sw { color: #ffe08a; }
+  @media screen {
+    body[data-fs="m"] #app > main, body[data-fs="m"] #loginForm, body[data-fs="m"] #askBox > div { zoom: 1.15; }
+    body[data-fs="l"] #app > main, body[data-fs="l"] #loginForm, body[data-fs="l"] #askBox > div { zoom: 1.3; }
+    body[data-fs="m"] { --fsz: 1.15; } body[data-fs="l"] { --fsz: 1.3; }
+    body[data-fs="m"] #unitPop .opt { font-size: 18px; } body[data-fs="l"] #unitPop .opt { font-size: 21px; }
+    body[data-fs="m"] #nav { zoom: 1.08; } body[data-fs="l"] #nav { zoom: 1.15; }
+    /* 遊戲要算手指位置，不放大 */
+    body[data-fs="m"] #viewGames { zoom: .8696; } body[data-fs="l"] #viewGames { zoom: .7692; }
+  }
+  .pb-g { margin-bottom: 14px; }
+  .pb-g h3 { margin: 0 0 2px; font-size: 18px; }
+  .pb-n { display: inline-block; min-width: 24px; padding: 1px 8px; border-radius: 999px; background: #b42318; color: #fff; font-size: 14px; text-align: center; margin-left: 6px; }
+  .pb-n.zero { background: #2e7d32; }
+  .pb-i { border-top: 1px solid var(--line); padding: 12px 0; }
+  .pb-i .t { font-size: 16px; font-weight: 700; }
+  .pb-i ul { margin: 4px 0 8px; padding-left: 20px; line-height: 1.7; }
+  .pb-i .late { color: #b42318; font-weight: 600; }
+  .pb-i .asked { display: inline-block; background: #e8f1fd; color: #1d4f91; border-radius: 6px; padding: 1px 8px; font-size: 13px; font-weight: 600; margin-left: 6px; }
+  .pb-b { display: flex; flex-wrap: wrap; gap: 8px; }
+  .pb-b .btn { min-height: 40px; }
 </style>
 </head>
 <body>
 
 <!-- 登入 -->
 <section id="viewLogin" class="wrap" style="padding:16px">
-  <div class="login-top"><button type="button" class="help-btn" data-help>▶ 教學影片</button></div>
+  <div class="login-top"><span class="fs-sw noprint" role="group" aria-label="字的大小"><span class="fs-t">字</span><button type="button" data-fs="s">小</button><button type="button" data-fs="m">中</button><button type="button" data-fs="l">大</button></span><button type="button" class="help-btn" data-help>▶ 教學影片</button></div>
   <form id="loginForm" class="panel login" novalidate>
     <div style="text-align:center;margin-bottom:4px"><svg class="sx sx-login" aria-hidden="true" viewBox="0 0 218 231" xmlns="http://www.w3.org/2000/svg"><path class="fl" fill-rule="evenodd" d="M34.8 1.0 L40.0 1.2 L44.0 2.0 L48.0 3.2 L52.0 5.3 L58.3 10.3 L65.7 17.7 L65.8 25.0 L65.3 25.2 L63.7 23.3 L53.3 14.3 L47.7 10.1 L44.7 8.4 L41.3 7.3 L38.3 6.6 L33.7 6.7 L28.0 8.4 L24.0 11.3 L21.3 15.7 L20.3 19.7 L20.3 22.7 L22.3 28.8 L67.0 97.6 L68.3 100.3 L63.7 105.0 L22.2 142.3 L23.9 149.0 L25.7 161.7 L26.1 176.0 L24.0 191.3 L21.3 201.0 L21.7 201.4 L23.0 200.6 L63.0 155.0 L63.7 154.8 L66.0 156.3 L68.1 158.0 L68.3 158.7 L29.3 203.0 L27.5 205.3 L27.7 206.0 L42.5 199.3 L51.3 196.3 L62.0 193.5 L78.7 190.5 L92.0 189.5 L94.1 189.0 L95.0 188.3 L106.3 170.6 L109.3 166.7 L123.3 187.9 L124.5 189.0 L145.7 191.3 L159.8 194.3 L175.7 199.3 L190.7 206.0 L191.1 205.3 L190.5 204.3 L150.2 159.0 L150.3 157.9 L155.0 154.8 L157.0 156.3 L195.3 200.2 L197.0 201.5 L197.0 200.0 L194.3 190.0 L192.3 169.7 L194.3 150.7 L196.2 142.3 L150.2 100.3 L157.4 88.7 L172.2 66.3 L196.0 29.3 L197.9 25.0 L198.4 22.0 L198.0 18.3 L197.0 15.1 L196.1 13.3 L194.0 11.0 L190.3 8.4 L184.7 6.7 L180.0 6.6 L173.7 8.5 L168.7 11.5 L153.3 24.7 L152.9 24.0 L153.2 17.3 L162.5 8.3 L168.3 4.3 L174.3 2.0 L181.7 1.0 L187.0 1.3 L190.3 2.0 L194.0 3.2 L196.0 4.5 L197.9 5.7 L200.9 8.7 L202.9 11.7 L204.1 15.0 L204.7 18.7 L204.7 22.3 L204.0 25.5 L201.9 30.7 L158.0 99.7 L165.7 106.9 L203.5 140.0 L200.5 152.3 L199.0 163.7 L198.6 173.3 L200.1 188.0 L203.1 201.0 L205.8 208.7 L211.2 220.3 L216.0 228.5 L207.0 221.3 L196.2 214.3 L184.7 208.4 L177.7 205.5 L161.9 200.3 L149.0 197.4 L135.3 195.4 L120.7 194.2 L117.3 189.8 L110.0 178.1 L109.3 177.8 L108.3 178.4 L101.0 190.2 L98.0 194.2 L83.0 195.4 L69.7 197.4 L56.7 200.4 L43.7 204.4 L30.0 210.3 L20.7 215.3 L8.7 223.3 L2.3 228.8 L2.2 228.3 L5.0 224.5 L9.0 217.3 L13.0 208.7 L17.0 195.9 L18.9 185.7 L19.4 178.3 L19.9 176.7 L19.9 166.0 L18.0 151.3 L15.2 141.0 L15.2 139.7 L56.0 104.2 L60.5 99.7 L19.3 35.0 L16.3 30.2 L14.3 24.6 L13.9 20.3 L14.3 15.8 L16.3 10.5 L18.5 7.7 L21.3 5.2 L26.0 2.6 L30.7 1.4Z M91.6 132.7 L143.7 132.5 L146.7 133.2 L147.9 135.0 L147.9 155.7 L147.3 156.2 L142.7 156.2 L137.3 156.2 L136.8 155.7 L136.6 154.3 L135.3 153.9 L100.0 153.9 L99.1 154.3 L98.9 155.7 L98.3 156.2 L88.3 156.0 L88.0 155.3 L88.1 134.7 L88.9 133.3Z M78.5 95.3 L88.9 97.7 L86.1 104.3 L86.2 105.0 L87.0 105.4 L148.3 105.4 L149.2 106.0 L149.4 112.3 L148.7 113.3 L86.0 113.4 L85.3 113.0 L85.0 109.0 L84.3 108.9 L83.2 111.0 L83.2 156.0 L82.3 156.6 L73.0 156.5 L72.3 156.0 L72.0 125.7 L71.3 125.5 L68.3 128.0 L67.7 128.1 L61.3 121.7 L65.9 117.0 L71.0 110.3 L75.9 101.7 L77.3 97.0Z M147.8 77.0 L149.0 77.2 L149.3 78.0 L149.3 84.3 L148.4 85.0 L67.7 84.8 L66.0 84.7 L65.5 84.0 L65.4 78.0 L65.7 77.2 L66.3 77.0Z M69.6 29.7 L144.0 29.7 L144.7 30.7 L144.8 37.0 L144.3 37.8 L70.0 37.8 L69.2 36.7 L69.2 30.7Z M73.2 52.3 L141.0 52.2 L141.9 53.0 L141.7 60.0 L73.7 60.1 L72.9 59.3 L72.8 53.0Z M141.9 123.7 L142.7 123.7 L143.2 124.7 L143.2 130.3 L142.7 131.2 L93.7 131.1 L92.7 130.9 L92.3 130.3 L92.4 124.7 L93.0 123.9Z M92.6 115.0 L142.3 114.9 L143.0 115.3 L143.2 116.0 L143.2 121.3 L142.7 122.0 L93.0 122.0 L92.3 121.8 L92.1 121.0 L92.0 116.0Z M92.6 96.7 L141.3 96.4 L142.0 96.7 L142.2 97.3 L142.2 102.7 L141.7 103.3 L93.0 103.3 L92.3 102.3Z M100.3 140.3 L135.0 140.2 L136.0 140.6 L136.8 141.7 L136.9 145.3 L135.7 146.2 L99.7 146.2 L98.9 145.3 L98.9 141.7 L99.3 140.8Z M74.3 162.3 L75.3 162.2 L79.6 165.3 L79.8 166.0 L73.4 178.7 L70.9 186.7 L70.0 186.8 L65.4 184.0 L65.2 182.0 L66.4 177.7 L69.3 171.1Z M143.0 162.3 L144.1 162.3 L148.9 170.3 L153.1 180.7 L153.7 183.0 L153.4 184.0 L149.3 186.2 L148.3 186.8 L147.7 186.4 L145.1 178.3 L138.8 166.0 L139.0 165.3Z M165.4 148.0 L166.3 147.8 L167.7 148.4 L176.7 155.0 L186.5 161.3 L186.4 162.0 L182.3 164.6 L181.3 164.8 L179.7 164.1 L176.3 162.0 L162.3 151.9 L161.5 150.7Z M52.3 147.7 L57.0 150.6 L56.8 151.3 L44.0 160.9 L39.0 164.0 L37.0 164.7 L32.1 162.0 L32.0 161.3 L34.7 160.0Z"/><path class="ln" pathLength="1" d="M34.8 1.0 L40.0 1.2 L44.0 2.0 L48.0 3.2 L52.0 5.3 L58.3 10.3 L65.7 17.7 L65.8 25.0 L65.3 25.2 L63.7 23.3 L53.3 14.3 L47.7 10.1 L44.7 8.4 L41.3 7.3 L38.3 6.6 L33.7 6.7 L28.0 8.4 L24.0 11.3 L21.3 15.7 L20.3 19.7 L20.3 22.7 L22.3 28.8 L67.0 97.6 L68.3 100.3 L63.7 105.0 L22.2 142.3 L23.9 149.0 L25.7 161.7 L26.1 176.0 L24.0 191.3 L21.3 201.0 L21.7 201.4 L23.0 200.6 L63.0 155.0 L63.7 154.8 L66.0 156.3 L68.1 158.0 L68.3 158.7 L29.3 203.0 L27.5 205.3 L27.7 206.0 L42.5 199.3 L51.3 196.3 L62.0 193.5 L78.7 190.5 L92.0 189.5 L94.1 189.0 L95.0 188.3 L106.3 170.6 L109.3 166.7 L123.3 187.9 L124.5 189.0 L145.7 191.3 L159.8 194.3 L175.7 199.3 L190.7 206.0 L191.1 205.3 L190.5 204.3 L150.2 159.0 L150.3 157.9 L155.0 154.8 L157.0 156.3 L195.3 200.2 L197.0 201.5 L197.0 200.0 L194.3 190.0 L192.3 169.7 L194.3 150.7 L196.2 142.3 L150.2 100.3 L157.4 88.7 L172.2 66.3 L196.0 29.3 L197.9 25.0 L198.4 22.0 L198.0 18.3 L197.0 15.1 L196.1 13.3 L194.0 11.0 L190.3 8.4 L184.7 6.7 L180.0 6.6 L173.7 8.5 L168.7 11.5 L153.3 24.7 L152.9 24.0 L153.2 17.3 L162.5 8.3 L168.3 4.3 L174.3 2.0 L181.7 1.0 L187.0 1.3 L190.3 2.0 L194.0 3.2 L196.0 4.5 L197.9 5.7 L200.9 8.7 L202.9 11.7 L204.1 15.0 L204.7 18.7 L204.7 22.3 L204.0 25.5 L201.9 30.7 L158.0 99.7 L165.7 106.9 L203.5 140.0 L200.5 152.3 L199.0 163.7 L198.6 173.3 L200.1 188.0 L203.1 201.0 L205.8 208.7 L211.2 220.3 L216.0 228.5 L207.0 221.3 L196.2 214.3 L184.7 208.4 L177.7 205.5 L161.9 200.3 L149.0 197.4 L135.3 195.4 L120.7 194.2 L117.3 189.8 L110.0 178.1 L109.3 177.8 L108.3 178.4 L101.0 190.2 L98.0 194.2 L83.0 195.4 L69.7 197.4 L56.7 200.4 L43.7 204.4 L30.0 210.3 L20.7 215.3 L8.7 223.3 L2.3 228.8 L2.2 228.3 L5.0 224.5 L9.0 217.3 L13.0 208.7 L17.0 195.9 L18.9 185.7 L19.4 178.3 L19.9 176.7 L19.9 166.0 L18.0 151.3 L15.2 141.0 L15.2 139.7 L56.0 104.2 L60.5 99.7 L19.3 35.0 L16.3 30.2 L14.3 24.6 L13.9 20.3 L14.3 15.8 L16.3 10.5 L18.5 7.7 L21.3 5.2 L26.0 2.6 L30.7 1.4Z" style="animation-delay:0.00s"/><path class="ln" pathLength="1" d="M91.6 132.7 L143.7 132.5 L146.7 133.2 L147.9 135.0 L147.9 155.7 L147.3 156.2 L142.7 156.2 L137.3 156.2 L136.8 155.7 L136.6 154.3 L135.3 153.9 L100.0 153.9 L99.1 154.3 L98.9 155.7 L98.3 156.2 L88.3 156.0 L88.0 155.3 L88.1 134.7 L88.9 133.3Z" style="animation-delay:0.07s"/><path class="ln" pathLength="1" d="M78.5 95.3 L88.9 97.7 L86.1 104.3 L86.2 105.0 L87.0 105.4 L148.3 105.4 L149.2 106.0 L149.4 112.3 L148.7 113.3 L86.0 113.4 L85.3 113.0 L85.0 109.0 L84.3 108.9 L83.2 111.0 L83.2 156.0 L82.3 156.6 L73.0 156.5 L72.3 156.0 L72.0 125.7 L71.3 125.5 L68.3 128.0 L67.7 128.1 L61.3 121.7 L65.9 117.0 L71.0 110.3 L75.9 101.7 L77.3 97.0Z" style="animation-delay:0.14s"/><path class="ln" pathLength="1" d="M147.8 77.0 L149.0 77.2 L149.3 78.0 L149.3 84.3 L148.4 85.0 L67.7 84.8 L66.0 84.7 L65.5 84.0 L65.4 78.0 L65.7 77.2 L66.3 77.0Z" style="animation-delay:0.22s"/><path class="ln" pathLength="1" d="M69.6 29.7 L144.0 29.7 L144.7 30.7 L144.8 37.0 L144.3 37.8 L70.0 37.8 L69.2 36.7 L69.2 30.7Z" style="animation-delay:0.29s"/><path class="ln" pathLength="1" d="M73.2 52.3 L141.0 52.2 L141.9 53.0 L141.7 60.0 L73.7 60.1 L72.9 59.3 L72.8 53.0Z" style="animation-delay:0.36s"/><path class="ln" pathLength="1" d="M141.9 123.7 L142.7 123.7 L143.2 124.7 L143.2 130.3 L142.7 131.2 L93.7 131.1 L92.7 130.9 L92.3 130.3 L92.4 124.7 L93.0 123.9Z" style="animation-delay:0.43s"/><path class="ln" pathLength="1" d="M92.6 115.0 L142.3 114.9 L143.0 115.3 L143.2 116.0 L143.2 121.3 L142.7 122.0 L93.0 122.0 L92.3 121.8 L92.1 121.0 L92.0 116.0Z" style="animation-delay:0.50s"/><path class="ln" pathLength="1" d="M92.6 96.7 L141.3 96.4 L142.0 96.7 L142.2 97.3 L142.2 102.7 L141.7 103.3 L93.0 103.3 L92.3 102.3Z" style="animation-delay:0.58s"/><path class="ln" pathLength="1" d="M100.3 140.3 L135.0 140.2 L136.0 140.6 L136.8 141.7 L136.9 145.3 L135.7 146.2 L99.7 146.2 L98.9 145.3 L98.9 141.7 L99.3 140.8Z" style="animation-delay:0.65s"/><path class="ln" pathLength="1" d="M74.3 162.3 L75.3 162.2 L79.6 165.3 L79.8 166.0 L73.4 178.7 L70.9 186.7 L70.0 186.8 L65.4 184.0 L65.2 182.0 L66.4 177.7 L69.3 171.1Z" style="animation-delay:0.72s"/><path class="ln" pathLength="1" d="M143.0 162.3 L144.1 162.3 L148.9 170.3 L153.1 180.7 L153.7 183.0 L153.4 184.0 L149.3 186.2 L148.3 186.8 L147.7 186.4 L145.1 178.3 L138.8 166.0 L139.0 165.3Z" style="animation-delay:0.79s"/><path class="ln" pathLength="1" d="M165.4 148.0 L166.3 147.8 L167.7 148.4 L176.7 155.0 L186.5 161.3 L186.4 162.0 L182.3 164.6 L181.3 164.8 L179.7 164.1 L176.3 162.0 L162.3 151.9 L161.5 150.7Z" style="animation-delay:0.86s"/><path class="ln" pathLength="1" d="M52.3 147.7 L57.0 150.6 L56.8 151.3 L44.0 160.9 L39.0 164.0 L37.0 164.7 L32.1 162.0 L32.0 161.3 L34.7 160.0Z" style="animation-delay:0.94s"/></svg></div>
     <h1>三信家商餐飲科訂貨系統</h1>
@@ -1208,7 +1240,7 @@
 <div id="app" class="hidden">
   <header>
     <div class="wrap">
-      <div><h1><span id="hdrLogo" class="hdr-logo" title="三信家商"></span><span class="hdr-title">三信家商餐飲科訂貨系統</span></h1><div class="who" id="who"></div></div>
+      <div><h1><span id="hdrLogo" class="hdr-logo" title="三信家商"></span><span class="hdr-title">三信家商餐飲科訂貨系統</span></h1><div style="display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center"><div class="who" id="who"></div><span class="fs-sw noprint" role="group" aria-label="字的大小"><span class="fs-t">字</span><button type="button" data-fs="s">小</button><button type="button" data-fs="m">中</button><button type="button" data-fs="l">大</button></span></div></div>
       <div class="nav-fold noprint"><span id="navCur"></span><button type="button" id="navPin" class="hidden" title="以後都展開，不再自動收起">📌 一直展開</button><button type="button" id="navFold" title="把上方選單收起來／打開">▲ 收起選單</button></div>
       <nav id="nav">
         <!-- 常用的放外面；管理者其他功能收在下拉選單（🗂 訂單、📈 報表、🥕 食材、✨ 更多）。整組都看不到時，下拉選單自己藏起來 -->
@@ -1216,6 +1248,7 @@
         <button type="button" data-view="viewMine">📋 我的訂單</button>
         <button type="button" data-view="viewLessons">📅 我的課<span id="lessonCount" class="badge-count hidden"></span></button>
         <button type="button" id="todayNav" class="admin-only hidden">📌 今天<span id="todayCount" class="badge-count hidden"></span></button>
+        <button type="button" data-view="viewProblems" class="admin-only hidden">🔎 問題<span id="probCount" class="badge-count hidden"></span></button>
         <button type="button" data-view="viewCrewLook" class="crew-only hidden">🏅 課表料單</button>
         <button type="button" id="boardNav" class="hidden" title="專業教室使用狀態（另開分頁，不用登入；網址可以傳到平板）">🏫 教室看板</button>
         <div class="ngrp"><button type="button" class="ngrp-h">🗂 訂單 ▾</button><div class="ngrp-m">
@@ -1254,6 +1287,7 @@
   <main class="wrap">
     <div id="globalMsg"></div>
     <div id="cdBox" class="noprint"></div>
+    <div id="seasonTip" class="noprint"></div>
     <div id="todayChip" class="noprint" style="margin:0 0 8px"></div>
 
     <!-- 訂貨 -->
@@ -1273,8 +1307,8 @@
         </div>
         <div id="tplMsg" class="small" style="margin-top:6px"></div>
       </div>
-      <div class="panel hidden" id="bjPanel">
-        <h2>📚 丙級題庫 <span class="muted small" style="font-weight:normal">選題號，整題的材料自動乘以組數帶入</span></h2>
+      <details class="panel hidden" id="bjPanel">
+        <summary style="cursor:pointer"><h2>📚 丙級題庫 <span class="muted small" style="font-weight:normal">選題號，整題的材料自動乘以組數帶入</span></h2></summary>
         <div class="tpl-row">
           <div><label for="bjCat">類別</label><select id="bjCat" style="width:auto"></select></div>
           <div><label for="bjProj">題目</label><select id="bjProj"></select></div>
@@ -1283,7 +1317,7 @@
         </div>
         <div id="bjPeek" class="small muted" style="margin-top:6px"></div>
         <div id="bjMsg" class="small" style="margin-top:6px"></div>
-      </div>
+      </details>
       <div class="panel" id="importPanel">
         <h2>從檔案帶入 <span class="muted small" style="font-weight:normal">Excel、Word、紙本拍照、PDF</span></h2>
         <div class="tpl-row">
@@ -1302,7 +1336,7 @@
       </div>
       <div class="panel">
         <h2>上課資訊</h2>
-        <label class="small" style="display:flex;gap:6px;align-items:center;margin:0 0 8px"><input type="checkbox" id="fReturn" style="width:auto"> 🔁 這張是<b>還料</b>（還別的老師借的材料，不是上課用）</label>
+        <label class="small" style="display:flex;gap:6px;align-items:center;margin:0 0 8px"><input type="checkbox" id="fReturn" style="width:auto"> <span>🔁 這張是<b>還料</b>（還別的老師借的材料，不是上課用）</span></label>
         <div id="returnBox" class="grid2 hidden" style="margin-bottom:8px">
           <div><label for="fReturnTo">還給哪位老師 <span class="req">*</span></label><select id="fReturnTo"></select></div>
           <div><label for="fReturnWhy">原因（選填）</label><input id="fReturnWhy" type="text" maxlength="40" placeholder="例：10/27 301 班借 2 包低筋麵粉"></div>
@@ -1747,6 +1781,14 @@
       </details>
     </section>
     <!-- 📜 老師操作紀錄 -->
+    <section id="viewProblems" class="hidden">
+      <div class="panel noprint">
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><h2 style="margin:0;flex:1 1 200px">🔎 問題總整理</h2><button type="button" class="btn ghost small" id="pbLoad">⟳ 重新檢查</button></div>
+        <div class="muted small" id="pbAt" style="margin-top:4px">從上往下處理就好。處理好的按「✓ 處理好了」，這裡就不再列。</div>
+        <div id="pbMsg"></div>
+      </div>
+      <div id="pbBody"></div>
+    </section>
     <section id="viewTrail" class="hidden">
       <div id="trWrap">
       <div class="panel noprint">
@@ -2489,7 +2531,7 @@
   var reported = {};
   function reportError(fn, message) {
     try {
-      if (fn === 'logClientError' || !message || reported[fn + message]) return;
+      if (fn === 'logClientError' || !message || reported[fn + message] || /SESSION_EXPIRED|MUST_CHANGE_PASSWORD|登入已逾時|請先修改密碼/.test(message)) return;   // 登入逾時只是要重新登入，不算錯誤
       reported[fn + message] = 1;
       var view = (document.querySelector('main section:not(.hidden)') || {}).id || '';
       google.script.run.withFailureHandler(function () {}).logClientError(token, fn, String(message).slice(0, 300), view + '｜' + navigator.userAgent.slice(0, 60));
@@ -2662,7 +2704,7 @@
     return html2canvas(el, { scale: 1.8, backgroundColor: '#ffffff', windowWidth: 820, logging: false,
       onclone: function (doc) {
         var st = doc.createElement('style');
-        st.textContent = printCssText() + '\n[data-pdfcap]{width:' + PDF_W + 'px!important;margin:0!important;box-shadow:none!important;zoom:1!important}';
+        st.textContent = printCssText() + '\n[data-pdfcap]{width:' + PDF_W + 'px!important;margin:0!important;box-shadow:none!important;zoom:1!important}#app>main{zoom:1!important}';
         doc.head.appendChild(st);
         var c = doc.querySelector('[data-pdfcap]');
         c.classList.remove('vcollapsed');
@@ -3196,23 +3238,34 @@
       (x[2] ? '<b style="color:#b91c1c">⚠️ 先顧人身安全，再按送出！</b>' : '<b>👉 先這樣做</b>') +
       '<ol style="margin:6px 0 0 18px;padding:0;line-height:1.7">' + x[3].map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ol></div>';
   }
-  $('sosBtn').addEventListener('click', function () {
-    var p = ask('', '🆘 送出，通知管理者', { html: '<div style="text-align:left"><b style="font-size:18px">🆘 臨時狀況</b><div class="muted small" style="margin:4px 0 10px">送出後管理者會收到 LINE 通知，警示燈亮紅燈，處理好之前不會熄。</div>' +
-      '<label for="sosKind">是什麼狀況？</label><select id="sosKind" style="width:100%;font-size:16px">' + SOS_K.map(function (k) { return '<option value="' + esc(k[0]) + '">' + k[1] + ' ' + esc(k[0]) + '</option>'; }).join('') + '</select>' +
-      '<div id="sosTip">' + sosTips(SOS_K[0][0]) + '</div>' +
+  $('sosBtn').addEventListener('click', sosOpen);
+  function sosOpen() {
+    var p = ask('', '🆘 送出，通知管理者', { html: '<div style="text-align:left"><b style="font-size:18px">🆘 臨時狀況</b><div class="muted small" style="margin:4px 0 10px">送出後會馬上通知管理者，警示燈亮紅燈，處理好之前不會熄。用選的、用寫的都可以，也可以兩個都填。</div>' +
+      '<label for="sosKind">是什麼狀況？</label><select id="sosKind" style="width:100%;font-size:16px"><option value="">（請選擇，或直接在下面寫）</option>' + SOS_K.map(function (k) { return '<option value="' + esc(k[0]) + '">' + k[1] + ' ' + esc(k[0]) + '</option>'; }).join('') + '</select>' +
+      '<div id="sosTip"></div>' +
       '<label for="sosText" style="margin-top:10px;display:block">說明一下：在哪間教室、發生什麼事、需要什麼幫忙</label><textarea id="sosText" rows="3" maxlength="200" style="width:100%" placeholder="例如：中一教室 第3節 學生手被燙到，已經沖水，請健康中心來看"></textarea></div>' });
-    $('sosKind').onchange = function () { $('sosTip').innerHTML = sosTips(this.value); };
+    $('sosKind').onchange = function () { $('sosTip').innerHTML = this.value ? sosTips(this.value) : ''; };
     p.then(function (ok) {
       if (!ok) return;
       var k = $('sosKind').value, t = String($('sosText').value || '').trim();
-      if (!t) { notice('請寫一下在哪裡、發生什麼事，管理者才知道怎麼幫忙。'); return; }
+      if (!k && !t) { notice('請選是什麼狀況，或寫一下發生什麼事，管理者才知道怎麼幫忙。').then(sosOpen); return; }
+      if (!k) k = '其他';
       call('sendSos', token, k, t).then(function (r) {
         ask('', '知道了', { okOnly: true, html: '<div style="text-align:left"><b style="font-size:18px">✅ 已經通知管理者' + (r && r.pushed ? '（LINE 也傳過去了）' : '') + '</b>' +
           '<div class="muted small" style="margin-top:4px">管理者處理好之前，警示燈會一直亮著。等待的時候：</div>' + sosTips(k) + '</div>' });
       }).catch(function (err) { notice('送不出去：' + err.message + '\n很急的話請直接打電話。'); });
     });
-  });
+  }
 
+  // 🔠 字的大小：小（原本的）／中／大，記在這台裝置
+  function fsSet(k, save) {
+    if (k !== 'm' && k !== 'l') k = 's';
+    document.body.setAttribute('data-fs', k);
+    Array.prototype.forEach.call(document.querySelectorAll('.fs-sw button'), function (b) { var on = b.getAttribute('data-fs') === k; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+    if (save) try { localStorage.setItem('ckOrder.fs', k); } catch (e) {}
+  }
+  document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('.fs-sw button'); if (b) fsSet(b.getAttribute('data-fs'), true); });
+  (function () { var k = ''; try { k = localStorage.getItem('ckOrder.fs') || ''; } catch (e) {} fsSet(k); })();
   function setupApp() {
     $('who').textContent = data.account + (data.student ? '（' + data.student + '）' : '') + (data.isAdmin ? '（管理者）' : data.crewOrder ? '（校隊・代訂）' : '') + ' 已登入';
     $('who').removeAttribute('data-base');
@@ -3334,8 +3387,9 @@
     loadMyStats(false);
     wishLoad(false);
     if (data.isAdmin) badgeFeedLogin();
-    if (data.isAdmin && data.menuSeason !== undefined && menuSeasonOld(data.menuSeason)) setTimeout(function () { notice('🎨 ' + menuSeasonMsg()); }, 6000);   // 季節換了：提醒換 LINE 選單圖
+    if (data.isAdmin && data.menuSeason !== undefined && menuSeasonOld(data.menuSeason)) seasonTip();   // 季節換了：上面放一條小提示（不跳視窗擋住畫面）
     if (data.isAdmin) setTimeout(adminPrefetch, 1500);
+    if (data.isAdmin) setTimeout(function () { if (data && data.isAdmin && !PB) pbLoad(true); }, 15000);   // 🔎 問題：背景先算好，選單顯示幾件
     if (data.isAdmin) setTimeout(function () { tdShow(true); }, 2500);   // 📌 今天要做的事
     if (data.isAdmin) setTimeout(wrAutoSaveLastWeek, 20000);   // 等常用的載入完再做
   }
@@ -4941,6 +4995,102 @@
       .catch(function (e) { msg('odMsg', 'error', e.message); }).then(function () { setBusy(b, false); });
   });
 
+  // =================== 🔎 問題總整理（管理者）===================
+  var PB = null, pbBusy = false;
+  function pbLines(x, done) { return x.lines.filter(function (l) { return (l.st.charAt(0) === 'd') === !!done; }); }
+  function pbCount() { var n = 0; PB.groups.forEach(function (g) { g.items.forEach(function (x) { if (pbLines(x).length) n++; }); }); return n; }
+  function pbBadge() { var n = PB ? pbCount() : 0, el = $('probCount'); el.textContent = n; el.classList.toggle('hidden', !n); }
+  function pbLoad(bg) {
+    if (pbBusy) return;
+    pbBusy = true;
+    if (!bg) { if (PB) pbRender(); else $('pbBody').innerHTML = skeleton(4); setBusy($('pbLoad'), true, '檢查中…'); }
+    BG_CALL = !!bg;
+    var p = call('adminGetProblems', token); BG_CALL = false;
+    p.then(function (r) { PB = r; pbRender(); if (!bg || r.bad.length) msg('pbMsg', r.bad.length ? 'error' : '', r.bad.length ? '這幾項檢查不了，等一下再按「重新檢查」：\n' + r.bad.join('\n') : ''); })
+      .catch(function (e) { if (bg) return; if (!PB) $('pbBody').innerHTML = ''; msg('pbMsg', 'error', '讀取失敗：' + e.message); })
+      .then(function () { pbBusy = false; setBusy($('pbLoad'), false); });
+  }
+  function pbItem(g, x, gi, i, done) {
+    var L = pbLines(x, done), key = 'data-g="' + gi + '" data-i="' + i + '"', asked = L.map(function (l) { return l.st.charAt(0) === 'a' ? l.st.slice(1) : ''; }).sort().pop();
+    var btn = function (a, t, c) { return '<button type="button" class="btn small ' + (c || 'secondary') + '" data-pb="' + a + '" ' + key + '>' + t + '</button>'; };
+    var b = done ? btn('undo', '↩ 放回來', 'ghost') : g.k === 'resch' ? btn('rsok', '✓ 同意調課', '') + btn('rsno', '✗ 不同意') + btn('open', '看料單', 'ghost')
+      : g.k === 'chg' ? btn('copy', '📋 複製給廠商', '') + btn('sheet', '打開 ② 訂貨單') + btn('done', '✓ 處理好了', 'ghost')
+      : btn('ask', '💬 問老師', '') + (x.no ? btn('open', '看料單') : '') + btn('done', '✓ 處理好了', 'ghost');
+    return '<div class="pb-i"><div class="t">' + (g.k === 'chg' ? esc(x.vendor) + '　' + shortDate(x.wk) + '～' + shortDate(x.to) : (x.who ? esc(x.who) + ' 老師' : '') + (x.title ? '　' + esc(x.title) : '')) +
+      (asked && !done ? '<span class="asked">💬 ' + Number(asked.slice(0, 2)) + '/' + Number(asked.slice(2)) + ' 問過了</span>' : '') + '</div><ul>' +
+      L.map(function (l) { return '<li>' + esc(l.t) + (l.late ? ' <span class="late">已過截止</span>' : '') + '</li>'; }).join('') + '</ul><div class="pb-b">' + b + '</div></div>';
+  }
+  function pbRender() {
+    pbBadge();
+    var n = pbCount(), doneHtml = '', doneN = 0;
+    $('pbAt').innerHTML = (n ? '還有 <b>' + n + '</b> 件要處理，從上往下做就好。' : '🎉 目前沒有要處理的。') + '（' + esc(PB.at) + ' 檢查的）';
+    $('pbBody').innerHTML = PB.groups.map(function (g, gi) {
+      var h = '', c = 0;
+      g.items.forEach(function (x, i) {
+        if (pbLines(x).length) { c++; h += pbItem(g, x, gi, i); }
+        if (pbLines(x, true).length) { doneN++; doneHtml += pbItem(g, x, gi, i, true); }
+      });
+      return '<div class="panel pb-g"><h3>' + g.icon + ' ' + esc(g.title) + '<span class="pb-n' + (c ? '' : ' zero') + '">' + (c || '✓') + '</span></h3>' + (c ? '<div class="muted small" style="margin-bottom:8px">' + esc(g.hint) + '</div>' + h : '<div class="muted small">沒有問題</div>') + '</div>';
+    }).join('') + (doneN ? '<details class="panel pb-g"><summary>✓ 處理好的 ' + doneN + ' 件（按錯可以放回來）</summary>' + doneHtml + '</details>' : '');
+  }
+  function pbAskText(g, x) {
+    var L = pbLines(x), head = x.who + ' 老師您好，';
+    if (g.k === 'noorder') return head + '這幾堂課還沒有訂貨：\n' + L.map(function (l) { return '・' + l.t; }).join('\n') + '\n\n' +
+      (L.some(function (l) { return !l.late; }) ? '請在 ' + PB.deadline + ' 前上網訂貨；' : '已經過了截止時間，要用材料請直接跟我說；') + '不用訂貨的話，請在「我的課」按「不用訂貨」。';
+    return head + '想跟您確認 ' + x.title + ' 的料單：\n' + L.map(function (l) { return '・' + l.t.replace(/^🚩\s*/, '').replace('標了異常：', '：').replace(/^：/, ''); }).join('\n') + '\n\n請問這樣對嗎？要改的話請跟我說，謝謝。';
+  }
+  function pbVendorText(x) { return '【' + x.vendor + '】臨時異動（' + shortDate(x.wk) + '～' + shortDate(x.to) + '）\n' + pbLines(x).map(function (l) { return '・' + l.say; }).join('\n') + '\n麻煩您，謝謝！'; }
+  function pbSet(ids, st) { PB.groups.forEach(function (g) { g.items.forEach(function (x) { x.lines.forEach(function (l) { if (ids.indexOf(l.id) >= 0) l.st = st; }); }); }); pbRender(); }
+  function pbMd() { var d = new Date(); return ('0' + (d.getMonth() + 1)).slice(-2) + ('0' + d.getDate()).slice(-2); }
+  function pbMark(L, kind) {   // 畫面先變，背景再存
+    var ids = L.map(function (l) { return l.id; }), was = L.map(function (l) { return l.st; });
+    pbSet(ids, kind ? kind + pbMd() : '');
+    call('adminProbMark', token, ids, kind).catch(function (er) { L.forEach(function (l, i) { l.st = was[i]; }); pbRender(); msg('pbMsg', 'error', '沒有存成功，請再按一次：' + er.message); });
+  }
+  // 問老師：不用官方帳號傳（會算則數），複製文字或打開自己的 LINE 選老師
+  function pbAsk(g, x) { pbTell(x.who, '問', pbAskText(g, x), pbLines(x)); }
+  function pbTell(who, verb, text, L) {
+    var x = { who: who };
+    var p = ask('', '📋 複製文字', { noText: '關閉', html: '<div style="text-align:left"><b>' + verb + ' ' + esc(x.who) + ' 老師</b><div class="muted small">自己傳給老師，不算 LINE 則數。文字可以改。</div>' +
+      '<textarea id="pbText" rows="9" style="width:100%;margin-top:8px;font-size:16px;box-sizing:border-box"></textarea><button type="button" class="btn secondary small" id="pbShare" style="margin-top:6px">💬 用我的 LINE 傳（手機）</button></div>' });
+    $('pbText').value = text;
+    $('pbShare').onclick = function () { window.open('https://line.me/R/share?text=' + encodeURIComponent($('pbText').value), '_blank', 'noopener'); $('askNo').click(); if (L) pbMark(L, 'a'); };
+    p.then(function (ok) {
+      if (!ok) return;
+      copyText($('pbText').value).then(function () { if (L) pbMark(L, 'a'); msg('pbMsg', 'ok', '✔ 已複製，請貼給 ' + x.who + ' 老師。'); }, function () { msg('pbMsg', 'error', '這個瀏覽器不能自動複製，請長按文字自己複製。'); });
+    });
+  }
+  $('pbLoad').addEventListener('click', function () { pbLoad(false); });
+  $('pbBody').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-pb]'); if (!b || !PB) return;
+    var g = PB.groups[b.getAttribute('data-g')], x = g.items[b.getAttribute('data-i')], a = b.getAttribute('data-pb');
+    if (a === 'ask') { pbAsk(g, x); return; }
+    if (a === 'copy') { copyText(pbVendorText(x)).then(function () { b.textContent = '✔ 已複製，可以貼到 LINE'; setTimeout(function () { b.textContent = '📋 複製給廠商'; }, 3000); }, function () { msg('pbMsg', 'error', '這個瀏覽器不能自動複製。'); }); return; }
+    if (a === 'open') {
+      $('sFrom').value = $('sTo').value = x.date; $('sTeacher').value = ''; $('sStatus').value = ''; $('sKeyword').value = x.no;
+      show('viewSummary'); loadSummary(); return;
+    }
+    if (a === 'sheet') {
+      show('viewVendor'); $('vFrom').value = x.wk; $('vTo').value = x.to;
+      $('vKind').value = 'order'; $('vKind').dispatchEvent(new Event('change')); vTabSel = x.vendor; $('vLoad').click(); return;
+    }
+    if (a === 'done' || a === 'undo') {
+      pbMark(pbLines(x, a === 'undo'), a === 'done' ? 'd' : '');
+      return;
+    }
+    if (a === 'rsok' || a === 'rsno') {
+      ask(x.who + ' 老師\n' + x.title + '\n' + x.lines[0].t + '\n\n' + (a === 'rsok' ? '同意調課嗎？系統會改好料單。' : '不同意這個調課嗎？'), a === 'rsok' ? '✓ 同意調課' : '✗ 不同意').then(function (ok) {
+        if (!ok) return;
+        setBusy(b, true, '處理中…');
+        call('adminProbResch', token, x.req, a === 'rsok').then(function (r) {
+          var t = x.lines[0].t.replace(/\s*⚠️.*$/, ''); x.lines = []; pbRender(); msg('pbMsg', 'ok', r.msg); pbLoad(true);
+          if (/記得跟老師說/.test(r.msg)) pbTell(x.who, '告訴', x.who + ' 老師您好，您申請的調課：\n' + x.title + '\n' + t + '\n\n' + (a === 'rsok' ? '已經同意了，料單也改好了。' : '這次沒有辦法同意，再請您跟我討論，謝謝。'));
+        })
+          .catch(function (er) { setBusy(b, false); msg('pbMsg', 'error', er.message); });
+      });
+    }
+  });
+
   // 📌 今天要做的事：管理者登入就跳出來（還有沒做完的才跳；選單「📌 今天」隨時可以再看）
   var tdTasks = null;
   var TD_ST = { done: ['✅', '已確定叫貨', '#15803d'], part: ['🟡', '有一部分還沒確定', '#b45309'], draft: ['📝', '還是草稿，沒按「確定叫貨」', '#b45309'], none: ['⏳', '還沒叫', '#b91c1c'] };
@@ -6132,7 +6282,7 @@
   });
   function show(view, note) {
     setTimeout(unsentPill, 0);
-    ['viewOrder', 'viewDone', 'viewMine', 'viewWish', 'viewBadges', 'viewGames', 'viewAchieve', 'viewReport', 'viewLessons', 'viewSummary', 'viewCost', 'viewVendor', 'viewSchedule', 'viewPending', 'viewSettings', 'viewCrew', 'viewCrewLook', 'viewTrail', 'viewItems', 'viewPrint', 'viewEditReport', 'viewPassword', 'viewQuick', 'viewSign'].forEach(function (v) {
+    ['viewOrder', 'viewDone', 'viewMine', 'viewWish', 'viewBadges', 'viewGames', 'viewAchieve', 'viewReport', 'viewLessons', 'viewSummary', 'viewCost', 'viewVendor', 'viewSchedule', 'viewPending', 'viewSettings', 'viewCrew', 'viewCrewLook', 'viewProblems', 'viewTrail', 'viewItems', 'viewPrint', 'viewEditReport', 'viewPassword', 'viewQuick', 'viewSign'].forEach(function (v) {
       $(v).classList.toggle('hidden', v !== view);
     });
     Array.prototype.forEach.call(document.querySelectorAll('#nav button[data-view]'), function (b) {
@@ -6164,6 +6314,7 @@
     if (view === 'viewCrew') crewOpen();
     if (view === 'viewCrewLook') crewLookOpen();
     if (view === 'viewTrail') recOpen();
+    if (view === 'viewProblems') pbLoad(false);
     if (view === 'viewItems') itemsOpen();
     if (view === 'viewVendor' && !$('vFrom').value) setVendorWeek(1);   // 預設：下週一到下週五
   }
@@ -7683,12 +7834,12 @@
       if (!o.archived && (o.canCancel || o.status === '已取消')) buttons += '<button type="button" class="btn ghost small" data-act="delete" data-no="' + esc(o.orderNo) + '" title="從我的訂單刪掉（無法復原）">🗑 刪除</button>';
     }
     if (opts.admin && !o.archived) {
-      buttons += '<select data-act="status" data-no="' + esc(o.orderNo) + '" class="' + stClass(o.status) + '" style="width:auto">' + data.statuses.map(function (s) {
-        return '<option style="' + stStyle(s) + '"' + (s === o.status ? ' selected' : '') + '>' + esc(s) + '</option>';
-      }).join('') + (data.statuses.indexOf(o.status) < 0 ? '<option selected disabled>' + esc(o.status) + '</option>' : '') + '</select>';
       var no = esc(o.orderNo);
-      buttons += '<details class="more noprint"><summary class="btn ghost small">⋯ 更多</summary><div>' +
-        '<button type="button" class="btn ghost small" data-act="edit" data-no="' + no + '">✏️ 修改明細</button>' +
+      var stSel = '<label class="small" style="display:flex;align-items:center;gap:6px;margin:0">狀態 <select data-act="status" data-no="' + esc(o.orderNo) + '" class="' + stClass(o.status) + '" style="width:auto">' + data.statuses.map(function (s) {
+        return '<option style="' + stStyle(s) + '"' + (s === o.status ? ' selected' : '') + '>' + esc(s) + '</option>';
+      }).join('') + (data.statuses.indexOf(o.status) < 0 ? '<option selected disabled>' + esc(o.status) + '</option>' : '') + '</select></label>';
+      buttons += '<button type="button" class="btn ghost small noprint" data-act="edit" data-no="' + no + '" >✏️ 修改明細</button>' +
+        '<details class="more noprint"><summary class="btn ghost small">⋯ 更多</summary><div>' + stSel +
         '<button type="button" class="btn ghost small" data-act="career" data-no="' + no + '">' + (o.career ? '🎓 取消生涯實作' : '🎓 標成生涯實作（另外叫料）') + '</button>' +
         (o.status !== '已取消' ? '<button type="button" class="btn danger small" data-act="return" data-no="' + no + '">↩ 退單給老師</button>' : '') +
         '<button type="button" class="btn small ' + (o.flag ? 'danger' : 'ghost') + '" data-act="flag" data-no="' + no + '" title="標記這張訂單有問題，之後方便查看（不影響叫貨）">⚠ ' + (o.flag ? '異常（改／解除）' : '標記整張異常') + '</button>' +
@@ -7704,7 +7855,6 @@
         (opts.admin && o.itemFlags && Object.keys(o.itemFlags).length ? '<span class="badge unprinted noprint">⚠ 食材異常 ' + Object.keys(o.itemFlags).length + ' 項</span> ' : '') +
         (opts.admin && o.dup && o.dup.length ? '<span class="badge bad noprint" title="同一位老師、同一天、同一時段、同一班還有：' + esc(o.dup.join('、')) + '">⚠ 可能重複（跟 ' + esc(o.dup.join('、')) + '）</span> ' : '') +
         (opts.admin && o.qtyWarn && o.status !== '已取消' ? '<span class="badge warn noprint" title="跟這項食材以前的訂單比，數量或單位不太一樣，請確認是不是打錯">⚠ 數量要確認 ' + o.qtyWarn + ' 項</span> ' : '') +
-        (opts.admin && fewItems(o) ? '<span class="badge warn noprint" title="這張訂單的食材只有 ' + fewItems(o) + ' 項（' + FEW_ITEMS + ' 項以下），請確認老師是不是漏訂">⚠ 食材數量過少請確認（' + fewItems(o) + ' 項）</span> ' : '') +
         (edits.length ? '<span class="badge edited">已修改 ' + edits.length + ' 次</span> ' : '') + (opts.admin ? printBadge(o) : '') + statusBadge(o.status) + (opts.admin && o.deleted ? ' <span class="badge bad" title="' + esc(o.deleted.by + ' ' + o.deleted.time) + '">老師已刪除</span>' : '') + '</span></div>' +
       '<div class="info">' + esc(info) + '<br>' + esc(who) + '・' + esc(o.orderNo) + '・送出 ' + esc(o.submitted) +
         (opts.admin && o.reviewer ? '・審核：' + esc(o.reviewer) : '') + '</div>' +
@@ -8014,8 +8164,6 @@
   SPECIAL[DUPS] = { label: '⚠ 可能重複', test: function (o) { return !!(o.dup && o.dup.length); } };
   var ODDQTY = '__oddqty';
   SPECIAL[ODDQTY] = { label: '⚠ 數量要確認', test: function (o) { return o.status !== '已取消' && !!o.qtyWarn; } };
-  var FEWITEMS = '__few';
-  SPECIAL[FEWITEMS] = { label: '⚠ 食材數量過少', test: function (o) { return !!fewItems(o); } };
   var RETURNS = '__return';
   SPECIAL[RETURNS] = { label: '🔁 還料單', test: function (o) { return String(o.project || '').indexOf(RETURN_TAG) === 0; } };
   function stLabel(st) { return SPECIAL[st] ? SPECIAL[st].label : st; }
@@ -10955,13 +11103,6 @@
   // 列印請料單
   // ------------------------------------------------------------------
   var TOOL = '器具';
-  // 食材只有 5 項以下的訂單：只在管理者這邊提醒（器具、已取消的品項不算；還料單、取消的訂單、飲調不提醒）
-  var FEW_ITEMS = 5;
-  function fewItems(o) {
-    if (!o || o.status === '已取消' || String(o.project || '').indexOf(RETURN_TAG) === 0 || /飲調/.test(o.dept || '')) return 0;   // 飲調常常只訂幾樣水果，不提醒
-    var n = (o.items || []).filter(function (it) { return it.id !== TOOL && it.status !== '已取消'; }).length;
-    return n > 0 && n <= FEW_ITEMS ? n : 0;
-  }
   var lastSubmitted = null;
   var printing = [], printBack = 'viewMine', printScroll = 0;
   function formatOf(o) { return o.dept === '烘焙' ? 'bake' : o.dept === '中餐' || o.dept === '日料' ? 'chinese' : 'teacher'; }
@@ -13331,21 +13472,22 @@
         var tstr = nw.getFullYear() + '/' + p2(nw.getMonth() + 1) + '/' + p2(nw.getDate()) + ' ' + p2(nw.getHours()) + ':' + p2(nw.getMinutes());
         pState.vstate[v] = { status: res.status, time: tstr, by: data.account };
         pState.dirty[v] = false;
+        if (res.wait !== undefined) pState.wait = res.wait;   // 還有幾張待處理：確定完重新算
         pDraftSave();   // 這家存好了：暫存裡拿掉（全部都存好就整個清掉）
         delete pState.gone[v];
         pState.rows.forEach(function (r) { if (r.vendor === v) delete r.flag; });
         renderPurchase();
         msg('vendorMsg', 'ok', confirm
           ? '✅ ' + v + ' 已確定叫貨（' + res.saved + ' 筆，' + tstr + ' 存好）。' + (res.orders ? res.orders + ' 張訂單的廠商都確定了，改成「已叫貨」。' : '') +
-            (res.notify ? '　LINE：' + res.notify.line : '') +
-            (mail && res.mailed ? (/^已 Email/.test(res.mailed) ? '\n📧 ' + res.mailed + '。' : '\n⚠️ ' + res.mailed + '，請改用傳真。') : '') + '\n要給廠商的單子：「要產生」選「叫貨單」→「產生」。'
+            (res.notify ? res.notify.line : '') +
+            (mail && res.mailed ? (/^已 Email/.test(res.mailed) ? '\n📧 ' + res.mailed + '。' : '\n⚠️ ' + res.mailed + '，請改用傳真。') : '') + '\n要給廠商的單子：按上面的「③ 叫貨單」。'
           : v + ' 已先儲存（草稿，' + tstr + '），訂單狀態沒有改，也沒有通知。改完再按「確定 ' + v + ' 叫貨」。');
       }).catch(function (e) { msg('vendorMsg', 'error', '儲存失敗：' + e.message); setBusy(btn, false); });
     };
     if (!confirm) { go(); return; }
     ask('', '確定叫貨', { noText: '再檢查一下', html: '<div class="info-check"><h3>確定 ' + esc(v) + ' ' + esc(rangeText(pState.from, pState.to)) + ' 的叫貨？</h3>' +
       '<div style="line-height:1.8">' + pSummary(v) + '</div>' +
-      '<div class="muted small" style="margin-top:8px">確定後：叫貨紀錄存到試算表「叫貨紀錄」分頁，並用 LINE 傳摘要給你。訂單裡每家廠商都確定了，那張訂單才會改成「已叫貨」（老師就不能再改）。之後還可以再修改、再確定。</div>' +
+      '<div class="muted small" style="margin-top:8px">確定後：叫貨紀錄存到試算表「叫貨紀錄」分頁，並傳一則摘要到你的手機（Bark）。訂單裡每家廠商都確定了，那張訂單才會改成「已叫貨」（老師就不能再改）。之後還可以再修改、再確定。</div>' +
       (vc.email ? '<label style="display:block;margin-top:10px;text-align:left"><input type="checkbox" id="pMailV" checked> 📧 確定後直接 Email 叫貨單給廠商（' + esc(vc.email) + '）</label>'
         : '<div class="muted small" style="margin-top:8px">💡 在叫貨單上方「✎ 修改」填廠商的 Email，以後確定時就能直接寄給廠商。</div>') + '</div>' }).then(function (ok) { mail = !!($('pMailV') && $('pMailV').checked); if (ok) go(); });
   }
@@ -15163,9 +15305,10 @@
     var outDate = fileDate && $('fDate').value !== fileDate;
     saveDraft(); renderCart(); renderResults();
     var nFood = picked.filter(function (r) { return !r.tool; }).length, nTool = picked.length - nFood;
+    var left = imp.rows.filter(function (r) { return !r.on && !r.tool && (r.name || r.src); }).map(function (r) { return r.name || r.src; });   // 沒勾選、沒有加進去的
     if (imp.kind === 'text') { $('impTypeText').value = ''; $('impTypeBox').classList.add('hidden'); try { localStorage.removeItem('ckOrder.typed'); } catch (e) {} }
     imp = null; renderImport();
-    msg('impMsg', 'ok', '已' + (act === 'replace' ? '帶入' : '加入') + ' ' + nFood + ' 項食材' + (nTool ? '、' + nTool + ' 項器具' : '') + '。請檢查訂購清單和上課資訊後再送出。' +
+    msg('impMsg', left.length ? 'warn' : 'ok', (left.length ? '⚠ 有 ' + left.length + ' 項沒有加進去：' + left.join('、') + '\n需要的話，請在下面「選擇食材」搜尋，或再打一次並勾選。\n' : '') + '已' + (act === 'replace' ? '帶入' : '加入') + ' ' + nFood + ' 項食材' + (nTool ? '、' + nTool + ' 項器具' : '') + '。請檢查訂購清單和上課資訊後再送出。' +
       (newUnits.length ? '（新單位「' + newUnits.join('、') + '」會送管理者審核）' : '') +
       (outDate ? '（檔案上的日期 ' + fileDate + ' 不在可訂貨的範圍，請重新選上課日期）' : ''));
     confirmImportedInfo(outDate ? fileDate : '');
@@ -16467,6 +16610,14 @@
         $('fProject').value = o.project; readInfo(); saveDraft();
         msg('orderMsg', 'info', '已帶入 ' + shortDate(x.date) + ' ' + x.session + '「' + x.course + '」，實作項目先帶上次的「' + o.project + '」，不一樣請修改。');
       }
+      // 科別、組數還空著：也帶上次的
+      var got = [];
+      if (!$('fDept').value && o.dept) { $('fDept').value = o.dept; if ($('fDept').value) { got.push('科別「' + $('fDept').value + '」'); $('fDept').dispatchEvent(new Event('change', { bubbles: true })); } }
+      if (!$('fGroups').value.trim() && o.groups) { $('fGroups').value = o.groups; got.push(o.groups + ' 組'); $('fGroups').dispatchEvent(new Event('change', { bubbles: true })); }
+      if (got.length) {
+        readInfo(); saveDraft();
+        msg('orderMsg', 'info', '已帶入 ' + shortDate(x.date) + ' ' + x.session + '「' + x.course + '」。' + ($('fProject').value.trim() === o.project ? '實作項目「' + o.project + '」、' : '') + got.join('、') + '是照上次的，不一樣請修改。');
+      }
       if (draft.cart.length || draft.tools.length) return;
       lastSuggest = { o: o, x: x };
       var foods = o.items.filter(function (it) { return it.id !== TOOL && it.status !== '已取消'; }).length;
@@ -16804,6 +16955,13 @@
   var SEASON_NAME = { xmas: '🎄 聖誕版', newyear: '🎆 新年版', '': '一般版' };
   /** LINE 選單圖是不是舊季節的（ms：伺服器記的 MENU_SEASON；null＝還沒記過，季節期間就提醒） */
   function menuSeasonOld(ms) { var t = seasonNow(); return ms == null ? t !== '' : ms !== t; }
+  // 上面一條小提示：按「知道了」今天不再出現；換好選單圖就不會再有
+  function seasonTip() {
+    var k = 'ckOrder.seasonTip', td = isoDate(new Date());
+    try { if (localStorage.getItem(k) === td) return; } catch (e) {}
+    $('seasonTip').innerHTML = '<div class="msg info small" style="display:flex;gap:8px;align-items:center;justify-content:space-between;padding:6px 12px;margin:0 0 8px"><span>🎨 ' + esc(menuSeasonMsg()) + '</span><button type="button" class="btn ghost small" style="flex:none">知道了</button></div>';
+    $('seasonTip').querySelector('button').onclick = function () { $('seasonTip').innerHTML = ''; try { localStorage.setItem(k, td); } catch (e) {} };
+  }
   function menuSeasonMsg() { return '季節換了：LINE 官方帳號選單要換成' + SEASON_NAME[seasonNow()] + '，請到「系統設定」按「設定官方帳號選單」（只要按一次）。'; }
   function seasonNow() {
     var d = new Date(), m = d.getMonth() + 1, md = m * 100 + d.getDate();

@@ -87,6 +87,11 @@
   .hxcard { border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin-top: 10px; background: #fff; }
   .hxcard h3 { margin: 0 0 4px; font-size: 18px; }
   .hxt td, .hxt th { padding: 6px; }
+  .slipwrap .hxt th, .slipwrap .hxt td:first-child { white-space: nowrap; }
+  @media (max-width: 720px) {
+    .slipwrap .hxt.stk td:first-child, .slipwrap .hxt.stk th:first-child { position: sticky; left: 0; background: #fff; z-index: 1; box-shadow: 1px 0 0 var(--line); }
+    .slipwrap .hxt.stk td { white-space: nowrap; }
+  }
   .hxt input { width: 120px; font-size: 16px; padding: 6px; }
   #hxCt { width: 100%; border-collapse: collapse; }
   #hxCt input { width: 100%; min-width: 0; box-sizing: border-box; padding: 9px 10px; }
@@ -182,6 +187,18 @@
   .slipt input { width: 100%; min-width: 56px; padding: 6px; font: inherit; font-size: 16px; }
   .slipt td.w1 { width: 72px; } .slipt td.w2 { width: 90px; }
   .slipt .sn { font-size: 13px; }
+  @media (max-width: 600px) {
+    .paper .ptab, .paper .ptab tbody { display: block; }
+    .paper .ptab tr { display: grid; grid-template-columns: repeat(12, 1fr); gap: 4px 6px; padding: 8px 0; border-bottom: 1px solid #eaecf0; }
+    .paper .ptab tr.ph { display: block; padding: 4px 0; } .paper .ptab tr.ph th { display: none; border: 0; padding: 0; } .paper .ptab tr.ph th.pwt { display: block; }
+    .paper .ptab td { padding: 0; border: 0; width: auto !important; min-width: 0; grid-column: span 6; }
+    .paper .ptab td input { min-width: 0 !important; box-sizing: border-box; }
+    .paper .ptab td[data-lb]::before { content: attr(data-lb); display: block; font-size: 12px; color: var(--muted); }
+    .paper .ptab td.c-n { grid-column: 1 / span 8; grid-row: 1; } .paper .ptab td.c-x { grid-column: 9 / span 4; grid-row: 1; align-self: end; text-align: right; }
+    .paper .ptab td.c-q, .paper .ptab td.c-u, .paper .ptab td.c-w { grid-column: span 4; }
+    .paper .ptab.nowt td.c-q, .paper .ptab.nowt td.c-u { grid-column: span 6; }
+    .paper .ptab td.c-a input { font-weight: 700; }
+  }
   .paper { border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; margin-top: 10px; background: #fcfcfd; }
   .paper .slipt td input[data-pf="name"] { min-width: 140px; }
   .paper.gear { background: #fffaeb; border-color: #fec84b; }
@@ -1738,7 +1755,7 @@
   function slipFromSaved(sv) {
     var sl = { ocr: false, text: '', total: sv.total || '', rows: {}, extras: [] };
     sv.rows.forEach(function (r) {
-      var v = { slipName: r.slipName, qty: isJin(r.unit) && numv(r.qty) !== null ? jinShow(r.qty) : r.qty, unit: r.unit, price: r.price, amount: r.amount, sure: true, code: r.code || '' };
+      var jp = jinPair(r), v = { slipName: r.slipName, qty: jp.qty, unit: jp.unit, price: r.price, amount: r.amount, sure: true, code: r.code || '' };
       if (r.name) sl.rows[r.name] = v; else { v.map = '+'; sl.extras.push(v); }
     });
     if (!sv.rows.length && String(sv.total || '') !== '') sl.totalOnly = true;   // 上次只填合計
@@ -1746,7 +1763,7 @@
     if (sv.rows.length) {
       var pp = [];
       sv.rows.forEach(function (r) {
-        var k = Math.max(0, (Number(r.sheet) || 1) - 1), q = isJin(r.unit) && numv(r.qty) !== null ? jinShow(r.qty) : r.qty;
+        var k = Math.max(0, (Number(r.sheet) || 1) - 1), q = jinPair(r);
         pp[k] = pp[k] || { date: r.date || '', kind: r.kind || '食材', rows: [], cls: r.cls || '', teacher: r.teacher || '', ptotal: r.ptotal || '' };
         if (!pp[k].date && r.date) pp[k].date = r.date;
         if (!pp[k].cls && r.cls) { pp[k].cls = r.cls; pp[k].teacher = r.teacher || ''; }
@@ -1757,7 +1774,7 @@
         if (hasPcs) pp[k].rows.push({ sn: r.name && r.slipName && r.slipName !== r.name ? r.slipName : '', name: r.name || r.slipName || '', qty: r.pcs, unit: r.pcsUnit || '', wt: exact !== null ? exact : pw !== '' ? pw : (Number(r.pcs) ? r4(Number(r.qty) / Number(r.pcs)) : r.qty), wu: r.pwu || r.unit, pb: WG[r.unit] ? r.unit : 'w', price: r.price, amount: r.amount });
         if (hasPcs) { if (W[String(r.pcsUnit || '').trim()]) { var lr = pp[k].rows[pp[k].rows.length - 1], tq = numv(lr.qty), tw0 = numv(lr.wt); if (tq && tw0) lr.tw = String(Math.round(tq * tw0 * 10000) / 10000); } }   // 數量單位是重量、又有總重量：打開時還原總重量（有件數的只放一行：以前會再多放一行「23 斤」，存完重開變兩行）
         else if (pw !== '') pp[k].rows.push({ sn: r.name && r.slipName && r.slipName !== r.name ? r.slipName : '', name: r.name || r.slipName || '', qty: r.qty, unit: r.unit, wt: pw, wu: r.pwu || '公斤', pb: 'u', price: r.price, amount: r.amount });
-        else pp[k].rows.push({ sn: r.name && r.slipName && r.slipName !== r.name ? r.slipName : '', name: r.name || r.slipName || '', qty: q, unit: r.unit, price: r.price, amount: r.amount });
+        else pp[k].rows.push({ sn: r.name && r.slipName && r.slipName !== r.name ? r.slipName : '', name: r.name || r.slipName || '', qty: q.qty, unit: q.unit, price: r.price, amount: r.amount });
       });
       sl.papers = pp.filter(Boolean);
     }
@@ -1784,6 +1801,13 @@
   // 幾斤 → 「1斤3兩」「8兩」「2」（給畫面看，打回來也看得懂）
   // 存起來的斤數打開時：小數一位以內照原樣（1.6），其他（1.1875）是斤兩換算的，顯示「1斤3兩」
   function jinShow(q) { var n = numv(q); return n !== null && Math.abs(n * 10 - Math.round(n * 10)) < 1e-6 ? String(n) : jinText(n); }
+  // 不到一斤的（0.25 斤）：數量 4、單位「兩」，不要變成「4兩」＋「斤」
+  function jinPair(r) {
+    var q = isJin(r.unit) && numv(r.qty) !== null ? jinShow(r.qty) : r.qty, m = String(r.unit || '').trim() === '兩' ? null : String(q === undefined || q === null ? '' : q).match(/^(\d+(?:\.\d+)?)兩$/);
+    return m ? { qty: m[1], unit: '兩' } : { qty: q, unit: r.unit };
+  }
+  // 數量＋單位合起來給人看：「1斤3兩」後面不再加「斤」
+  function qtyUnit(q, u) { q = String(q === undefined || q === null ? '' : q).trim(); return /[斤兩半]/.test(q) ? q : q + (u || ''); }
   function jinText(j) {
     j = Number(j); if (isNaN(j)) return '';
     var jin = Math.floor(j + 1e-9), liang = Math.round((j - jin) * 16 * 100) / 100;
@@ -2125,7 +2149,7 @@
       var e = String(x.expect || '').trim(), m, q = '', u = '', hint = '';
       var lp = slipLatest(x.name) || (cur.b.prices || {})[x.name];
       if ((m = e.match(/^(\d+(?:\.\d+)?)\s*斤(?:\s*(\d+(?:\.\d+)?)\s*兩)?$/))) { q = m[2] ? m[1] + '斤' + m[2] + '兩' : m[1]; u = '斤'; }
-      else if ((m = e.match(/^(\d+(?:\.\d+)?)\s*兩$/))) { q = m[1] + '兩'; u = '斤'; }
+      else if ((m = e.match(/^(\d+(?:\.\d+)?)\s*兩$/))) { q = m[1]; u = '兩'; }
       else if ((m = e.match(/^(\d+(?:\.\d+)?)\s*(\S+)$/))) {
         // 老師用支、個、條、顆訂的：菜商、肉商、海鮮的單子是秤重（台斤），數量不能照叫貨帶，留空讓你照單子打；單位用上次單子的（沒有就斤）
         if (/^[ABD]/.test(cur.b.vendor || '') && !W[m[2]] && !(lp && lp.unit === m[2])) { q = ''; u = lp && lp.unit ? lp.unit : '斤'; hint = '叫 ' + m[1] + ' ' + m[2]; }
@@ -2327,14 +2351,14 @@
         '<div class="paper' + (pp.kind === '器材' ? ' gear' : '') + '"><div class="row" style="align-items:center"><b>📄 第 ' + (i + 1) + ' 張</b>' +
         '<span class="kindsw"><button type="button" data-pk="' + i + '" data-k="食材" class="' + (pp.kind !== '器材' ? 'on' : '') + '">🥬 食材</button><button type="button" data-pk="' + i + '" data-k="器材" class="' + (pp.kind === '器材' ? 'on' : '') + '">🔧 器材</button></span><label class="small">日期 <input type="date" data-pd="' + i + '" value="' + esc(pp.date || '') + '" style="width:auto"></label>' +
         '<span style="flex:1"></span><span class="small">小計 <b data-psub="' + i + '"></b></span>' + (sl.papers.length > 1 ? '<button type="button" class="btn ghost small" data-pdel="' + i + '" title="刪掉這一張">🗑</button>' : '') + '</div>' + clsHead(i, pp) +
-        '<div class="slipwrap"><table class="slipt"><tr><th>品名</th><th>數量</th><th>單位</th>' + (showWt ? '<th><select data-wtmode style="width:auto;font-size:13px;padding:2px;font-weight:700" title="總重量：單上寫「12 隻、總重 10.2 斤」照總重算錢；每單位重量：1 罐／1 包幾 g（規格）"><option value="tot"' + (totMode() ? ' selected' : '') + '>總重量</option><option value="per"' + (totMode() ? '' : ' selected') + '>每單位重量</option></select></th>' : '') + '<th>單價</th><th>金額</th><th></th></tr>' +
+        '<div class="slipwrap"><table class="slipt ptab' + (showWt ? '' : ' nowt') + '"><tr class="ph"><th>品名</th><th>數量</th><th>單位</th>' + (showWt ? '<th class="pwt"><select data-wtmode style="width:auto;font-size:13px;padding:2px;font-weight:700" title="總重量：單上寫「12 隻、總重 10.2 斤」照總重算錢；每單位重量：1 罐／1 包幾 g（規格）"><option value="tot"' + (totMode() ? ' selected' : '') + '>總重量</option><option value="per"' + (totMode() ? '' : ' selected') + '>每單位重量</option></select></th>' : '') + '<th>單價</th><th>金額</th><th></th></tr>' +
         pp.rows.map(function (r, j) {
           var a = function (f, ph, extra) { return '<input data-pi="' + i + '" data-pj="' + j + '" data-pf="' + f + '" value="' + esc(r[f] === undefined || r[f] === null ? '' : String(r[f])) + '" placeholder="' + ph + '"' + (extra || '') + '>'; };
-          return '<tr><td>' + a('name', '品名', ' list="itemList" autocomplete="off" style="min-width:140px"') + pmapHtml(i, j, r.name) + '</td><td class="w2">' + a('qty', r.hint || '數量', ' inputmode="decimal"' + (r.hint ? ' title="老師' + esc(r.hint) + '，單子是秤重的，照單子打幾斤"' : '')) + '</td>' +
-            '<td class="w1">' + a('unit', '單位', ' list="unitList" autocomplete="off"') + '</td>' +
-            (showWt ? '<td class="w2">' + (totMode() ? '<input data-pi="' + i + '" data-pj="' + j + '" data-pf="wt" value="' + esc(totShow(r)) + '" placeholder="總重量" inputmode="decimal">' : a('wt', '每1' + (r.unit || '單位'), ' inputmode="decimal"')) + '<select data-pi="' + i + '" data-pj="' + j + '" data-pf="wu" style="width:auto;font-size:13px;padding:2px;margin-top:2px">' + WT_UNITS.map(function (u) { return '<option' + (wuOf(r) === u ? ' selected' : '') + '>' + u + '</option>'; }).join('') + '</select></td>' : '') +
-            '<td class="w2">' + a('price', '單價', ' inputmode="decimal"') + pbSelect(i, j, r) + '<select data-pi="' + i + '" data-pj="' + j + '" data-pf="pu" style="width:auto;font-size:13px;padding:2px;margin-top:2px' + (jinRow(r) && numv(r.wt) === null ? '' : ';display:none') + '"><option value="斤">元／斤</option><option value="兩"' + (r.pu === '兩' ? ' selected' : '') + '>元／兩</option></select></td>' +
-            '<td class="w2">' + a('amount', '金額', ' inputmode="decimal"' + bigAmt(r)) + '</td><td style="white-space:nowrap">' + (j ? '<button type="button" class="clr psplit" data-psplit="' + i + '-' + j + '" title="從這行切開：這一行以下變成另一張銷貨單">✂</button>' : '') + '<button type="button" class="clr" data-prdel="' + i + '-' + j + '" title="刪掉這一行">✕</button></td></tr>';
+          return '<tr><td class="c-n" data-lb="品名">' + a('name', '品名', ' list="itemList" autocomplete="off" style="min-width:140px"') + pmapHtml(i, j, r.name) + '</td><td class="w2 c-q" data-lb="數量">' + a('qty', r.hint || '數量', ' inputmode="decimal"' + (r.hint ? ' title="老師' + esc(r.hint) + '，單子是秤重的，照單子打幾斤"' : '')) + '</td>' +
+            '<td class="w1 c-u" data-lb="單位">' + a('unit', '單位', ' list="unitList" autocomplete="off"') + '</td>' +
+            (showWt ? '<td class="w2 c-w" data-lb="' + (totMode() ? '總重量' : '每單位重量') + '">' + (totMode() ? '<input data-pi="' + i + '" data-pj="' + j + '" data-pf="wt" value="' + esc(totShow(r)) + '" placeholder="總重量" inputmode="decimal">' : a('wt', '每1' + (r.unit || '單位'), ' inputmode="decimal"')) + '<select data-pi="' + i + '" data-pj="' + j + '" data-pf="wu" style="width:auto;font-size:13px;padding:2px;margin-top:2px">' + WT_UNITS.map(function (u) { return '<option' + (wuOf(r) === u ? ' selected' : '') + '>' + u + '</option>'; }).join('') + '</select></td>' : '') +
+            '<td class="w2 c-p" data-lb="單價">' + a('price', '單價', ' inputmode="decimal"') + pbSelect(i, j, r) + '<select data-pi="' + i + '" data-pj="' + j + '" data-pf="pu" style="width:auto;font-size:13px;padding:2px;margin-top:2px' + (jinRow(r) && numv(r.wt) === null ? '' : ';display:none') + '"><option value="斤">元／斤</option><option value="兩"' + (r.pu === '兩' ? ' selected' : '') + '>元／兩</option></select></td>' +
+            '<td class="w2 c-a" data-lb="金額">' + a('amount', '金額', ' inputmode="decimal"' + bigAmt(r)) + '</td><td class="c-x" style="white-space:nowrap">' + (j ? '<button type="button" class="clr psplit" data-psplit="' + i + '-' + j + '" title="從這行切開：這一行以下變成另一張銷貨單">✂</button>' : '') + '<button type="button" class="clr" data-prdel="' + i + '-' + j + '" title="刪掉這一行">✕</button></td></tr>';
         }).join('') + '</table></div><button type="button" class="btn ghost small" data-padd="' + i + '">＋ 加一行</button></div>';
     }).join('');
     html += '<div class="row" style="margin-top:8px"><button type="button" class="btn small" id="paperAdd">＋ 新增一張銷貨單</button><span class="muted small">方向鍵 ↑↓←→ 換格（像試算表）；空白鍵＝新增一張；Enter：品名 → 數量 → 單位 → ' + (showWt ? '每單位重量 → ' : '') + '單價 → 金額 → 下一行（最後一行自動加一行）' + (showWt ? '。有填每單位重量的：單價下面選「元／罐」（金額＝數量×單價）或「元／公斤」（金額＝數量×每單位重量×單價）；直接打金額，系統會自己判斷' : '') + '</span></div>' +
@@ -2359,7 +2383,7 @@
         if (!n) return;
         if (!by[n]) { by[n] = { q: [], amt: 0, lines: 0 }; order.push(n); }
         by[n].lines++; if (a !== null) by[n].amt += a;
-        if (String(r.qty).trim()) by[n].q.push(String(r.qty).trim() + (r.unit || ''));
+        if (String(r.qty).trim()) by[n].q.push(qtyUnit(r.qty, r.unit));
       });
       var el = document.querySelector('[data-psub="' + i + '"]'); if (el) el.textContent = '$' + money(r2(sub));
     });
@@ -3887,6 +3911,15 @@
     hxPicked().forEach(function (c) { Object.keys(c.byKind || {}).forEach(function (k) { bk[k] = r2((bk[k] || 0) + c.byKind[k]); }); });
     if (bk['器材']) $('hxRef').innerHTML = '<div style="margin-bottom:6px"><b>食材／器材</b>　🥬 食材 <b>$' + money(bk['食材'] || 0) + '</b>　🔧 器材 <b>$' + money(bk['器材']) + '</b></div>' + $('hxRef').innerHTML;
   }
+  // 存檔前先對：各類別合計（含另外叫料）要跟發票合計一樣（跟主機算法一樣）
+  function hxStopWhy() {
+    var inv = hxInvTotal(), cat = 0;
+    if (!inv) return '';   // 發票金額沒填：主機會說明
+    (hxF.allocs || []).forEach(function (a) { a.parts.forEach(function (n) { cat += Number(n) || 0; }); });
+    hxF.extras.forEach(function (x) { if (!x.fill) cat += numv(x.amount) || 0; });
+    cat = r2(cat);
+    return Math.abs(cat - inv) < 1 ? '' : !cat ? '請把發票金額拆到類別。' : '各類別合計 $' + money(cat) + '，跟發票合計 $' + money(inv) + ' 不一樣，' + (cat > inv ? '多分了' : '還差') + ' $' + money(Math.abs(r2(cat - inv))) + '。改好再按儲存。';
+  }
   function hxInvTotal() { return r2(hxF.lines.reduce(function (n, l) { return n + (numv(l.amount) || 0); }, 0)); }
   function hxSumUp() {
     var inv = hxInvTotal(), cat = 0, bad = false, sys = 0, exAll = 0, exBy = {};
@@ -4377,7 +4410,7 @@
     if (hxStTab === 'sum') {
       var cell = {}, tot = {}, done = {};
       r.rows.forEach(function (x) { var k = x.cat + '|' + x.ym; cell[k] = r2((cell[k] || 0) + x.amount); tot[x.cat] = r2((tot[x.cat] || 0) + x.amount); done[x.cat] = r2((done[x.cat] || 0) + x.done); });
-      html = '<h2 style="margin:0">各類別每月花費（' + esc(from) + '～' + esc(to) + '）</h2><div class="muted small">照發票日期的月份算；最右邊是已核銷、待核銷的金額。點類別名稱看那一類的發票。</div><div class="slipwrap"><table class="hxt"><tr><th>類別</th>' +
+      html = '<h2 style="margin:0">各類別每月花費（' + esc(from) + '～' + esc(to) + '）</h2><div class="muted small">照發票日期的月份算；最右邊是已核銷、待核銷的金額。點類別名稱看那一類的發票。</div><div class="slipwrap"><table class="hxt stk"><tr><th>類別</th>' +
         months.map(function (m) { return '<th>' + esc(Number(m.slice(5)) + '月') + '</th>'; }).join('') + '<th>合計</th><th>已核銷</th><th>待核銷</th></tr>';
       var grand = 0;
       r.cats.forEach(function (c) {
@@ -5060,6 +5093,9 @@
       hxCollect();
       var bad = Array.prototype.some.call(document.querySelectorAll('[data-hxp]'), function (i) { return sumExpr(i.value) === null; });
       if (bad) { msg('hxMsg', 'error', '類別裡有金額看不懂，請只打數字，或用 + 連起來（例如 150+80）。'); window.scrollTo(0, 0); return; }
+      // 不能存的先說，再問要不要這樣存
+      var stop = !String(hxF.vendor || '').trim() ? '請填廠商（不在系統裡的商店也可以直接打名字）。' : hxStopWhy();
+      if (stop) { msg('hxMsg', 'error', stop); window.scrollTo(0, 0); return; }
       // 勾的送貨（銷貨單）合計跟發票差很多：先問一次（常常是勾錯、少勾、多勾）
       var sysAmt = hxF.cands ? r2(hxPicked().reduce(function (a, c) { return a + c.amount; }, 0)) : 0, invAmt = hxInvTotal();
       if (sysAmt > 0 && invAmt > 0 && Math.abs(sysAmt - invAmt) > Math.max(100, invAmt * 0.05) &&
@@ -5165,9 +5201,14 @@
     Array.prototype.forEach.call(document.querySelectorAll('[data-all]'), function (x) { x.classList.toggle('on', x === b); });
     loadIssues();
   });
+  // 實到只打數字的：補上應到的單位（應到 1 斤、實到 0.5 → 0.5 斤）
+  function gotText(got, expect) {
+    var g = String(got === undefined || got === null ? '' : got).trim(), m = String(expect || '').trim().match(/^[\d.\/\s]+([^\d\s.\/]+)$/);
+    return /^\d+(\.\d+)?$/.test(g) && m ? g + ' ' + m[1] : g;
+  }
   function issueLine(x) {
-    var what = x.status === '缺貨' ? '廠商缺貨（應到 ' + x.expect + '）' : x.status === '其他' ? '其他' + (x.got !== x.expect ? '（實到 ' + x.got + '）' : '') :
-      x.status === '沒送' ? '沒送（應到 ' + x.expect + '）' : x.status === '送錯' ? '送錯（應到 ' + x.expect + '）' : x.status === '品質不好' ? '品質不好（' + x.got + '）' : x.status + '：應到 ' + x.expect + '，實到 ' + x.got;
+    var what = x.status === '缺貨' ? '廠商缺貨（應到 ' + x.expect + '）' : x.status === '其他' ? '其他' + (x.got !== x.expect ? '（實到 ' + gotText(x.got, x.expect) + '）' : '') :
+      x.status === '沒送' ? '沒送（應到 ' + x.expect + '）' : x.status === '送錯' ? '送錯（應到 ' + x.expect + '）' : x.status === '品質不好' ? '品質不好（' + gotText(x.got, x.expect) + '）' : x.status + '：應到 ' + x.expect + '，實到 ' + gotText(x.got, x.expect);
     return (x.cls ? x.cls + ' ' : '') + x.name + '：' + what + (x.note ? '，' + x.note : '');
   }
   function loadIssues() {
@@ -5186,7 +5227,7 @@
           return '<div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--line)"><div class="row" style="justify-content:space-between"><div><b>' + esc(g.vendor) + '</b>' +
             (g.group ? ' <span class="muted">' + esc(gName(g.group)) + '</span>' : '') + ' <span class="muted small">' + esc(md(g.from)) + ' 那週・' + esc(g.at) + ' 暫存</span></div>' +
             '<button type="button" class="btn ghost small" data-openid="' + esc(g.id) + '" data-from="' + esc(g.from) + '">打開這張</button></div>' +
-            g.items.map(function (x) { return '<div>・' + esc((x.cls ? x.cls + ' ' : '') + x.name + '：' + (x.status === '缺貨' ? '廠商缺貨' : x.status) + (x.got && (x.status === '少送' || x.status === '多送') ? '（實到 ' + x.got + '）' : '') + (x.note ? '，' + x.note : '')) + '</div>'; }).join('') + '</div>';
+            g.items.map(function (x) { return '<div>・' + esc((x.cls ? x.cls + ' ' : '') + x.name + '：' + (x.status === '缺貨' ? '廠商缺貨' : x.status) + (x.got && (x.status === '少送' || x.status === '多送') ? '（實到 ' + gotText(x.got, x.expect) + '）' : '') + (x.note ? '，' + x.note : '')) + '</div>'; }).join('') + '</div>';
         }).join('') + '</div>' : '';
       $('issueList').innerHTML = pendHtml + order.map(function (id) {
         var g = by[id], h = g[0];
