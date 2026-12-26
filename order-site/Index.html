@@ -1167,7 +1167,9 @@
   .sw-card.fly-ok{transform:translate(140%,-20px) rotate(24deg)!important;opacity:0}
   .sw-card.fly-skip{transform:translate(-140%,-20px) rotate(-24deg)!important;opacity:0}
   .sw-card.shake{animation:swk .45s}@keyframes swk{20%,60%{transform:translateX(-12px)}40%,80%{transform:translateX(12px)}}
-  .sw-msg{min-height:22px;font-size:15px;font-weight:700;text-align:center;color:#d1fadf}.sw-msg.bad{color:#fecdca}
+  .sw-msg{min-height:22px;font-size:15px;font-weight:700;text-align:center;color:#d1fadf}
+#swBox .sw-bg{margin:6px auto 0;background:rgba(0,0,0,.45);color:#ffe7a8;font-size:13px;font-weight:700;padding:4px 12px;border-radius:999px;white-space:nowrap;pointer-events:none}
+  .sw-msg.bad{color:#fecdca}
   .sw-btns{display:flex;gap:22px;align-items:center;margin:6px 0 4px}
   .sw-b{width:74px;height:74px;border-radius:50%;border:0;font-size:30px;font-weight:900;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.35)}
   .sw-b small{font-size:12px;margin-top:4px;font-weight:700}.sw-b:disabled{opacity:.35}
@@ -9207,7 +9209,8 @@
   var SW = null;
   function swipeOpen(list, api) {
     // list：待處理的料單（照上課日期排）；api：{ approve(o)→Promise, unapprove(o)→Promise, edit(o), done() }
-    SW = { q: list.slice(), hist: [], api: api, total: list.length, ok: 0 };
+    if (SW && SW.bg && SW.bg.length) { msg('sumMsg', 'error', '上一次滑的還在背景審核（剩 ' + SW.bg.length + ' 張），等一下再開。'); return; }
+    SW = { q: list.slice(), hist: [], api: api, total: list.length, ok: 0, bg: [], run: null, fail: 0 };
     var el = document.getElementById('swBox');
     if (!el) { el = document.createElement('div'); el.id = 'swBox'; document.body.appendChild(el); }
     el.innerHTML = '<div class="sw-top"><button type="button" class="sw-x" data-sw="close">✕ 結束</button><b id="swCnt"></b><button type="button" class="sw-undo" data-sw="undo">↩ 上一張</button></div>' +
@@ -9246,25 +9249,50 @@
   }
   function swMsg(t, bad) { var m = document.getElementById('swMsg'); m.textContent = t || ''; m.className = 'sw-msg' + (bad ? ' bad' : ''); }
   function swAct(kind) {
-    var o = SW.q[0]; if (!o || SW.busy) return;
+    var o = SW.q[0]; if (!o || SW.busy || SW.anim) return;
     var card = document.querySelector('#swDeck .sw-card:not(.back)');
     if (kind === 'ok' && swNew(o).length) { swMsg('這張有新食材，要先到「✅ 審核食材」審過才能通過。可以先往左滑跳過。', true); if (card) { card.style.transform = ''; card.classList.add('shake'); setTimeout(function () { card.classList.remove('shake'); }, 500); } return; }
     if (kind === 'edit') { swClose(); SW.api.edit(o); return; }
     var fly = function () { if (card) { card.classList.add('fly-' + kind); } };
-    if (kind === 'skip') { fly(); setTimeout(function () { SW.hist.push({ k: 'skip', o: SW.q.shift() }); SW.q.push(o); swMsg('先跳過，放到最後面。'); swRender(); }, 260); return; }
-    SW.busy = true; fly(); swMsg('審核中…');
-    SW.api.approve(o).then(function () {
-      SW.busy = false; SW.ok++; SW.hist.push({ k: 'ok', o: SW.q.shift() }); swMsg('✓「' + (o.project || o.orderNo) + '」通過了'); swRender();
-    }, function (e) { SW.busy = false; swMsg('審核失敗：' + (e && e.message || e), true); swRender(); });
+    if (kind === 'skip') { SW.anim = true; fly(); setTimeout(function () { SW.anim = false; SW.hist.push({ k: 'skip', o: SW.q.shift() }); SW.q.push(o); swMsg('先跳過，放到最後面。'); swRender(); }, 260); return; }
+    // 通過：卡片馬上滑走，先放進「背景審核」的排隊，後面一張一張送出去（不用等）
+    SW.anim = true; fly();
+    setTimeout(function () { SW.anim = false; var h = { k: 'ok', o: SW.q.shift(), st: 'wait' }; SW.hist.push(h); SW.bg.push(h); SW.ok++; swMsg('✓「' + (o.project || o.orderNo) + '」通過'); swRender(); swBg(); }, 260);
+  }
+  // 背景一張一張審核；失敗的放回最後面，畫面說一聲
+  function swBg() {
+    if (!SW || SW.run || !SW.bg.length) { swBgShow(); return; }
+    var h = SW.bg[0]; SW.run = h; h.st = 'run'; swBgShow();
+    SW.api.approve(h.o).then(function () {
+      h.st = 'done'; SW.bg.shift(); SW.run = null; swBg();
+    }, function (e) {
+      h.st = 'fail'; SW.bg.shift(); SW.run = null; SW.ok--; SW.fail++;
+      var i = SW.hist.indexOf(h); if (i >= 0) SW.hist.splice(i, 1);
+      SW.q.push(h.o); swMsg('⚠️「' + (h.o.project || h.o.orderNo) + '」沒審核成功（' + (e && e.message || e) + '），放回最後面了', true);
+      if (document.getElementById('swDeck')) swRender(); swBg();
+    });
+  }
+  function swBgShow() {
+    var n = SW ? SW.bg.length : 0, el = document.getElementById('swBg');
+    if (!el && document.getElementById('swBox')) { el = document.createElement('div'); el.id = 'swBg'; el.className = 'sw-bg'; var mm = document.getElementById('swMsg'); mm.parentNode.insertBefore(el, mm); }
+    if (el) { el.textContent = n ? '⏳ 背景審核中，還有 ' + n + ' 張（可以繼續滑）' : ''; el.style.display = n ? '' : 'none'; }
+    if (!n && SW && SW.closed) { SW.closed = false; if (SW.api.done) SW.api.done(SW.ok); }
   }
   function swUndo() {
     var h = SW.hist.pop(); if (!h || SW.busy) return;
     if (h.k === 'skip') { SW.q.pop(); SW.q.unshift(h.o); swMsg('↩ 拿回來了'); swRender(); return; }
+    if (h.st === 'wait') { SW.bg.splice(SW.bg.indexOf(h), 1); SW.ok--; SW.q.unshift(h.o); swMsg('↩ 拿回來了（還沒送出）'); swRender(); swBgShow(); return; }
+    if (h.st === 'run') { SW.hist.push(h); swMsg('這張正在送出，等一下再按「上一張」'); return; }
     SW.busy = true; swMsg('復原中…');
     SW.api.unapprove(h.o).then(function () { SW.busy = false; SW.ok--; SW.q.unshift(h.o); swMsg('↩ 已改回「待處理」'); swRender(); },
       function (e) { SW.busy = false; SW.hist.push(h); swMsg('復原失敗：' + (e && e.message || e), true); });
   }
-  function swClose() { var el = document.getElementById('swBox'); if (el) el.classList.remove('show'); document.body.classList.remove('sw-on'); if (SW && SW.api.done) SW.api.done(SW.ok); }
+  function swClose() {
+    var el = document.getElementById('swBox'); if (el) el.classList.remove('show'); document.body.classList.remove('sw-on');
+    if (!SW) return;
+    if (SW.bg.length) { SW.closed = true; msg('sumMsg', 'ok', '⏳ 還有 ' + SW.bg.length + ' 張在背景審核，審完會自動更新（不要關掉網頁）。'); return; }
+    if (SW.api.done) SW.api.done(SW.ok);
+  }
   function swDrag(card) {
     var x0 = 0, y0 = 0, dx = 0, dy = 0, on = false;
     var dn = function (e) { if (e.target.closest('button')) return; on = true; x0 = e.clientX; y0 = e.clientY; dx = dy = 0; card.style.transition = 'none'; try { card.setPointerCapture(e.pointerId); } catch (er) {} };
@@ -9288,6 +9316,7 @@
     var k = b.getAttribute('data-sw');
     if (k === 'close') swClose(); else if (k === 'undo') swUndo(); else swAct(k);
   });
+  window.addEventListener('beforeunload', function (e) { if (SW && SW.bg && SW.bg.length) { e.preventDefault(); e.returnValue = ''; } });
   document.addEventListener('keydown', function (e) {
     if (!document.body.classList.contains('sw-on')) return;
     if (e.key === 'ArrowRight') swAct('ok'); else if (e.key === 'ArrowLeft') swAct('skip'); else if (e.key === 'ArrowUp') swAct('edit'); else if (e.key === 'Escape') swClose(); else if ((e.ctrlKey || e.metaKey) && e.key === 'z') swUndo();
