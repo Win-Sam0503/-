@@ -410,6 +410,21 @@
   <div class="phbody"><div id="phMsg" class="muted">載入中…</div><img id="phImg" alt=""></div></div>
 <div id="watermark" aria-hidden="true"></div>
 <script>
+// 注音輸入法開著時打到全形數字（１２）：數字格自動改成半形（12），不然會被當成沒填
+(function () {
+  function fix(t) {
+    // 整格只有數字和小數點才改（名字、備註不動）
+    if (!t || t.tagName !== 'INPUT' || !/^(text|search|tel)$/.test(t.type) || !/^[0-9０-９.．。\s]+$/.test(t.value) || !/[0-9０-９]/.test(t.value)) return false;
+    var v = t.value.replace(/[０-９．]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); }).replace(/。/g, '.');
+    if (v === t.value) return false;
+    var p = t.selectionStart; t.value = v; try { t.setSelectionRange(p, p); } catch (e) {} return true;
+  }
+  document.addEventListener('input', function (e) { if (!e.isComposing) fix(e.target); }, true);
+  document.addEventListener('compositionend', function (e) { if (fix(e.target)) e.target.dispatchEvent(new Event('input', { bubbles: true })); }, true);
+  document.addEventListener('change', function (e) { fix(e.target); }, true);
+})();
+</script>
+<script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
@@ -3804,9 +3819,11 @@
     if (b) { var bx = document.querySelector('[data-hxcp="' + CSS.escape(b.getAttribute('data-hxcodes')) + '"]'); if (bx && !bx.classList.contains('hidden')) bx.classList.add('hidden'); else hxCodePick(b.getAttribute('data-hxcodes')); return; }
     if (t.hasAttribute && t.hasAttribute('data-hxcpclose')) { document.querySelector('[data-hxcp="' + CSS.escape(t.getAttribute('data-hxcpclose')) + '"]').classList.add('hidden'); }
   });
-  $('hxBox').addEventListener('input', function (e) {
+  // 搜尋框：打英數字（input）和注音選完字（compositionend）都要找
+  function onType(box, fn) { box.addEventListener('input', function (e) { if (!e.isComposing) fn(e); }); box.addEventListener('compositionend', fn); }
+  onType($('hxBox'), function (e) {
     var t = e.target;
-    if (t.classList && t.classList.contains('hxcpq') && !e.isComposing) { var cat = t.closest('[data-hxcp]').getAttribute('data-hxcp'), pos = t.selectionStart; hxCodePick(cat); var n = document.querySelector('[data-hxcp="' + CSS.escape(cat) + '"] .hxcpq'); n.focus(); try { n.setSelectionRange(pos, pos); } catch (x) {} }
+    if (t.classList && t.classList.contains('hxcpq')) { var cat = t.closest('[data-hxcp]').getAttribute('data-hxcp'), pos = t.selectionStart; hxCodePick(cat); var n = document.querySelector('[data-hxcp="' + CSS.escape(cat) + '"] .hxcpq'); n.focus(); try { n.setSelectionRange(pos, pos); } catch (x) {} }
   });
   $('hxBox').addEventListener('change', function (e) {
     var t = e.target, code = t.getAttribute && t.getAttribute('data-hxcode');
@@ -4163,7 +4180,7 @@
     $('hxCbox').innerHTML = (html || '<div class="muted">沒有符合的編號。</div>') +
       (html ? '<div style="margin-top:8px"><b>合計</b>　$' + money(r2(tot.a)) + '・已用 $' + money(r2(tot.u)) + '（已核銷 $' + money(r2(tot.d)) + '）・剩 $' + money(r2(tot.a - tot.u)) + '</div>' : '');
   }
-  $('hxBox').addEventListener('input', function (e) { if (e.target.id === 'hxCq' && !e.isComposing) { hxCodeF.q = e.target.value.trim(); hxCodesRender(); } });
+  onType($('hxBox'), function (e) { if (e.target.id === 'hxCq') { hxCodeF.q = e.target.value.trim(); hxCodesRender(); } });
   $('hxBox').addEventListener('change', function (e) {
     if (e.target.id === 'hxFm' && e.target.value && $('hxFd')) $('hxFd').value = '';   // 整月、單日只用一個
     if (e.target.id === 'hxFd' && e.target.value && $('hxFm')) $('hxFm').value = '';
@@ -4671,7 +4688,7 @@
       }).join('') + '</div>';
   }
   $('hxBox').addEventListener('change', function (e) { if (e.target.id === 'hxPayPay') { hxPayF.pay = e.target.value; hxPayView(); } });
-  $('hxBox').addEventListener('input', function (e) { if (e.target.id === 'hxPayQ' && !e.isComposing) { hxPayF.q = e.target.value.trim(); var pos = e.target.selectionStart; hxPayView(); var n = $('hxPayQ'); n.focus(); try { n.setSelectionRange(pos, pos); } catch (x) {} } });
+  onType($('hxBox'), function (e) { if (e.target.id === 'hxPayQ') { hxPayF.q = e.target.value.trim(); var pos = e.target.selectionStart; hxPayView(); var n = $('hxPayQ'); n.focus(); try { n.setSelectionRange(pos, pos); } catch (x) {} } });
   $('hxBox').addEventListener('click', function (e) { if (e.target.id === 'hxPayPrint') { Array.prototype.forEach.call(document.querySelectorAll('#hxBox details'), function (d) { d.open = true; }); window.print(); } });
   // 📋 送簽進度：還沒核銷完的，照「現在在哪一關」分組，多久沒動（最久的排前面）
   function hxDaysSince(s) {

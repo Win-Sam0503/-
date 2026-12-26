@@ -2370,6 +2370,21 @@
 <datalist id="itemList"></datalist>
 
 <script>
+// 注音輸入法開著時打到全形數字（１２）：數字格自動改成半形（12），不然會被當成沒填
+(function () {
+  function fix(t) {
+    // 整格只有數字和小數點才改（名字、備註不動）
+    if (!t || t.tagName !== 'INPUT' || !/^(text|search|tel)$/.test(t.type) || !/^[0-9０-９.．。\s]+$/.test(t.value) || !/[0-9０-９]/.test(t.value)) return false;
+    var v = t.value.replace(/[０-９．]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); }).replace(/。/g, '.');
+    if (v === t.value) return false;
+    var p = t.selectionStart; t.value = v; try { t.setSelectionRange(p, p); } catch (e) {} return true;
+  }
+  document.addEventListener('input', function (e) { if (!e.isComposing) fix(e.target); }, true);
+  document.addEventListener('compositionend', function (e) { if (fix(e.target)) e.target.dispatchEvent(new Event('input', { bubbles: true })); }, true);
+  document.addEventListener('change', function (e) { fix(e.target); }, true);
+})();
+</script>
+<script>
 (function () {
   'use strict';
 
