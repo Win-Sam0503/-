@@ -5562,12 +5562,146 @@ function wrTouch_(sh) { WR_COUNT_++; try { bootDirty_(sh.getName()); } catch (e)
 function wrSet_(range, values, fmt) {
   if (fmt) range.setNumberFormat(fmt);
   try { range.setValues(values); } finally { wrTouch_(range.getSheet()); }
+  dwOp_(range.getSheet(), function () { return { k: 'set', r: range.getRow(), c: range.getColumn(), v: values }; });
   return range;
 }
 /** 在最下面加一列（一次寫完，不會跟別人同時加的列撞在一起） */
-function wrAppendRow_(sh, values) { try { sh.appendRow(values); } finally { wrTouch_(sh); } }
+function wrAppendRow_(sh, values) { try { sh.appendRow(values); } finally { wrTouch_(sh); } dwOp_(sh, function () { return { k: 'app', v: values }; }); }
 /** 刪掉從 start 開始的 n 列 */
-function wrDeleteBlock_(sh, start, n) { try { sh.deleteRows(start, n); } finally { wrTouch_(sh); } }
+function wrDeleteBlock_(sh, start, n) { try { sh.deleteRows(start, n); } finally { wrTouch_(sh); } dwOp_(sh, function () { return { k: 'del', r: start, n: n }; }); }
+
+// ---- 🔁 雙寫試跑（搬家第三階段的彩排）：每次寫試算表，同樣的動作也記下來，套用到 Supabase 另一份「雙寫副本」（dw_rows），每小時跟試算表比對 ----
+// 只是彩排：網站照樣讀寫試算表，副本錯了也不影響任何人。寫入時只把動作放進 Google 暫存（很快），背景同步時才一次送到 Supabase。
+// 驗收網會寫的分頁（MIRROR_EXT_）先不做（驗收網還沒接上）。關掉：指令碼屬性設 DW_OFF。
+let DW_ID_ = '', DW_PART_ = 0, DW_CUR_ = [], DW_N_ = 0, DW_STATE_ = null;
+function dwOn_() {
+  if (DW_STATE_ === null) { try { const p = PropertiesService.getScriptProperties(); DW_STATE_ = !!p.getProperty('MIRROR_AUTO') && !p.getProperty('DW_OFF'); } catch (e) { DW_STATE_ = false; } }
+  return DW_STATE_;
+}
+function dwEnc_(v) { return Array.isArray(v) ? v.map(dwEnc_) : mirrorVal_(v); }
+function dwOp_(sh, mk) {
+  try {
+    if (!dwOn_()) return;
+    const name = sh.getName();
+    if (MIRROR_SKIP_.indexOf(name) >= 0 || MIRROR_EXT_.indexOf(name) >= 0) return;
+    const c = CacheService.getScriptCache();
+    if (!DW_ID_) {   // 這次執行第一次寫：登記到清單（背景同步看清單去拿）
+      DW_ID_ = Date.now().toString(36) + Utilities.getUuid().slice(0, 6);
+      for (let k = 0; k < 3; k++) {
+        let idx = []; try { idx = JSON.parse(c.get('dwidx') || '[]'); } catch (e) {}
+        if (idx.some(function (x) { return x.id === DW_ID_; })) break;
+        idx.push({ id: DW_ID_, at: Date.now() }); c.put('dwidx', JSON.stringify(idx.slice(-300)), 21600);
+        Utilities.sleep(30);
+      }
+    }
+    const op = mk(); op.s = name; op.t = Date.now(); op.i = DW_N_++;
+    if (op.v) op.v = dwEnc_(op.v);
+    let parts = [op];
+    if (op.k === 'set') {   // 太大的一塊切開（每份暫存最多 100KB）
+      parts = []; const step = Math.max(1, Math.floor(op.v.length * 60000 / Math.max(JSON.stringify(op.v).length, 1)));
+      for (let i = 0; i < op.v.length; i += step) parts.push({ k: 'set', s: name, t: op.t, i: op.i + i / 1e6, r: op.r + i, c: op.c, v: op.v.slice(i, i + step) });
+    }
+    parts.forEach(function (x) {
+      const j = JSON.stringify(x);
+      if (j.length > 90000) { DW_CUR_.push({ k: 'lost', s: name, t: op.t, i: op.i }); return; }   // 一列就超過：記「掉了」，比對時重新複製這張
+      if (JSON.stringify(DW_CUR_).length + j.length > 90000) { DW_PART_++; DW_CUR_ = []; }
+      DW_CUR_.push(x);
+    });
+    c.put('dwx:' + DW_ID_ + ':' + DW_PART_, JSON.stringify(DW_CUR_), 21600);
+  } catch (e) { console.error('雙寫：' + e.message); }
+}
+/** 把暫存裡還沒送的動作，照時間順序一次送到 Supabase 的雙寫副本 */
+function dwFlush_() {
+  const w = supaW_(); if (!w) return { err: '沒有寫入密碼' };
+  const c = CacheService.getScriptCache();
+  let idx = []; try { idx = JSON.parse(c.get('dwidx') || '[]'); } catch (e) {}
+  if (!idx.length) return { done: 0 };
+  const apKeys = idx.map(function (x) { return 'dwap:' + x.id; }), ap = c.getAll(apKeys);
+  const ops = [], newAp = {}, lost = {};
+  idx.forEach(function (x) {
+    const all = [];
+    for (let p = 0; p < 200; p++) { const v = c.get('dwx:' + x.id + ':' + p); if (v == null) break; try { JSON.parse(v).forEach(function (o) { all.push(o); }); } catch (e) { break; } }
+    const from = Number(ap['dwap:' + x.id] || 0);
+    all.slice(from).forEach(function (o) { o.x = x.id; if (o.k === 'lost') lost[o.s] = 1; else ops.push(o); });
+    if (all.length > from) newAp['dwap:' + x.id] = String(all.length);
+  });
+  if (!ops.length && !Object.keys(lost).length) return { done: 0 };
+  ops.sort(function (a, b) { return a.t - b.t || (a.x < b.x ? -1 : a.x > b.x ? 1 : a.i - b.i); });
+  let done = 0, skip = 0, sent = 0;
+  while (sent < ops.length) {   // 一次最多送大約 1MB
+    let size = 0, end = sent;
+    while (end < ops.length && (end === sent || size < 1000000)) { size += JSON.stringify(ops[end]).length; end++; }
+    const r = supaRpc_('dw_apply', { s: w, ops: ops.slice(sent, end).map(function (o) { return { s: o.s, k: o.k, t: o.t, r: o.r, c: o.c, n: o.n, v: o.v }; }) });
+    if (!r || typeof r !== 'object') return { err: 'Supabase 沒收到', done: done };
+    done += r.done || 0; skip += r.skip || 0; sent = end;
+  }
+  if (Object.keys(newAp).length) c.putAll(newAp, 21600);
+  if (Object.keys(lost).length) { let L = []; try { L = JSON.parse(c.get('dwlost') || '[]'); } catch (e) {} Object.keys(lost).forEach(function (n) { if (L.indexOf(n) < 0) L.push(n); }); c.put('dwlost', JSON.stringify(L), 21600); }
+  const old = Date.now() - 5 * 3600000;   // 清掉 5 小時前的登記
+  if (idx.some(function (x) { return x.at < old; })) {
+    let now = []; try { now = JSON.parse(c.get('dwidx') || '[]'); } catch (e) {}
+    c.put('dwidx', JSON.stringify(now.filter(function (x) { return x.at >= old; })), 21600);
+  }
+  return { done: done, skip: skip };
+}
+/** 比對用：整理成一樣的樣子（每列補到一樣寬、最後面的空白列去掉），回傳字串陣列 */
+function dwNorm_(rows, W) {
+  const out = rows.map(function (r) { const a = (r || []).slice(0, W).map(function (v) { return JSON.stringify(mirrorVal_(v)); }); while (a.length < W) a.push('""'); return a; });
+  while (out.length && out[out.length - 1].every(function (v) { return v === '""'; })) out.pop();
+  return out;
+}
+function dwKind_(v) { return v === '""' ? '空白' : /^\{"\$d"/.test(v) ? '日期' : /^"/.test(v) ? '文字' : v === 'true' || v === 'false' ? '勾選' : '數字'; }
+/** 每小時：先送完動作，再一張一張跟試算表比；對不上或還沒有副本的，用試算表重新複製一份（之後從這裡開始記） */
+function dwCheck_() {
+  const w = supaW_(); if (!w || !dwOn_()) return null;
+  const fl = dwFlush_(), t0 = Date.now(), c = CacheService.getScriptCache();
+  let lost = []; try { lost = JSON.parse(c.get('dwlost') || '[]'); } catch (e) {}
+  const names = ss_().getSheets().map(function (sh) { return sh.getName(); }).filter(function (n) { return MIRROR_SKIP_.indexOf(n) < 0 && MIRROR_EXT_.indexOf(n) < 0 && n !== '食材訂單'; });
+  const st = { at: Date.now(), flushed: fl.done || 0, err: fl.err || '', same: [], diff: [], seeded: [], recent: [], fail: [] };
+  for (let g = 0; g < names.length; g += 6) {
+    if (Date.now() - t0 > 150000) { st.fail.push('時間不夠，' + (names.length - g) + ' 張下次再比'); break; }
+    const grp = names.slice(g, g + 6), got = supaRpc_('dw_read', { s: w, names: grp });
+    if (!got || typeof got !== 'object') { st.fail.push('讀不到副本'); break; }
+    grp.forEach(function (n) {
+      try {
+        const readAt = Date.now(), vals = retry_(function () { return ss_().getSheetByName(n).getDataRange().getValues(); });
+        const mw = Number(c.get('mirw:' + n) || 0), m = got[n];
+        if (m && lost.indexOf(n) < 0) {
+          if (mw > t0 - 1000) { st.recent.push(n); return; }   // 比對中途又有人改：這次不算，下次再比
+          const dw = [m.header || []]; (m.rows || []).forEach(function (x) { dw[x[0] - 1] = x[1]; });
+          for (let i = 0; i < dw.length; i++) if (!dw[i]) dw[i] = [];
+          let W = 0; vals.concat(dw).forEach(function (r) { W = Math.max(W, (r || []).length); });
+          const A = dwNorm_(vals, W), B = dwNorm_(dw, W);
+          let where = '';
+          for (let i = 0; i < Math.max(A.length, B.length) && !where; i++) {
+            const a = A[i], b = B[i];
+            if (!a || !b) { where = '列數不一樣（試算表 ' + A.length + '、副本 ' + B.length + '）'; break; }
+            for (let j = 0; j < W; j++) if (a[j] !== b[j]) { where = '第 ' + (i + 1) + ' 列第 ' + (j + 1) + ' 欄（試算表是' + dwKind_(a[j]) + '、副本是' + dwKind_(b[j]) + '）'; break; }
+          }
+          if (!where) { st.same.push(n + (m.applied ? '（' + m.applied + ' 次）' : '')); return; }
+          st.diff.push(n + '：' + where + (m.applied ? '，套用過 ' + m.applied + ' 次' : ''));
+        }
+        // 重新複製一份（第一次、對不上、或有動作掉了）
+        const header = (vals[0] || []).map(mirrorVal_), rows = vals.slice(1).map(function (r) { return r.map(mirrorVal_); });
+        let i = 0;
+        do {
+          const k = supaRpc_('dw_seed', { s: w, sheet: n, header: header, start_rn: i + 2, rows: rows.slice(i, i + MIRROR_BATCH_), reset: i === 0, base_ms: readAt });
+          if (typeof k !== 'number' || k < 0) throw new Error('複製失敗');
+          i += MIRROR_BATCH_;
+        } while (i < rows.length);
+        if (!m || lost.indexOf(n) >= 0) st.seeded.push(n);
+      } catch (e) { st.fail.push(n + '：' + e.message); }
+    });
+  }
+  if (lost.length) c.remove('dwlost');
+  const props = PropertiesService.getScriptProperties();
+  let hist = []; try { hist = JSON.parse(props.getProperty('DW_STAT') || '[]'); } catch (e) {}
+  const brief = { at: st.at, same: st.same.length, diff: st.diff.length, seeded: st.seeded.length, recent: st.recent.length, flushed: st.flushed, ops: 0 };
+  hist.push(brief); props.setProperty('DW_STAT', JSON.stringify(hist.slice(-48)));
+  props.setProperty('DW_LAST', JSON.stringify(st).slice(0, 8500));
+  if (st.diff.length) logError_('（排程）', '雙寫試跑', '系統錯誤', '副本跟試算表對不上：' + st.diff.join('；').slice(0, 250), '');
+  return st;
+}
 
 /** 刪除多列（連續的列一次刪），從下往上刪列號才不會跑掉。 */
 function deleteRows_(sh, rows) {
@@ -10930,6 +11064,7 @@ function mirrorAutoOn_() {
 function mirrorRunDirty_() {
   const c = CacheService.getScriptCache();
   if (c.get('mirrun')) return { pending: true };
+  if (dwOn_() && !c.get('dwrun')) { c.put('dwrun', '1', 45); try { dwFlush_(); } catch (e) { console.error('雙寫送出：' + e.message); } }
   let list = []; try { list = JSON.parse(c.get('mirdirty') || '[]'); } catch (e) {}
   if (!list.length) return { none: true };
   c.put('mirrun', '1', 45);
@@ -10964,6 +11099,7 @@ function mirrorHourly(e) {
       const bad = mirrorCheck_().filter(function (x) { return !x.ok; });
       if (bad.length) logError_('（排程）', 'Supabase 每小時同步', '系統錯誤', '列數對不上：' + bad.map(function (x) { return x.sheet + '（試算表 ' + x.sheetRows + '、Supabase ' + (x.supaRows == null ? '沒有' : x.supaRows) + '）'; }).join('、').slice(0, 250), '');
       try { mirrorTrial_(); } catch (e2) { console.error('Supabase 試跑：' + e2.message); }
+      try { dwCheck_(); } catch (e3) { console.error('雙寫試跑：' + e3.message); }
     }
   });
 }
@@ -11084,6 +11220,19 @@ function adminMirrorTrial(token) {
     const badN = hist.filter(function (h) { return (h.groups || []).some(function (g) { return g.bad.length; }); }).length;
     lines.push(badN ? '⚠ 有 ' + badN + ' 次內容不一致（錯誤紀錄有寫在哪一格）' : '✅ 每一次讀回來的內容都跟試算表一樣');
   }
+  try {
+    const P = PropertiesService.getScriptProperties();
+    let dl = null, dh = []; try { dl = JSON.parse(P.getProperty('DW_LAST') || 'null'); dh = JSON.parse(P.getProperty('DW_STAT') || '[]'); } catch (e) {}
+    lines.push('', '🔁 雙寫試跑（每小時比一次）：');
+    if (!dl) lines.push('・還沒比過（下一個整點會先複製一份副本，再下一個整點開始比）');
+    else {
+      lines.push('・上次 ' + Utilities.formatDate(new Date(dl.at), tz_(), 'MM/dd HH:mm') + '：' + dl.same.length + ' 張一樣' + (dl.diff.length ? '、⚠ ' + dl.diff.length + ' 張不一樣' : '') + (dl.recent.length ? '、' + dl.recent.length + ' 張剛好有人在改（下次再比）' : '') + (dl.seeded.length ? '、第一次複製 ' + dl.seeded.length + ' 張' : '') + '，送出 ' + dl.flushed + ' 個動作');
+      if (dl.diff.length) lines.push('　⚠ ' + dl.diff.slice(0, 8).join('\n　⚠ '));
+      if (dl.fail.length) lines.push('　⚠ ' + dl.fail.slice(0, 4).join('；'));
+      const cmp = dh.filter(function (h) { return h.same + h.diff > 0; });
+      if (cmp.length > 1) { const s1 = cmp.reduce(function (a, h) { return a + h.same; }, 0), d1 = cmp.reduce(function (a, h) { return a + h.diff; }, 0); lines.push('・最近 ' + cmp.length + ' 次：比了 ' + (s1 + d1) + ' 張次，一樣 ' + s1 + '、不一樣 ' + d1); }
+    }
+  } catch (e) {}
   const off = PropertiesService.getScriptProperties().getProperty('MIRROR_READ_OFF');
   lines.push('', off ? '⏸ 網頁目前讀試算表（之前比對不一致，已自動停用：' + off.slice(0, 120) + '）' : '📖 網頁：訂單彙整、我的課、登入基本資料已經改從 Supabase 讀（剛改過的分頁照舊讀試算表）');
   const bad = now.groups.some(function (g) { return g.bad.length; });
