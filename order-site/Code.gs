@@ -7253,7 +7253,10 @@ function getLightsData() {
       return { k: c[0], icon: c[1], name: c[2], lv: red ? 'r' : L.length ? 'y' : 'g', red: red, soft: L.length > 0 && L.every(function (x) { return x.soft; }),
         items: L.map(function (x) { return x.sh || x.tv || x.pad || ''; }).filter(String),   // 平板：短短一句
         // 平板下方跑馬燈：完整的說明（是哪一家、哪幾樣）。會有老師名字、錯誤內容、待辦內容的，只用不帶名字的那句
-        det: c[0] === 'ship' ? (info.shipList || []) : L.map(function (x) { return LIGHT_DET_OK_[c[0]] ? String(x.text || '').replace(/（[^（）]*→[^（）]*）/g, '') : x.tv || x.pad || x.sh || ''; }).filter(String),
+        det: c[0] === 'ship' ? (info.shipList || []) : c[0] === 'slip' ? [].concat.apply([], L.map(function (x) {   // 發票銷貨：一家一行
+          const t = String(x.text || '').replace(/（[^（）]*→[^（）]*）/g, ''), i = t.indexOf('：');
+          return i < 0 ? [t] : [t.slice(0, i)].concat(t.slice(i + 1).split('；').map(function (q) { return '　' + q; }));
+        })) : L.map(function (x) { return LIGHT_DET_OK_[c[0]] ? String(x.text || '').replace(/（[^（）]*→[^（）]*）/g, '') : x.tv || x.pad || x.sh || ''; }).filter(String),
         ok: c[0] === 'line' && info.lineLeft != null ? '還剩 ' + info.lineLeft + ' 則' : c[0] === 'ship' && info.ship ? info.ship : c[3] };
     }).concat([actLightCat_()]), subs: subList_() };
 }
@@ -7453,8 +7456,12 @@ function alertStatus_(admin) {
     // 💰 銷貨單要在驗收後 3 個上班日內整理好（不含六日）：第 3 天黃燈「今天要整理好」、超過變紅燈（最近 30 天）
     safe('slip', '銷貨單', function () {
       const L = slipLate_(now), lab = function (a) { return a.map(function (x) { return x.label; }).filter(function (v, i, A) { return A.indexOf(v) === i; }).join('、'); };
-      if (L.late.length) add('r', '💰', L.late.length + ' 張銷貨單超過 3 天（不含六日）還沒整理：' + lab(L.late) + '（驗收網 → 💰 銷貨單）', '💰 ' + L.late.length + ' 張銷貨單超過 3 天：' + lab(L.late), { sh: L.late.length + ' 張過期' });
-      if (L.today.length) add('y', '💰', L.today.length + ' 張銷貨單今天要整理好：' + lab(L.today) + '（驗收網 → 💰 銷貨單）', '💰 ' + L.today.length + ' 張銷貨單今天要整理好：' + lab(L.today), { sh: L.today.length + ' 張今天到期' });
+      // 詳細：哪一家、哪天驗收的、最晚哪天要整理好（平板點進去看得到）
+      const due = function (t) { let d = new Date(t.getFullYear(), t.getMonth(), t.getDate()), k = 0; while (k < 3) { d = addDays_(d, 1); if (d.getDay() > 0 && d.getDay() < 6) k++; } return d; };
+      const md = function (d) { return (d.getMonth() + 1) + '/' + d.getDate() + '（' + WEEKDAY[d.getDay()] + '）'; };
+      const det = function (a) { return a.slice().sort(function (x, y) { return x.at - y.at; }).map(function (x) { return x.label + '：' + md(x.at) + ' 驗收，應在 ' + md(due(x.at)) + ' 前整理好'; }).join('；'); };
+      if (L.late.length) add('r', '💰', L.late.length + ' 張銷貨單超過 3 天（不含六日）還沒整理：' + det(L.late) + '（驗收網 → 💰 銷貨單）', '💰 ' + L.late.length + ' 張銷貨單超過 3 天：' + lab(L.late), { sh: L.late.length + ' 張過期' });
+      if (L.today.length) add('y', '💰', L.today.length + ' 張銷貨單今天要整理好：' + det(L.today) + '（驗收網 → 💰 銷貨單）', '💰 ' + L.today.length + ' 張銷貨單今天要整理好：' + lab(L.today), { sh: L.today.length + ' 張今天到期' });
     });
     // 📮 建議信箱還沒回覆
     safe('wish', '建議信箱', function () {
