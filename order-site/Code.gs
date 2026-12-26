@@ -6498,7 +6498,8 @@ function ntfySend_(title, msg, pri, tags, actions, site) {
   actions = (actions || []).filter(Boolean).slice(0, 3); if (actions.length) body.actions = actions;
   let r = null, err = '';
   for (let i = 0; i < 2; i++) {   // 失敗再試一次
-    try { r = UrlFetchApp.fetch('https://ntfy.sh/', { method: 'post', contentType: 'application/json', payload: JSON.stringify(body), muteHttpExceptions: true }); } catch (e) { r = null; err = String(e && e.message || e); }
+    const tk = PropertiesService.getScriptProperties().getProperty('NTFY_TOKEN') || '';   // ntfy 帳號金鑰：用帳號算額度，不跟別人共用 Google 的網路位址
+    try { r = UrlFetchApp.fetch('https://ntfy.sh/', { method: 'post', contentType: 'application/json', payload: JSON.stringify(body), muteHttpExceptions: true, headers: tk ? { Authorization: 'Bearer ' + tk } : {} }); } catch (e) { r = null; err = String(e && e.message || e); }
     if (r && r.getResponseCode() < 300) { NTFY_ERR_ = ''; return true; }
     if (r) err = r.getResponseCode() + ' ' + String(r.getContentText() || '').slice(0, 200);
     if (i === 0) Utilities.sleep(1500);
@@ -6518,13 +6519,19 @@ function adminNtfy(token, op, v) {
   if (op === 'new') { props.setProperty('NTFY_TOPIC', 'skf-' + Utilities.getUuid().replace(/-/g, '').slice(0, 20)); props.deleteProperty('NTFY_SENT'); ntfyTrigger_(true); }
   else if (op === 'off') { props.deleteProperty('NTFY_TOPIC'); ntfyTrigger_(false); }
   else if (op === 'cfg') { v = v || {}; const o = {}; NTFY_OPTS_.forEach(function (k) { o[k] = v[k] !== false; }); o.arrT = /^\d{1,2}:\d{2}$/.test(String(v.arrT || '')) ? String(v.arrT) : (ntfyCfg_().arrT || '09:00'); props.setProperty('NTFY_CFG', JSON.stringify(o)); }
+  else if (op === 'tok') {
+    const k = String(v || '').trim();
+    if (!k) props.deleteProperty('NTFY_TOKEN');
+    else if (!/^tk_[A-Za-z0-9]{20,}$/.test(k)) throw new Error('金鑰不對：要是「tk_」開頭的一串英文數字。');
+    else props.setProperty('NTFY_TOKEN', k);
+  }
   else if (op === 'test') {
     if (!ntfyTopic_()) throw new Error('傳不出去：請先按「產生我的頻道」。');
     if (!ntfySend_('✅ 測試成功', '收到這則就設定好了！之後系統亮紅燈、平日早上的摘要都會傳到這裡。', 3, ['white_check_mark'])) throw new Error('ntfy 那邊沒有收下（' + (NTFY_ERR_ || '沒有回應') + '）。請截圖給我。');
   }
   const c = ntfyCfg_(), t = ntfyTopic_();
   if (t && !ScriptApp.getProjectTriggers().some(function (x) { return x.getHandlerFunction() === 'ntfyTick'; })) ntfyTrigger_(true);
-  const out = { topic: t, arrT: c.arrT || '09:00' }; NTFY_OPTS_.forEach(function (k) { out[k] = c[k] !== false; });
+  const out = { topic: t, arrT: c.arrT || '09:00', hasTok: !!props.getProperty('NTFY_TOKEN') }; NTFY_OPTS_.forEach(function (k) { out[k] = c[k] !== false; });
   return out;
 }
 const NTFY_OPTS_ = ['red', 'am', 'todo', 'news', 'rcv', 'fri', 'pm', 'arr', 'ded', 'dl1', 'wk', 'sub'];
