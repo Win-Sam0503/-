@@ -7238,7 +7238,7 @@ const LIGHT_CATS_ = [
   ['wish', '📮', '建議信箱', '都回了'],
   ['err', '💥', '程式狀態', '正常'],
   ['line', '💬', '訊息額度', '夠用'],
-  ['bind', '📱', '帳號綁定', '都綁好了'],
+  ['ship', '🚚', '今天送貨', '今天沒有送貨'],
   ['auto', '🤖', '自動排程', '都有在跑']
 ];
 const LIGHT_DET_OK_ = { rcv: 1, arrive: 1, print: 1, deduct: 1, approve: 1, order: 1, draft: 1, newitem: 1, slip: 1, wish: 1, line: 1, auto: 1 };
@@ -7253,8 +7253,8 @@ function getLightsData() {
       return { k: c[0], icon: c[1], name: c[2], lv: red ? 'r' : L.length ? 'y' : 'g', red: red, soft: L.length > 0 && L.every(function (x) { return x.soft; }),
         items: L.map(function (x) { return x.sh || x.tv || x.pad || ''; }).filter(String),   // 平板：短短一句
         // 平板下方跑馬燈：完整的說明（是哪一家、哪幾樣）。會有老師名字、錯誤內容、待辦內容的，只用不帶名字的那句
-        det: L.map(function (x) { return LIGHT_DET_OK_[c[0]] ? String(x.text || '').replace(/（[^（）]*→[^（）]*）/g, '') : x.tv || x.pad || x.sh || ''; }).filter(String),
-        ok: c[0] === 'line' && info.lineLeft != null ? '還剩 ' + info.lineLeft + ' 則' : c[3] };
+        det: c[0] === 'ship' ? (info.shipList || []) : L.map(function (x) { return LIGHT_DET_OK_[c[0]] ? String(x.text || '').replace(/（[^（）]*→[^（）]*）/g, '') : x.tv || x.pad || x.sh || ''; }).filter(String),
+        ok: c[0] === 'line' && info.lineLeft != null ? '還剩 ' + info.lineLeft + ' 則' : c[0] === 'ship' && info.ship ? info.ship : c[3] };
     }).concat([actLightCat_()]), subs: subList_() };
 }
 /** 📝 平板大字報＋語音：最近送出的新料單（留 2 小時、最多 15 張，放 Google 暫存）。平板畫面顯示老師名字和內容（管理者同意），語音不唸名字 */
@@ -7462,7 +7462,16 @@ function alertStatus_(admin) {
       const n = readTable_(WISH_SHEET_, ['ID', '內容']).rows.filter(function (r) { return String(r['內容'] || '').trim() && !String(r['回覆'] || '').trim() && !/已完成|已關閉|不處理/.test(String(r['狀態'] || '')); }).length;
       if (n) add('y', '📮', '建議信箱有 ' + n + ' 則還沒回覆（更多 → 建議信箱）', '📮 建議信箱有 ' + n + ' 則還沒回覆', { sh: n + ' 則沒回覆' });
     });
-    // 📱 老師沒綁 LINE（收不到訂貨提醒）：不算進總燈號，只在平板、系統設定看得到
+    // 🚚 今天送貨（平板一早就列出今天哪幾家要送、送到了沒）：只是讓你知道，一直是綠燈；下午 2 點還沒驗收的由「到貨驗收」那列提醒
+    safe('ship', '今天送貨', function () {
+      if (wd < 1 || wd > 5) return;
+      const L = (todayTasks_().deliveries || []);
+      if (!L.length) return;
+      const done = L.filter(function (x) { return x.checked; }).length;
+      all.info.ship = L.length + ' 家' + (done === L.length ? '，都驗收了' : done ? '，' + done + ' 家驗收了' : '，還沒驗收');   // 格子裡短短一句；點進去看每一家
+      all.info.shipList = L.map(function (x) { return (x.checked ? '✓ ' : '⏳ ') + x.vendor + (x.group ? '（' + x.group + '）' : '') + (x.checked ? ' 驗收了' : ' 還沒驗收'); });
+    });
+    // 📱 老師沒綁 LINE（收不到訂貨提醒）：不算進總燈號，只在系統設定看得到（平板那列換成「今天送貨」）
     safe('bind', '綁定 LINE', function () {
       const L = readTable_(SHEET.accounts, ['帳號', '啟用']).rows.filter(function (r) { return isTrue_(r['啟用']); }).map(function (r) { return String(r['帳號']).trim(); })
         .filter(function (a) { return a && ADMIN_ACCOUNTS.indexOf(a) < 0 && crewAccounts_().indexOf(a) < 0 && !lineUserOf_(a); });
