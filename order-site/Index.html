@@ -3279,6 +3279,9 @@
       }).catch(function (e) { msg('orderMsg', 'error', '帶入失敗：' + e.message); });
     }
     show(startPage === 'lessons' ? 'viewLessons' : startPage === 'mine' ? 'viewMine' : 'viewOrder');
+    // 🚦 平板警示燈點一項（?page=v-viewSummary）：管理者登入後直接打開那一頁（照按上面的按鈕，資料才會讀）
+    var goV = /^v-(view[A-Za-z]+)$/.exec(startPage);
+    if (goV && data.isAdmin) setTimeout(function () { var nb = document.querySelector('#nav button[data-view="' + goV[1] + '"]'); if (nb) nb.click(); }, 0);
     if (startPage !== 'lessons') refreshLessonCount();
     setTimeout(prefetchPages, 4000);
     startPage = '';
