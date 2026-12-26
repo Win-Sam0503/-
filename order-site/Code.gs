@@ -4416,7 +4416,7 @@ function saveBingji(token, list, remove) {
 // 第一次使用：在 Apps Script 編輯器選函式「setupAutomation」按「執行」並授權，
 // 之後就會在訂貨截止那天、每天早上自動執行。也可以在網站「系統設定」頁管理。
 
-const AUTO_HANDLERS = ['autoVendorOrders', 'dailyDigest', 'weeklyMaintenance', 'remindTeachers', 'remindLastCall', 'autoReceive', 'mirrorHourly'];
+const AUTO_HANDLERS = ['autoVendorOrders', 'dailyDigest', 'weeklyMaintenance', 'remindTeachers', 'remindLastCall', 'autoReceive', 'mirrorHourly', 'ntfyTick'];
 const AUTO_RCV_HOUR = 17;   // 🤖 下午 5 點後還沒驗收的進貨：驗收網自動驗收
 
 /**
@@ -4454,6 +4454,7 @@ function setTriggers_(enabled) {
   ScriptApp.newTrigger('autoReceive').timeBased()
     .everyDays(1).atHour(AUTO_RCV_HOUR).inTimezone(tz_()).create();
   if (PropertiesService.getScriptProperties().getProperty('MIRROR_AUTO')) ScriptApp.newTrigger('mirrorHourly').timeBased().everyHours(1).create();
+  if (ntfyTopic_()) ScriptApp.newTrigger('ntfyTick').timeBased().everyMinutes(10).create();
 }
 /** 最後提醒：截止那天、截止前約 3 小時（最早 7 點） */
 function lastCallHour_() { return Math.max(7, lockRule_().h - 3); }
@@ -6426,7 +6427,59 @@ function sendSos(token, kind, text) {
   const props = PropertiesService.getScriptProperties(), to = props.getProperty('LINE_TO');
   let pushed = false;
   if (to) { const q = lineQuota_(); if (!q || !q.limit || q.limit - q.used > 0) pushed = !!linePush_(to, '🆘【臨時狀況】' + account + '：' + kind + '\n' + text); }
+  try { if (ntfySend_('🆘 臨時狀況：' + kind, '有老師按了臨時狀況，請打開平板警示燈或訂貨網「系統設定」看內容。', 5, ['sos'])) pushed = true; } catch (e) {}
   return { ok: true, pushed: pushed };
+}
+// 📲 手機提醒（ntfy 免費推播，不用 LINE 則數）：紅燈馬上通知、平日早上一則摘要
+// 頻道名稱（NTFY_TOPIC）是亂數，等於密碼：知道的人就收得到，不要外流；內容只寫電視上那種短句（不寫老師名字、錯誤內容）
+function ntfyTopic_() { return PropertiesService.getScriptProperties().getProperty('NTFY_TOPIC') || ''; }
+function ntfyCfg_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('NTFY_CFG') || '{}') || {}; } catch (e) { return {}; } }
+function ntfySend_(title, msg, pri, tags) {
+  const t = ntfyTopic_(); if (!t) return false;
+  const body = { topic: t, title: String(title).slice(0, 100), message: String(msg || '').slice(0, 3000), priority: pri || 3, tags: tags || [] };
+  const u = webAppUrl_(); if (u) body.click = u.split('?')[0] + '?lights=1';
+  const r = UrlFetchApp.fetch('https://ntfy.sh/', { method: 'post', contentType: 'application/json', payload: JSON.stringify(body), muteHttpExceptions: true });
+  return r.getResponseCode() < 300;
+}
+function ntfyTrigger_(on) {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'ntfyTick') ScriptApp.deleteTrigger(t); });
+  if (on) ScriptApp.newTrigger('ntfyTick').timeBased().everyMinutes(10).create();
+}
+/** 管理者：手機提醒設定。op＝get／new（產生新頻道）／off（關掉）／cfg（v＝{red, am}）／test */
+function adminNtfy(token, op, v) {
+  auth_(token, true);
+  const props = PropertiesService.getScriptProperties();
+  if (op === 'new') { props.setProperty('NTFY_TOPIC', 'skf-' + Utilities.getUuid().replace(/-/g, '').slice(0, 20)); props.deleteProperty('NTFY_SENT'); ntfyTrigger_(true); }
+  else if (op === 'off') { props.deleteProperty('NTFY_TOPIC'); ntfyTrigger_(false); }
+  else if (op === 'cfg') { v = v || {}; props.setProperty('NTFY_CFG', JSON.stringify({ red: v.red !== false, am: v.am !== false })); }
+  else if (op === 'test') { if (!ntfySend_('✅ 測試成功', '收到這則就設定好了！之後系統亮紅燈、平日早上的摘要都會傳到這裡。', 3, ['white_check_mark'])) throw new Error('傳不出去：請先按「產生我的頻道」。'); }
+  const c = ntfyCfg_(), t = ntfyTopic_();
+  if (t && !ScriptApp.getProjectTriggers().some(function (x) { return x.getHandlerFunction() === 'ntfyTick'; })) ntfyTrigger_(true);
+  return { topic: t, red: c.red !== false, am: c.am !== false };
+}
+/** 每 10 分鐘：新的紅燈傳一次（同一件事一天一次；平日 6:30～22:00）；平日 7:30 後傳一則早上摘要 */
+function ntfyTick() {
+  if (!ntfyTopic_()) return;
+  const cfg = ntfyCfg_(), now = new Date(), td = today_(now), tds = dateStr_(td), wd = td.getDay();
+  const hm = Number(Utilities.formatDate(now, tz_(), 'H')) * 60 + Number(Utilities.formatDate(now, tz_(), 'm'));
+  if (wd === 0 || wd === 6) return;
+  const props = PropertiesService.getScriptProperties();
+  let sent = {}; try { sent = JSON.parse(props.getProperty('NTFY_SENT') || '{}') || {}; } catch (e) {}
+  if (sent.d !== tds) sent = { d: tds, k: [], am: false };
+  const st = alertStatus_(true), it = (st.items || []).filter(function (x) { return !x.soft; });
+  const one = function (x) { return x.tv ? x.tv : (x.icon || '') + ' ' + (x.pad || x.text); };
+  const key = function (x) { return x.k + '|' + one(x).slice(0, 50); };
+  const R = it.filter(function (x) { return x.lv === 'r'; }), Y = it.filter(function (x) { return x.lv === 'y'; });
+  let changed = false;
+  if (cfg.am !== false && !sent.am && hm >= 450 && hm < 720) {
+    const msg = R.length || Y.length ? (R.length ? '🔴 要馬上處理：\n' + R.map(one).join('\n') : '') + (R.length && Y.length ? '\n\n' : '') + (Y.length ? '🟡 提醒一下：\n' + Y.map(one).join('\n') : '') : '目前沒有要處理的事 ✅';
+    if (ntfySend_('☀️ 早安：🔴 ' + R.length + ' 件、🟡 ' + Y.length + ' 件', msg, R.length ? 4 : 2, ['sunny'])) { sent.am = true; R.forEach(function (x) { sent.k.push(key(x)); }); changed = true; }
+  }
+  if (cfg.red !== false && hm >= 390 && hm < 1320) {
+    const nw = R.filter(function (x) { return x.k !== 'sos' && sent.k.indexOf(key(x)) < 0; });   // 臨時狀況按下去當下就傳了
+    if (nw.length && ntfySend_('🔴 有 ' + nw.length + ' 件要處理', nw.map(one).join('\n'), 4, ['rotating_light'])) { nw.forEach(function (x) { sent.k.push(key(x)); }); changed = true; }
+  }
+  if (changed) { sent.k = sent.k.slice(-80); props.setProperty('NTFY_SENT', JSON.stringify(sent)); }
 }
 /** 管理者：臨時狀況處理好了（id 空白＝全部） */
 function adminSosDone(token, id) {
