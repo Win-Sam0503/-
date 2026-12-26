@@ -6619,7 +6619,7 @@ function adminNtfy(token, op, v) {
   const out = { topic: t, arrT: c.arrT || '09:00', hasTok: !!props.getProperty('NTFY_TOKEN'), bark: !!barkOf_() }; NTFY_OPTS_.forEach(function (k) { out[k] = c[k] !== false; });
   return out;
 }
-const NTFY_OPTS_ = ['red', 'am', 'todo', 'news', 'rcv', 'fri', 'pm', 'arr', 'ded', 'dl1', 'wk', 'sub', 'chg', 'lmsg', 'rprob', 'act', 'wkp', 'nos', 'price', 'err'];
+const NTFY_OPTS_ = ['red', 'am', 'todo', 'news', 'rcv', 'fri', 'pm', 'arr', 'ded', 'dl1', 'wk', 'sub', 'chg', 'lmsg', 'rprob', 'act', 'wkp', 'nos', 'price', 'err', 'slip'];
 /** 每 10 分鐘：新的紅燈傳一次（同一件事一天一次；平日 6:30～22:00）；平日 7:30 後傳一則早上摘要 */
 function ntfyTick() {
   if (!pushOn_()) return;
@@ -6664,6 +6664,17 @@ function ntfyTick() {
     const up = it.filter(function (x) { return (x.k in now2) && cnt[x.k] !== undefined && now2[x.k] > cnt[x.k]; });
     if (up.length) ntfySend_('📦 有新的事', up.map(one).join('\n'), 3, ['inbox_tray']);
     if (JSON.stringify(cnt) !== JSON.stringify(now2)) props.setProperty('NTFY_CNT', JSON.stringify(now2));
+  }
+  // 💰 銷貨單：下午 3 點提醒明天到期的；星期五下午 3 點傳這週整理好了沒（可以直接交給核銷）
+  if (cfg.slip !== false && day && hm >= 900 && hm < 1260) {
+    try {
+      const L = slipLate_(now), lab = function (a) { return a.map(function (x) { return x.label; }).filter(function (v, i, A) { return A.indexOf(v) === i; }).join('、'); };
+      if (L.soon.length && once('slipsoon')) ntfySend_('💰 明天要整理好的銷貨單 ' + L.soon.length + ' 張', lab(L.soon) + '\n（驗收後 3 天內，不含六日）', 3, ['receipt']);
+      if (wd === 5 && once('slipwk')) {
+        const mon = dateStr_(addDays_(td, -4)), wk = L.all.filter(function (x) { return dateStr_(x.at) >= mon; });
+        ntfySend_(wk.length ? '💰 這週還差 ' + wk.length + ' 張銷貨單' : '💰 這週的銷貨單都整理好了 ✅', wk.length ? lab(wk) + (L.late.length ? '\n⚠️ 已經超過 3 天的：' + lab(L.late) : '') : '可以交給做核銷的同事了。' + (L.all.length ? '\n（之前還有 ' + L.all.length + ' 張沒整理：' + lab(L.all) + '）' : ''), 2, ['receipt']);
+      }
+    } catch (e) { console.error('銷貨單提醒：' + e.message); }
   }
   if (cfg.fri !== false) {
     // 🖨️ 星期五早上 9 點：料單還沒印完的倒數
@@ -6858,6 +6869,33 @@ function reschReject_(id, admin) {
     return '已用 LINE 告訴老師沒有同意';
   }
   return '記下來了（LINE 則數不夠或老師沒綁定，沒有通知老師，請自己跟老師說）';
+}
+/** 驗收後過了幾個上班日（不含六日；驗收那天不算） */
+function workDaysSince_(t, now) {
+  let n = 0; const end = dateStr_(today_(now));
+  for (let d = addDays_(today_(t), 1); dateStr_(d) <= end; d = addDays_(d, 1)) if (d.getDay() !== 0 && d.getDay() !== 6) n++;
+  return n;
+}
+/** 💰 銷貨單還沒整理的（最近 30 天驗收的）：late＝超過 3 個上班日、today＝今天是第 3 天、soon＝明天到期、all＝全部還沒整理的 */
+function slipLate_(now) {
+  const out = { late: [], today: [], soon: [], all: [] };
+  if (!ss_().getSheetByName('驗收紀錄')) return out;
+  const has = {}, a = new Date(now.getTime() - 30 * 86400000);
+  if (ss_().getSheetByName('銷貨單紀錄')) readTable_('銷貨單紀錄', ['驗收編號']).rows.forEach(function (r) {
+    const amt = String(r['銷貨單金額'] == null ? '' : r['銷貨單金額']).trim() || String(r['銷貨單合計'] == null ? '' : r['銷貨單合計']).trim();
+    if (amt || isTrue_(r['沒有銷貨單']) || String(r['銷貨單照片'] || '').trim()) has[String(r['驗收編號'] || '').trim()] = 1;
+  });
+  const seen = {};
+  readTable_('驗收紀錄', ['驗收編號']).rows.forEach(function (r) {
+    const id = String(r['驗收編號'] || '').trim(), t = errTime_(r['驗收時間']);
+    if (!id || has[id] || seen[id] || !t || t < a) return;
+    seen[id] = 1;
+    const p = id.split('-'), label = p.length > 1 ? p[1] + (p[2] ? '（' + p.slice(2).join('-') + '）' : '') : (String(r['廠商'] || '').trim() || id);
+    const n = workDaysSince_(t, now), x = { id: id, label: label, n: n, at: t };
+    out.all.push(x);
+    if (n > 3) out.late.push(x); else if (n === 3) out.today.push(x); else if (n === 2) out.soon.push(x);
+  });
+  return out;
 }
 /** 這週（星期一～五）的數字：料單幾張、叫貨幾次、驗收有問題的廠商 */
 function ntfyWeek_(td) {
@@ -7231,21 +7269,11 @@ function alertStatus_(admin) {
       const L = Object.keys(nm);
       if (L.length) add('y', '🥕', L.length + ' 樣新食材等審核：' + L.slice(0, 6).join('、') + (L.length > 6 ? '…' : '') + '（食材 → 審核食材）', '🥕 ' + L.length + ' 樣新食材等審核', { sh: L.length + ' 樣等審核' });
     });
-    // 💰 驗收完 3 天了，銷貨單（照片、金額）還沒填（最近 30 天）
+    // 💰 銷貨單要在驗收後 3 個上班日內整理好（不含六日）：第 3 天黃燈「今天要整理好」、超過變紅燈（最近 30 天）
     safe('slip', '銷貨單', function () {
-      if (!ss_().getSheetByName('驗收紀錄')) return;
-      const has = {}, a = new Date(now.getTime() - 30 * 86400000), b = new Date(now.getTime() - 3 * 86400000), miss = {};
-      if (ss_().getSheetByName('銷貨單紀錄')) readTable_('銷貨單紀錄', ['驗收編號']).rows.forEach(function (r) {
-        const amt = String(r['銷貨單金額'] == null ? '' : r['銷貨單金額']).trim() || String(r['銷貨單合計'] == null ? '' : r['銷貨單合計']).trim();
-        if (amt || isTrue_(r['沒有銷貨單']) || String(r['銷貨單照片'] || '').trim()) has[String(r['驗收編號'] || '').trim()] = 1;
-      });
-      readTable_('驗收紀錄', ['驗收編號']).rows.forEach(function (r) {
-        const id = String(r['驗收編號'] || '').trim(), t = errTime_(r['驗收時間']);
-        if (!id || has[id] || !t || t < a || t > b) return;
-        miss[id] = String(r['廠商'] || '').trim();
-      });
-      const ids = Object.keys(miss), vs = {}; ids.forEach(function (k) { vs[miss[k]] = 1; });
-      if (ids.length) add('y', '💰', ids.length + ' 張驗收完 3 天了，銷貨單還沒填：' + Object.keys(vs).join('、') + '（驗收網 → 💰 銷貨單）', '💰 ' + ids.length + ' 張銷貨單還沒填：' + Object.keys(vs).join('、'), { sh: ids.length + ' 張還沒填' });
+      const L = slipLate_(now), lab = function (a) { return a.map(function (x) { return x.label; }).filter(function (v, i, A) { return A.indexOf(v) === i; }).join('、'); };
+      if (L.late.length) add('r', '💰', L.late.length + ' 張銷貨單超過 3 天（不含六日）還沒整理：' + lab(L.late) + '（驗收網 → 💰 銷貨單）', '💰 ' + L.late.length + ' 張銷貨單超過 3 天：' + lab(L.late), { sh: L.late.length + ' 張過期' });
+      if (L.today.length) add('y', '💰', L.today.length + ' 張銷貨單今天要整理好：' + lab(L.today) + '（驗收網 → 💰 銷貨單）', '💰 ' + L.today.length + ' 張銷貨單今天要整理好：' + lab(L.today), { sh: L.today.length + ' 張今天到期' });
     });
     // 📮 建議信箱還沒回覆
     safe('wish', '建議信箱', function () {
