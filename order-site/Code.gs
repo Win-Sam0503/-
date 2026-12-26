@@ -6453,6 +6453,28 @@ function ntfyBtn_(label, op, id) {
 }
 function ntfyAct_(b) {
   if (!b.k || b.k !== PropertiesService.getScriptProperties().getProperty('NTFY_KEY')) throw new Error('按鈕過期了');
+  const me = (todoOwners_()[0] || '管理者') + '（手機）', clr = function () { try { CacheService.getScriptCache().remove('alertStatus'); } catch (e) {} };
+  // 這幾個自己會上鎖，先處理
+  if (b.op === 'ok') { const r = approveOrderNos_([b.id], me); clr(); if (!(r.done || []).length) ntfySend_('ℹ️ 這張料單已經不是「待處理」', '可能已經有人審核過或取消了。', 2, ['information_source']); return { ok: true }; }
+  if (b.op === 'nok') {   // 取消要再確認一次，避免按錯
+    ntfySend_('❓ 確定要取消這張料單嗎？', '取消後會用 LINE 通知老師。不小心按到的話，按「不要取消」就好。', 4, ['warning'], [ntfyBtn_('✗ 確定取消', 'nokY', b.id), ntfyBtn_('不要取消', 'none', b.id)], true);
+    return { ok: true };
+  }
+  if (b.op === 'nokY') {
+    const no = String(b.id || '').trim();
+    updateOrderStatus_(no, '已取消', function (rows) { if (rows.some(function (r) { const x = String(r['狀態']).trim(); return x !== '待處理' && x !== '已審核' && x !== '已取消'; })) throw new Error('已經叫貨了，不能從手機取消'); }, null);
+    try { logOrderEdit_(no, me, ['取消整張訂單']); } catch (e) {}
+    try { notifyTeacherOfEdit_(no, me, ['取消整張訂單']); } catch (e) {}
+    clr(); return { ok: true };
+  }
+  if (b.op === 'none') return { ok: true };
+  if (b.op === 'ded') {   // 扣貨單印好了（記在那週）
+    const td = today_(), mon = dateStr_(addDays_(td, 8 - td.getDay() - (td.getDay() === 0 ? 7 : 0))), o = deductPrints_();
+    o[mon] = { at: fmtDateTime_(new Date()), who: me, to: '' };
+    const keep = {}; Object.keys(o).sort().slice(-12).forEach(function (k) { keep[k] = o[k]; });
+    PropertiesService.getScriptProperties().setProperty('DEDUCT_PRINTS', JSON.stringify(keep));
+    clr(); return { ok: true };
+  }
   const lock = LockService.getScriptLock(); lock.waitLock(10000);
   try {
     if (b.op === 'sos') {
@@ -6461,13 +6483,11 @@ function ntfyAct_(b) {
     } else if (b.op === 'todo') {
       const L = boardTodo_(), it = L.filter(function (x) { return x.id === b.id; })[0];
       if (it && !it.done) { it.done = true; it.doneBy = todoOwners_()[0] || '管理者'; it.doneAt = todoNow_(); todoSave_(L); }
-    } else if (b.op === 'ok') {
-      lock.releaseLock();
-      const r = approveOrderNos_([b.id], (todoOwners_()[0] || '管理者') + '（手機）');
-      try { CacheService.getScriptCache().remove('alertStatus'); } catch (e) {}
-      return { ok: true, r: r };
+    } else if (b.op === 'later') {   // 待辦：明天再提醒（到期日改明天）
+      const L = boardTodo_(), it = L.filter(function (x) { return x.id === b.id; })[0];
+      if (it && !it.done) { it.due = dateStr_(addDays_(today_(), 1)); it.urgent = false; todoSave_(L); }
     } else throw new Error('不支援的動作');
-  } finally { try { lock.releaseLock(); } catch (e) {} }
+  } finally { lock.releaseLock(); }
   try { CacheService.getScriptCache().remove('alertStatus'); } catch (e) {}
   return { ok: true };
 }
@@ -6529,7 +6549,7 @@ function ntfyTick() {
     boardTodo_().filter(function (x) { return !x.done && (!ow0 || !x.who || x.who === ow0); }).forEach(function (x) {
       const w = x.urgent ? ['🔴 待辦急件', 4] : x.due && x.due < tds ? ['⏰ 待辦過期了（' + md(x.due) + '）', 4] : x.due === tds ? ['📅 待辦今天到期', 3] : x.due === tmr && hm >= 960 ? ['⏰ 待辦明天到期', 3] : null;
       if (!w || n >= 5 || !once('td|' + x.id + '|' + w[0])) return;
-      n++; ntfySend_(w[0], x.text, w[1], ['memo'], [ntfyBtn_('✓ 做完了', 'todo', x.id)]);
+      n++; ntfySend_(w[0], x.text, w[1], ['memo'], [ntfyBtn_('✓ 做完了', 'todo', x.id), ntfyBtn_('⏰ 明天再提醒', 'later', x.id)]);
     });
   }
   // 📦 新的申請、💌 新的留言：數字變多就通知
@@ -6562,13 +6582,14 @@ function ntfyTick() {
     const a = String(cfg.arrT || '09:00').split(':'), at = Number(a[0]) * 60 + Number(a[1] || 0) + 60;
     if (hm >= at && hm < at + 240 && sent.k.indexOf('arr') < 0) {
       const miss = todayTasks_().deliveries.filter(function (x) { return !x.checked; }).map(function (x) { return '・' + x.vendor + (x.group ? '（' + x.group + '）' : ''); });
-      if (once('arr') && miss.length) ntfySend_('🚚 今天的貨還有 ' + miss.length + ' 家沒驗收', miss.join('\n') + '\n\n到了的話記得到驗收網點貨。', 3, ['truck']);
+      const ru = props.getProperty('RECEIVE_URL') || '';
+      if (once('arr') && miss.length) ntfySend_('🚚 今天的貨還有 ' + miss.length + ' 家沒驗收', miss.join('\n') + '\n\n到了的話記得到驗收網點貨。', 3, ['truck'], ru ? [{ action: 'view', label: '📦 打開驗收網', url: ru, clear: true }] : []);
     }
   }
   // 🧾 扣貨單：截止後要印下週的扣貨單給學生，一出現就提醒一次（一週一次）
   if (cfg.ded !== false && day) {
     const D = it.filter(function (x) { return x.k === 'deduct'; }), mon = dateStr_(addDays_(td, -((wd + 6) % 7)));
-    if (D.length && once('ded|' + mon)) ntfySend_('🧾 記得印扣貨單給學生', D.map(one).join('\n') + '\n\n廠商訂貨單 → ① 扣貨單 → 列印', 4, ['receipt']);
+    if (D.length && once('ded|' + mon)) ntfySend_('🧾 記得印扣貨單給學生', D.map(one).join('\n') + '\n\n廠商訂貨單 → ① 扣貨單 → 列印\n印好了按「✓ 印好了」，燈就會熄。', 4, ['receipt'], [ntfyBtn_('✓ 印好了', 'ded', '')]);
   }
   // ⏰ 截止前一天中午：還有幾堂沒訂
   if (cfg.dl1 !== false && hm >= 720 && hm < 1080) {
@@ -6587,7 +6608,7 @@ function ntfyNewOrder_(o, res) {
   const d = o.useDate, md = (d.getMonth() + 1) + '/' + d.getDate() + '（' + '日一二三四五六'.charAt(d.getDay()) + '）';
   const msg = md + ' ' + (o.className ? o.className + ' 班　' : '') + (o.project || '') + '\n食材 ' + res.count + ' 樣' + (res.tools ? '、器具 ' + res.tools + ' 樣' : '') +
     (res.pending ? '\n⚠️ 有 ' + res.pending + ' 樣新食材，要先到網站審核新食材' : '');
-  ntfySend_('📋 新料單送來了', msg, 3, ['clipboard'], res.pending ? [] : [ntfyBtn_('✓ 審核通過', 'ok', res.orderNo)], true);
+  ntfySend_('📋 新料單送來了', msg, 3, ['clipboard'], res.pending ? [] : [ntfyBtn_('✓ 審核通過', 'ok', res.orderNo), ntfyBtn_('✗ 取消', 'nok', res.orderNo)], true);
 }
 /** 這週（星期一～五）的數字：料單幾張、叫貨幾次、驗收有問題的廠商 */
 function ntfyWeek_(td) {
@@ -8626,11 +8647,68 @@ function lxRooms_(t, userId) {
   }).join('\n') + '\n\n※ 照課表算（「上午」有課的教室，就算只上 2 節也算有課）。';
   return [lxText_(text, qr)];
 }
+/** 管理者問答：今天、沒審、到貨、明天、週報（LINE 回覆免費，不算則數） */
+const LX_ADM_QR_ = [{ label: '☀️ 今天', text: '今天' }, { label: '✅ 沒審', text: '沒審' }, { label: '🚚 到貨', text: '到貨' }, { label: '📅 明天', text: '明天' }, { label: '❗ 誰還沒訂', text: '誰還沒訂' }, { label: '📊 週報', text: '週報' }, { label: '📝 待辦', text: '待辦' }];
+function lxAdmin_(t, account) {
+  const k = t.replace(/^[☀️✅🚚📅📊🚦\s]+/u, '').replace(/[？?！!]$/, '');
+  const map = { '今天': 'td', '今天要做什麼': 'td', '狀況': 'td', '紅燈': 'td', '警示燈': 'td', '沒審': 'ap', '沒審核': 'ap', '待審核': 'ap', '審核': 'ap', '到貨': 'ar', '驗收': 'ar', '今天到貨': 'ar', '明天': 'tm', '明天要做什麼': 'tm', '週報': 'wk', '這週': 'wk' };
+  const op = map[k]; if (!op) return null;
+  if (!account || !isAdmin_(account)) return null;
+  const td = today_(), tds = dateStr_(td), qr = LX_ADM_QR_;
+  if (op === 'td') {
+    const st = alertStatus_(true), it = (st.items || []).filter(function (x) { return !x.soft; });
+    const R = it.filter(function (x) { return x.lv === 'r'; }), Y = it.filter(function (x) { return x.lv === 'y'; });
+    const one = function (x) { return '・' + String(x.text || '').replace(/（[^（）]*→[^（）]*）$/, ''); };
+    const T = todayTasks_(), ord = T.toOrder.filter(function (x) { return x.lines; }), dv = T.deliveries;
+    let text = '☀️ ' + shortDateTw_(td) + ' 今天\n';
+    text += '\n🛒 要叫貨：' + (ord.length ? ord.map(function (x) { return x.vendor + (x.status === 'done' ? ' ✓' : ''); }).join('、') : '沒有');
+    text += '\n🚚 要驗收：' + (dv.length ? dv.map(function (x) { return x.vendor + (x.group ? '（' + x.group + '）' : '') + (x.checked ? ' ✓' : ''); }).join('、') : '沒有');
+    text += R.length ? '\n\n🔴 要馬上處理：\n' + R.map(one).join('\n') : '';
+    text += Y.length ? '\n\n🟡 要留意：\n' + Y.map(one).join('\n') : '';
+    if (!R.length && !Y.length) text += '\n\n🟢 一切正常';
+    return [lxText_(text.slice(0, 4800), qr)];
+  }
+  if (op === 'ap') {
+    const rows = readTable_(SHEET.orders, ['訂單編號', '使用日期']).rows.filter(function (r) { const d = toDate_(r['使用日期']); return d && d >= td; });
+    const L = groupOrders_(rows, null).filter(function (o) { return o.items.some(function (x) { return x.status === '待處理'; }); }).sort(function (a, b) { return a.useDate < b.useDate ? -1 : 1; });
+    if (!L.length) return [lxText_('✅ 料單都審好了 👍', qr)];
+    const pend = function (o) { return o.items.some(function (x) { return x.id === PENDING_ID; }); };
+    const okNos = L.filter(function (o) { return !pend(o); }).map(function (o) { return o.orderNo; });
+    CacheService.getScriptCache().put('lxok:' + account, JSON.stringify(okNos.slice(0, 200)), 1800);
+    const md = function (ds) { const d = parseDate_(ds); return (d.getMonth() + 1) + '/' + d.getDate() + '（' + '日一二三四五六'.charAt(d.getDay()) + '）'; };
+    let text = '✅ ' + L.length + ' 張料單還沒審核：\n' + L.slice(0, 15).map(function (o, i) {
+      return (i + 1) + '. ' + md(o.useDate) + ' ' + (o.onBehalfOf || o.teacher) + (o.className ? ' ' + o.className : '') + (o.project ? ' ' + o.project : '') + (pend(o) ? '（⚠️ 有新食材）' : '');
+    }).join('\n') + (L.length > 15 ? '\n…還有 ' + (L.length - 15) + ' 張' : '');
+    text += okNos.length ? '\n\n按下面「全部通過」會審核 ' + okNos.length + ' 張（有新食材的要先到網站審新食材）。' : '\n\n這些都有新食材，要先到網站審新食材。';
+    const b = okNos.length ? [{ label: '✓ 全部通過（' + okNos.length + ' 張）', data: 'lxp=okall', show: '全部審核通過' }] : [];
+    return [lxText_(text.slice(0, 4800), b.concat(qr.filter(function (q) { return q.text !== '沒審'; })))];
+  }
+  if (op === 'ar') {
+    const dv = todayTasks_().deliveries;
+    if (!dv.length) return [lxText_('🚚 今天沒有要到的貨。', qr)];
+    const no = dv.filter(function (x) { return !x.checked; }), ok = dv.filter(function (x) { return x.checked; });
+    const nm = function (x) { return '・' + x.vendor + (x.group ? '（' + x.group + '）' : ''); };
+    return [lxText_('🚚 今天的貨\n' + (no.length ? '\n⏳ 還沒驗收：\n' + no.map(nm).join('\n') : '') + (ok.length ? '\n\n✓ 驗收好了：\n' + ok.map(nm).join('\n') : '') + (no.length ? '' : '\n\n全部都驗收好了 👍'), qr)];
+  }
+  if (op === 'tm') {
+    let d = addDays_(td, 1); while (d.getDay() === 0 || d.getDay() === 6) d = addDays_(d, 1);
+    const B = boardLessons_(d, d), ds = dateStr_(d), lab = shortDateTw_(d);
+    const ord = {}; readTable_(SHEET.purchase, ['送貨日期', '廠商']).rows.forEach(function (x) { if (purchaseDate_(x['送貨日期']) === ds && String(x['狀態'] || '').trim() !== '草稿') ord[String(x['廠商'] || '').trim() + (String(x['送貨組別'] || '').trim() ? '（' + String(x['送貨組別']).trim() + '）' : '')] = 1; });
+    const T = boardTodo_().filter(function (x) { return !x.done && x.due === ds; });
+    let text = '📅 ' + lab + (B.holidays[ds] ? '（' + B.holidays[ds] + '）' : '') + '\n\n👩‍🍳 課：' + (B.lessons.length ? B.lessons.length + ' 堂（打「明天誰有課」看是誰）' : '沒有');
+    text += '\n🚚 會到的貨：' + (Object.keys(ord).length ? Object.keys(ord).join('、') : '沒有');
+    text += T.length ? '\n\n📝 到期的待辦：\n' + T.map(function (x) { return '・' + x.text; }).join('\n') : '';
+    return [lxText_(text, [{ label: '👩‍🍳 明天誰有課', text: '明天誰有課' }].concat(qr))];
+  }
+  if (op === 'wk') { const w = ntfyWeek_(td); return [lxText_('📊 這週（' + w.range + '）\n\n' + w.text, qr)]; }
+  return null;
+}
 /** 「功能」：列出全部可以打的字（按下面的按鈕直接用） */
 function lxMenu_(t, userId) {
   if (!/^(功能|功能表|說明|怎麼用|指令|❓)$/.test(t)) return null;
   const acc = lineAccountOf_(userId), adm = acc && isAdmin_(acc);
   if (adm) return [lxText_('💬 管理者在這裡打字就能用（都免費）：\n' +
+    '・☀️「今天」要做的事和紅黃燈、「明天」、「到貨」誰還沒驗收、「沒審」（可以一次全部通過）、「週報」\n' +
     '・📝「待辦 明天 10點開會」→ 放上電視待辦；很急打「急件 …」\n・📢「公告 下週一停課」→ 電視公告\n・「待辦」看清單、「完成 1」打勾\n' +
     '・🥕「查 雞蛋」→ 單位、廠商\n・🔁「再訂一次」→ 照以前的料單再訂\n・👩‍🍳「今天誰有課」「這週誰有課」\n・❗「誰還沒訂」→ 下週還沒交料單的課（加「下下週」看更後面）\n・🚪「空教室」「明天空教室」\n・📷 傳照片 → 選要放到哪一筆核銷發票\n\n（老師只能用：查食材〔看不到廠商〕、再訂一次）',
     [{ label: '❗ 誰還沒訂', text: '誰還沒訂' }, { label: '📝 待辦', text: '待辦' }, { label: '🔁 再訂一次', text: '再訂一次' }, { label: '👩‍🍳 今天誰有課', text: '今天誰有課' }, { label: '🚪 空教室', text: '空教室' }, { label: '🥕 查食材', text: '查 雞蛋' }])];
@@ -8639,7 +8717,7 @@ function lxMenu_(t, userId) {
 }
 function lineExtraReply_(text, userId) {
   const t = String(text || '').trim(), account = lineAccountOf_(userId);
-  return lxMenu_(t, userId) || lxTodo_(t, account) || lxReorder_(t, userId) || lxRooms_(t, userId) || lxItem_(t, userId) ||
+  return lxMenu_(t, userId) || lxAdmin_(t, account) || lxTodo_(t, account) || lxReorder_(t, userId) || lxRooms_(t, userId) || lxItem_(t, userId) ||
     lxEditList_(t, userId) || lxDeadline_(t, userId) || lxNews_(t, userId) || lxReport_(t, userId) || lxSheet_(t, userId) || lxTypeOrder_(t, userId);
 }
 
@@ -8851,6 +8929,14 @@ function lxPostback_(ev, userId) {
     return true;
   }
   if (p.lxp === 'f') { lineReply_(ev.replyToken, lxPhotoSave_(userId, p.id, LX_PHOTO_COL[p.f] ? p.f : 'inv')); return true; }
+  if (p.lxp === 'okall') {   // 「沒審」列表的「全部通過」
+    let nos = []; try { nos = JSON.parse(cache.get('lxok:' + acc) || '[]') || []; } catch (e) {}
+    if (!nos.length) { lineReply_(ev.replyToken, '清單過期了，請再打一次「沒審」。'); return true; }
+    const r = approveOrderNos_(nos, acc); cache.remove('lxok:' + acc);
+    try { cache.remove('alertStatus'); } catch (e) {}
+    lineReplyMsgs_(ev.replyToken, [lxText_('✓ 審核通過 ' + (r.done || []).length + ' 張。', LX_ADM_QR_)]);
+    return true;
+  }
   return true;
 }
 /** 從 LINE 下載照片 → 存到雲端硬碟 → 加到那筆核銷發票的照片欄位 */
