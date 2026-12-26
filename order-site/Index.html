@@ -1161,6 +1161,11 @@
   .sw-it{display:flex;justify-content:space-between;gap:10px;padding:7px 2px;border-bottom:1px dashed #eaecf0;font-size:16px}
   .sw-it b{white-space:nowrap}.sw-it.w{background:#fffaeb}.sw-it.n{background:#fef3f2;color:#b42318}
   .sw-foot{color:#98a2b3;font-size:12px;text-align:right;padding-top:6px}
+  /* 食材多（超過 8 樣）：排兩欄、字小一點，盡量一次看完；還放不下就可以在清單裡上下捲 */
+  .sw-list.many{display:grid;grid-template-columns:1fr 1fr;column-gap:14px;align-content:start}
+  .sw-list.many .sw-it{font-size:14px;padding:5px 1px;gap:6px}.sw-list.many .sw-it span{min-width:0;overflow-wrap:anywhere}
+  .sw-list.many.lots .sw-it{font-size:13px;padding:3px 1px}
+  .sw-more{display:none;text-align:center;font-size:12px;font-weight:700;color:#b54708;padding-top:4px}.sw-card.ovf .sw-more{display:block}
   .sw-stamp{position:absolute;top:26px;padding:4px 14px;border:4px solid;border-radius:10px;font-size:30px;font-weight:900;opacity:0;transform:rotate(-12deg);transition:opacity .1s;pointer-events:none;background:rgba(255,255,255,.85)}
   .sw-stamp.ok{left:22px;color:#12b76a}.sw-stamp.skip{right:22px;color:#667085;transform:rotate(12deg)}.sw-stamp.edit{left:50%;top:40%;margin-left:-50px;color:#1570ef;transform:none}
   .sw-card.s-ok .sw-stamp.ok,.sw-card.s-skip .sw-stamp.skip,.sw-card.s-edit .sw-stamp.edit{opacity:1}
@@ -9234,9 +9239,9 @@
       (nw.length ? '<div class="sw-warn bad">⚠️ 有 ' + nw.length + ' 樣新食材（' + nw.map(function (x) { return swEsc(x.name); }).join('、') + '），要先到「✅ 審核食材」審過才能通過</div>' : '') +
       (o.dup && o.dup.length ? '<div class="sw-warn">📑 可能跟別張重複，看一下</div>' : '') +
       (warn.length ? '<div class="sw-warn">🔍 數量要看一下：' + warn.map(function (x) { return swEsc(x.name); }).join('、') + '</div>' : '') +
-      '<div class="sw-list">' + food.map(function (it) {
+      '<div class="sw-list' + (food.length > 8 ? ' many' : '') + (food.length > 24 ? ' lots' : '') + '">' + food.map(function (it) {
         return '<div class="sw-it' + (it.qtyWarn ? ' w' : '') + (it.id === '待審核' ? ' n' : '') + '"><span>' + swEsc(it.name) + '</span><b>' + swEsc(it.qty) + ' ' + swEsc(it.unit || '') + '</b></div>';
-      }).join('') + '</div><div class="sw-foot">' + food.length + ' 樣食材・#' + swEsc(o.orderNo) + '</div></div>';
+      }).join('') + '</div><div class="sw-more">👇 清單可以往下捲，還有更多</div><div class="sw-foot">' + food.length + ' 樣食材・#' + swEsc(o.orderNo) + '</div></div>';
   }
   function swRender() {
     var deck = document.getElementById('swDeck'); if (!deck) return;
@@ -9245,7 +9250,9 @@
     var bs = document.querySelectorAll('#swBox .sw-b'); for (var i = 0; i < bs.length; i++) bs[i].disabled = !SW.q.length;
     if (!SW.q.length) { deck.innerHTML = '<div class="sw-end">🎉<b>全部審完了</b><span>這次通過 ' + SW.ok + ' 張</span><button type="button" class="sw-b2" data-sw="close">回訂單彙整</button></div>'; return; }
     deck.innerHTML = (SW.q[1] ? swCard(SW.q[1]).replace('class="sw-card"', 'class="sw-card back"') : '') + swCard(SW.q[0]);
-    swDrag(deck.lastChild);
+    var top = deck.lastChild, ls = top.querySelector('.sw-list');
+    if (ls) { var chk = function () { top.classList.toggle('ovf', ls.scrollHeight > ls.clientHeight + 4 && ls.scrollTop + ls.clientHeight < ls.scrollHeight - 4); }; chk(); ls.addEventListener('scroll', chk); }
+    swDrag(top);
   }
   function swMsg(t, bad) { var m = document.getElementById('swMsg'); m.textContent = t || ''; m.className = 'sw-msg' + (bad ? ' bad' : ''); }
   function swAct(kind) {
@@ -9294,10 +9301,18 @@
     if (SW.api.done) SW.api.done(SW.ok);
   }
   function swDrag(card) {
-    var x0 = 0, y0 = 0, dx = 0, dy = 0, on = false;
-    var dn = function (e) { if (e.target.closest('button')) return; on = true; x0 = e.clientX; y0 = e.clientY; dx = dy = 0; card.style.transition = 'none'; try { card.setPointerCapture(e.pointerId); } catch (er) {} };
+    var x0 = 0, y0 = 0, dx = 0, dy = 0, on = false, inList = false, cap = false, pid = 0;
+    var dn = function (e) {
+      if (e.target.closest('button')) return; on = true; x0 = e.clientX; y0 = e.clientY; dx = dy = 0; card.style.transition = 'none'; pid = e.pointerId;
+      var ls = e.target.closest('.sw-list'); inList = !!(ls && ls.scrollHeight > ls.clientHeight + 4); cap = false;   // 在可以捲的清單裡按：先不抓住，看是上下捲還是左右滑
+      if (!inList) { try { card.setPointerCapture(pid); cap = true; } catch (er) {} }
+    };
     var mv = function (e) {
       if (!on) return; dx = e.clientX - x0; dy = e.clientY - y0;
+      if (inList && !cap) {
+        if (Math.abs(dy) > 8 && Math.abs(dy) > Math.abs(dx)) { on = false; card.style.transition = ''; card.style.transform = ''; return; }   // 上下捲清單
+        if (Math.abs(dx) > 8) { try { card.setPointerCapture(pid); } catch (er) {} cap = true; } else return;
+      }
       card.style.transform = 'translate(' + dx + 'px,' + Math.min(dy, 40) + 'px) rotate(' + dx / 18 + 'deg)';
       var up = dy < -60 && Math.abs(dy) > Math.abs(dx);
       card.classList.toggle('s-ok', !up && dx > 50); card.classList.toggle('s-skip', !up && dx < -50); card.classList.toggle('s-edit', up);
