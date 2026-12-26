@@ -454,6 +454,7 @@ function bootStatic_() {
   const cache = CacheService.getScriptCache();
   const hit = cache.get(BOOT_CACHE_KEY);
   if (hit) { try { return JSON.parse(hit); } catch (e) {} }
+  mirrorPrefetch_(BOOT_SHEETS);
   const u = unitLists_();
   const st = {
     teachers: readTable_(SHEET.accounts, ['帳號', '啟用']).rows
@@ -2369,7 +2370,7 @@ function adminGetOrders(token, from, to, lite) { return prof_('adminGetOrders', 
 function adminGetOrders0_(token, from, to, lite) {
   fastReads_();
   auth_(token, true);
-  if (!lite) prefetchTables_([SHEET.orders, SHEET.purchase, SHEET.prints, '銷貨單明細', SHEET.items, SHEET.flags, '驗收扣除']);
+  if (!lite) { const T7 = [SHEET.orders, SHEET.purchase, SHEET.prints, '銷貨單明細', SHEET.items, SHEET.flags, '驗收扣除']; mirrorPrefetch_(T7); prefetchTables_(T7); }
   let start = parseDate_(from);
   let end = parseDate_(to) || start;
   if (!start) throw new Error('請選擇日期。');
@@ -7962,6 +7963,7 @@ function lessonAccount_(token, as) {
 function getMyLessons(token, as) { return prof_('getMyLessons', function () { const r = getMyLessons0_(token, as); supaSnap_(token, 'L', String(as || ''), r); return r; }); }
 function getMyLessons0_(token, as) {
   fastReads_();
+  mirrorPrefetch_([SHEET.schedule, SHEET.myLessons, SHEET.orders, '放假日']);
   const account = lessonAccount_(token, as);
   const now = new Date();
   const from = earliestClassDate_(now);
@@ -10600,7 +10602,7 @@ function sheet_(name) {
 // 課表、老師課表、國技排班：同一次執行讀一次就好（「我的課」一次要用好幾遍）；網站寫入任何分頁時清掉
 let MEMO_ = {};
 function memo_(key, fn) { return MEMO_.hasOwnProperty(key) ? MEMO_[key] : (MEMO_[key] = fn()); }
-function memoClear_() { MEMO_ = {}; TABLE_RAW_ = {}; TABLE_BATCH_ = {}; }
+function memoClear_() { MEMO_ = {}; TABLE_RAW_ = {}; TABLE_BATCH_ = {}; TABLE_SUPA_ = {}; }
 // 只讀的查詢（訂單彙整、我的課、總課表、基本資料…）：同一次執行裡同一張表只跟 Google 讀一次（每讀一次整張表要 1～3 秒）。
 // 寫入的工具（appendRows_、setCell_、deleteRows_…）都會 memoClear_() 清掉，所以不會讀到舊的
 var TABLE_RAW_ = {}, TABLE_MEMO_ON_ = false;
@@ -10842,12 +10844,14 @@ function mirrorSync_(onlySheets) {
     const name = sh.getName();
     if (Date.now() - t0 > 270000) { out.left.push(name); return; }
     try {
+      const readAt = Date.now();
       const values = retry_(function () { return sh.getDataRange().getValues(); });
+      const okNow = function () { try { CacheService.getScriptCache().put('mirok:' + name, String(readAt), 21600); } catch (e) {} };
       const header = (values[0] || []).map(mirrorVal_);
       const rows = values.slice(1).map(function (r) { return r.map(mirrorVal_); });
       const hash = supaHash_(JSON.stringify([header, rows]));
       const m = st[name];
-      if (m && m.hash === hash && Number(m.rows) === rows.length) { out.same.push(name); return; }
+      if (m && m.hash === hash && Number(m.rows) === rows.length) { okNow(); out.same.push(name); return; }
       let i = 0;
       do {
         const part = rows.slice(i, i + MIRROR_BATCH_), last = i + MIRROR_BATCH_ >= rows.length;
@@ -10855,6 +10859,7 @@ function mirrorSync_(onlySheets) {
         if (typeof k !== 'number' || k < 0) throw new Error('Supabase 沒收到（第 ' + (i + 2) + ' 列起）');
         i += MIRROR_BATCH_;
       } while (i < rows.length);
+      okNow();
       out.done.push(name + '（' + rows.length + ' 列）');
     } catch (e) { out.fail.push(name + '：' + e.message); }
   });
@@ -10890,7 +10895,9 @@ let MIRROR_DIRTY_SEEN_ = {};
 function mirrorDirty_(name) {
   try {
     name = String(name || '');
-    if (!name || MIRROR_DIRTY_SEEN_[name] || MIRROR_SKIP_.indexOf(name) >= 0) return;
+    if (!name || MIRROR_SKIP_.indexOf(name) >= 0) return;
+    try { CacheService.getScriptCache().put('mirw:' + name, String(Date.now()), 21600); } catch (e) {}   // 最後一次寫入的時間：比 Supabase 讀的時間新，就不能從 Supabase 讀
+    if (MIRROR_DIRTY_SEEN_[name]) return;
     MIRROR_DIRTY_SEEN_[name] = 1;
     const props = PropertiesService.getScriptProperties();
     if (!props.getProperty('MIRROR_AUTO')) return;
@@ -10970,6 +10977,35 @@ function mirrorRead_(names) {
   });
   return out;
 }
+// ---- 📖 第二階段：只用來「看」的頁面改從 Supabase 讀（訂單彙整、我的課、登入基本資料）----
+// 只有「Supabase 那份是在最後一次寫入之後才讀的」分頁才從 Supabase 讀；剛改過還沒同步、或暫存不見了，都照舊讀試算表。
+// 連不上、出錯都自動改讀試算表。試跑發現內容不一致會自動關掉（指令碼屬性 MIRROR_READ_OFF），寫錯誤紀錄。
+var TABLE_SUPA_ = {};
+function mirrorFresh_(names) {
+  const keys = []; names.forEach(function (n) { keys.push('mirok:' + n, 'mirw:' + n); });
+  const c = CacheService.getScriptCache().getAll(keys);
+  return names.filter(function (n) { const ok = Number(c['mirok:' + n] || 0), w = Number(c['mirw:' + n] || 0); return ok > 0 && ok > w; });
+}
+function mirrorPrefetch_(names) {
+  try {
+    if (!TABLE_MEMO_ON_) return;
+    const props = PropertiesService.getScriptProperties();
+    if (props.getProperty('MIRROR_READ_OFF') || !props.getProperty('MIRROR_AUTO')) return;
+    const want = names.filter(function (n) { return MIRROR_SKIP_.indexOf(n) < 0 && !TABLE_RAW_[n] && !tblCacheOk_(n); });
+    if (!want.length) return;
+    const t0 = Date.now(), fresh = mirrorFresh_(want);
+    if (!fresh.length) { profStep_('📖 Supabase：' + want.length + ' 張都剛改過，照舊讀試算表', Date.now() - t0); return; }
+    const got = mirrorRead_(fresh);
+    if (!got) { profStep_('📖 Supabase 連不上，改讀試算表', Date.now() - t0); return; }
+    let n = 0;
+    fresh.forEach(function (k) {
+      const m = got[k];
+      if (!m || !m.values.length || m.values.length - 1 !== m.n) return;   // 列數不對就不用
+      TABLE_RAW_[k] = m.values; TABLE_SUPA_[k] = true; n++;
+    });
+    profStep_('📖 從 Supabase 讀 ' + n + ' 張' + (want.length > n ? '（' + (want.length - n) + ' 張剛改過，讀試算表）' : ''), Date.now() - t0);
+  } catch (e) { console.error('mirrorPrefetch_ ' + e.message); }
+}
 /** 跑一次試跑；回傳 {at, groups:[{g, sheetMs, supaMs, sheets, same, stale, bad:[]}]} */
 function mirrorTrial_() {
   const res = { at: Date.now(), groups: [] };
@@ -11004,7 +11040,11 @@ function mirrorTrial_() {
   hist.push(res); while (JSON.stringify(hist).length > 8000 && hist.length > 1) hist.shift();
   props.setProperty('MIRROR_TRIAL', JSON.stringify(hist.slice(-48)));
   const bad = []; res.groups.forEach(function (g) { g.bad.forEach(function (b) { bad.push(b); }); });
-  if (bad.length) logError_('（排程）', 'Supabase 試跑', '系統錯誤', '讀回來的資料不一致：' + bad.join('；').slice(0, 250), '');
+  if (bad.length) {
+    const real = bad.filter(function (b) { return b.indexOf('連不上') < 0; });
+    if (real.length) props.setProperty('MIRROR_READ_OFF', real.join('；').slice(0, 300));   // 內容不一致：網頁先停用 Supabase，全部回到試算表
+    logError_('（排程）', 'Supabase 試跑', '系統錯誤', (real.length ? '讀回來的資料不一致，網頁已自動改回讀試算表：' : '') + bad.join('；').slice(0, 250), '');
+  }
   return res;
 }
 /** 管理者：🧪 試跑報告（按下去先馬上跑一次，再列最近的平均） */
@@ -11030,6 +11070,8 @@ function adminMirrorTrial(token) {
     const badN = hist.filter(function (h) { return (h.groups || []).some(function (g) { return g.bad.length; }); }).length;
     lines.push(badN ? '⚠ 有 ' + badN + ' 次內容不一致（錯誤紀錄有寫在哪一格）' : '✅ 每一次讀回來的內容都跟試算表一樣');
   }
+  const off = PropertiesService.getScriptProperties().getProperty('MIRROR_READ_OFF');
+  lines.push('', off ? '⏸ 網頁目前讀試算表（之前比對不一致，已自動停用：' + off.slice(0, 120) + '）' : '📖 網頁：訂單彙整、我的課、登入基本資料已經改從 Supabase 讀（剛改過的分頁照舊讀試算表）');
   const bad = now.groups.some(function (g) { return g.bad.length; });
   return { text: lines.join('\n'), error: bad };
 }
@@ -11075,6 +11117,7 @@ function readTable_(name, required) {
   const pt = Date.now(); let src = 'memo';
   let values = TABLE_MEMO_ON_ && TABLE_RAW_[name];
   if (values && TABLE_BATCH_[name]) { src = 'batch'; delete TABLE_BATCH_[name]; }
+  else if (values && TABLE_SUPA_[name]) { src = 'supa'; delete TABLE_SUPA_[name]; }
   if (!values) { src = 'cache'; values = tblCacheGet_(name); }
   if (!values) { src = 'sheet'; values = retry_(function () { return sh.getDataRange().getValues(); }); tblCachePut_(name, values); }
   profRead_(name, src, Date.now() - pt, values.length);
