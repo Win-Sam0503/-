@@ -6496,9 +6496,17 @@ function ntfySend_(title, msg, pri, tags, actions, site) {
   const body = { topic: t, title: String(title).slice(0, 100), message: String(msg || '').slice(0, 3000), priority: pri || 3, tags: tags || [] };
   const u = webAppUrl_(); if (u) body.click = u.split('?')[0] + (site ? '' : '?lights=1');
   actions = (actions || []).filter(Boolean).slice(0, 3); if (actions.length) body.actions = actions;
-  const r = UrlFetchApp.fetch('https://ntfy.sh/', { method: 'post', contentType: 'application/json', payload: JSON.stringify(body), muteHttpExceptions: true });
-  return r.getResponseCode() < 300;
+  let r = null, err = '';
+  for (let i = 0; i < 2; i++) {   // 失敗再試一次
+    try { r = UrlFetchApp.fetch('https://ntfy.sh/', { method: 'post', contentType: 'application/json', payload: JSON.stringify(body), muteHttpExceptions: true }); } catch (e) { r = null; err = String(e && e.message || e); }
+    if (r && r.getResponseCode() < 300) { NTFY_ERR_ = ''; return true; }
+    if (r) err = r.getResponseCode() + ' ' + String(r.getContentText() || '').slice(0, 200);
+    if (i === 0) Utilities.sleep(1500);
+  }
+  NTFY_ERR_ = err; console.error('ntfy 傳不出去：' + err);
+  return false;
 }
+let NTFY_ERR_ = '';
 function ntfyTrigger_(on) {
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'ntfyTick') ScriptApp.deleteTrigger(t); });
   if (on) ScriptApp.newTrigger('ntfyTick').timeBased().everyMinutes(10).create();
@@ -6510,7 +6518,10 @@ function adminNtfy(token, op, v) {
   if (op === 'new') { props.setProperty('NTFY_TOPIC', 'skf-' + Utilities.getUuid().replace(/-/g, '').slice(0, 20)); props.deleteProperty('NTFY_SENT'); ntfyTrigger_(true); }
   else if (op === 'off') { props.deleteProperty('NTFY_TOPIC'); ntfyTrigger_(false); }
   else if (op === 'cfg') { v = v || {}; const o = {}; NTFY_OPTS_.forEach(function (k) { o[k] = v[k] !== false; }); o.arrT = /^\d{1,2}:\d{2}$/.test(String(v.arrT || '')) ? String(v.arrT) : (ntfyCfg_().arrT || '09:00'); props.setProperty('NTFY_CFG', JSON.stringify(o)); }
-  else if (op === 'test') { if (!ntfySend_('✅ 測試成功', '收到這則就設定好了！之後系統亮紅燈、平日早上的摘要都會傳到這裡。', 3, ['white_check_mark'])) throw new Error('傳不出去：請先按「產生我的頻道」。'); }
+  else if (op === 'test') {
+    if (!ntfyTopic_()) throw new Error('傳不出去：請先按「產生我的頻道」。');
+    if (!ntfySend_('✅ 測試成功', '收到這則就設定好了！之後系統亮紅燈、平日早上的摘要都會傳到這裡。', 3, ['white_check_mark'])) throw new Error('ntfy 那邊沒有收下（' + (NTFY_ERR_ || '沒有回應') + '）。請截圖給我。');
+  }
   const c = ntfyCfg_(), t = ntfyTopic_();
   if (t && !ScriptApp.getProjectTriggers().some(function (x) { return x.getHandlerFunction() === 'ntfyTick'; })) ntfyTrigger_(true);
   const out = { topic: t, arrT: c.arrT || '09:00' }; NTFY_OPTS_.forEach(function (k) { out[k] = c[k] !== false; });
