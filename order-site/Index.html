@@ -1957,8 +1957,8 @@
         <div class="alt-big g" id="altBig"><i></i><div style="flex:1"><h2 style="margin:0">🚦 警示燈</h2><div class="muted small" id="altSum">讀取中…</div></div><button type="button" class="btn ghost small" id="altRe">⟳ 重新檢查</button></div>
         <div id="altList"></div>
         <details class="muted small" style="margin-top:8px"><summary style="cursor:pointer">會亮哪些燈？</summary><div style="line-height:1.8;margin-top:4px">
-          🔴 <b>紅燈（要馬上處理）</b>：老師按「🆘 臨時狀況」、星期五早上 10 點後還有下週的料單沒印、待辦有急件、網站 1 小時內出錯 5 次以上、最近 2 天驗收有問題、LINE 免費訊息用完、7 天內要上課的料單還沒審核、下午 3 點後今天要叫的貨還沒叫、截止那天下午 3 點後扣貨單還沒印<br>
-          🟡 <b>黃燈（提醒一下）</b>：網站有出錯、下週的料單還沒印（星期五早上 10 點起變紅燈，中午 12 點前要印完）、截止那天還沒印下週的 ① 扣貨單（下午 3 點起變紅燈）、今天的貨下午 2 點還沒驗收、截止當天和前一天還有老師沒訂、LINE 快用完、自動排程沒開或沒跑、料單還沒審核、今天要叫的貨還沒叫、叫貨單還是草稿、新食材等審核、驗收完 3 天銷貨單還沒填、建議信箱沒回覆<br>
+          🔴 <b>紅燈（要馬上處理）</b>：老師按「🆘 臨時狀況」、星期五早上 10 點後還有下週的料單沒印、你的待辦有急件或過期了、網站 1 小時內出錯 5 次以上、最近 2 天驗收有問題、LINE 免費訊息用完、7 天內要上課的料單還沒審核、下午 3 點後今天要叫的貨還沒叫、截止那天下午 3 點後扣貨單還沒印<br>
+          🟡 <b>黃燈（提醒一下）</b>：網站有出錯、下週的料單還沒印（星期五早上 10 點起變紅燈，中午 12 點前要印完）、截止那天還沒印下週的 ① 扣貨單（下午 3 點起變紅燈）、今天的貨下午 2 點還沒驗收、截止當天和前一天還有老師沒訂、你的待辦今天到期、LINE 快用完、自動排程沒開或沒跑、料單還沒審核、今天要叫的貨還沒叫、叫貨單還是草稿、新食材等審核、驗收完 3 天銷貨單還沒填、建議信箱沒回覆<br>
           ⚪ <b>有空再看（不算進燈號）</b>：老師還沒綁 LINE<br>
           📺 電視看板右下角也有同一顆燈（紅燈時整個畫面外框閃紅色，有幾件就閃幾下）；電視上不會顯示老師名字和錯誤內容。
         </div></details>
@@ -5517,27 +5517,31 @@
   function tdRow(x) {
     x = x || {};
     var d = document.createElement('div'); d.className = 'tdRow tpl-row'; d.dataset.id = x.id || ''; d.style.cssText = 'align-items:flex-end;margin-bottom:6px';
-    d.innerHTML = '<div style="flex:1;min-width:200px"><input class="tdT" maxlength="120" placeholder="例如：1/5 前交 115-1 材料費料單" style="width:100%"></div>' +
+    d.innerHTML = (tdOwn.length ? '<div><label class="small">誰要做</label><select class="tdW"><option value="">（沒分）</option>' + tdOwn.map(function (o) { return '<option>' + esc(o) + '</option>'; }).join('') + '</select></div>' : '') +
+      '<div style="flex:1;min-width:200px"><input class="tdT" maxlength="120" placeholder="例如：1/5 前交 115-1 材料費料單" style="width:100%"></div>' +
       '<div><label class="small">到期日</label><input class="tdD" type="date"></div>' +
       '<label class="small" style="white-space:nowrap;margin-bottom:8px;color:#c4161c"><input type="checkbox" class="tdG"> 🔴 急件</label>' +
       '<label class="small" style="white-space:nowrap;margin-bottom:8px"><input type="checkbox" class="tdX"> ✓ 做完</label>' +
       '<button type="button" class="btn ghost small tdDel" title="刪掉" style="margin-bottom:4px">🗑</button>';
+    if (d.querySelector('.tdW')) d.querySelector('.tdW').value = x.id ? (tdOwn.indexOf(x.who) >= 0 ? x.who : '') : tdOwn[0] || '';
     d.querySelector('.tdT').value = x.text || ''; d.querySelector('.tdD').value = x.due || ''; d.querySelector('.tdX').checked = !!x.done; d.querySelector('.tdG').checked = !!x.urgent;
     $('tdList').appendChild(d);
   }
   function btdShow(list) {
     if (list && !Array.isArray(list)) list = Array.isArray(list.list) ? list.list : [];   // 偶爾回來的不是清單：當作空的，不要整頁出錯
+    if (tdOwn.length && list) { var oi = function (x) { var i = tdOwn.indexOf(x.who); return i < 0 ? 99 : i; }; list = list.map(function (x, i) { return [x, i]; }).sort(function (a, b) { return oi(a[0]) - oi(b[0]) || a[1] - b[1]; }).map(function (p) { return p[0]; }); }
     $('tdList').innerHTML = ''; (list || []).forEach(tdRow); if (!(list || []).length) tdRow();
     [].forEach.call(document.querySelectorAll('#tdList .tdRow'), function (d, i) { var x = (list || [])[i]; if (x && x.by) d.title = x.by + ' 加的（' + x.at + '）' + (x.done ? '，' + x.doneBy + ' 做完' : ''); });
   }
   // 📝 老師用的待辦網址：不用登入就能加待辦、打勾（網址要保密）
-  var tdKey = '', tdPpl = [];
+  var tdKey = '', tdPpl = [], tdOwn = [];
   function tdUrl() { var u = boardBase(data && data.boardUrl).split('?')[0]; return u ? u + '?todo=1&k=' + tdKey : '（還不知道網站網址：請先在系統設定貼上網頁應用程式網址）'; }
   function tdLinkShow() {
     if (!tdKey) return;
     $('tdLink').innerHTML = '📱 <b>老師用的待辦網址</b>（不用登入，所有老師都能加待辦、打勾；只能刪自己加的）：<br><input id="tdUrlBox" readonly value="' + esc(tdUrl()) + '" style="width:100%;margin:4px 0" onclick="this.select()">' +
       '<button type="button" class="btn small" id="tdCopy">📋 複製網址</button> <button type="button" class="btn ghost small" id="tdRenew">🔄 換新網址</button>' +
       ' <button type="button" class="btn secondary small" id="tdSys" title="複製一段說明，傳給主任貼到他「自動排課」系統的 Chat，就會多一顆「📤 上傳待辦到看板」按鈕">🔗 複製給主任（排課系統一鍵上傳）</button>' +
+      '<div style="margin-top:6px">🧑‍🤝‍🧑 <b>分誰的事</b>（用斜線 / 分開，<b>第一個＝你自己</b>，警示燈只算你的；空白＝不分）：<input id="tdOwn" style="width:260px" placeholder="例如 王（貨物）/陳（主任）" value="' + esc(tdOwn.join('/')) + '"> <button type="button" class="btn ghost small" id="tdOwnSave">儲存</button></div>' +
       '<div style="margin-top:6px">👥 <b>誰可以用</b>（名字用斜線 / 分開；空白＝所有老師）：<input id="tdPpl" style="width:260px" placeholder="例如 王老師/李老師" value="' + esc(tdPpl.join('/')) + '"> <button type="button" class="btn ghost small" id="tdPplSave">儲存名單</button></div>' +
       ' <span class="muted">傳到老師 LINE 群組，手機打開後「加到主畫面」就像 App。網址外流了就按「換新網址」，舊的馬上失效。</span>';
   }
@@ -5558,6 +5562,12 @@
       try { navigator.clipboard.writeText(txt).then(function () { toast('已複製：用 LINE 傳給主任，請他貼到排課系統的 Chat'); }, function () { prompt('複製下面這段傳給主任：', txt); }); } catch (x) { prompt('複製下面這段傳給主任：', txt); }
       return;
     }
+    if (e.target.id === 'tdOwnSave') {
+      call('adminTodoOwners', token, $('tdOwn').value).then(function (r) {
+        tdOwn = r; tdLinkShow();
+        return call('adminBoardTodo', token).then(function (x) { btdShow(x.list); });
+      }).then(function () { toast(tdOwn.length ? '已儲存：待辦分成 ' + tdOwn.join('、') : '已清空：待辦不分人'); }).catch(function (x) { msg('tdMsg', 'error', x.message); });
+    }
     if (e.target.id === 'tdPplSave') {
       call('adminTodoPeople', token, $('tdPpl').value).then(function (r) { tdPpl = r; $('tdPpl').value = r.join('/'); toast(r.length ? '名單已儲存：只有 ' + r.join('、') + ' 能用' : '名單清空：所有老師都能用'); }).catch(function (x) { msg('tdMsg', 'error', x.message); });
     }
@@ -5568,7 +5578,7 @@
   });
   $('tdPanel').addEventListener('toggle', function () {
     if (!this.open || this._ld) return; this._ld = 1;
-    call('adminBoardTodo', token).then(function (r) { btdShow(r.list); tdKey = r.key; tdPpl = r.people || []; tdLinkShow(); tdAnnShow(r.ann); }).catch(function (e) { msg('tdMsg', 'error', e.message); });
+    call('adminBoardTodo', token).then(function (r) { tdOwn = r.owners || []; btdShow(r.list); tdKey = r.key; tdPpl = r.people || []; tdLinkShow(); tdAnnShow(r.ann); }).catch(function (e) { msg('tdMsg', 'error', e.message); });
   });
   // 📢 電視公告：老師在手機待辦網址最下面發的（輪播多一頁大字公告）；管理者這裡可以刪任何一則
   function tdAnnShow(list) {
@@ -5586,7 +5596,7 @@
   $('tdList').addEventListener('click', function (e) { var b = e.target.closest('.tdDel'); if (!b) return; b.closest('.tdRow').remove(); if (!$('tdList').children.length) tdRow(); });
   $('tdSave').addEventListener('click', function () {
     var btn = this, list = [].map.call(document.querySelectorAll('#tdList .tdRow'), function (d) {
-      return { id: d.dataset.id || '', text: d.querySelector('.tdT').value.trim(), due: d.querySelector('.tdD').value, urgent: d.querySelector('.tdG').checked, done: d.querySelector('.tdX').checked };
+      return { id: d.dataset.id || '', who: d.querySelector('.tdW') ? d.querySelector('.tdW').value : '', text: d.querySelector('.tdT').value.trim(), due: d.querySelector('.tdD').value, urgent: d.querySelector('.tdG').checked, done: d.querySelector('.tdX').checked };
     }).filter(function (x) { return x.text; });
     setBusy(btn, true, '儲存中…');
     call('adminBoardTodo', token, list).then(function (r) {
