@@ -220,6 +220,8 @@ function login(account, password) {
 
   if (!ok) {
     cache.put(failKey, String(fails + 1), LOCK_MINUTES * 60);
+    // 剛申請帳號、管理者還沒同意（密碼打對才說，免得被拿來猜名字）
+    if (!(acc && isTrue_(acc['啟用'])) && accReqs_().some(function (x) { return accountKey_(x.n) === accountKey_(account) && pwIs_(x.p, password); })) throw new Error('你的帳號申請已經收到，還在等管理者同意。同意後就能用這個密碼登入。');
     throw new Error(acc && isTrue_(acc['啟用'])
       ? '密碼不正確（有分大小寫）。忘記密碼請找管理者重設。'
       : '找不到這個帳號，或帳號未啟用。帳號是你的名字，請確認有沒有打錯字或異體字（例如「尚／尙」「黃／黄」）。');
@@ -631,6 +633,7 @@ function getBootstrap0_(token) {
     student: (token && CacheService.getScriptCache().get('sessstu:' + token)) || '',
     isOwner: ADMIN_ACCOUNTS.indexOf(account) >= 0,
     menuSeason: isAdmin ? PropertiesService.getScriptProperties().getProperty('MENU_SEASON') : undefined,   // LINE 選單圖是哪個季節畫的（null＝還沒記過）
+    accReq: isAdmin ? accReqs_().length : undefined,   // 🙋 幾位老師申請帳號在等同意
     boardUrl: webAppUrl_() ? webAppUrl_() + '?board=1' : '',   // 🏫 教室看板（不用登入）
     items: items,
     vendors: vendors,
@@ -6263,6 +6266,75 @@ function adminSetTeacher(token, account, action) {
   try { CacheService.getScriptCache().removeAll([BOOT_CACHE_KEY, 'extraAdmins']); } catch (e) {}
   out.list = adminListTeachers(token);
   return out;
+}
+
+// =================== 🙋 老師自己申請帳號 ===================
+// 申請先放在指令碼屬性 ACC_REQ（密碼一定加密、不寫進試算表），管理者同意才新增到「帳號設定」。
+const ACC_REQ_MAX_ = 15;        // 最多幾個在等
+const ACC_REQ_HOURLY_ = 10;     // 一小時最多收幾個（擋亂送）
+function accReqs_() { try { const a = JSON.parse(PropertiesService.getScriptProperties().getProperty('ACC_REQ') || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+function accReqSave_(list) { const p = PropertiesService.getScriptProperties(); if (list.length) p.setProperty('ACC_REQ', JSON.stringify(list)); else p.deleteProperty('ACC_REQ'); }
+/** 登入頁：送出申請（還沒登入也能用） */
+function applyAccount(o) {
+  o = o || {};
+  const name = clean_(o.name, 30).replace(/[\s\u3000]+/g, /[A-Za-z]/.test(String(o.name || '')) ? ' ' : ''), dept = clean_(o.dept, 10), note = clean_(o.note, 50), pw = String(o.password == null ? '' : o.password);
+  if (!/^[\u3400-\u9fff\uf900-\ufaffA-Za-z·．.\- ]{2,20}$/.test(name)) throw new Error('請填你的名字（2 個字以上，不要有數字或符號）。');
+  if (DEPARTMENTS.indexOf(dept) < 0) throw new Error('請選科別。');
+  if (/\s/.test(pw)) throw new Error('密碼不能有空白。');
+  if (pw.length < MIN_PASSWORD_LENGTH) throw new Error('密碼至少要 ' + MIN_PASSWORD_LENGTH + ' 碼。');
+  if (pw.length > 30) throw new Error('密碼最多 30 碼。');
+  if (pw === DEFAULT_PASSWORD) throw new Error('密碼不能是 ' + DEFAULT_PASSWORD + '。');
+  const lock = scriptLock_();
+  lock.waitLock(20000);
+  try {
+    const c = CacheService.getScriptCache(), hits = Number(c.get('accreq') || 0), list = accReqs_(), key = accountKey_(name);
+    if (hits >= ACC_REQ_HOURLY_ || list.length >= ACC_REQ_MAX_) throw new Error('現在申請的人太多，請晚一點再試，或直接找管理者。');
+    c.put('accreq', String(hits + 1), 3600);
+    if (list.some(function (x) { return accountKey_(x.n) === key; })) throw new Error('這個名字已經送出申請了，正在等管理者同意。');
+    if (readTable_(SHEET.accounts, ['帳號', '啟用']).rows.some(function (r) { return accountKey_(r['帳號']) === key && (isTrue_(r['啟用']) || isTrue_(r['校隊'])); })) throw new Error('這個名字已經有帳號了。忘記密碼請按登入頁的「忘記密碼」，或找管理者。');
+    list.push({ id: Utilities.getUuid().slice(0, 8), t: Date.now(), n: name, d: dept, m: note, p: pwEnc_(pw, true) });
+    accReqSave_(list);
+  } finally { lock.releaseLock(); }
+  try { if (pushOn_()) ntfySend_('🙋 有人申請帳號', '有 1 位老師在等你同意。\n打開訂貨網 → 系統設定 → 老師帳號，確認是學校的老師再按同意。', 3, ['bust_in_silhouette'], [], true); } catch (e) { console.error(e); }
+  return { ok: true, name: name };
+}
+/** 管理者：在等同意的申請（不回傳密碼） */
+function adminAccReqs(token) {
+  auth_(token, true);
+  const list = accReqs_(); if (!list.length) return [];
+  const rows = readTable_(SHEET.accounts, ['帳號', '啟用']).rows;
+  return list.map(function (x) {
+    const old = rows.some(function (r) { return accountKey_(r['帳號']) === accountKey_(x.n); });
+    return { id: x.id, name: x.n, dept: x.d, note: x.m, time: fmtDateTime_(new Date(x.t)), old: old };
+  });
+}
+/** 管理者：同意（開通帳號、用老師自己設的密碼）或不同意（刪掉申請） */
+function adminAccReqDo(token, id, ok) {
+  const me = auth_(token, true), lock = scriptLock_();
+  let name = '';
+  lock.waitLock(20000);
+  try {
+    const list = accReqs_(), x = list.find(function (r) { return r.id === String(id); });
+    if (!x) throw new Error('這個申請已經處理過了。');
+    name = x.n;
+    if (ok === true) {
+      const pw = pwDec_(x.p);
+      if (!pw) throw new Error('這個申請的密碼讀不出來，請按「不同意」，再請老師重新申請。');
+      let t = readTable_(SHEET.accounts, ['帳號', '密碼', '啟用']);
+      const find = function () { return t.rows.find(function (r) { return accountKey_(r['帳號']) === accountKey_(name); }); };
+      let r = find();
+      if (r && (isTrue_(r['啟用']) || isTrue_(r['校隊']))) throw new Error('「' + name + '」已經有帳號了，請按「不同意」。');
+      if (!r) { appendRows_(SHEET.accounts, [{ '帳號': name, '密碼': pwEnc_(pw), '啟用': false }]); t = readTable_(SHEET.accounts, ['帳號', '密碼', '啟用']); r = find(); }
+      name = String(r['帳號']).trim();
+      wrSet_(t.sheet.getRange(r._row, t.cols['密碼']), [[pwEnc_(pw)]], '@');   // 純文字，0123 才不會變成 123
+      setCell_(t, r._row, '啟用', true);   // 密碼寫好才啟用
+      SpreadsheetApp.flush();
+    }
+    accReqSave_(list.filter(function (r) { return r !== x; }));
+  } finally { lock.releaseLock(); }
+  try { const c = CacheService.getScriptCache(); c.removeAll([BOOT_CACHE_KEY, 'extraAdmins', 'fail:' + name]); } catch (e) {}
+  logError_(me, '帳號申請', '操作紀錄', (ok === true ? '同意開通：' : '不同意：') + name, '系統設定');
+  return { name: name, ok: ok === true, reqs: adminAccReqs(token), list: adminListTeachers(token) };
 }
 
 
