@@ -5705,6 +5705,8 @@ function dwOn_() {
   if (DW_STATE_ === null) { try { const p = PropertiesService.getScriptProperties(); DW_STATE_ = !!p.getProperty('MIRROR_AUTO') && !p.getProperty('DW_OFF'); } catch (e) { DW_STATE_ = false; } }
   return DW_STATE_;
 }
+/** 存進 Google 暫存要佔幾個位元組（上限 100KB；中文一個字算 3，不能只看字數） */
+function dwLen_(j) { return j.length + (j.match(/[^\x00-\x7f]/g) || []).length * 2; }
 function dwEnc_(v) { return Array.isArray(v) ? v.map(dwEnc_) : mirrorVal_(v); }
 function dwOp_(sh, mk) {
   try {
@@ -5725,13 +5727,13 @@ function dwOp_(sh, mk) {
     if (op.v) op.v = dwEnc_(op.v);
     let parts = [op];
     if (op.k === 'set') {   // 太大的一塊切開（每份暫存最多 100KB）
-      parts = []; const step = Math.max(1, Math.floor(op.v.length * 60000 / Math.max(JSON.stringify(op.v).length, 1)));
+      parts = []; const step = Math.max(1, Math.floor(op.v.length * 60000 / Math.max(dwLen_(JSON.stringify(op.v)), 1)));
       for (let i = 0; i < op.v.length; i += step) parts.push({ k: 'set', s: name, t: op.t, i: op.i + i / 1e6, r: op.r + i, c: op.c, v: op.v.slice(i, i + step) });
     }
     parts.forEach(function (x) {
       const j = JSON.stringify(x);
-      if (j.length > 90000) { DW_CUR_.push({ k: 'lost', s: name, t: op.t, i: op.i }); return; }   // 一列就超過：記「掉了」，比對時重新複製這張
-      if (JSON.stringify(DW_CUR_).length + j.length > 90000) { DW_PART_++; DW_CUR_ = []; }
+      if (dwLen_(j) > 90000) { DW_CUR_.push({ k: 'lost', s: name, t: op.t, i: op.i }); return; }   // 一列就超過：記「掉了」，比對時重新複製這張
+      if (dwLen_(JSON.stringify(DW_CUR_)) + dwLen_(j) > 90000) { c.put('dwx:' + DW_ID_ + ':' + DW_PART_, JSON.stringify(DW_CUR_), 21600); DW_PART_++; DW_CUR_ = []; }   // 換下一份之前，這一份先存好
       DW_CUR_.push(x);
     });
     c.put('dwx:' + DW_ID_ + ':' + DW_PART_, JSON.stringify(DW_CUR_), 21600);
@@ -11502,7 +11504,7 @@ function mirrorFlush(token) {
 function mirrorHourly(e) {
   if (!fromTrigger_(e)) throw new Error('這個功能只能由排程執行。');
   const h = Number(Utilities.formatDate(new Date(), tz_(), 'H'));
-  if (h < 6 || h > 23) return;
+  if (h < 6 || h > 23) { try { if (dwOn_()) dwFlush_(); } catch (e0) { console.error('雙寫送出：' + e0.message); } return; }   // 半夜不比對，但雙寫的動作要送出去（暫存只留 6 小時；星期日晚上 11 點的封存會等到早上就過期）
   if (!PropertiesService.getScriptProperties().getProperty('MIRROR_AUTO') || !supaW_()) return;
   logged_('Supabase 每小時同步', function () {
     CacheService.getScriptCache().remove('mirdirty');
