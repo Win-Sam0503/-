@@ -345,6 +345,56 @@
   .gb-recipe { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
   .gb-recipe span { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 999px; background: #fff; border: 1px solid var(--line); font-size: 15px; }
   .gb-recipe span.done { background: #ecfdf3; border-color: #22c55e; color: #15803d; }
+  /* 💬 客服專員（聊聊） */
+  .cs-fab { position: fixed; left: 12px; bottom: 14px; z-index: 61; display: flex; flex-direction: column; align-items: center; gap: 1px; border: 0; background: none; padding: 0; cursor: pointer; }
+  .cs-fab.hidden, .cs-top.hidden, .cs-box.hidden { display: none; }
+  .cs-av { position: relative; width: 52px; height: 52px; border-radius: 50%; background: #fff; border: 2px solid #14213d; display: flex; align-items: center; justify-content: center; font-size: 28px; box-shadow: 0 4px 14px rgba(0,0,0,.3); }
+  .cs-av i { position: absolute; right: 0; bottom: 0; width: 14px; height: 14px; border-radius: 50%; background: #b8bcc6; border: 2px solid #fff; }
+  .cs-av i.on { background: #22a559; }
+  .cs-nm { background: #14213d; color: #fff; font-size: 12px; font-weight: 700; border-radius: 999px; padding: 2px 9px; margin-top: -7px; position: relative; }
+  .cs-n { position: absolute; right: -4px; top: -4px; min-width: 22px; height: 22px; line-height: 22px; border-radius: 11px; background: #e03b3b; color: #fff; font-size: 13px; padding: 0 6px; }
+  .cs-fab.new { animation: csHop 1.6s ease-in-out infinite; }
+  @keyframes csHop { 0%, 70%, 100% { transform: none; } 80% { transform: translateY(-8px); } 90% { transform: translateY(-2px); } }
+  @media (prefers-reduced-motion: reduce) { .cs-fab.new { animation: none; } }
+  #csStrip { text-align: right; padding: 8px 16px 0; }
+  #csStrip:empty { display: none; }
+  .cs-top, .nav-fold .cs-top { background: #fff; color: #1f2a44; border: 2px solid #b8bcc6; border-radius: 999px; padding: 5px 12px; font-size: 14px; font-weight: 700; cursor: pointer; white-space: nowrap; box-shadow: 0 2px 8px rgba(0,0,0,.18); }
+  .nav-fold .cs-top:hover { background: #f3f4f8; }
+  .cs-top i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #b8bcc6; margin-right: 6px; }
+  .cs-top.on, .nav-fold .cs-top.on { border-color: #22a559; } .cs-top.on i { background: #22a559; }
+  .cs-top.new, .nav-fold .cs-top.new { border-color: #e8890c; background: #fff3d6; color: #8a4b00; }
+  .cs-box { position: fixed; left: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); z-index: 880; width: min(400px, calc(100vw - 24px)); height: min(640px, calc(100vh - 24px)); height: min(640px, calc(100dvh - 24px)); display: flex; flex-direction: column; background: #fff; color: #1f2a44; border-radius: 18px; overflow: hidden; box-shadow: 0 12px 44px rgba(0,0,0,.45); }
+  .cs-h { display: flex; align-items: center; gap: 10px; background: #14213d; color: #fff; padding: 10px 12px; }
+  .cs-h .cs-av { width: 42px; height: 42px; font-size: 23px; box-shadow: none; } .cs-h b { font-size: 17px; }
+  #csSt { font-size: 12.5px; color: #c9d1e3; } #csSt.on { color: #9fe0b8; }
+  #csX { border: 0; background: none; color: #fff; font-size: 22px; padding: 6px 10px; cursor: pointer; }
+  #csPick { border-bottom: 1px solid #e4e7ec; padding: 9px 12px; }
+  .cs-hd { font-size: 13.5px; font-weight: 700; margin-bottom: 7px; }
+  .cs-cards, .cs-chips { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+  .cs-cards button { flex: none; width: 142px; text-align: left; border: 1px solid #d5d9e2; border-left: 4px solid #b8860b; background: #fff; color: #1f2a44; border-radius: 10px; padding: 7px 9px; cursor: pointer; }
+  .cs-cards b, .cs-cards span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14.5px; } .cs-cards span { font-size: 13px; } .cs-cards em { font-style: normal; font-size: 12px; color: #667085; }
+  .cs-pin { display: flex; align-items: center; gap: 9px; margin-bottom: 7px; } .cs-pi { width: 40px; height: 40px; border-radius: 9px; background: #fbf3df; display: flex; align-items: center; justify-content: center; font-size: 22px; flex: none; }
+  .cs-pt { flex: 1; min-width: 0; font-size: 13px; color: #667085; } .cs-pt b { display: block; font-size: 15.5px; color: #1f2a44; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cs-chips button, .cs-q button { flex: none; border: 1px solid #c9ced9; background: #fff; color: #1f2a44; border-radius: 999px; padding: 5px 11px; font-size: 14px; cursor: pointer; white-space: nowrap; }
+  .cs-chips button.on { background: #b1420d; border-color: #b1420d; color: #fff; font-weight: 700; }
+  .cs-ms { flex: 1; min-height: 80px; overflow-y: auto; background: #f0f1f5; padding: 12px; }
+  .cs-dy { text-align: center; font-size: 12.5px; color: #667085; margin: 4px 0 8px; }
+  .cs-b { width: fit-content; max-width: 82%; background: #fff; border-radius: 4px 14px 14px 14px; padding: 8px 12px; font-size: 15.5px; line-height: 1.5; white-space: pre-wrap; word-break: break-word; }
+  .cs-b.me { margin-left: auto; background: #ffe9a8; border-radius: 14px 4px 14px 14px; }
+  .cs-t { font-size: 11.5px; color: #8a91a2; margin: 2px 4px 9px; } .cs-t.me { text-align: right; }
+  .cs-rf { width: fit-content; min-width: 170px; max-width: 82%; margin: 0 0 5px auto; background: #fff; border-left: 4px solid #b8860b; border-radius: 10px; padding: 8px 12px; font-size: 13.5px; color: #667085; } .cs-rf b { color: #1f2a44; font-size: 15px; } .cs-rf .it { color: #b1420d; font-weight: 700; font-size: 14.5px; }
+  .cs-q { display: flex; gap: 6px; overflow-x: auto; padding: 9px 12px 2px; }
+  .cs-in { display: flex; gap: 8px; padding: 7px 12px; } .cs-in textarea { flex: 1; font-size: 16px; line-height: 1.4; height: 42px; min-height: 42px; padding: 9px 12px; border-radius: 12px; resize: none; }
+  .cs-in button { border: 0; border-radius: 12px; background: #14213d; color: #fff; font-size: 16px; font-weight: 700; padding: 0 17px; cursor: pointer; } .cs-in button:disabled { opacity: .5; }
+  .cs-nt { font-size: 11.5px; line-height: 1.45; color: #667085; padding: 0 14px 10px; }
+  .cs-cam { flex: none; width: 42px; height: 42px; border: 1px solid #c9ced9; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 21px; cursor: pointer; margin: 0; overflow: hidden; position: relative; } .cs-cam input { position: absolute; inset: 0; opacity: 0; cursor: pointer; font-size: 0; }
+  .cs-pv { display: flex; align-items: center; gap: 10px; padding: 8px 12px 0; font-size: 13px; color: #667085; } .cs-pv.hidden { display: none; } .cs-pv img { height: 64px; border-radius: 8px; } .cs-pv button { border: 1px solid #c9ced9; background: #fff; color: #1f2a44; border-radius: 999px; padding: 4px 11px; font-size: 13px; cursor: pointer; }
+  .cs-b img { display: block; max-width: 100%; max-height: 240px; border-radius: 10px; cursor: zoom-in; } .cs-b .cs-ld { color: #667085; font-size: 13px; }
+  .cs-zm { position: fixed; inset: 0; z-index: 990; background: rgba(0,0,0,.88); display: flex; align-items: center; justify-content: center; } .cs-zm img { max-width: 100%; max-height: 100%; }
+  /* 回覆來了：畫面上面滑下來的橫幅，按了打開對話 */
+  .cs-ban { position: fixed; left: 50%; top: calc(10px + env(safe-area-inset-top, 0px)); z-index: 955; transform: translate(-50%, -160%); transition: transform .35s; width: min(440px, calc(100vw - 20px)); display: flex; align-items: center; gap: 10px; text-align: left; background: #fff; color: #1f2a44; border: 0; border-radius: 16px; padding: 11px 14px; box-shadow: 0 10px 34px rgba(0,0,0,.4); cursor: pointer; visibility: hidden; }
+  .cs-ban.on { transform: translate(-50%, 0); visibility: visible; } .cs-ban span { font-size: 27px; } .cs-ban div { flex: 1; min-width: 0; font-size: 15px; } .cs-ban b { display: block; font-size: 15px; } .cs-ban p { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .cs-ban em { font-style: normal; font-size: 13px; color: #667085; }
+  #csMsg:empty { display: none; }
   .unsent-pill { position: fixed; right: 14px; bottom: 16px; z-index: 60; border: 0; border-radius: 999px; padding: 11px 16px; font-size: 15px; font-weight: 700; color: #fff; background: #c2410c; box-shadow: 0 4px 14px rgba(0,0,0,.25); cursor: pointer; animation: unsentIn .4s ease-out; }
   .unsent-pill b { margin-left: 4px; text-decoration: underline; }
   @keyframes unsentIn { from { transform: translateY(30px); opacity: 0; } }
@@ -1283,6 +1333,7 @@
       </nav>
     </div>
   </header>
+  <div id="csStrip" class="noprint wrap"><button type="button" id="csTop" class="cs-top noprint hidden"></button></div>
 
   <main class="wrap">
     <div id="globalMsg"></div>
@@ -2369,6 +2420,19 @@
 <div id="toast" class="toast hidden" role="alert"></div>
 <datalist id="itemList"></datalist>
 
+  <!-- 💬 客服專員（聊聊）：左下角按鈕＋對話框；管理者看到的是「📡 即時狀態」 -->
+  <button type="button" id="csFab" class="cs-fab noprint hidden"></button>
+  <button type="button" id="csBan" class="cs-ban noprint"></button>
+  <div id="csBox" class="cs-box noprint hidden" style="position:fixed">
+    <div class="cs-h"><span class="cs-av">🧑‍💼</span><div style="flex:1"><b>客服專員</b><div id="csSt"></div></div><button type="button" id="csX" aria-label="關閉">✕</button></div>
+    <div id="csPick"></div>
+    <div id="csMs" class="cs-ms"></div>
+    <div id="csMsg"></div>
+    <div id="csQ" class="cs-q"></div>
+    <div id="csPv" class="cs-pv hidden"></div>
+    <div class="cs-in"><label class="cs-cam" title="附照片">📷<input type="file" id="csFile" accept="image/*"></label><textarea id="csIn" rows="1" maxlength="300" placeholder="打你的問題…"></textarea><button type="button" id="csGo">送出</button></div>
+    <div class="cs-nt">為了方便幫忙，管理者看得到你在哪一頁、做到哪一步；看不到你的螢幕，也不會記你打了什麼字。按「送出」的對話才會留下來。</div>
+  </div>
 <script>
 // 注音輸入法開著時打到全形數字（１２）：數字格自動改成半形（12），不然會被當成沒填
 (function () {
@@ -2470,7 +2534,7 @@
   function snapNote(x) { var d = new Date(x.at); return '⚡ 先顯示 ' + (d.getMonth() + 1) + '/' + d.getDate() + ' ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2) + ' 的內容，正在更新成最新的…'; }
   // 錯誤紀錄只記「真的報錯」的：背景自己跑的（登入預讀、每隔一陣子問資料有沒有變）失敗了不記，使用者根本沒感覺；
   // 自動重試、同時送兩次有一次成功的也不記，最後還是失敗才記一筆
-  var BG_CALL = false, BG_FN = /^(adminAlertStatus|getDataVer|ping|speed|logClientError|supaReg|supaFlush|mirrorFlush|reportSpeed)$/;
+  var BG_CALL = false, BG_FN = /^(adminAlertStatus|getDataVer|livePing|getMyChat|getChatPhoto|ping|speed|logClientError|supaReg|supaFlush|mirrorFlush|reportSpeed)$/;
   function call(fn) {
     var args = arguments, tries = 0, quiet = BG_CALL || BG_FN.test(fn);
     var rep = function (e) { if (!quiet) reportError(fn, e && (e.raw || e.message)); throw e; };
@@ -2484,7 +2548,7 @@
       RCACHE[key] = { t: Date.now(), p: p0 };
       return p0.then(copy, rep);
     }
-    if (!READ_FN.test(fn) && !/^(supaReg$|supaFlush$|mirrorFlush$|logClientError|speed|ping|checkOrderQty|checkDuplicateOrders|foundEgg|gameClear|adminAchievements|adminBadgeFeed|adminScheduleTeachers|adminItemsAll|adminPrice|adminQtyCheckTrial|adminHolidayOrders|adminBatchReturnPreview|adminSlipItems|adminCrewRoster$|adminReceiveSite)/.test(fn)) rcacheClear();   // 寫入：清掉暫存（只讀不寫的不用清）
+    if (!READ_FN.test(fn) && !/^(supaReg$|supaFlush$|mirrorFlush$|logClientError|speed|ping|livePing|chatSend|checkOrderQty|checkDuplicateOrders|foundEgg|gameClear|adminAchievements|adminBadgeFeed|adminScheduleTeachers|adminItemsAll|adminPrice|adminQtyCheckTrial|adminHolidayOrders|adminBatchReturnPreview|adminSlipItems|adminCrewRoster$|adminReceiveSite)/.test(fn)) rcacheClear();   // 寫入：清掉暫存（只讀不寫的不用清）
     var go = function () {
       return (READ_FN.test(fn) ? callRead(args) : call1.apply(null, args)).catch(function (e) {
         if (/RESOURCE_EXHAUSTED|儲存空間時發生伺服器錯誤|INTERNAL/i.test(e.message) && tries++ < 1) return new Promise(function (r) { setTimeout(r, 2000); }).then(go);
@@ -3058,6 +3122,7 @@
     ['lAccount', 'lPassword', 'loginBtn'].forEach(function (id) { $(id).disabled = false; });
     msg('loginMsg', 'error', text || '');
     $('lPassword').value = ''; $('lPassword').type = 'password'; $('lPwEye').classList.remove('on');
+    if (typeof CS !== 'undefined' && CS) csSync();   // 登出馬上收起客服對話
   }
 
   // 👁 顯示密碼、大寫鎖定提醒（常有老師密碼打錯）
@@ -7534,6 +7599,7 @@
       msg('orderMsg', 'error', err);
       toast(err);
       reportError('送出訂單（沒填完整）', err);
+      liveFailed(err);
       // 捲到要補的欄位，框紅色
       var field = /日期|截止|週末/.test(err) ? 'fDate' : /科別/.test(err) ? 'fDept' : /上課時間/.test(err) ? 'fAmpm'
         : /班級/.test(err) ? 'fClass' : /組數/.test(err) ? 'fGroups' : /實作/.test(err) ? 'fProject' : '';
@@ -7688,7 +7754,7 @@
         (res.rounded && res.rounded.length ? '。小數已自動進位：' + res.rounded.join('、') : '') +
         (all.extra.length ? '。同一份材料也送出：' + all.extra.join('、') : '') +
         (all.fail.length ? '。⚠ 沒有送出：' + all.fail.join('；') + '（請到「我的課」再訂一次）' : '');
-      lastSubmitted = res.orderNo;
+      lastSubmitted = res.orderNo; liveFail.n = 0; liveFail.at = 0;
       $('doneLine').innerHTML = doneLineHtml(res.line);
       var eggCats = eggCatsOf(draft.cart);   // 這張訂了哪幾類（A 菜商～G 統清），送出成功的彩蛋照類別變
       var keep = { dept: draft.info.dept, classTime: draft.info.classTime, room: draft.info.room, groups: draft.info.groups };
@@ -7708,6 +7774,7 @@
     }).catch(function (e) {
       prog.stop();
       var net = /NetworkError|連線失敗|HTTP 0/.test(e.message);
+      liveFailed(net ? '網路斷線' : e.message);
       var text = net ? '網路斷線，訂單可能沒有送出。請先到「我的訂單」看有沒有這張，沒有再重新送出（清單還在）。' : '送出失敗：' + e.message;
       msg('orderMsg', 'error', text);
       toast(text);
@@ -7845,6 +7912,7 @@
     if (opts.mine && o.locked && !o.archived && o.status === '待處理') buttons += '<span class="muted small" style="align-self:center">已過訂貨截止，無法取消</span>';
     if (opts.mine) {
       buttons += '<button type="button" class="btn secondary small" data-act="copy" data-no="' + esc(o.orderNo) + '">再訂一次</button>';
+      if (csTeacher() && !o.archived) buttons += '<button type="button" class="btn secondary small" data-cs-no="' + esc(o.orderNo) + '">💬 聊聊</button>';
       if (o.canEdit) buttons += '<button type="button" class="btn secondary small" data-act="modify" data-no="' + esc(o.orderNo) + '">修改訂單</button>';
       if (o.canCancel) buttons += '<button type="button" class="btn danger small" data-act="cancel" data-no="' + esc(o.orderNo) + '">取消訂單</button>';
       if (!o.archived && (o.canCancel || o.status === '已取消')) buttons += '<button type="button" class="btn ghost small" data-act="delete" data-no="' + esc(o.orderNo) + '" title="從我的訂單刪掉（無法復原）">🗑 刪除</button>';
@@ -17089,10 +17157,15 @@
     if (vis('viewMine') && typeof mineCache !== 'undefined' && mineCache) { if (typingIn('viewMine')) liveNote('mineMsg', liveMine); else liveMine(); }
   }
   function liveCheck() {
-    if (liveBusy || document.hidden || !token || !data) return;
+    if (liveBusy || !token || !data || document.hidden && !data.isAdmin) return;   // 管理者切到別的視窗也算有打開訂貨網
     liveBusy = true;
-    call('getDataVer', token).then(function (v) {
-      v = v || '';
+    var acc = data.account, st = liveState();
+    call('livePing', token, st).then(function (r) {
+      if (!token || !data || data.account !== acc) return;
+      if (st.first) liveFirst = false;
+      csGot(r = r || {});
+      if (document.hidden) return;   // 畫面看不到時不重畫，切回來再更新
+      var v = r.v || '';
       if (liveVer === null) { liveVer = v; return; }
       if (v === liveVer) return;
       liveVer = v;
@@ -17102,6 +17175,185 @@
   setInterval(liveCheck, 20000);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) liveCheck(); });
   window.addEventListener('focus', liveCheck);
+
+  // ---------------- 📡 即時狀態＋💬 客服專員（聊聊） ----------------
+  // 只回報「在哪一頁、做到哪一步」（頁名、選了幾樣、送出失敗幾次），不回報打了什麼字
+  var liveAct = Date.now(), liveFail = { n: 0, at: 0, why: '' }, liveFirst = true, liveAcc = '';
+  var CS = { on: false, ver: '', n: 0, url: '', open: false, list: null, ref: null, orders: null, sending: false, inAt: 0, photo: '', ph: {}, ban: '' };
+  ['pointerdown', 'keydown'].forEach(function (ev) { document.addEventListener(ev, function () { liveAct = Date.now(); }, true); });
+  function liveFailed(why) { liveFail = { n: Date.now() - liveFail.at < 1200000 ? liveFail.n + 1 : 1, at: Date.now(), why: String(why || '').slice(0, 80) }; }
+  function livePos() {
+    var s = document.querySelector('main section:not(.hidden)'), id = s ? s.id : '';
+    if (id === 'viewOrder') {
+      var i = draft.info || {}, n = draft.cart.length, w = i.useDate ? shortDate(i.useDate) + (i.className ? ' ' + i.className : '') : '';
+      return (draft.editing ? '修改料單' : '訂貨頁') + (w ? '（' + w + '）' : '') + '：' + (sendingNowSafe() ? '送出中' : n ? '已選 ' + n + ' 樣，還沒送出' : w ? '填上課資料' : '剛打開');
+    }
+    if (id === 'viewDone') return '料單送出成功';
+    var b = document.querySelector('#nav button[data-view="' + id + '"]');
+    return b ? b.textContent.replace(/\d+$/, '').replace(/^[^\u4e00-\u9fff]+/, '').trim() : '訂貨網';
+  }
+  function csTeacher() { return !!(data && token && !data.isAdmin && !data.student && !data.isCrew && !data.crewOrder && !data.cview) && $('viewLogin').classList.contains('hidden') && !$('app').classList.contains('hidden') && !$('nav').classList.contains('forced'); }
+  function liveState() {
+    var idle = Math.floor((Date.now() - liveAct) / 60000);
+    if (data.isAdmin) return { on: idle < 30 };
+    if (!csTeacher()) return {};
+    var f = Date.now() - liveFail.at < 1200000 ? liveFail : { n: 0, why: '' }, ua = navigator.userAgent;
+    return { v: livePos(), f: f.n, w: f.why, i: idle, d: /iPad|Tablet/.test(ua) || /Macintosh/.test(ua) && navigator.maxTouchPoints > 1 ? '📱 平板' : /iPhone|Android|Mobile/.test(ua) ? '📱 手機' : '💻 電腦', first: liveFirst };
+  }
+  function csSeen(v) { var k = 'ckOrder.chatSeen.' + (data ? data.account : ''); try { if (v) localStorage.setItem(k, v); return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
+  function csGot(r) {   // 每次回報後：管理者在不在、有沒有新回覆
+    if (data.isAdmin) { CS.n = r.n || 0; CS.url = r.u || ''; csSync(); return; }
+    CS.on = !!r.on;
+    if (r.c && r.c !== CS.ver) { CS.ver = r.c; if (CS.open) csLoad(); else if (r.c !== '0' && r.c !== csSeen()) csNew(r.c); }
+    csSync();
+  }
+  function csSync() {
+    var fab = $('csFab'), top = $('csTop'), adm = !!(data && token && data.isAdmin) && $('viewLogin').classList.contains('hidden'), tea = csTeacher();
+    if (liveAcc !== (data && token ? data.account : '')) {   // 換人登入：上一位的對話不能留著
+      liveAcc = data && token ? data.account : ''; liveFirst = true; liveFail = { n: 0, at: 0, why: '' };
+      CS.ver = ''; CS.list = null; CS.orders = null; CS.ref = null; CS.ph = {}; $('csIn').value = ''; csPhoto(''); csBan(''); csOpen(false);
+      if (liveAcc) setTimeout(liveCheck, 1500);
+    }
+    if (!tea && CS.open) csOpen(false);
+    fab.classList.toggle('hidden', !(tea || adm && CS.url) || CS.open);
+    top.classList.toggle('hidden', !tea);
+    if (!tea && !adm) return;
+    var un = tea && CS.ver && CS.ver !== '0' && CS.ver !== csSeen(), n = adm ? CS.n : un ? 1 : 0;
+    var h = adm ? '<span class="cs-av">📡</span><span class="cs-nm">即時狀態</span>' : '<span class="cs-av">🧑‍💼<i class="' + (CS.on ? 'on' : '') + '"></i></span><span class="cs-nm">客服專員</span>';
+    h += n ? '<b class="cs-n">' + (adm ? n : '!') + '</b>' : '';
+    if (fab._h !== h) { fab._h = h; fab.innerHTML = h; }
+    fab.classList.toggle('new', !!n);
+    var t = un ? '💬 客服專員回覆你了，按這裡看' : CS.on ? '管理者上線中，可以問問題～' : '管理者不在，可以留言';
+    if (top._t !== t) { top._t = t; top.innerHTML = un ? t : '<i></i>' + t; }
+    top.className = 'cs-top noprint' + (tea ? '' : ' hidden') + (un ? ' new' : CS.on ? ' on' : '');
+    var home = window.innerWidth >= 900 ? document.querySelector('.nav-fold') : $('csStrip');
+    if (top.parentNode !== home) home.insertBefore(top, home.firstChild);
+    var st = CS.on ? '● 上線中，通常幾分鐘內回覆' : '○ 現在不在，留言後看到就回你';
+    $('csSt').textContent = st; $('csSt').className = CS.on ? 'on' : '';
+    csPlace();
+  }
+  function csNew(v) {   // 對話沒開著時有新回覆：上面滑一條橫幅下來，寫他回了什麼
+    var acc = data.account;
+    call('getMyChat', token).then(function (l) {
+      if (!data || data.account !== acc || CS.open) return;
+      CS.list = l || []; var a = CS.list.filter(function (m) { return !m.me; }).pop(); if (a) csBan(a.text);
+    }).catch(function () {});
+  }
+  var csBanT = null;
+  function csBan(t) {
+    var b = $('csBan'); clearTimeout(csBanT);
+    if (!t) { b.classList.remove('on'); return; }
+    b.innerHTML = '<span>🧑‍💼</span><div><b>客服專員回覆你了</b><p>' + esc(t) + '</p></div><em>打開</em>'; b.classList.add('on');
+    csBanT = setTimeout(function () { b.classList.remove('on'); }, 15000);
+  }
+  function csPhoto(u) {
+    CS.photo = u; $('csFile').value = ''; $('csPv').classList.toggle('hidden', !u);
+    $('csPv').innerHTML = u ? '<img src="' + u + '" alt=""><span style="flex:1">會跟下一句一起送出</span><button type="button" data-csp>✕ 不要附</button>' : '';
+  }
+  function csPlace() {   // 下面有「送出訂單」那一列時，往上讓開
+    var bar = Array.prototype.find.call(document.querySelectorAll('.submitbar, .lpick-bar'), function (x) { return x.offsetParent !== null; }), up = 14;
+    if (bar) { var r = bar.getBoundingClientRect(); if (r.top < window.innerHeight && r.bottom > window.innerHeight - 90) up = Math.min(window.innerHeight - r.top + 8, 260); }
+    $('csFab').style.bottom = 'calc(' + Math.round(up) + 'px + env(safe-area-inset-bottom, 0px))';
+  }
+  window.addEventListener('scroll', csPlace, { passive: true });
+  window.addEventListener('resize', function () { csSync(); });
+  setInterval(csSync, 3000);
+
+  // ---- 對話 ----
+  function csRefOf(o, it) { return { no: o.orderNo, when: shortDate(o.useDate) + ' ' + (o.classTime || '') + ' ' + (o.className || ''), proj: o.project || '', item: it ? it.name + ' ' + fmtQ(it.qty) + (it.unit || '') : '' }; }
+  function fmtQ(q) { return q === '' || q == null ? '' : String(Math.round(Number(q) * 1000) / 1000); }
+  function csOrders() {   // 可以聊的料單：還沒送出的這張＋一週前到以後的（近的在前）
+    var L = [], since = new Date(); since.setDate(since.getDate() - 7);
+    if (draft.cart.length) L.push({ orderNo: '還沒送出', useDate: (draft.info || {}).useDate, classTime: draft.info.classTime, className: draft.info.className, project: draft.info.project || '正在填的這張', items: draft.cart });
+    var td = isoDate(new Date()), all = (CS.orders || []).filter(function (o) { return o.status !== '已取消' && o.useDate >= isoDate(since); });
+    var up = all.filter(function (o) { return o.useDate >= td; }).sort(function (a, b) { return a.useDate < b.useDate ? -1 : 1; }), old = all.filter(function (o) { return o.useDate < td; }).sort(function (a, b) { return a.useDate > b.useDate ? -1 : 1; });
+    return L.concat(up, old).slice(0, 20);
+  }
+  function csLoadOrders() {
+    if (typeof mineCache !== 'undefined' && mineCache && mineCache.length) { CS.orders = mineCache; csPick(); return; }
+    call('getMyOrders', token, mineDays).then(function (l) { CS.orders = l || []; csPick(); }).catch(function () { CS.orders = []; csPick(); });
+  }
+  function csPick() {   // 上面固定那一塊：在聊哪一張料單、哪一樣材料
+    var L = csOrders(), h = '', o = CS.ref && L.filter(function (x) { return x.orderNo === CS.ref.no; })[0];
+    if (CS.ref) {
+      h = '<div class="cs-pin"><div class="cs-pi">📋</div><div class="cs-pt"><b>' + esc(CS.ref.proj || '料單') + '</b><div>' + esc(CS.ref.when) + (o ? '・' + o.items.length + ' 樣' : '') + '</div></div><button type="button" class="btn ghost small" data-csx>換一張</button></div>';
+      if (o) h += '<div class="cs-chips"><button type="button" data-csi="-1" class="' + (CS.ref.item ? '' : 'on') + '">整張</button>' + o.items.map(function (it, i) { var t = csRefOf(o, it).item; return it.status === '已取消' ? '' : '<button type="button" data-csi="' + i + '" class="' + (CS.ref.item === t ? 'on' : '') + '">' + esc(t) + '</button>'; }).join('') + '</div>';
+    } else {
+      h = '<div class="cs-hd">想聊哪一張料單？（不選也可以直接問）</div><div class="cs-cards">' + (L.length ? L.map(function (x, i) {
+        return '<button type="button" data-cso="' + esc(x.orderNo) + '"><b>' + esc(x.project || '料單') + '</b><span>' + esc(x.useDate ? shortDate(x.useDate) : '') + ' ' + esc(x.className || '') + '</span><em>' + (x.orderNo === '還沒送出' ? '還沒送出' : esc(x.status || '')) + '・' + x.items.length + ' 樣</em></button>';
+      }).join('') : '<span class="muted small">' + (CS.orders ? '最近沒有料單，直接打問題就好。' : '讀取你的料單…') + '</span>') + '</div>';
+    }
+    if ($('csPick')._h !== h) { var sc = $('csPick').querySelector('.cs-chips'), sx = sc ? sc.scrollLeft : 0; $('csPick')._h = h; $('csPick').innerHTML = h; sc = $('csPick').querySelector('.cs-chips'); if (sc) sc.scrollLeft = sx; }
+    var Q = !CS.ref ? ['送不出去', '找不到食材', '要改料單'] : CS.ref.item ? ['可以換別的嗎？', '數量夠嗎？', '單位對嗎？', '什麼時候會到？'] : CS.ref.no === '還沒送出' ? ['送不出去', '這樣訂可以嗎？', '找不到食材'] : ['審核了嗎？', '要改數量', '要加材料', '要取消這張', '什麼時候會到？'];
+    $('csQ').innerHTML = Q.map(function (q) { return '<button type="button" data-csq="' + esc(q) + '">' + esc(q) + '</button>'; }).join('');
+  }
+  function csCard(r) { return '<div class="cs-rf"><b>📋 ' + esc(r.proj || '料單') + '</b><div>' + esc(r.when) + '</div>' + (r.item ? '<div class="it">🥕 ' + esc(r.item) + '</div>' : '') + '</div>'; }
+  function csRender() {
+    var L = CS.list, day = '', rf = '', h = '';
+    (L || []).forEach(function (m) {
+      if (m.d !== day) { h += '<div class="cs-dy">' + esc(m.d) + '</div>'; day = m.d; }
+      var k = m.ref ? JSON.stringify(m.ref) : '';
+      if (m.ref && k !== rf) h += csCard(m.ref);
+      if (m.me) rf = k;
+      h += '<div class="cs-b' + (m.me ? ' me' : '') + '">' + (m.pv || CS.ph[m.id] ? '<img data-csz src="' + (m.pv || CS.ph[m.id]) + '" alt="照片">' : m.ph ? '<span class="cs-ld">📷 照片讀取中…</span>' + (m.text ? '\n' : '') : '') + esc(m.text) + '</div><div class="cs-t' + (m.me ? ' me' : '') + '">' + (m.wait ? '傳送中…' : esc(m.t) + (m.me ? ' ✓' : '')) + '</div>';
+    });
+    h += L ? (L.length ? '' : '<div class="cs-b">老師好！選上面的料單，或直接打問題，我看到就回你～</div><div class="cs-t">自動回覆</div>') : '<div class="cs-dy">讀取中…</div>';
+    if ($('csMs')._h === h) return;
+    $('csMs')._h = h; $('csMs').innerHTML = h; $('csMs').scrollTop = $('csMs').scrollHeight;
+  }
+  function csLoad() {
+    var acc = data.account;
+    return call('getMyChat', token).then(function (l) { if (!data || data.account !== acc || CS.sending) return; CS.list = l || []; csRender(); csRead(); csPhLoad(); }).catch(function (e) { if (!CS.list) { CS.list = []; csRender(); } msg('csMsg', 'error', e.message); });
+  }
+  function csPhLoad() {   // 照片一張一張讀（只有本人和管理者看得到）
+    var m = (CS.list || []).filter(function (x) { return x.ph && !(x.id in CS.ph); }).pop(), acc = data && data.account; if (!m || !CS.open) return;
+    CS.ph[m.id] = '';
+    call('getChatPhoto', token, m.id).then(function (u) { if (!data || data.account !== acc) return; CS.ph[m.id] = u || ''; csRender(); csPhLoad(); }).catch(function () { delete CS.ph[m.id]; });
+  }
+  function csRead() { var a = (CS.list || []).filter(function (m) { return !m.me; }).pop(); if (a) { csSeen(a.id); if (!CS.ver) CS.ver = a.id; } if (CS.open && CS.ver) csSeen(CS.ver); csSync(); }
+  function csOpen(on, ref) {
+    CS.open = !!on; $('csBox').classList.toggle('hidden', !on);
+    if (!on) return;
+    csBan('');
+    if (ref) CS.ref = ref;
+    CS.inAt = Date.now(); msg('csMsg', '', '');
+    csPick(); csRender(); csSync(); csLoad(); csLoadOrders();
+    $('csMs').scrollTop = $('csMs').scrollHeight;
+  }
+  function csSend() {
+    var t = $('csIn').value.trim(), ref = CS.ref, pic = CS.photo;
+    if (CS.sending) return;
+    if (!t && !pic) { $('csIn').focus(); return; }
+    CS.sending = true; CS.inAt = Date.now(); msg('csMsg', '', '');
+    var old = CS.list || []; CS.list = old.concat([{ id: '', d: old.length ? old[old.length - 1].d : '今天', me: true, text: t, ref: ref, pv: pic, wait: true }]);
+    $('csIn').value = ''; csPhoto(''); csRender(); $('csGo').disabled = true;
+    call('chatSend', token, t, ref, livePos(), pic).then(function (l) { CS.list = l || []; var z = CS.list.filter(function (m) { return m.me; }).pop(); if (pic && z) CS.ph[z.id] = pic; }, function (e) { CS.list = old; if (!$('csIn').value) $('csIn').value = t; if (pic) csPhoto(pic); msg('csMsg', 'error', '沒有送出：' + e.message); }).then(function () { CS.sending = false; $('csGo').disabled = false; csRender(); csRead(); });
+  }
+  $('csFab').addEventListener('click', function () { if (data && data.isAdmin) { if (CS.url) window.open(CS.url, '_blank'); return; } csOpen(true); });
+  $('mineList').addEventListener('click', function (e) {   // 我的訂單每張的「💬 聊聊」：帶著那張料單打開
+    var b = e.target.closest('[data-cs-no]'), o = b && mineCache.filter(function (x) { return x.orderNo === b.getAttribute('data-cs-no'); })[0];
+    if (o) csOpen(true, csRefOf(o));
+  });
+  $('csTop').addEventListener('click', function () { csOpen(true); });
+  $('csGo').addEventListener('click', csSend);
+  $('csBan').addEventListener('click', function () { csOpen(true); });
+  $('csFile').addEventListener('change', function () {
+    var f = this.files && this.files[0]; if (!f) return;
+    msg('csMsg', '', ''); auditShrink(f).then(function (u) { csPhoto(u || ''); if (!u) msg('csMsg', 'error', '這張照片打不開，請換一張，或先截圖再附。'); });
+  });
+  $('csIn').addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); csSend(); } });
+  $('csBox').addEventListener('click', function (e) {
+    if (e.target.hasAttribute('data-csz')) { var z = document.createElement('div'); z.className = 'cs-zm'; z.innerHTML = '<img alt="">'; z.firstChild.src = e.target.src; z.addEventListener('click', function () { z.remove(); }); document.body.appendChild(z); return; }
+    var b = e.target.closest('button'); if (!b) return; CS.inAt = Date.now();
+    if (b.id === 'csX') { csOpen(false); csSync(); return; }
+    if (b.hasAttribute('data-csp')) { csPhoto(''); return; }
+    if (b.hasAttribute('data-csx')) { CS.ref = null; csPick(); return; }
+    if (b.hasAttribute('data-csq')) { $('csIn').value = b.getAttribute('data-csq'); $('csIn').focus(); return; }
+    var no = b.getAttribute('data-cso'), i = b.getAttribute('data-csi'), o = csOrders().filter(function (x) { return x.orderNo === (no || CS.ref && CS.ref.no); })[0];
+    if (no && o) { CS.ref = csRefOf(o); csPick(); } else if (i !== null && o) { CS.ref = csRefOf(o, o.items[Number(i)]); csPick(); }
+  });
+  // 對話開著時 8 秒看一次有沒有新回覆（10 分鐘沒動就回到 20 秒）
+  setInterval(function () { if (CS.open && Date.now() - Math.max(CS.inAt, liveAct) < 600000) liveCheck(); }, 8000);
 
   // ---------------- 系統設定：每一區收合（預設收起來，按標題打開） ----------------
   // 打字跳格（Enter、Tab、點下一格）時，那一格跑到畫面外、或被上面標題／下面送出列擋住：自動捲到畫面中間偏上，不用一直滾滑鼠
