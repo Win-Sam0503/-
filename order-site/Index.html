@@ -345,6 +345,41 @@
   .gb-recipe { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
   .gb-recipe span { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 999px; background: #fff; border: 1px solid var(--line); font-size: 15px; }
   .gb-recipe span.done { background: #ecfdf3; border-color: #22c55e; color: #15803d; }
+  /* 🥬 點食材直接跳出來填數量（#pkBack）＋下面「已選 5 樣」那一條（#pkBar） */
+  .pk-back { position: fixed; inset: 0; z-index: 990; background: rgba(10,16,34,.5); display: flex; align-items: flex-end; justify-content: center; }
+  .pk-back.hidden, .pk-bar.hidden { display: none; }
+  .pk { box-sizing: border-box; width: 100%; max-width: 520px; max-height: 92%; overflow-y: auto; background: #fff; color: #1f2a44; border-radius: 22px 22px 0 0; padding: 16px 18px calc(18px + env(safe-area-inset-bottom, 0px)); box-shadow: 0 -8px 30px rgba(0,0,0,.35); }
+  .pk-h { display: flex; align-items: flex-start; gap: 8px; } .pk-h > div { flex: 1; min-width: 0; } .pk-h > div > b { font-size: 22px; line-height: 1.3; }
+  .pk-x { flex: none; width: 44px; height: 44px; margin: -8px -10px 0 0; border: 0; background: none; font-size: 22px; color: #667085; cursor: pointer; }
+  .pk-lb { font-weight: 700; font-size: 14px; margin: 12px 0 6px; }
+  .pk-q { display: flex; gap: 10px; align-items: center; }
+  .pk-q > button { flex: none; width: 54px; height: 54px; border: 1px solid #c9ced9; border-radius: 14px; background: #f6f7fa; color: #1f2a44; font-size: 28px; line-height: 1; cursor: pointer; }
+  .pk-q input { flex: 1; min-width: 0; height: 54px; text-align: center; font-size: 26px; font-weight: 700; border: 2px solid var(--brand); border-radius: 14px; }
+  .pk-q input::placeholder { font-size: 17px; font-weight: 400; }
+  .pk-u { display: flex; gap: 8px; flex-wrap: wrap; }
+  .pk-u button { min-height: 42px; border: 1px solid #c9ced9; border-radius: 999px; padding: 6px 16px; font-size: 16px; background: #fff; color: #1f2a44; cursor: pointer; }
+  .pk-u button.on { background: #14213d; border-color: #14213d; color: #fff; font-weight: 700; }
+  .pk-u button.last { border-color: #b8860b; background: #fbf3df; color: #7a5806; }
+  .pk-u input { flex: 1 1 120px; min-width: 0; height: 42px; font-size: 16px; }
+  .pk-n { display: flex; gap: 12px; align-items: center; margin-top: 14px; } .pk-n input[type=text] { flex: 1; min-width: 0; height: 46px; font-size: 16px; }
+  .pk-n label { flex: none; display: flex; align-items: center; gap: 6px; margin: 0; font-size: 16px; min-height: 44px; cursor: pointer; } .pk-n label input { width: 22px; height: 22px; margin: 0; }
+  .pk-info { font-size: 13.5px; margin-top: 8px; } .pk-err { color: #b42318; font-weight: 700; margin-top: 10px; } .pk-err:empty, .pk-info:empty { display: none; }
+  .pk-go { display: flex; gap: 10px; margin-top: 14px; }
+  .pk-go button { flex: 1; min-height: 52px; border-radius: 14px; border: 1px solid var(--brand); background: var(--brand); color: #fff; font-size: 19px; font-weight: 700; cursor: pointer; }
+  .pk-go button.w { background: #fff; color: #1f2a44; border-color: #c9ced9; }
+  .pk-more { display: block; margin: 8px auto 0; min-height: 40px; border: 0; background: none; color: #475467; font-size: 14.5px; text-decoration: underline; cursor: pointer; }
+  .pk-row { display: flex; width: 100%; align-items: center; gap: 10px; min-height: 52px; margin-top: 8px; padding: 8px 14px; border: 1px solid #c9ced9; border-radius: 14px; background: #fff; color: #1f2a44; font-size: 17px; text-align: left; cursor: pointer; } .pk-row span { margin-left: auto; color: var(--brand); font-weight: 700; white-space: nowrap; }
+  /* 手機鍵盤跳出來：視窗移到上面、排緊一點，才不會被鍵盤蓋住 */
+  .pk-back.kb { align-items: flex-start; } .kb .pk { border-radius: 0 0 22px 22px; padding: 10px 16px 12px; }
+  .kb .pk-lb:not(.grp) { display: none; } .kb .pk-lb { margin: 4px 0; } .kb .pk-q, .kb .pk-u, .kb .pk-n, .kb .pk-go { margin-top: 8px; } .kb .pk-more { display: none; } .kb .pk-h > div > b { font-size: 19px; }
+  .kb .pk-q > button, .kb .pk-q input { height: 48px; }
+  .kb .pk-go { position: sticky; bottom: -12px; background: #fff; padding: 4px 0; margin-bottom: -4px; }
+  @media (min-width: 700px) { .pk-back:not(.kb) { align-items: center; } .pk-back:not(.kb) .pk { max-width: 440px; border-radius: 20px; } }
+  .pk-bar { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(12px + env(safe-area-inset-bottom, 0px)); z-index: 60; box-sizing: border-box; width: calc(100% - 20px); max-width: 560px; display: flex; align-items: center; gap: 10px; background: #14213d; color: #fff; border-radius: 16px; padding: 8px 8px 8px 16px; font-size: 17px; font-weight: 700; box-shadow: 0 6px 20px rgba(0,0,0,.4); }
+  .pk-bar button { margin-left: auto; min-height: 44px; border: 0; border-radius: 11px; background: var(--brand); color: #fff; font-size: 17px; font-weight: 700; padding: 0 16px; cursor: pointer; }
+  .pk-ok { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(84px + env(safe-area-inset-bottom, 0px)); z-index: 62; max-width: calc(100% - 40px); background: #027a48; color: #fff; border-radius: 999px; padding: 9px 20px; font-size: 16px; font-weight: 700; pointer-events: none; opacity: 0; transition: opacity .2s; }
+  .pk-ok.on { opacity: 1; }
+  @media print { .pk-back, .pk-bar, .pk-ok { display: none !important; } }
   /* 💬 客服專員（聊聊） */
   .cs-fab { position: fixed; left: 12px; bottom: 14px; z-index: 61; display: flex; flex-direction: column; align-items: center; gap: 1px; border: 0; background: none; padding: 0; cursor: pointer; }
   .cs-fab.hidden, .cs-top.hidden, .cs-box.hidden { display: none; }
@@ -1066,7 +1101,7 @@
     .newform { grid-template-columns: 1fr 1fr; }
     .newform .btn { grid-column: 1 / -1; }
     .cart-head { display: none !important; }
-    .cart-row { grid-template-columns: 1fr 1fr 36px; grid-template-areas: "nm nm x" "q u u" "n n s"; }
+    .cart-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(36px, max-content); grid-template-areas: "nm nm x" "q u u" "n n s"; }
     .cart-row .c-s { grid-area: s; }
     .cart-row .c-nm { grid-area: nm; } .cart-row .c-q { grid-area: q; } .cart-row .c-u { grid-area: u; }
     .cart-row .c-n { grid-area: n; } .cart-row .x { grid-area: x; justify-self: end; }
@@ -1246,8 +1281,8 @@
   .login-top .fs-sw { float: left; } .login-top .fs-sw button { color: var(--brand); border-color: var(--brand); background: #fff; } .login-top .fs-sw button.on { background: var(--brand); color: #fff; }
   body.theme-newyear .login-top .fs-sw { color: #ffe08a; }
   @media screen {
-    body[data-fs="m"] #app > main, body[data-fs="m"] #loginForm, body[data-fs="m"] #askBox > div { zoom: 1.15; }
-    body[data-fs="l"] #app > main, body[data-fs="l"] #loginForm, body[data-fs="l"] #askBox > div { zoom: 1.3; }
+    body[data-fs="m"] #app > main, body[data-fs="m"] #loginForm, body[data-fs="m"] #askBox > div, body[data-fs="m"] #pkBox, body[data-fs="m"] #pkBar { zoom: 1.15; }
+    body[data-fs="l"] #app > main, body[data-fs="l"] #loginForm, body[data-fs="l"] #askBox > div, body[data-fs="l"] #pkBox, body[data-fs="l"] #pkBar { zoom: 1.3; }
     body[data-fs="m"] { --fsz: 1.15; } body[data-fs="l"] { --fsz: 1.3; }
     body[data-fs="m"] #unitPop .opt { font-size: 18px; } body[data-fs="l"] #unitPop .opt { font-size: 21px; }
     body[data-fs="m"] #nav { zoom: 1.08; } body[data-fs="l"] #nav { zoom: 1.15; }
@@ -2419,6 +2454,10 @@
 </div>
 <div id="toast" class="toast hidden" role="alert"></div>
 <datalist id="itemList"></datalist>
+<!-- 🥬 點食材直接跳出來填；下面一條「已選 5 樣　看清單」 -->
+<div id="pkBack" class="pk-back hidden" style="position:fixed" role="dialog" aria-modal="true" aria-label="填數量"><div id="pkBox" class="pk"></div></div>
+<div id="pkBar" class="pk-bar noprint hidden"><span id="pkCnt"></span><button type="button" id="pkSee">看清單 →</button></div>
+<div id="pkOk" class="pk-ok noprint" role="status"></div>
 
   <!-- 💬 客服專員（聊聊）：左下角按鈕＋對話框；管理者看到的是「📡 即時狀態」 -->
   <button type="button" id="csFab" class="cs-fab noprint hidden"></button>
@@ -6362,7 +6401,7 @@
     }
   });
   function show(view, note) {
-    setTimeout(unsentPill, 0);
+    setTimeout(unsentPill, 0); pkClose(); setTimeout(pkBar, 0);
     ['viewOrder', 'viewDone', 'viewMine', 'viewWish', 'viewBadges', 'viewGames', 'viewAchieve', 'viewReport', 'viewLessons', 'viewSummary', 'viewCost', 'viewVendor', 'viewSchedule', 'viewPending', 'viewSettings', 'viewCrew', 'viewCrewLook', 'viewProblems', 'viewTrail', 'viewItems', 'viewPrint', 'viewEditReport', 'viewPassword', 'viewQuick', 'viewSign'].forEach(function (v) {
       $(v).classList.toggle('hidden', v !== view);
     });
@@ -6555,7 +6594,7 @@
     var d = parseDate($('fDate').value);
     var code = d ? deliveryCode(d) : '';
     var inCart = {};
-    draft.cart.forEach(function (c) { if (!c.isNew) inCart[c.id] = (inCart[c.id] || 0) + 1; });
+    draft.cart.forEach(function (c) { if (!c.isNew) (inCart[c.id] = inCart[c.id] || []).push(c); });
 
     var list = data.items.filter(function (it) {
       if (vendorFilter !== '全部' && it.vendor !== vendorFilter) return false;
@@ -6581,7 +6620,7 @@
         '<span><span class="nm">' + esc(it.name) + '</span>' +
         (it.alias ? '<div class="al">又名 ' + esc(it.alias) + '</div>' : '') +
         '<div class="al">' + (it.code ? esc(it.code) + '・' : '') + vIco(it.vendor) + ' ' + esc(vName(it.vendor)) + (it.unit ? '・' + esc(it.unit) : '') + '</div></span>' +
-        '<span class="add">' + (added ? '<span class="badge info" title="已加入 ' + added + ' 次">已選 ' + added + '</span> +' : '+') + '</span></button>';
+        '<span class="add">' + (added ? '<span class="badge info">✓ ' + esc(added.length > 1 ? added.length + ' 筆' : pkAmt(added[0]) || '沒填數量') + '</span>' : '+') + '</span></button>';
     }).join('') + (list.length > SHOW_LIMIT ? '<div class="more">還有 ' + (list.length - SHOW_LIMIT) + ' 項，請輸入關鍵字縮小範圍</div>' : '');
   }
   $('search').addEventListener('input', renderResults);
@@ -6597,10 +6636,14 @@
   var newConfirmed = false;
   $('results').addEventListener('click', function (e) {
     var sb = e.target.closest('[data-sid]');
-    if (sb) { addExisting(itemById[sb.getAttribute('data-sid')]); $('search').value = ''; renderResults(); return; }
+    if (sb) {
+      var si = itemById[sb.getAttribute('data-sid')];
+      (noSellText(si.name, si.vendor) ? noSellAsk(si.name, si.vendor) : { then: function (f) { f(true); } }).then(function (ok) { if (ok) { $('search').value = ''; renderResults(); pickItem(si); } });
+      return;
+    }
     var b = e.target.closest('.item');
     if (!b) return;
-    preferCheck(itemById[b.getAttribute('data-id')]).then(function (pc) { if (pc) addPicked(pc.item, pc.note); });
+    pickItem(itemById[b.getAttribute('data-id')]);
   });
   // 學校統一用別樣（例如酥油、白油、安佳 → 羅亞無鹽）：加入時先問；一定要用的要填原因，原因寫進備註「【特殊需求】…」
   // 這堂課的課程名稱（從「我的課」帶進來的，班級沒改才算）
@@ -6626,15 +6669,173 @@
       return { item: it0, note: '【特殊需求】' + why.slice(0, 60) };
     });
   }
-  function addPicked(it0, note) {
-    var it = deptSub(it0);
-    // 同一樣食材可以重複加入，每次都是獨立的一列（各自的數量、單位、備註）
-    var row = { key: 'k' + Date.now() + Math.random().toString(36).slice(2, 6), id: it.id, name: it.name, vendor: it.vendor, qty: '', unit: validUnit(it.unit), note: note || '', isNew: false, noOrder: false, section: draft.activeSection };
-    draft.cart.push(row);
-    saveDraft(); renderCart(); renderResults();
-    focusCartRow(row.key);
-    eggFood(it.name);
+  // ---- 點食材：直接跳出視窗填數量、單位、備註，加好留在原位繼續選（不用上下捲） ----
+  var PK = null, pkH = 0, pkTm = null;   // PK＝{ it, key（改哪一筆，新加的是 ''）, c（填到一半的內容）, other（打字找單位） }
+  function pkAmt(c) { var q = toNum(c.qty); return q > 0 ? fmtQty(q) + (c.unit ? ' ' + c.unit : '') : ''; }
+  function pickItem(it0) {
+    if (!it0) return;
+    var had = draft.cart.filter(function (c) { return !c.isNew && c.id === it0.id; });
+    if (had.length) { pkOpen(it0, had); return; }
+    if (preferOf(it0)) { preferCheck(it0).then(function (pc) { if (pc) pkNew(pc.item, pc.note); }); return; }
+    pkNew(it0, '');   // 不經過 Promise：手機要在點下去的當下才跳得出鍵盤
   }
+  function pkNew(it0, note) {
+    var it = deptSub(it0), had = draft.cart.filter(function (c) { return !c.isNew && c.id === it.id; });
+    if (had.length) pkOpen(it, had); else pkOpen(it, null, note);
+  }
+  // 這位老師上次訂這樣食材的量（代訂就看那位老師的）；取消的、正在改的那張不算
+  function pkLast(id) {
+    var who = $('fFor').value || data.account, no = draft.editing ? draft.editing.orderNo : '', best = null;
+    (mineCache || []).forEach(function (o) {
+      if (o.status === '已取消' || o.orderNo === no || (o.onBehalfOf || o.teacher) !== who || best && best.d >= o.useDate) return;
+      var x = (o.items || []).filter(function (i) { return i.id === id && i.status !== '已取消' && i.qty > 0 && validUnit(i.unit); })[0];
+      if (x) best = { d: o.useDate, qty: x.qty, unit: validUnit(x.unit), g: Number(o.groups) || 0 };
+    });
+    var al = itemAllowed({ id: id });
+    if (!best || al && al.indexOf(best.unit) < 0) return null;
+    if (draft.qtyMode !== 'group') return { v: fmtQty(best.qty), unit: best.unit, t: '上次訂 ' + fmtQty(best.qty) + ' ' + best.unit };
+    if (!best.g) return null;
+    var per = fmtQty(best.qty / best.g);
+    return toNum(per) > 0 ? { v: per, unit: best.unit, t: '上次一組 ' + per + ' ' + best.unit } : null;
+  }
+  // 單位按鈕：管理者設了可用單位就只列那幾個；沒設就列這樣食材常用的，其他的按「其他單位」打字找
+  function pkUnits() {
+    var al = itemAllowed(PK.c); if (al) return al;
+    var h = (data.unitHist || {})[PK.c.id] || {}, out = [], add = function (u) { u = validUnit(u); if (u && out.indexOf(u) < 0 && out.length < 6) out.push(u); };
+    add(PK.it.unit); if (PK.last) add(PK.last.unit);
+    Object.keys(h).sort(function (a, b) { return h[b] - h[a]; }).slice(0, 4).forEach(add);
+    if (!out.length) ['斤', '公斤', 'g', '包'].forEach(add);
+    if (PK.c.unit && !PK.other) { out = out.slice(0, 6); if (out.indexOf(PK.c.unit) < 0) out.push(PK.c.unit); }
+    return out;
+  }
+  function pkOpen(it, had, note) {
+    pkH = window.innerHeight;
+    if (had && had.length > 1) {   // 同樣食材分好幾筆：先選要改哪一筆
+      PK = { it: it, pick: true };
+      $('pkBox').innerHTML = pkHead(it, '這樣食材有 ' + had.length + ' 筆，要改哪一筆？') + had.map(function (c) {
+        return '<button type="button" class="pk-row" data-pk="' + esc(c.key) + '">' + esc((c.section ? c.section + '・' : '') + (pkAmt(c) || '沒填數量') + (c.note ? '・' + c.note : '')) + '<span>改這筆</span></button>';
+      }).join('') + '<button type="button" class="pk-more" data-pkagain>再加一筆（同樣食材分開寫）</button>';
+      pkShow(); return;
+    }
+    var o = had && had[0], last = pkLast(it.id), al = it.units && it.units.length ? it.units : null, u = validUnit(it.unit) || (last ? last.unit : '');
+    if (al && al.indexOf(u) < 0) u = al.length === 1 ? al[0] : '';
+    var c = { id: it.id, name: it.name, vendor: it.vendor, qty: '', unit: u, note: note || '', isNew: false, noOrder: false, section: draft.activeSection };
+    if (o) Object.keys(o).forEach(function (k) { c[k] = o[k]; });
+    PK = { it: it, key: o ? o.key : '', c: c, last: last, other: false };
+    var grp = draft.qtyMode === 'group', g = currentGroups(), self = c.vendor === data.selfVendor;
+    $('pkBox').innerHTML = pkHead(it, '<span id="pkPrice"></span>') +
+      '<div class="pk-lb' + (grp ? ' grp' : '') + '">' + (grp ? '一組的數量' + (g ? '（× ' + g + ' 組）' : '') : '數量') + '</div>' +
+      '<div class="pk-q"><button type="button" data-pkstep="-1" aria-label="減少">−</button><input id="pkQty" type="text" class="num-input" inputmode="decimal" enterkeyhint="done" autocomplete="off" maxlength="10" placeholder="' + (grp ? '一組多少' : '多少') + '" aria-label="' + esc(it.name) + ' 數量" value="' + esc((grp ? c.per : c.qty) || '') + '">' +
+      '<button type="button" data-pkstep="1" aria-label="增加">＋</button></div>' +
+      '<div class="pk-lb">單位</div><div class="pk-u" id="pkUnit"></div>' +
+      '<div class="pk-info" id="pkInfo"></div>' +
+      '<div class="pk-n"><input id="pkNote" type="text" maxlength="100" placeholder="備註（選填）" aria-label="備註" value="' + esc(c.note || '') + '">' +
+      (self ? '<span class="muted small">自備</span>' : '<label title="勾選後不會跟廠商叫貨"><input id="pkHave" type="checkbox"' + (c.noOrder ? ' checked' : '') + '> 有貨</label>') + '</div>' +
+      '<div class="pk-err" id="pkErr" role="alert"></div>' +
+      '<div class="pk-go">' + (o ? '<button type="button" class="w" data-pkdel>🗑 拿掉</button><button type="button" data-pkgo>改好了</button>' : '<button type="button" data-pkgo>🛒 加入購物車</button>') + '</div>' +
+      (o ? '<button type="button" class="pk-more" data-pkagain>再加一筆（同樣食材分開寫）</button>' : '');
+    pkUnitDraw(); pkInfo(); pkShow();
+    if (!o) $('pkQty').focus({ preventScroll: true });
+  }
+  function pkHead(it, sub) {
+    var c = { vendor: it.vendor };
+    return '<div class="pk-h"><div><b>' + esc(it.name) + '</b><div class="muted small">' + vIco(c.vendor) + ' ' + esc(dispVendor(c.vendor)) + (draft.sections.length && draft.activeSection ? '・放進「' + esc(draft.activeSection) + '」' : '') + '　' + sub + '</div></div><button type="button" class="pk-x" data-pkx aria-label="關閉">✕</button></div>';
+  }
+  function pkUnitDraw() {
+    var c = PK.c, al = itemAllowed(c), l = PK.last;
+    $('pkUnit').innerHTML = pkUnits().map(function (u) { return '<button type="button" data-pku="' + esc(u) + '"' + (u === c.unit ? ' class="on"' : '') + '>' + esc(u) + '</button>'; }).join('') +
+      (al ? '' : PK.other ? unitInput(c.unit, '其他單位', true) : '<button type="button" data-pkother>其他單位</button>') +
+      (l ? '<button type="button" class="last" data-pklast>↺ ' + esc(l.t) + '</button>' : '');
+  }
+  function pkInfo() {
+    var c = PK.c, tot = draft.qtyMode === 'group' ? totText(c) : '';
+    $('pkPrice').innerHTML = priceText(c);
+    $('pkInfo').innerHTML = [tot ? '<b>' + esc(tot) + '</b>' : '', jinCart(c), unitWarnHtml(c)].filter(Boolean).join('<br>');
+  }
+  function pkSetQty(v) {
+    var c = PK.c;
+    if (draft.qtyMode === 'group') { var g = currentGroups(), p = toNum(v); c.per = v; c.qty = g && p > 0 ? String(round2(p * g)) : ''; } else c.qty = v;
+    $('pkErr').textContent = ''; pkInfo();
+  }
+  function pkSetUnit(u) { PK.c.unit = u; PK.other = false; $('pkErr').textContent = ''; pkUnitDraw(); pkInfo(); }
+  function pkShow() { $('pkBack').classList.remove('hidden'); pkFit(); $('pkBox').scrollTop = 0; }
+  function pkClose() { if (!PK) return; PK = null; closeUnitPop(); if (document.activeElement && $('pkBox').contains(document.activeElement)) document.activeElement.blur(); $('pkBack').classList.add('hidden'); $('pkBack').classList.remove('kb'); $('pkBox').innerHTML = ''; }
+  // 手機、平板在打字：鍵盤會蓋住下半部，視窗改靠上面，高度讓開鍵盤
+  function pkFit() {
+    var a = document.activeElement, touch = window.matchMedia && matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 1;
+    var kb = !!(PK && touch && a && $('pkBox').contains(a) && a.tagName === 'INPUT' && a.type !== 'checkbox');
+    $('pkBack').classList.toggle('kb', kb);
+    var z = parseFloat(getComputedStyle($('pkBox')).zoom) || 1, h = window.innerHeight < pkH - 120 ? window.innerHeight - 6 : pkH - 330;
+    $('pkBox').style.maxHeight = kb ? Math.max(250, h) / z + 'px' : '';
+  }
+  function pkSave() {
+    var c = PK.c, grp = draft.qtyMode === 'group', bad = function (t, id) { $('pkErr').textContent = '⚠ ' + t; var el = id && $(id); if (el) el.focus({ preventScroll: true }); $('pkErr').scrollIntoView({ block: 'nearest' }); };
+    if (grp && !currentGroups()) return bad('數量是填「一組的量」，請先關掉這個視窗，到最上面填「組數」。');
+    if (!(toNum(grp ? c.per : c.qty) > 0)) return bad('還沒填數量（數字，例如 2、0.5、半）', 'pkQty');
+    var u = validUnit(c.unit), al = itemAllowed(c);
+    if (!u) return bad(String(c.unit || '').trim() ? '單位沒有「' + c.unit + '」，請點選一個單位' : '還沒選單位，點一下就好');
+    if (al && al.indexOf(u) < 0) return bad('這樣食材只能用：' + al.join('、'));
+    c.unit = u;
+    if (grp) c.per = normNum(c.per); else c.qty = normNum(c.qty);
+    var key = PK.key, row = key && draft.cart.find(function (x) { return x.key === key; });
+    if (row) ['qty', 'per', 'unit', 'note', 'noOrder'].forEach(function (k) { if (c[k] !== undefined) row[k] = c[k]; });
+    else { c.key = 'k' + Date.now() + Math.random().toString(36).slice(2, 6); draft.cart.push(c); }
+    pkDone('✓ ' + c.name + ' ' + pkAmt(c) + (row ? ' 改好了' : ' 加好了'));
+    if (!row) setTimeout(function () { eggFood(c.name); }, 2000);   // 小知識晚一點，不要蓋到「加好了」
+  }
+  function pkDone(text) {
+    var top = $('results').scrollTop, y = window.pageYOffset;
+    pkClose(); saveDraft(); renderCart(); renderResults();
+    if ($('orderMsg').querySelector('.msg.error')) msg('orderMsg', '', '');
+    $('results').scrollTop = top; if (Math.abs(window.pageYOffset - y) > 1) window.scrollTo(0, y);
+    $('pkOk').textContent = text; $('pkOk').classList.add('on'); clearTimeout(pkTm); pkTm = setTimeout(function () { $('pkOk').classList.remove('on'); }, 1800);
+  }
+  // 下面那一條「已選 5 樣　看清單」：在訂貨頁、還沒捲到訂購清單時才出現
+  function pkBar() {
+    var n = draft && draft.cart ? draft.cart.length : 0, on = n && data && $('viewLogin').classList.contains('hidden') && !$('viewOrder').classList.contains('hidden') && $('cartPanel').getBoundingClientRect().top > window.innerHeight - 90;
+    if (on) $('pkCnt').textContent = '🛒 已選 ' + n + ' 樣';
+    if ($('pkBar').classList.contains('hidden') === !!on) { $('pkBar').classList.toggle('hidden', !on); csPlace(); window.dispatchEvent(new Event('scroll')); }   // 客服、置頂按鈕往上讓開
+    if (PK && !$('viewLogin').classList.contains('hidden')) pkClose();
+  }
+  window.addEventListener('scroll', function () { pkBar(); }, { passive: true });
+  window.addEventListener('resize', function () { pkBar(); if (PK) pkFit(); });
+  setInterval(function () { pkBar(); }, 1500);   // 登出、換頁後跟著收起來
+  $('pkSee').addEventListener('click', function () {
+    var hd = document.querySelector('header'), h = hd && /sticky|fixed/.test(getComputedStyle(hd).position) ? hd.getBoundingClientRect().height : 0;
+    window.scrollTo({ top: window.pageYOffset + $('cartPanel').getBoundingClientRect().top - h - 8, behavior: 'smooth' });
+  });
+  $('pkBox').addEventListener('pointerdown', function (e) { if (e.target.closest('button') && !e.target.closest('[data-pkx]')) e.preventDefault(); });   // 按「＋」、單位時鍵盤不要收起來
+  $('pkBack').addEventListener('click', function (e) {
+    if (e.target === this) { if (!PK.c || PK.key || !(toNum(PK.c.qty) > 0)) pkClose(); return; }   // 點旁邊＝關掉；新的已經填了數量就不關，免得白打
+    var b = e.target.closest('button'), row; if (!b || !PK) return;
+    if (b.hasAttribute('data-pkx')) return pkClose();
+    if (b.hasAttribute('data-pkagain')) return pkOpen(PK.it, null, (String((draft.cart.find(function (x) { return x.id === PK.it.id; }) || {}).note || '').match(/【特殊需求】.*/) || [''])[0]);
+    if (b.hasAttribute('data-pk')) { row = draft.cart.find(function (x) { return x.key === b.getAttribute('data-pk'); }); return row ? pkOpen(PK.it, [row]) : pkClose(); }
+    if (b.hasAttribute('data-pkgo')) return pkSave();
+    if (b.hasAttribute('data-pkdel')) { var k = PK.key, nm = PK.c.name; draft.cart = draft.cart.filter(function (x) { return x.key !== k; }); return pkDone('已拿掉 ' + nm); }
+    if (b.hasAttribute('data-pkother')) { PK.other = true; PK.c.unit = ''; pkUnitDraw(); $('pkUnit').querySelector('input').focus({ preventScroll: true }); return pkInfo(); }
+    if (b.hasAttribute('data-uset')) return pkSetUnit(b.getAttribute('data-uset'));
+    if (b.hasAttribute('data-pku')) return pkSetUnit(b.getAttribute('data-pku'));
+    if (b.hasAttribute('data-pklast')) { $('pkQty').value = PK.last.v; $('pkQty').classList.remove('invalid'); pkSetUnit(PK.last.unit); return pkSetQty(PK.last.v); }
+    if (b.hasAttribute('data-pkstep')) {
+      var up = b.getAttribute('data-pkstep') === '1', v = toNum($('pkQty').value) || 0, st = /^(g|ml)$/.test(PK.c.unit) ? 50 : 1;
+      v = up ? (v < st && st === 1 && v > 0 ? 1 : v + st) : v > st ? v - st : st === 1 && v > 0.5 ? 0.5 : v;
+      $('pkQty').value = v ? fmtQty(v) : ''; $('pkQty').classList.remove('invalid'); pkSetQty($('pkQty').value);
+    }
+  });
+  $('pkBox').addEventListener('input', function (e) {
+    if (!PK || !PK.c) return;
+    if (e.target.id === 'pkQty') pkSetQty(e.target.value);
+    else if (e.target.id === 'pkNote') PK.c.note = e.target.value;
+    else if (e.target.classList.contains('unit-input')) { PK.c.unit = e.target.value; $('pkErr').textContent = ''; pkInfo(); }
+  });
+  $('pkBox').addEventListener('change', function (e) { if (PK && PK.c && e.target.id === 'pkHave') { PK.c.noOrder = e.target.checked; pkInfo(); } });
+  $('pkBox').addEventListener('focusin', pkFit);
+  $('pkBox').addEventListener('focusout', function () { setTimeout(pkFit, 60); });
+  $('pkBox').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229 && /^(pkQty|pkNote)$/.test(e.target.id)) { e.preventDefault(); pkSave(); }
+  });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && PK && $('askBox').classList.contains('hidden') && unitPop.classList.contains('hidden')) pkClose(); });
   function focusCartRow(key) {
     var rowEl = document.querySelector('.cart-row[data-key="' + key + '"]'), cc = $('cartCount');
     if (rowEl) { rowEl.classList.remove('flash'); void rowEl.offsetWidth; rowEl.classList.add('flash'); }   // 剛加入的那一行亮一下
@@ -7383,7 +7584,7 @@
     renderModeRow();
     renderSections();
     renderTools();
-    renderCost();
+    renderCost(); pkBar();
     if (!cart.length) {
       $('cart').innerHTML = '<div class="empty">還沒有選食材，從上方點選加入，或用「我的範本」帶入。</div>';
       return;
@@ -7433,6 +7634,7 @@
     saveDraft();
     if (f === 'section') renderCart();
   });
+  $('cart').addEventListener('change', function () { renderResults(); });   // 上面「✓ 2 斤」跟著改
   $('cart').addEventListener('click', function (e) {
     if (!e.target.classList.contains('x')) return;
     var key = e.target.closest('.cart-row').getAttribute('data-key');
@@ -17251,7 +17453,8 @@
     $('csPv').innerHTML = u ? '<img src="' + u + '" alt=""><span style="flex:1">會跟下一句一起送出</span><button type="button" data-csp>✕ 不要附</button>' : '';
   }
   function csPlace() {   // 下面有「送出訂單」那一列時，往上讓開
-    var bar = Array.prototype.find.call(document.querySelectorAll('.submitbar, .lpick-bar'), function (x) { return x.offsetParent !== null; }), up = 14;
+    var bar = Array.prototype.find.call(document.querySelectorAll('.submitbar, .lpick-bar'), function (x) { return x.offsetParent !== null; }), up = 14, pb = $('pkBar');
+    if (!pb.classList.contains('hidden')) bar = pb;
     if (bar) { var r = bar.getBoundingClientRect(); if (r.top < window.innerHeight && r.bottom > window.innerHeight - 90) up = Math.min(window.innerHeight - r.top + 8, 260); }
     $('csFab').style.bottom = 'calc(' + Math.round(up) + 'px + env(safe-area-inset-bottom, 0px))';
   }
@@ -17437,6 +17640,7 @@
     raf = 0;
     b.classList.toggle('off', (window.pageYOffset || document.documentElement.scrollTop || 0) < window.innerHeight * 0.8);
     var bar = Array.prototype.find.call(document.querySelectorAll('.submitbar, .lpick-bar'), function (x) { return x.offsetParent !== null; });
+    var pb = document.getElementById('pkBar'); if (pb && !pb.classList.contains('hidden')) bar = pb;
     var r = bar && bar.getBoundingClientRect();
     b.style.bottom = r && r.top < window.innerHeight && r.bottom > 0 ? (window.innerHeight - r.top + 12) + 'px' : '';
   }
