@@ -2716,10 +2716,15 @@ function adminMarkPrinted(token, orderNos) {
   return out;
 }
 
-/** 管理者改上課資訊：{ className, room, project, groups, classTime, useDate }，只改有給的欄位。沒有要改的回傳 null。 */
+/** 管理者改上課資訊：{ teacher（這張是哪位老師的課）, className, room, project, groups, classTime, useDate }，只改有給的欄位。沒有要改的回傳 null。 */
 function orderInfoSet_(info) {
   if (!info || typeof info !== 'object') return null;
   const set = {};
+  if (info.teacher !== undefined) {
+    const v = clean_(info.teacher, 30);
+    if (!v || !readTable_(SHEET.accounts, ['帳號', '啟用']).rows.some(function (r) { return String(r['帳號']).trim() === v && isTrue_(r['啟用']); })) throw new Error('請從清單選老師（帳號要是啟用的）。');
+    set['代訂對象老師'] = v;   // 是誰送的（操作老師）不改，只改「這張是誰的課」
+  }
   if (info.classTime !== undefined) {
     const v = clean_(info.classTime, 12);
     if (!CLASS_TIME_PATTERN.test(v)) throw new Error('請選擇上課時間（上午／下午／夜間）。');
@@ -2767,6 +2772,8 @@ function diffOrders_(a, b) {
   if (!a || !b) return [];
   const lines = [];
   const day = function (v) { const d = parseDate_(v); return d ? shortDateTw_(d) : String(v || ''); };
+  const ta = a.onBehalfOf || a.teacher, tb = b.onBehalfOf || b.teacher;
+  if (ta !== tb) lines.push('老師 ' + ta + ' → ' + tb);
   [['useDate', '日期', day], ['classTime', '上課時間'], ['className', '班級'], ['room', '教室'], ['project', '實作項目'], ['groups', '組數'], ['dept', '科別']]
     .forEach(function (f) {
       const x = String(a[f[0]] == null ? '' : a[f[0]]), y = String(b[f[0]] == null ? '' : b[f[0]]);
@@ -3638,6 +3645,7 @@ function adminUpdateOrder(token, orderNo, changes, info, reason, notify) {
     t.rows.forEach(function (r) { if (String(r['訂單編號']).trim() === orderNo) byRow[r._row] = r; });
     if (!Object.keys(byRow).length) throw new Error('找不到訂單 ' + orderNo + '。');
     const before = groupOrders_(Object.keys(byRow).map(function (k) { return byRow[k]; }), null)[0];
+    if (infoSet && infoSet['代訂對象老師'] === before.teacher) infoSet['代訂對象老師'] = '';   // 改回送單的人自己：不算代訂
     let catalog = null, vendorGroups = null;
     // 食材總表沒有的食材：先新增到食材總表，再當一般食材處理
     changes.forEach(function (c) {

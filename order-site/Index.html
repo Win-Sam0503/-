@@ -865,8 +865,15 @@
   .reason-box label { grid-column: 1 / -1; margin: 0; }
   @media (max-width: 640px) { .reason-box { grid-template-columns: 1fr; } }
   .admin-note { margin-top: 8px; padding: 8px 12px; border-radius: 10px; background: #fff4e5; border: 1px solid #f5d9b0; font-size: 15px; }
-  .edit-info { display: grid; grid-template-columns: 150px 110px 1fr 1fr 2fr 80px; gap: 8px; margin: 8px 0 10px; }
-  @media (max-width: 640px) { .edit-info { grid-template-columns: 1fr 1fr; } }
+  .edit-info { display: grid; grid-template-columns: 130px 150px 110px 1fr 1fr 2fr 80px; gap: 8px; margin: 8px 0 10px; }
+  .edit-info > div { min-width: 0; }
+  @media (max-width: 1000px) { .edit-info { grid-template-columns: repeat(4, 1fr); } }
+  @media (max-width: 640px) { .edit-info { grid-template-columns: 1fr 1fr; } .edit-info > .ei-p { grid-column: 1 / -1; order: 1; } }
+  /* iPhone 的日期框預設樣式會比格子寬，蓋到旁邊的欄位 */
+  @supports (-webkit-touch-callout: none) {
+    input[type=date] { -webkit-appearance: none; appearance: none; min-width: 0; max-width: 100%; min-height: 42px; }
+    input[type=date]::-webkit-date-and-time-value { text-align: left; margin: 0; }
+  }
   .badge.edited { background: #fff4e5; color: #b45309; }
   .status-chips button.warnchip { border-color: var(--warn); color: var(--warn); }
   .status-chips button.warnchip.on { background: var(--warn); color: #fff; }
@@ -11049,23 +11056,27 @@
     card.innerHTML = '<div class="head"><b>修改明細：' + esc(o.project) + '</b><span class="muted small">' + esc(o.orderNo) + '</span></div>' +
       '<datalist id="editItems">' + data.items.map(function (it) { return '<option value="' + esc(it.name) + '">'; }).join('') + '</datalist>' +
       '<div class="edit-info">' +
+        '<div><label>老師</label><select data-info="teacher">' + [teacherOf(o), o.teacher].filter(function (t, i, L) { return t && L.indexOf(t) === i && data.teachers.indexOf(t) < 0; }).concat(data.teachers).map(function (t) {
+          return '<option' + (t === teacherOf(o) ? ' selected' : '') + '>' + esc(t) + '</option>';
+        }).join('') + '</select></div>' +
         '<div><label>上課日期</label><input type="date" data-info="useDate" value="' + esc(o.useDate) + '"></div>' +
         '<div><label>上課時間</label><select data-info="classTime">' + [['上午', '上午'], ['下午', '下午'], ['晚上', '夜間']].map(function (x) {
           return '<option value="' + x[0] + '"' + (String(o.classTime).indexOf(x[0]) === 0 ? ' selected' : '') + '>' + x[1] + '</option>';
         }).join('') + '</select></div>' +
         '<div><label>上課班級</label><input type="text" data-info="className" maxlength="30" value="' + esc(o.className) + '"></div>' +
         '<div><label>上課教室</label><input type="text" data-info="room" maxlength="20" value="' + esc(o.room) + '"></div>' +
-        '<div><label>實作項目</label><input type="text" data-info="project" maxlength="60" value="' + esc(o.project) + '"></div>' +
+        '<div class="ei-p"><label>實作項目</label><input type="text" data-info="project" maxlength="60" value="' + esc(o.project) + '"></div>' +
         '<div><label>組數</label><input type="text" data-info="groups" maxlength="2" value="' + esc(o.groups) + '"></div>' +
       '</div>' +
       '<div class="tablewrap"><table class="edit-table" data-dept="' + esc(o.dept) + '"><thead><tr><th>品項（食材／器具）</th><th>數量</th><th>單位</th><th>備註</th><th>有貨</th><th>刪除</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
       '<button type="button" class="btn ghost small" data-act="edit-add" data-no="' + esc(o.orderNo) + '" style="margin-top:6px">＋ 新增品項</button>' +
       '<div class="muted small">儲存後會記錄審核人。勾「刪除」的品項會改成已取消，刪錯了可以勾「復原」再儲存。食材跑到器具（或相反）時，左邊改成「食材」並從清單選食材名稱；食材總表沒有的，選好廠商後會自動加入食材總表。</div>' +
       reasonHtml(EDIT_REASONS, '修改原因（勾了通知就會跟改了什麼一起用 LINE 告訴老師）') +
-      '<label class="check" style="margin-top:6px"><input type="checkbox" data-notify checked> LINE 通知老師（' + esc(o.onBehalfOf || o.teacher) + '）</label>' +
+      '<label class="check" style="margin-top:6px"><input type="checkbox" data-notify checked> LINE 通知老師（<span data-nt>' + esc(teacherOf(o)) + '</span>）</label>' +
       '<div class="actions"><button type="button" class="btn ghost small" data-act="edit-cancel" data-no="' + esc(o.orderNo) + '">取消</button>' +
       '<button type="button" class="btn small" data-act="edit-save" data-no="' + esc(o.orderNo) + '">儲存修改</button></div>';
     roomPick(card.querySelector('[data-info="room"]'), false);
+    card.querySelector('[data-info="teacher"]').addEventListener('change', function () { card.querySelector('[data-nt]').textContent = this.value; });
     Array.prototype.forEach.call(card.querySelectorAll('.edit-table tr[data-row]'), syncEditRow);
   }
   // 食材總表有新增時，重新取得食材清單（搜尋、帶入檔案都會用到）
@@ -11172,7 +11183,8 @@
     var info = null;
     Array.prototype.forEach.call(card.querySelectorAll('[data-info]'), function (el) {
       var k = el.getAttribute('data-info'), v = el.value.trim();
-      if (v === String(o[k] == null ? '' : o[k]).trim()) return;
+      var was = k === 'teacher' ? teacherOf(o) : o[k];
+      if (v === String(was == null ? '' : was).trim()) return;
       if (k === 'classTime' && String(o.classTime || '').indexOf(v) === 0) return;   // 舊訂單「下午 1:05」選下午＝沒改
       if ((k === 'className' || k === 'project') && !v) err = err || (k === 'className' ? '上課班級不能空白。' : '實作項目不能空白。');
       if (k === 'groups' && v && !/^\d{1,2}$/.test(v)) err = err || '組數請填 1 到 99 的整數。';
