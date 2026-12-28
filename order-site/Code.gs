@@ -7640,11 +7640,18 @@ function actWatch_(cfg) {
     const sh = ss_().getSheetByName('銷貨單明細'), n = sh ? sh.getLastRow() : 0;
     if (sh && n > (w.slip || 0)) {
       if (!first && w.slip) {
-        const rows = readTable_('銷貨單明細', ['廠商', '食材名稱']).rows, prev = {}, up = [];
+        // 只跟同牌子、同規格的上一次比：22 公斤一袋跟 1 公斤一包、補差價送的小包、換牌子都不算漲跌
+        const w0 = w.slip, rows = readTable_('銷貨單明細', ['廠商', '食材名稱']).rows, by = {}, up = [];
         rows.forEach(function (r) {
-          const k = String(r['廠商']).trim() + '|' + String(r['食材名稱']).trim() + '|' + String(r['單位'] || '').trim(), p = Number(r['單價']) || 0;
-          if (p > 0 && r._row > w.slip && prev[k] && p >= prev[k] * 1.3) up.push({ v: String(r['廠商']).trim(), it: String(r['食材名稱']).trim(), u: String(r['單位'] || '').trim(), a: prev[k], b: p });
-          if (p > 0) prev[k] = p;
+          const v = String(r['廠商']).trim(), it = String(r['食材名稱']).trim(), u = String(r['單位'] || '').trim(), p = Number(r['單價']) || 0; if (!(p > 0)) return;
+          const w = UNIT_G_[u] || String(r['件數'] || '') !== '' ? 0 : (Number(r['每單位重量']) || 0) * (UNIT_G_[String(r['重量單位'] || '').trim()] || 0);
+          const k = v + '|' + it + '|' + u, list = by[k] = by[k] || [];
+          const kinds = list.filter(function (x) { return x.w > 0; }).map(function (x) { return x.w; }), b = brandOf_(r['銷貨單品名'], it);
+          const many = kinds.length > 1 && Math.max.apply(null, kinds) > Math.min.apply(null, kinds) * 1.05;
+          // 上一次：重量一樣的；其中一邊沒填重量時，買過不只一種規格就不比
+          let q = null; for (let i = list.length - 1; i >= 0 && !q; i--) { const x = list[i]; if (x.b !== b) continue; if (w > 0 && x.w > 0 ? Math.abs(x.w - w) <= w * 0.05 : !many) q = x; }
+          if (q && r._row > w0 && p >= q.p * 1.3) up.push({ v: v, it: it, u: u, a: q.p, b: p });
+          list.push({ w: w, p: p, b: b });
         });
         const seen = {}, U = up.filter(function (x) { const k = x.v + x.it; if (seen[k]) return false; seen[k] = 1; return true; });
         U.forEach(function (x) { actLog_('💲', x.it + ' 變貴了 ' + Math.round((x.b / x.a - 1) * 100) + '%', true); });
@@ -12058,6 +12065,34 @@ function adminPriceTrend(token) {
   auth_(token, true);
   return priceSearch_('', '', true);
 }
+/** 單子上的寫法拿掉規格、括號，剩下的跟食材名稱不一樣＝牌子（「大師父藍莓果醬900g」→ 大師父藍莓果醬）；一樣就回傳空白 */
+function brandOf_(sn, it) {
+  const f = function (v) { return String(v || '').replace(/[(（<＜\[【][^)）>＞\]】]*([)）>＞\]】]|$)/g, '').replace(/\d+(?:\.\d+)?\s*(kg|公斤|g|公克|ml|cc|公升|l|台斤|斤)(?![a-z])/gi, '').replace(/\s/g, '').toLowerCase(); };
+  const a = f(sn); return a && a !== f(it) ? a : '';
+}
+/**
+ * 同一樣東西、不同規格或牌子（中筋麵粉 22 公斤一袋 $655、1 公斤一包 $48、廠商補差價送的小包；藍莓果醬每次牌子不同）分開算漲跌，不互相比。
+ * rows＝[{ u 單位, p 單價, w 1 個單位幾 g（不知道＝0）, b 牌子（不知道＝空白） }]，照時間先後；回傳 [{ u, w, b, rows }]。
+ * 牌子不一樣＝不同種。牌子一樣：重量一樣，或單價差 15% 以內（以前沒填重量、重量打錯的）＝同一種。一邊沒寫牌子：單價差 15% 以內才算同一種。
+ * 訂貨、驗收兩邊各一份，改的時候一起改。
+ */
+function specSplit_(rows) {
+  const out = [];
+  const near = function (a, b, t) { return a > 0 && b > 0 && Math.abs(a - b) <= Math.max(a, b) * t; };
+  rows.forEach(function (x) {
+    const xb = x.b || '', c = out.filter(function (y) { return y.u === x.u && (!xb || !y.b || xb === y.b); });
+    const y = c.filter(function (z) { return xb === z.b && x.w > 0 && near(z.w, x.w, 0.05); })[0] || c.filter(function (z) { return xb === z.b && near(z.p, x.p, 0.15); })[0] || c.filter(function (z) { return near(z.p, x.p, 0.15) && (!(x.w > 0 && z.w > 0) || near(z.w, x.w, 0.05)); })[0];
+    const g = y || { u: x.u, w: 0, b: '', ws: {}, rows: [] };
+    if (!y) out.push(g);
+    g.p = x.p; g.b = g.b || xb; g.rows.push(x);
+    if (x.w > 0) {   // 打過最多次的重量才算（22 公斤打成 2200 g 的不算）
+      const k = Math.round(x.w); g.ws[k] = (g.ws[k] || 0) + 1;
+      if (!g.w || g.ws[k] >= (g.ws[Math.round(g.w)] || 0)) g.w = k;
+    }
+  });
+  return out;
+}
+function specText_(w) { return w > 0 ? (w >= 1000 ? Math.round(w / 10) / 100 + ' 公斤' : w + ' g') : ''; }
 /**
  * 🔎 查單價：從「銷貨單明細」找食材（名稱或銷貨單品名有關鍵字，空白隔開＝都要有）。
  * 同一樣、同一家一組：最近一次單價、每週單價（近 26 週）、最高最低。回傳最多 40 組，最近買的排前面。
@@ -12094,7 +12129,16 @@ function priceSearch_(q, vendor, all) {
     const k = name + '|' + v;
     const g = groups[k] = groups[k] || { name: name, vendor: v, alias: {}, rows: [] };
     if (sn && sn !== name) g.alias[sn] = true;
-    g.rows.push({ d: d, u: u, p: p, q: qn, a: Number(r['金額']) > 0 ? Number(r['金額']) : p * qn });
+    g.rows.push({ d: d, u: u, p: p, q: qn, a: Number(r['金額']) > 0 ? Number(r['金額']) : p * qn, w: G[u] || String(r['件數'] || '') !== '' ? 0 : (Number(r['每單位重量']) || 0) * (G[String(r['重量單位'] || '').trim()] || 0), b: brandOf_(sn, name) });
+  });
+  // 同一樣有兩種以上規格、牌子：一種一組，漲跌只跟同一種比
+  Object.keys(groups).forEach(function (k) {
+    const g = groups[k], cnt = g.rows.filter(function (x) { return !G[x.u]; }).sort(function (a, b) { return a.d - b.d; });
+    const sp = specSplit_(cnt); if (sp.length < 2) return;
+    const wr = g.rows.filter(function (x) { return G[x.u]; });
+    delete groups[k];
+    sp.forEach(function (s, i) { groups[k + '|' + i] = { name: g.name, vendor: g.vendor, alias: g.alias, rows: s.rows, spec: [s.b, specText_(s.w)].filter(Boolean).join(' ') || '沒寫牌子規格' }; });
+    if (wr.length) groups[k + '|w'] = { name: g.name, vendor: g.vendor, alias: g.alias, rows: wr };
   });
   const r2 = function (x) { return Math.round(x * 100) / 100; };
   const since = new Date(); since.setDate(since.getDate() - 7 * 26);
@@ -12122,7 +12166,7 @@ function priceSearch_(q, vendor, all) {
     const last = rows[rows.length - 1], ps = rows.map(unitP);
     const recent = weeks.filter(function (w) { return w.wk >= ds(since); });
     return {
-      name: g.name, vendor: g.vendor, alias: Object.keys(g.alias).slice(0, 5), unit: pu,
+      name: g.name, vendor: g.vendor, alias: Object.keys(g.alias).slice(0, 5), unit: pu + (g.spec ? '（' + g.spec + '）' : ''),
       last: { p: r2(unitP(last)), date: ds(last.d) },
       lo: r2(Math.min.apply(null, ps)), hi: r2(Math.max.apply(null, ps)), n: rows.length,
       other: g.rows.length - rows.length,   // 用別的單位買的筆數（例如有時候用箱）

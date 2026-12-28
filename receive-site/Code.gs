@@ -135,7 +135,7 @@ const API_ = {
   priceSearch: function (a) { return priceSearch_.apply(null, a); },
   aiKeyStatus: function () { return aiKeyStatus_(); }, aiKeySet: function (a) { return aiKeySet_.apply(null, a); },
   aiModelSet: function (a) { return aiModelSet_.apply(null, a); },
-  getMonth: function (a) { return getMonthBySlip_.apply(null, a); }, getSlipBatch: function (a) { return getSlipBatch_.apply(null, a); }, findClassBatch: function (a) { return findClassBatch_.apply(null, a); }, findPaperBatch: function (a) { return findPaperBatch_.apply(null, a); }, findDelivery: function (a) { return findDelivery_.apply(null, a); }, auditSlips: function (a) { return auditSlips_.apply(null, a); }, movePaper: function (a) { return movePaper_.apply(null, a); }, saveMonth: function (a) { return saveMonth_.apply(null, a); },
+  getMonth: function (a) { return getMonthBySlip_.apply(null, a); }, getSlipBatch: function (a) { return getSlipBatch_.apply(null, a); }, findClassBatch: function (a) { return findClassBatch_.apply(null, a); }, findPaperBatch: function (a) { return findPaperBatch_.apply(null, a); }, findItemBatch: function (a) { return findItemBatch_.apply(null, a); }, findDelivery: function (a) { return findDelivery_.apply(null, a); }, auditSlips: function (a) { return auditSlips_.apply(null, a); }, movePaper: function (a) { return movePaper_.apply(null, a); }, saveMonth: function (a) { return saveMonth_.apply(null, a); },
   saveDraftRemote: function (a) { return saveDraftRemote_.apply(null, a); }, slipDraftSave: function (a) { return slipDraftSave_.apply(null, a); }, slipDraftGet: function (a) { return slipDraftGet_.apply(null, a); }, dropDraftRemote: function (a) { return dropDraftRemote_.apply(null, a); },
   getIssues: function (a) { return getIssues_.apply(null, a); }, setIssues: function (a) { return setIssues_.apply(null, a); },
   whoAmI: function () { return CURRENT_USER_; }, dataVer: function () { return CacheService.getScriptCache().get('rcvDataVer') || ''; },
@@ -167,7 +167,7 @@ function api(token, fn, args) {
   if (!NO_WRITE_FN_.test(fn)) { try { cache.put('rcvDataVer', String(Date.now()) + ':' + account, 21600); } catch (e) {} }
   return out;
 }
-const NO_WRITE_FN_ = /^(getWeek|getMonth|getSlipBatch|findClassBatch|findPaperBatch|findDelivery|getIssues|slipMonth|hxGet|hxCandidates|hxStats|hxBudgets|hxItems|hxPrintData|hxOrders|whoAmI|dataVer|getPhoto|readSlip|readSlips|priceSearch|aiKeyStatus|fundCodes|slipDraftGet|slipDraftSave|signLineList|uploadPhoto)$/;
+const NO_WRITE_FN_ = /^(getWeek|getMonth|getSlipBatch|findClassBatch|findPaperBatch|findItemBatch|findDelivery|getIssues|slipMonth|hxGet|hxCandidates|hxStats|hxBudgets|hxItems|hxPrintData|hxOrders|whoAmI|dataVer|getPhoto|readSlip|readSlips|priceSearch|aiKeyStatus|fundCodes|slipDraftGet|slipDraftSave|signLineList|uploadPhoto)$/;
 
 /**
  * 授權跳不出來、或出現「你沒有呼叫 ○○ 的權限」時：在 Apps Script 編輯器選這個函式按「執行」。
@@ -267,7 +267,7 @@ function getWeek_(monday, mode) {
   nx.batches.filter(early).forEach(function (b) { b.from = nf; b.early = true; out.batches.push(b); });
   if (mode === 'slip') slipWeekView_(out, f, recs, prices);
   else out.extras = extraSlips_(recs, f, t);
-  out.lastUnits = lastUnits_();
+  out.lastUnits = lastUnits_(); out.slipMem = SLIP_MEM_;
   out.vprices = prices;   // 臨時銷貨單、新增銷貨單也帶單價表最新的價格
   const drafts = readDrafts_();
   out.batches.forEach(function (b) { delete b.list; b.draft = drafts[b.id] || null; });
@@ -300,12 +300,12 @@ function slipWeekView_(out, f, recs, prices) {
     const m = String(id).match(/^R(\d{4})(\d{2})(\d{2})-/);
     if (!m || have[id]) return;
     const wk = m[1] + '-' + m[2] + '-' + m[3];
-    if (wk === f) return;
+    // 這週的一二組提早列到上一週了，但銷貨單日期就在這週：也要拉回來，不然兩週都看不到
     if (SLIPS_MEMO_[id].some(function (r) { return r.date && inWk(r.date); })) (need[wk] = need[wk] || {})[id] = true;
   });
   Object.keys(need).sort().forEach(function (wk) {
     const other = weekBatches_(purchaseRows_(wk, dateStr_(addDays_(parseDate_(wk), 4))), wk, readChecks_(wk), prices, recs);
-    other.batches.forEach(function (b) { if (need[wk][b.id]) { b.from = wk; b.otherWeek = true; out.batches.push(b); } });
+    other.batches.forEach(function (b) { if (need[wk][b.id]) { b.from = wk; b.otherWeek = wk !== f; out.batches.push(b); } });
   });
   // 菜商比較晚開單：前兩週（含這週一二組，上週四五就送到的）還沒填銷貨單的叫貨單也列在這週，單子日期那週就找得到
   out.batches.forEach(function (b) { have[b.id] = true; });
@@ -323,14 +323,37 @@ function slipWeekView_(out, f, recs, prices) {
   out.slipTo = sEnd;
 }
 
-/** 銷貨單上次打的單位：{ 廠商: { 品名: 單位 } }（照試算表順序，後面的蓋前面的＝最新的），打品名時自動帶 */
+/**
+ * 銷貨單上次打的單位：{ 廠商: { 品名: 單位 } }（照試算表順序，後面的蓋前面的＝最新的），打品名時自動帶。
+ * 同一趟順便整理 SLIP_MEM_（乾貨、飲調這種牌子、規格常換的）：
+ *   names：{ 廠商: { 單子上的寫法: 食材名稱 } }，例如「康寶雞粉」→ 雞粉，下次打一樣的就認得
+ *   kinds：{ 廠商: { 食材名稱: [{ sn, unit, price, w }] } }，買過的規格（最新的在前面，最多 5 種；w＝1 個單位幾 g）
+ */
+var SLIP_MEM_ = { names: {}, kinds: {} };
 function lastUnits_() {
-  const out = {};
+  const out = {}, names = {}, kinds = {};
+  SLIP_MEM_ = { names: names, kinds: kinds };
   if (!ss_().getSheetByName(SHEET.slip)) return out;
+  const WGM = { 'g': 1, '公克': 1, '公斤': 1000, '斤': 600, '台斤': 600, '兩': 37.5 };
   readTable_(SHEET.slip, ['廠商', '食材名稱', '單位']).rows.forEach(function (r) {
-    const v = String(r['廠商'] || '').trim(), n = String(r['食材名稱'] || r['銷貨單品名'] || '').trim(), u = String(r['單位'] || '').trim();
+    const v = String(r['廠商'] || '').trim(), it = String(r['食材名稱'] || '').trim(), sn = String(r['銷貨單品名'] || '').trim();
+    const n = it || sn, u = String(r['單位'] || '').trim();
     if (v && n && u) (out[v] = out[v] || {})[n] = u;
+    if (!v || !it) return;
+    if (sn && sn !== it) (names[v] = names[v] || {})[sn] = it;
+    const pr = Number(r['單價']);
+    if (!u || WGM[u] || !(pr > 0) || String(r['件數'] || '') !== '') return;   // 秤重的（肉、菜、海鮮）沒有規格的問題
+    const m = kinds[v] = kinds[v] || {};
+    (m[it] = m[it] || []).push({ u: u, p: pr, w: (Number(r['每單位重量']) || 0) * (WGM[String(r['重量單位'] || '').trim()] || 0), sn: sn && sn !== it ? sn : '', b: brandOf_(sn, it) });
   });
+  Object.keys(kinds).forEach(function (v) { Object.keys(kinds[v]).forEach(function (it) {
+    const rows = kinds[v][it]; rows.forEach(function (x, i) { x.i = i; });
+    const lastI = function (s) { return s.rows[s.rows.length - 1].i; };
+    kinds[v][it] = specSplit_(rows).sort(function (a, b) { return lastI(b) - lastI(a); }).slice(0, 5).map(function (s) {
+      const sn = s.rows.map(function (x) { return x.sn; }).filter(Boolean);
+      return { sn: sn[sn.length - 1] || '', unit: s.u, price: s.p, w: s.w };
+    });
+  }); });
   return out;
 }
 
@@ -1467,6 +1490,31 @@ function findPaperBatch_(vendor, names, around, exceptId, byBatch, slipDate) {
 }
 
 /**
+ * 銷貨單上有、這張叫貨單沒有的品項：前後 3 週這家廠商哪一張叫貨單有叫（早送、晚開單）。
+ * 回傳 { 品名: [{ id, date, group, qty: '3包' }] }，離這張最近的排前面，最多 2 張
+ */
+function findItemBatch_(vendor, names, around, exceptId) {
+  vendor = String(vendor || '').trim();
+  const a = parseDate_(around) || today_(), want = {}, out = {}, by = {};
+  (names || []).slice(0, 80).forEach(function (n) { n = String(n || '').trim(); if (n) want[n] = true; });
+  if (!vendor || !Object.keys(want).length) return out;
+  purchaseRows_(dateStr_(addDays_(a, -21)), dateStr_(addDays_(a, 21))).forEach(function (r) {
+    const sv = SITE_VENDORS[r.vendor], v = sv ? sv.base : r.vendor;
+    if (v !== vendor || r.status === '草稿' || !want[r.name] || !(r.qty > 0)) return;
+    const id = checkId_(dateStr_(mondayOf_(parseDate_(r.date))), v, sv ? '' : r.group);
+    if (id === exceptId) return;
+    const k = r.name + '|' + id, o = by[k] = by[k] || { name: r.name, id: id, date: r.date, group: sv ? '' : r.group, u: {} };
+    if (r.date < o.date) o.date = r.date;
+    o.u[r.unit] = (o.u[r.unit] || 0) + r.qty;
+  });
+  Object.keys(by).map(function (k) { return by[k]; }).sort(function (x, y) { return Math.abs(parseDate_(x.date) - a) - Math.abs(parseDate_(y.date) - a); }).forEach(function (o) {
+    const l = out[o.name] = out[o.name] || [];
+    if (l.length < 2) l.push({ id: o.id, date: o.date, group: o.group, qty: Object.keys(o.u).map(function (u) { return fmtQty_(o.u[u]) + u; }).join('＋') });
+  });
+  return out;
+}
+
+/**
  * 🔎 以前存過的銷貨單，有沒有打錯張（這週送、下週才用的常算到別週）：
  * 每一張（菜商照「第幾張」一班一張；其他廠商整份）跟自己那張叫貨單比，前後三週別張叫貨單明顯更像的列出來。
  * 回傳 [{ id, vendor, group, from, sheets, cls, n, amount, own: { hit }, best: { id, group, dates, cls, hit, items }, used }]
@@ -1612,7 +1660,7 @@ function getSlipBatch_(id) {
     if (!r) throw new Error('找不到這張臨時銷貨單，可能已經刪除了。');
     const x = extraSlips_(recs, r.date, r.date, r.vendor).filter(function (y) { return y.id === id; })[0];
     if (!x) throw new Error('找不到這張臨時銷貨單。');
-    return { extra: x, vprices: readPrices_(), lastUnits: lastUnits_() };
+    return { extra: x, vprices: readPrices_(), lastUnits: lastUnits_(), slipMem: SLIP_MEM_ };
   }
   const m = id.match(/^R(\d{4})(\d{2})(\d{2})-/);
   if (!m) throw new Error('叫貨單編號不正確。');
@@ -1621,7 +1669,7 @@ function getSlipBatch_(id) {
   const b = wk.batches.filter(function (x) { return x.id === id; })[0];
   if (!b) throw new Error('找不到這張叫貨單，可能叫貨單已經改過。');
   b.from = f; delete b.list; b.draft = readDrafts_()[id] || null;
-  return { batch: b, lastUnits: lastUnits_() };
+  return { batch: b, lastUnits: lastUnits_(), slipMem: SLIP_MEM_ };
 }
 
 /**
@@ -3233,6 +3281,34 @@ function signLineUnbind_(role) {
 }
 
 
+/** 單子上的寫法拿掉規格、括號，剩下的跟食材名稱不一樣＝牌子（「大師父藍莓果醬900g」→ 大師父藍莓果醬）；一樣就回傳空白 */
+function brandOf_(sn, it) {
+  const f = function (v) { return String(v || '').replace(/[(（<＜\[【][^)）>＞\]】]*([)）>＞\]】]|$)/g, '').replace(/\d+(?:\.\d+)?\s*(kg|公斤|g|公克|ml|cc|公升|l|台斤|斤)(?![a-z])/gi, '').replace(/\s/g, '').toLowerCase(); };
+  const a = f(sn); return a && a !== f(it) ? a : '';
+}
+/**
+ * 同一樣東西、不同規格或牌子（中筋麵粉 22 公斤一袋 $655、1 公斤一包 $48、廠商補差價送的小包；藍莓果醬每次牌子不同）分開算漲跌，不互相比。
+ * rows＝[{ u 單位, p 單價, w 1 個單位幾 g（不知道＝0）, b 牌子（不知道＝空白） }]，照時間先後；回傳 [{ u, w, b, rows }]。
+ * 牌子不一樣＝不同種。牌子一樣：重量一樣，或單價差 15% 以內（以前沒填重量、重量打錯的）＝同一種。一邊沒寫牌子：單價差 15% 以內才算同一種。
+ * 訂貨、驗收兩邊各一份，改的時候一起改。
+ */
+function specSplit_(rows) {
+  const out = [];
+  const near = function (a, b, t) { return a > 0 && b > 0 && Math.abs(a - b) <= Math.max(a, b) * t; };
+  rows.forEach(function (x) {
+    const xb = x.b || '', c = out.filter(function (y) { return y.u === x.u && (!xb || !y.b || xb === y.b); });
+    const y = c.filter(function (z) { return xb === z.b && x.w > 0 && near(z.w, x.w, 0.05); })[0] || c.filter(function (z) { return xb === z.b && near(z.p, x.p, 0.15); })[0] || c.filter(function (z) { return near(z.p, x.p, 0.15) && (!(x.w > 0 && z.w > 0) || near(z.w, x.w, 0.05)); })[0];
+    const g = y || { u: x.u, w: 0, b: '', ws: {}, rows: [] };
+    if (!y) out.push(g);
+    g.p = x.p; g.b = g.b || xb; g.rows.push(x);
+    if (x.w > 0) {   // 打過最多次的重量才算（22 公斤打成 2200 g 的不算）
+      const k = Math.round(x.w); g.ws[k] = (g.ws[k] || 0) + 1;
+      if (!g.w || g.ws[k] >= (g.ws[Math.round(g.w)] || 0)) g.w = k;
+    }
+  });
+  return out;
+}
+function specText_(w) { return w > 0 ? (w >= 1000 ? Math.round(w / 10) / 100 + ' 公斤' : w + ' g') : ''; }
 /**
  * 🔎 查單價：從「銷貨單明細」找食材（名稱或銷貨單品名有關鍵字，空白隔開＝都要有）。
  * 同一樣、同一家一組：最近一次單價、每週單價（近 26 週）、最高最低。回傳最多 40 組，最近買的排前面。
@@ -3269,7 +3345,16 @@ function priceSearch_(q, vendor) {
     const k = name + '|' + v;
     const g = groups[k] = groups[k] || { name: name, vendor: v, alias: {}, rows: [] };
     if (sn && sn !== name) g.alias[sn] = true;
-    g.rows.push({ d: d, u: u, p: p, q: qn, a: Number(r['金額']) > 0 ? Number(r['金額']) : p * qn });
+    g.rows.push({ d: d, u: u, p: p, q: qn, a: Number(r['金額']) > 0 ? Number(r['金額']) : p * qn, w: G[u] || String(r['件數'] || '') !== '' ? 0 : (Number(r['每單位重量']) || 0) * (G[String(r['重量單位'] || '').trim()] || 0), b: brandOf_(sn, name) });
+  });
+  // 同一樣有兩種以上規格、牌子：一種一組，漲跌只跟同一種比
+  Object.keys(groups).forEach(function (k) {
+    const g = groups[k], cnt = g.rows.filter(function (x) { return !G[x.u]; }).sort(function (a, b) { return a.d - b.d; });
+    const sp = specSplit_(cnt); if (sp.length < 2) return;
+    const wr = g.rows.filter(function (x) { return G[x.u]; });
+    delete groups[k];
+    sp.forEach(function (s, i) { groups[k + '|' + i] = { name: g.name, vendor: g.vendor, alias: g.alias, rows: s.rows, spec: [s.b, specText_(s.w)].filter(Boolean).join(' ') || '沒寫牌子規格' }; });
+    if (wr.length) groups[k + '|w'] = { name: g.name, vendor: g.vendor, alias: g.alias, rows: wr };
   });
   const r2 = function (x) { return Math.round(x * 100) / 100; };
   const since = new Date(); since.setDate(since.getDate() - 7 * 26);
@@ -3297,7 +3382,7 @@ function priceSearch_(q, vendor) {
     const last = rows[rows.length - 1], ps = rows.map(unitP);
     const recent = weeks.filter(function (w) { return w.wk >= ds(since); });
     return {
-      name: g.name, vendor: g.vendor, alias: Object.keys(g.alias).slice(0, 5), unit: pu,
+      name: g.name, vendor: g.vendor, alias: Object.keys(g.alias).slice(0, 5), unit: pu + (g.spec ? '（' + g.spec + '）' : ''),
       last: { p: r2(unitP(last)), date: ds(last.d) },
       lo: r2(Math.min.apply(null, ps)), hi: r2(Math.max.apply(null, ps)), n: rows.length,
       other: g.rows.length - rows.length,   // 用別的單位買的筆數（例如有時候用箱）
