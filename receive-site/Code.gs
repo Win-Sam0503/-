@@ -131,7 +131,7 @@ function isTrue_(v) { return v === true || String(v).trim().toUpperCase() === 'T
 const API_ = {
   getWeek: function (a) { return getWeek_.apply(null, a); }, moveSlip: function (a) { return moveSlip_.apply(null, a); }, fundCodes: function () { return fundCodes_(); }, saveCheck: function (a) { return saveCheck_.apply(null, a); },
   saveSlip: function (a) { return saveSlip_.apply(null, a); }, slipMonth: function (a) { return slipMonth_.apply(null, a); }, getPhoto: function (a) { return getPhoto_.apply(null, a); }, deleteSlip: function (a) { return deleteSlip_.apply(null, a); },
-  uploadPhoto: function (a) { return uploadPhoto_.apply(null, a); }, readSlip: function (a) { return readSlip_.apply(null, a); }, readSlips: function (a) { return readSlips_.apply(null, a); },
+  uploadPhoto: function (a) { return uploadPhoto_.apply(null, a); }, rotatePhoto: function (a) { return rotatePhoto_.apply(null, a); }, readSlip: function (a) { return readSlip_.apply(null, a); }, readSlips: function (a) { return readSlips_.apply(null, a); },
   priceSearch: function (a) { return priceSearch_.apply(null, a); },
   aiKeyStatus: function () { return aiKeyStatus_(); }, aiKeySet: function (a) { return aiKeySet_.apply(null, a); },
   aiModelSet: function (a) { return aiModelSet_.apply(null, a); },
@@ -167,7 +167,7 @@ function api(token, fn, args) {
   if (!NO_WRITE_FN_.test(fn)) { try { cache.put('rcvDataVer', String(Date.now()) + ':' + account, 21600); } catch (e) {} }
   return out;
 }
-const NO_WRITE_FN_ = /^(getWeek|getMonth|getSlipBatch|findClassBatch|findPaperBatch|findItemBatch|vendorBatches|findDelivery|getIssues|slipMonth|hxGet|hxCandidates|hxStats|hxBudgets|hxItems|hxPrintData|hxOrders|whoAmI|dataVer|getPhoto|readSlip|readSlips|priceSearch|aiKeyStatus|fundCodes|slipDraftGet|slipDraftSave|signLineList|uploadPhoto)$/;
+const NO_WRITE_FN_ = /^(getWeek|getMonth|getSlipBatch|findClassBatch|findPaperBatch|findItemBatch|vendorBatches|rotatePhoto|findDelivery|getIssues|slipMonth|hxGet|hxCandidates|hxStats|hxBudgets|hxItems|hxPrintData|hxOrders|whoAmI|dataVer|getPhoto|readSlip|readSlips|priceSearch|aiKeyStatus|fundCodes|slipDraftGet|slipDraftSave|signLineList|uploadPhoto)$/;
 
 /**
  * 授權跳不出來、或出現「你沒有呼叫 ○○ 的權限」時：在 Apps Script 編輯器選這個函式按「執行」。
@@ -943,6 +943,22 @@ function issueText_(x) {
 function uploadPhoto_(data, mime, from, vendor, what) {
   if (!data) throw new Error('沒有照片。');
   return saveImage_(data, mime || 'image/jpeg', from, vendor, clean_(what, 40) || '銷貨單', 'jpg');
+}
+
+/** 照片轉正：網頁轉好的圖蓋回雲端硬碟同一個檔案（網址不變；Drive 會留舊版本 30 天） */
+function rotatePhoto_(url, data) {
+  const id = fileIdOf_(url);
+  if (!id || !data) throw new Error('照片連結不正確。');
+  let f;
+  try { f = DriveApp.getFileById(id); } catch (e) { throw new Error('找不到這張照片（可能被刪掉了）。'); }
+  if (!inPhotoFolder_(f)) throw new Error('這不是驗收系統的照片。');
+  const bytes = Utilities.base64Decode(String(data).replace(/^data:[^,]*,/, ''));
+  if (bytes.length < 2000) throw new Error('照片內容不正確。');
+  const r = UrlFetchApp.fetch('https://www.googleapis.com/upload/drive/v3/files/' + id + '?uploadType=media&supportsAllDrives=true', {
+    method: 'patch', contentType: 'image/jpeg', payload: bytes, muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() } });
+  if (r.getResponseCode() !== 200) { console.error('rotatePhoto_ ' + r.getResponseCode() + ' ' + r.getContentText().slice(0, 300)); throw new Error('存不進雲端硬碟（' + r.getResponseCode() + '），請再試一次。'); }
+  CacheService.getScriptCache().remove('phs:' + id);
+  return true;
 }
 
 function photoList_(v) { return String(v || '').split(/\n+/).filter(Boolean); }
