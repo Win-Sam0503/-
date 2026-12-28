@@ -41,7 +41,7 @@
   @keyframes sxDraw1 { 0% { stroke-dashoffset: 1; } 70%, 100% { stroke-dashoffset: 0; } }
   @keyframes sxFill1 { 0%, 60% { opacity: 0; } 100% { opacity: 1; } }
   @media (prefers-reduced-motion: reduce) { .sx .ln { animation: none; stroke-dashoffset: 0; } .sx .fl { animation: none; opacity: 1; } }
-  .msg { padding: 10px 14px; border-radius: 10px; margin: 8px 0; }
+  .msg { padding: 10px 14px; border-radius: 10px; margin: 8px 0; overflow-wrap: anywhere; }
   @keyframes stripes { from { background-position: 0 0; } to { background-position: 28px 0; } }
   .send-bar { height: 100%; transition: width .9s linear; background-color: #8a2b1a;
     background-image: linear-gradient(45deg, rgba(255,255,255,.22) 25%, transparent 25%, transparent 50%, rgba(255,255,255,.22) 50%, rgba(255,255,255,.22) 75%, transparent 75%);
@@ -154,7 +154,8 @@
   @media print { body.pmon #vCheck > .panel, body.pmon #listMsg, body.pmon #doneMsg, body.pmon #cards > :not(.panel), body.pmon #cards > .panel > :not(#slMonth) { display: none !important; } body.pmon #cards { display: block; } }
   @media print { #vHx > .panel:first-child { display: none !important; } }
   /* 請購單＋黏貼憑證（A4，照學校 Excel 範本 21457／2145C 的版面） */
-  .rqpage { background: #fff; color: #000; width: 186mm; max-width: 100%; margin: 12px auto; padding: 8mm; border: 1px solid #ccc; font-size: 13pt; box-sizing: content-box; }
+  @media screen { #rqPages { zoom: var(--rqz, 1); } }   /* 手機：整張縮小到剛好看得完；印出來不受影響 */
+  .rqpage { background: #fff; color: #000; width: 186mm; margin: 12px auto; padding: 8mm; border: 1px solid #ccc; font-size: 13pt; box-sizing: content-box; }
   .rqpage .rqhead { position: relative; text-align: center; }
   .rqpage .rqh1 { font-size: 21pt; text-decoration: underline; text-underline-offset: 4px; }
   .rqpage .rqh2 { font-size: 25pt; letter-spacing: 6px; text-decoration: underline; text-underline-offset: 5px; }
@@ -4246,7 +4247,7 @@
     var back = hxF._origCodes && hxF._origCodes[c.code] || 0;
     return r2(c.left + back);
   }
-  function hxCodePick(cat) {
+  function hxCodePick(cat, onlyList) {
     var box = document.querySelector('[data-hxcp="' + CSS.escape(cat) + '"]');
     if (!box) return;
     hxReadParts();
@@ -4257,14 +4258,14 @@
     var sug = function (c) { return vk && (c.month ? c.month.indexOf(vk) >= 0 && c.month.indexOf(mon) >= 0 : c.vendors.indexOf(vk) >= 0); };
     var list = (hx.codes || []).filter(function (c) { return c.cat === cat && (!q || [c.code, c.name, c.group, c.vendors, c.month].join(' ').toLowerCase().indexOf(q.toLowerCase()) >= 0); });
     list.sort(function (a, b) { return (picked[b.code] ? 1 : 0) - (picked[a.code] ? 1 : 0) || (sug(b) ? 1 : 0) - (sug(a) ? 1 : 0) || (hxCodeLeft(b) > 0 ? 1 : 0) - (hxCodeLeft(a) > 0 ? 1 : 0) || a.code.localeCompare(b.code); });
-    box.innerHTML = '<div class="row" style="margin:6px 0"><input class="hxcpq" type="search" placeholder="🔍 編號、課程、組別、廠商（例如 C30033、日本、烘焙）" value="' + esc(q) + '" style="flex:1;min-width:200px"><button type="button" class="btn ghost small" data-hxcpclose="' + esc(cat) + '">收起來</button></div>' +
+    putHtml(box, '<div class="row" style="margin:6px 0"><input class="hxcpq" type="search" placeholder="🔍 編號、課程、組別、廠商（例如 C30033、日本、烘焙）" value="' + esc(q) + '" style="flex:1;min-width:200px"><button type="button" class="btn ghost small" data-hxcpclose="' + esc(cat) + '">收起來</button></div>' +
       '<div class="muted small">勾了就在「' + esc(cat) + '」加一筆，金額帶這個編號還剩多少（可以再改）。⭐＝廠商、月份跟這張發票對得上。</div>' +
       '<div class="hxcpl">' + list.map(function (c) {
         var left = hxCodeLeft(c);
         return '<label class="hxcpi' + (picked[c.code] ? ' on' : '') + (left <= 0 && !picked[c.code] ? ' used' : '') + '"><input type="checkbox" data-hxcode="' + esc(c.code) + '" data-cat="' + esc(cat) + '"' + (picked[c.code] ? ' checked' : '') + '>' +
           '<b>' + (sug(c) ? '⭐ ' : '') + esc(c.code) + '</b> ' + esc(c.name) + ' <span class="muted">' + esc([c.group, c.month || c.vendors].filter(Boolean).join('・')) + '</span>' +
           '<span class="amt">$' + money(c.amount) + (c.used ? '・剩 <b' + (left <= 0 ? ' style="color:var(--bad)"' : '') + '>$' + money(left) + '</b>' : '') + '</span></label>';
-      }).join('') + (list.length ? '' : '<div class="muted">找不到。</div>') + '</div>';
+      }).join('') + (list.length ? '' : '<div class="muted">找不到。</div>') + '</div>', '.hxcpl', onlyList);
     box.classList.remove('hidden');
   }
   $('hxBox').addEventListener('click', function (e) {
@@ -4276,8 +4277,14 @@
   function onType(box, fn) { box.addEventListener('input', function (e) { if (!e.isComposing) fn(e); }); box.addEventListener('compositionend', fn); }
   onType($('hxBox'), function (e) {
     var t = e.target;
-    if (t.classList && t.classList.contains('hxcpq')) { var cat = t.closest('[data-hxcp]').getAttribute('data-hxcp'), pos = t.selectionStart; hxCodePick(cat); var n = document.querySelector('[data-hxcp="' + CSS.escape(cat) + '"] .hxcpq'); n.focus(); try { n.setSelectionRange(pos, pos); } catch (x) {} }
+    if (t.classList && t.classList.contains('hxcpq')) hxCodePick(t.closest('[data-hxcp]').getAttribute('data-hxcp'), true);
   });
+  // 打字搜尋時只換下面的清單，輸入框不重畫（不然手機鍵盤會收起來、注音會斷）
+  function putHtml(box, html, listSel, onlyList) {
+    var old = onlyList && box.querySelector(listSel); if (!old) { box.innerHTML = html; return; }
+    var tmp = document.createElement('div'); tmp.innerHTML = html;
+    old.innerHTML = tmp.querySelector(listSel).innerHTML;
+  }
   $('hxBox').addEventListener('change', function (e) {
     var t = e.target, code = t.getAttribute && t.getAttribute('data-hxcode');
     if (!code) return;
@@ -4556,11 +4563,18 @@
   window.addEventListener('afterprint', function () { if (rqPageCss) { rqPageCss.remove(); rqPageCss = null; } });
   function rqFit() {
     var max = (297 - 16 - 10) * 96 / 25.4;   // 留 1 公分餘裕，各台印表機算法不同
+    $('rqPages').style.setProperty('--rqz', '1');
     Array.prototype.forEach.call(document.querySelectorAll('#rqPages .rqin'), function (el) {
       el.style.zoom = ''; var h = el.offsetHeight;
       if (h > max) el.style.zoom = (Math.floor(max / h * 1000) / 1000).toString();
     });
+    rqScreen();
   }
+  function rqScreen() {   // 螢幕比 A4 窄（手機）→ 整張等比例縮小
+    var box = $('rqPages'), w = box && box.parentElement.clientWidth; if (!w) return;
+    box.style.setProperty('--rqz', String(Math.min(1, Math.floor(w / 768 * 1000) / 1000)));
+  }
+  window.addEventListener('resize', rqScreen);
   function fmtN(n) { return String(Math.round(Number(n) * 100) / 100); }
   $('hxBox').addEventListener('click', function (e) {
     var t = e.target, b = t.closest && t.closest('[data-hxprint]');
@@ -4874,7 +4888,7 @@
       '<span style="flex:1"></span><button type="button" class="btn ghost small" id="hxHideBtn" title="選要顯示哪些分頁、哪些欄位（會記住，列印／存 PDF 也照這樣）">⚙ 顯示設定</button></div><div id="hxHidePanel" class="noprint"></div><div id="hxStIn"></div>';
     hxStTabRender();
   }
-  function hxStTabRender() {
+  function hxStTabRender(onlyList) {
     var r = hxView(), from = r.from, to = r.to, months = r.months, html = '';
     Array.prototype.forEach.call(document.querySelectorAll('[data-hxst]'), function (b) { b.classList.toggle('ghost', b.getAttribute('data-hxst') !== hxStTab); });
     if (hxStTab === 'sum') {
@@ -4926,13 +4940,13 @@
       html = '<h2 style="margin:0">發票清單（' + esc(from) + '～' + esc(to) + '）</h2><div class="row noprint" style="gap:6px;flex-wrap:wrap;margin:6px 0">' +
         '<select id="hxStC" style="width:auto">' + opt(cats, hxStQ.cat, '全部類別') + '</select><select id="hxStV" style="width:auto">' + opt(vens, hxStQ.vendor, '全部廠商') + '</select>' +
         '<select id="hxStS" style="width:auto"><option value="">全部狀態</option><option' + (hxStQ.st === '已核銷' ? ' selected' : '') + '>已核銷</option><option' + (hxStQ.st === '待核銷' ? ' selected' : '') + '>待核銷</option></select>' +
-        '<input id="hxStQ" placeholder="搜尋發票號碼、編號、備註" value="' + esc(hxStQ.q) + '" style="width:200px"></div>' +
+        '<input id="hxStQ" placeholder="搜尋發票號碼、編號、備註" value="' + esc(hxStQ.q) + '" style="width:200px"></div><div id="hxStInvL">' +
         '<div class="small"><b>' + L.length + '</b> 張，合計 <b>$' + money(r2(sum)) + '</b>' + (hxStQ.cat ? '（只算「' + esc(hxStQ.cat) + '」那一份）' : Object.keys(hxHide.cats || {}).length ? '（不含藏起來的類別：' + esc(Object.keys(hxHide.cats).join('、')) + '）' : '') + '</div>' +
         '<div class="slipwrap"><table class="hxt"><tr><th>發票日期</th><th>發票號碼</th><th>廠商</th><th>發票金額</th><th>分到類別（狀態）</th><th>經費編號</th><th>付款</th><th>備註</th></tr>' + L.map(function (v) {
           return '<tr><td>' + esc(v.date) + '</td><td class="small">' + esc(v.nos.join('、') || '—') + '</td><td>' + esc(v.vendor) + '</td><td><b>$' + money(v.amount) + '</b></td><td class="small">' +
             v.allocs.map(function (a) { return esc(a.cat) + ' $' + money(a.amount) + ' ' + (a.status === '已核銷' ? '<span style="color:var(--ok,#15803d)">✓已核銷' + (a.doneDate ? ' ' + esc(a.doneDate) : '') + '</span>' : '<span style="color:var(--bad)">待核銷</span>'); }).join('<br>') +
             '</td><td class="small">' + esc(v.allocs.map(function (a) { return a.codes.join('、'); }).filter(Boolean).join('、')) + '</td><td class="small">' + esc(v.pays.join('、')) + '</td><td class="small">' + esc(v.note) + '</td></tr>';
-        }).join('') + '</table></div>';
+        }).join('') + '</table></div></div>';
     } else if (hxStTab === 'pay') {
       var ps = r.pays || [], pt = ps.reduce(function (n, p) { return n + p.amount; }, 0), byPay = {};
       ps.forEach(function (p) { byPay[p.pay] = r2((byPay[p.pay] || 0) + p.amount); });
@@ -4942,7 +4956,7 @@
           return '<tr><td>' + esc(p.pay) + '</td><td>' + esc(p.payee || '—') + (p.guess ? ' <span class="muted small">（' + p.guess + ' 張是從備註判斷的）</span>' : '') + '</td><td>' + p.n + '</td><td><b>$' + money(p.amount) + '</b></td><td>' + (pt ? Math.round(p.amount / pt * 1000) / 10 + '%' : '') + '</td></tr>';
         }).join('') + '<tr><td colspan="3"><b>合計</b></td><td><b>$' + money(r2(pt)) + '</b></td><td></td></tr></table></div>';
     }
-    $('hxStIn').innerHTML = html;
+    putHtml($('hxStIn'), html, '#hxStInvL', onlyList);
     hxApplyHide();
     if ($('hxHidePanel') && $('hxHidePanel').innerHTML) hxHidePanel();
   }
@@ -5064,11 +5078,10 @@
     else hxStTab = t.getAttribute('data-hxst');
     hxStTabRender();
   });
-  document.addEventListener('input', function (e) {
+  onType(document, function (e) {
     var id = e.target.id; if (!hxSt || ['hxStC', 'hxStV', 'hxStS', 'hxStQ'].indexOf(id) < 0) return;
     hxStQ = { cat: $('hxStC').value, vendor: $('hxStV').value, st: $('hxStS').value, q: $('hxStQ').value };
-    var pos = e.target.selectionStart; hxStTabRender();
-    if (id === 'hxStQ') { $('hxStQ').focus(); try { $('hxStQ').setSelectionRange(pos, pos); } catch (er) {} }
+    hxStTabRender(true);
   });
   function hxCsv() {
     if (!hxSt) return;
@@ -5116,7 +5129,7 @@
   });
   // 💳 付款：每張發票的付款方式、付款對象（匯款給誰、回科辦現金…）照對象加總
   var hxPayF = { pay: '', q: '' };
-  function hxPayView() {
+  function hxPayView(onlyList) {
     var rows = [];
     (hx.invoices || []).forEach(function (inv) { inv.lines.forEach(function (l) { rows.push({ inv: inv, l: l }); }); });
     var pays = {}; rows.forEach(function (r) { pays[r.l.pay || '（沒填）'] = 1; });
@@ -5128,20 +5141,20 @@
     list.forEach(function (r) { var k = (r.l.pay || '（沒填）') + '｜' + (r.l.payee || '（沒填對象）'); if (!by[k]) { by[k] = { pay: r.l.pay || '（沒填）', payee: r.l.payee || '（沒填對象）', n: 0, sum: 0, rows: [] }; order.push(k); } by[k].n++; by[k].sum += r.l.amount; by[k].rows.push(r); });
     order.sort(function (a, b) { return by[b].sum - by[a].sum; });
     var tot = list.reduce(function (a, r) { return a + r.l.amount; }, 0);
-    $('hxBox').innerHTML = '<div class="panel"><h2 style="margin-top:0">💳 付款</h2><div class="muted small">每張發票填「付款方式」和「付款對象」（新增／修改核銷的發票那一行）。以前寫在備註的「匯款給○○」「回科辦-現金」會自動讀出來（標「推測」）。</div>' +
+    putHtml($('hxBox'), '<div class="panel"><h2 style="margin-top:0">💳 付款</h2><div class="muted small">每張發票填「付款方式」和「付款對象」（新增／修改核銷的發票那一行）。以前寫在備註的「匯款給○○」「回科辦-現金」會自動讀出來（標「推測」）。</div>' +
       '<div class="row noprint" style="margin-top:8px"><select id="hxPayPay" style="width:auto"><option value="">全部付款方式</option>' + Object.keys(pays).sort().map(function (p) { return '<option' + (p === hxPayF.pay ? ' selected' : '') + '>' + esc(p) + '</option>'; }).join('') + '</select>' +
       '<input id="hxPayQ" type="search" placeholder="🔍 對象、廠商、備註" value="' + esc(hxPayF.q) + '" style="flex:1;min-width:160px"><button type="button" class="btn ghost small" id="hxPayPrint">🖨 列印</button></div>' +
-      '<div style="margin:8px 0"><b>合計 $' + money(r2(tot)) + '</b>　<span class="muted small">' + list.length + ' 筆</span></div>' +
+      '<div id="hxPayL"><div style="margin:8px 0"><b>合計 $' + money(r2(tot)) + '</b>　<span class="muted small">' + list.length + ' 筆</span></div>' +
       order.map(function (k) {
         var g = by[k];
         return '<details class="hxcard" style="margin:6px 0"><summary style="cursor:pointer"><b>' + esc(g.payee) + '</b>　<span class="badge none">' + esc(g.pay) + '</span>　<b>$' + money(r2(g.sum)) + '</b>　<span class="muted small">' + g.n + ' 筆</span></summary>' +
           '<div class="slipwrap"><table class="hxt"><tr><th>日期</th><th>廠商（核銷）</th><th>發票號碼</th><th>金額</th><th>備註</th></tr>' + g.rows.map(function (r) {
             return '<tr><td>' + esc(r.l.date) + '</td><td>' + esc(r.inv.vendor) + '</td><td>' + esc(r.l.no || '') + '</td><td style="text-align:right">$' + money(r.l.amount) + '</td><td class="small">' + esc(r.l.note || '') + (r.l.guess ? ' <span class="badge none">推測</span>' : '') + '</td></tr>';
           }).join('') + '</table></div></details>';
-      }).join('') + '</div>';
+      }).join('') + '</div></div>', '#hxPayL', onlyList);
   }
-  $('hxBox').addEventListener('change', function (e) { if (e.target.id === 'hxPayPay') { hxPayF.pay = e.target.value; hxPayView(); } });
-  onType($('hxBox'), function (e) { if (e.target.id === 'hxPayQ') { hxPayF.q = e.target.value.trim(); var pos = e.target.selectionStart; hxPayView(); var n = $('hxPayQ'); n.focus(); try { n.setSelectionRange(pos, pos); } catch (x) {} } });
+  $('hxBox').addEventListener('change', function (e) { if (e.target.id === 'hxPayPay') { hxPayF.pay = e.target.value; hxPayView(true); } });
+  onType($('hxBox'), function (e) { if (e.target.id === 'hxPayQ') { hxPayF.q = e.target.value.trim(); hxPayView(true); } });
   $('hxBox').addEventListener('click', function (e) { if (e.target.id === 'hxPayPrint') { Array.prototype.forEach.call(document.querySelectorAll('#hxBox details'), function (d) { d.open = true; }); window.print(); } });
   // 📋 送簽進度：還沒核銷完的，照「現在在哪一關」分組，多久沒動（最久的排前面）
   function hxDaysSince(s) {
