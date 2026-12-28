@@ -633,6 +633,17 @@
   .st-l { background: #fff; border: 1px solid var(--line); border-radius: 18px; overflow: hidden; }
   .st-r { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; font: inherit; color: var(--ink); background: #fff; border: 0; border-bottom: 1px solid #ececec; padding: 14px 16px; cursor: pointer; }
   .st-r:last-child { border-bottom: 0; }
+  /* 🖥 我的螢幕 */
+  .sc-c { border: 1px solid var(--line); border-radius: 16px; padding: 14px; margin-bottom: 12px; }
+  .sc-h { display: flex; align-items: center; gap: 8px; } .sc-h b { flex: 1; font-size: 19px; min-width: 0; overflow-wrap: anywhere; }
+  .sc-on { flex: none; border-radius: 99px; padding: 4px 12px; font-size: 14px; font-weight: 700; background: #eef0f4; color: #5b6472; } .sc-on.y { background: #e8f6ec; color: #157a3b; }
+  .sc-p { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 10px 0; } .sc-p span { background: #14213d; color: #fff; border-radius: 8px; padding: 5px 10px; font-size: 15px; font-weight: 700; } .sc-p span.w { background: #8c2d19; } .sc-p i { font-style: normal; color: #9ca3af; }
+  .sc-b { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .sc-b .btn { padding-left: 2px; padding-right: 2px; margin: 0; white-space: nowrap; }
+  .sc-r { display: flex; align-items: center; gap: 10px; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; } .sc-r.on { background: #f3fbf5; border-color: #8fd0a5; }
+  .sc-r label { flex: 1; display: flex; align-items: center; gap: 10px; min-width: 0; margin: 0; font-size: 17px; font-weight: 400; color: var(--ink); cursor: pointer; } .sc-r input[type=checkbox] { flex: none; width: 24px; height: 24px; margin: 0; } .sc-r small { display: block; color: #b42318; font-size: 13px; line-height: 1.35; } .sc-r label > span { min-width: 0; overflow-wrap: anywhere; }
+  .sc-r .s { display: flex; align-items: center; gap: 4px; flex: none; } .sc-r .s input { width: 62px; margin: 0; padding: 8px 4px; text-align: center; } .sc-r button { flex: none; border: 1px solid var(--line); background: #fff; border-radius: 10px; width: 38px; height: 38px; font-size: 15px; color: #5b6472; cursor: pointer; padding: 0; } .sc-r button:disabled { opacity: .3; }
+  .sc-r:not(.on) .s, .sc-r:not(.on) button { display: none; }
+  @media (max-width: 480px) { .sc-r.on { flex-wrap: wrap; } .sc-r.on label { flex-basis: 100%; } .sc-r.on .s { margin-left: 34px; margin-right: auto; } }
   .st-r em { flex: none; width: 32px; font-style: normal; font-size: 26px; text-align: center; }
   .st-r b { display: block; font-size: 17px; }
   @media (hover: hover) { .st-t:hover, .st-r:hover, .st-al:hover { background: #fdf6e6; } }
@@ -2324,6 +2335,7 @@
           <div id="lpMsg"></div>
           <div id="lpList"></div>
         </details>
+      <div class="panel noprint" id="scPanel"><div id="scBox"></div><div id="scMsg"></div></div>
       <div class="panel noprint" id="blPanel"><div id="blBox"></div></div>
       <div class="panel noprint" id="cachePanel"><div style="line-height:1.8">直接在試算表改了課表、單位換算、放假日…，網站最慢 5 分鐘才會讀到。<br>按下面的按鈕，馬上讀新的。</div><button type="button" class="btn" id="sfCache" style="margin-top:10px">🔄 重新讀取試算表</button></div>
       <div class="panel noprint" id="autoPanel">
@@ -5388,17 +5400,22 @@
   function boardRows() {   // 管理者多拿兩把鑰匙（警示燈、即時狀態）才有上面三種；沒有網站網址回 null
     var u = boardBase(data && data.boardUrl), adm = !!(data && data.isAdmin), none = function () { return ''; };
     if (!u) return Promise.resolve(null);
-    return Promise.all(!adm ? ['', ''] : [call('adminLightsKey', token).catch(none), CS.url || call('livePing', token, { on: true }).then(function (r) { return CS.url = r && r.u || ''; }).catch(none)]).then(function (r) {
+    return Promise.all(!adm ? ['', '', null] : [call('adminLightsKey', token).catch(none), CS.url || call('livePing', token, { on: true }).then(function (r) { return CS.url = r && r.u || ''; }).catch(none), call('adminBoardPages', token).catch(none)]).then(function (r) {
       var lk = r[0], k = (String(r[1] || '').match(/[?&]k=([^&]+)/) || [])[1] || '', no = '有老師名字，只放自己看得到的螢幕，網址不要傳到群組';
-      return (k ? [['📡 四格畫面（一直停在四格：誰在線上、聊聊、程式狀態、今天訂貨；' + no + '）', u + '&tv=1&view=live&k=' + k], ['📡 電視・輪播＋四格畫面（四格在第二頁；' + no + '）', u + '&tv=1&view=rotate&k=' + k]] : [])
-        .concat(lk ? [['🚦 平板警示燈（一件事一格，立在桌上；有老師名字，網址不要傳到群組）', u.split('?')[0] + '?lights=1&k=' + lk]] : [])
-        .concat([['🔁 電視・輪播（秒數在「系統設定 → 電視和看板 → 電視輪播」改）', u + '&tv=1&view=rotate'], ['🚄 電視・高鐵風格', u + '&tv=1&style=hsr'], ['📅 電視・這週總課表（看誰還沒訂貨）', u + '&tv=1&view=week']]);
+      var x = ((r[2] || {}).list || []).map(function (w) { return ['🌐 ' + esc(w.title || '別的網頁'), w.url]; });
+      return [['一頁一個網址（一直停在那一頁）']]
+        .concat(lk ? [['🚦 警示燈（' + no + '）', u.split('?')[0] + '?lights=1&k=' + lk]] : [])
+        .concat(k ? [['📡 四格畫面：誰在線上、聊聊、程式狀態、今天訂貨（' + no + '）', u + '&tv=1&view=live&k=' + k]] : [])
+        .concat([['🏫 教室使用狀態', u + '&tv=1&style=hsr'], ['📅 總課表（看誰還沒訂貨）', u + '&tv=1&view=week'], ['📝 待辦事項', u + '&tv=1&view=todo'], ['📢 公告', u + '&tv=1&view=ann']], x)
+        .concat([['自己會換頁的網址']], [['🔁 輪播（秒數在「系統設定 → 電視和看板 → 電視輪播」改）', u + '&tv=1&view=rotate']])
+        .concat(k ? [['🔁 輪播＋四格畫面（' + no + '）', u + '&tv=1&view=rotate&k=' + k]] : []);
     });
   }
   function boardBox(box, rows, close) {
     box.innerHTML = '<b>🏫 教室看板網址</b>（不用登入；點「打開」看，或按「📋 複製」傳到平板、電視）' +
       (close ? '<button type="button" class="ghost" data-bx="close" style="float:right">✕ 關閉</button>' : '') +
-      rows.map(function (r, k) {
+      (data && data.isAdmin ? '<div class="small" style="margin-top:6px">一台螢幕想輪流播好幾頁，用「系統設定 → 電視和看板 → 🖥 我的螢幕」最方便。</div>' : '') + rows.map(function (r, k) {
+        if (!r[1]) return '<div style="margin-top:18px;font-size:18px;font-weight:800;border-bottom:2px solid var(--line);padding-bottom:4px">' + r[0] + '</div>';
         return '<div style="margin-top:12px"><b>' + r[0] + '</b><br><input readonly value="' + esc(r[1]) + '" style="width:100%;font-size:12px" onclick="this.select()">' +
           '<div class="row" style="margin-top:4px;gap:6px"><button type="button" class="btn small" data-bx="copy" data-k="' + k + '">📋 複製</button> <button type="button" class="btn ghost small" data-bx="open" data-k="' + k + '">打開</button></div></div>';
       }).join('') +
@@ -18110,7 +18127,7 @@
         ['admPanel', '👑', '管理者帳號', '誰可以管理', '權限'], ['crewPanel', '🏅', '校隊帳號', '帳號、LINE 綁定碼、放置登記', '冰箱 名單 密碼'],
         ['csPanel', '👥', '班級人數', '老師看得到（不能改）', '選修 合班'], ['tsPanel', '⏰', '老師準時排行', '準時率、徽章；只有你看得到', '感謝卡 成就']]],
       ['b', '📺', '電視和看板', '網址・待辦・公告', [
-        ['blPanel', '🔗', '看板網址', '電視、平板、四格畫面，按一下複製', '即時狀態 警示燈 高鐵 總課表 教室看板'], ['xpPanel', '🔁', '電視輪播', '每一頁停幾秒、加別的網頁', '秒數 網址 設定'],
+        ['scPanel', '🖥', '我的螢幕', '每一台螢幕自己選播哪幾頁', '兩台 輪播 顯示器 警示燈 四格 電視 料單 跳出來'], ['blPanel', '🔗', '看板網址', '一頁一個網址，按一下複製', '即時狀態 警示燈 高鐵 總課表 教室看板'], ['xpPanel', '🔁', '電視輪播', '每一頁停幾秒、加別的網頁', '秒數 網址 設定'],
         ['tdPanel', '📝', '看板待辦事項', '電視輪播的第三頁', '公告 負責人 網址'], ['bnPanel', '📢', '看板跑馬燈', '空閒教室旁邊捲動的字', '公告 維修 評鑑']]],
       ['o', '📅', '訂貨和停課', '截止時間・颱風', [
         ['lkPanel', '⏰', '訂貨截止時間', '每週幾、幾點截止', '期限'], ['stormPanel', '☁️', '颱風／停課應變', '放假、取消料單、通知老師，一次做完', '放假日'],
@@ -18165,7 +18182,7 @@
         var g = it ? it.g : G.filter(function (x) { return x[0] === to; })[0], up = it && g && g[4].length > 1;
         head.innerHTML = '<button type="button" data-st="' + (up ? g[0] : '') + '">‹ 回' + (up ? g[2] : '設定') + '</button><b>' + (it ? it.x[1] + ' ' + it.x[2] : g[1] + ' ' + g[2]) + '</b>';
       }
-      if (it) { var el = $(to); el.classList.add('on'); if (el.tagName === 'DETAILS') el.open = true; if (to === 'blPanel') blLoad(); }
+      if (it) { var el = $(to); el.classList.add('on'); if (el.tagName === 'DETAILS') el.open = true; if (to === 'blPanel') blLoad(); if (to === 'scPanel') scLoad(); }
       else draw();
     };
     stGo = go; stDraw = draw;
@@ -18175,6 +18192,69 @@
       var cb = this; setBusy(cb, true, '…');
       call('adminClearSheetCache', token).then(function () { setBusy(cb, false); toast('好了，網站會重新讀試算表（課表、單位換算、放假日…）。'); }).catch(function (er) { setBusy(cb, false); notice(er.message); });
     });
+    // 🖥 我的螢幕：一台一張卡 → 改內容（勾哪幾頁、停幾秒、順序、老師送料單時跳出來）
+    var SCN = { st: '🏫 使用狀態', week: '📅 總課表', todo: '📝 待辦事項', ann: '📢 公告', live: '📡 四格畫面', lights: '🚦 警示燈' }, SCD = { st: 30, week: 30, todo: 20, ann: 15, live: 30, lights: 30 }, scD = null, scE = null;
+    var scName = function (k) { if (SCN[k]) return SCN[k]; var w = scD.extra.filter(function (x) { return 'x:' + x.url === k; })[0]; return w ? '🌐 ' + (w.title || '別的網頁') : ''; };
+    var scUrl = function (id) { var u = boardBase(data && data.boardUrl); return u ? u + '&tv=1&view=scr&s=' + id : ''; };
+    var scSec = function () { [].forEach.call(document.querySelectorAll('#scBox .sc-r[data-k] .s input'), function (i) { var r = scE.rows[+i.closest('.sc-r').dataset.k]; r.sec = i.value; }); if ($('scN')) scE.name = $('scN').value; };
+    var scLoad = function () {
+      scE = null; msg('scMsg', '', ''); $('scBox').innerHTML = '<span class="muted">讀取中…</span>';
+      call('adminScreens', token).then(function (r) { scD = r; if (!scE) scDraw(); }).catch(function (e) { $('scBox').innerHTML = ''; msg('scMsg', 'error', e.message); });
+    };
+    var scDraw = function () {
+      if (scE) return scEdit();
+      $('scBox').innerHTML = '<div class="muted" style="margin-bottom:10px">一台螢幕一個網址，播的內容可以不一樣。改了內容，螢幕 1 分鐘左右自己換，不用重貼網址。</div>' + scD.list.map(function (s, i) {
+        var P = s.pages.filter(function (p) { return scName(p[0]); });
+        return '<div class="sc-c" data-i="' + i + '"><div class="sc-h"><b>' + esc(s.name) + '</b><span class="sc-on' + (s.on ? ' y' : '') + '">' + (s.on ? '● 播放中' : '○ 沒開') + '</span></div>' +
+          '<div class="sc-p">' + P.map(function (p) { return '<span' + (p[0] === 'live' || p[0] === 'lights' ? ' class="w"' : '') + '>' + esc(scName(p[0])) + ' ' + p[1] + ' 秒</span>'; }).join('<i>→</i>') + '</div>' +
+          (s.pop ? '<div style="margin:-2px 0 10px">📝 老師送料單時，會在這台跳出來</div>' : '') +
+          '<div class="sc-b"><button type="button" class="btn" data-sc="edit">改內容</button><button type="button" class="btn ghost" data-sc="open">打開看</button><button type="button" class="btn ghost" data-sc="copy">複製網址</button></div></div>';
+      }).join('') + '<button type="button" class="btn ghost" data-sc="new" style="width:100%">＋ 新增一台螢幕</button>' +
+        '<div class="muted small" style="margin-top:12px;line-height:1.7">兩台螢幕接同一台電腦：按「打開看」各開一個視窗，拖到那台螢幕，按鍵盤 F11 變全螢幕。<br>紅褐色的頁面有老師名字，那台的網址不要傳到群組。</div>';
+    };
+    var scEdit = function () {
+      var on = scE.rows.filter(function (r) { return r.on; });
+      $('scBox').innerHTML = '<label>螢幕名字</label><input id="scN" maxlength="20" placeholder="例如 走廊電視" value="' + esc(scE.name) + '"><div style="margin:14px 0 8px"><b>要播哪幾頁？</b> <span class="muted small">打勾、填秒數、▲▼ 換順序</span></div>' +
+        scE.rows.map(function (r, k) {
+          var w = r.k === 'live' || r.k === 'lights';
+          return '<div class="sc-r' + (r.on ? ' on' : '') + '" data-k="' + k + '"><label><input type="checkbox" data-sc="tick"' + (r.on ? ' checked' : '') + '><span>' + esc(scName(r.k)) + (w ? '<small>⚠ 有老師名字，只放自己看的螢幕</small>' : '') + (r.k === 'lights' && r.on ? '<small style="color:#157a3b">有新的紅燈，會馬上跳到這一頁</small>' : '') + '</span></label>' +
+            '<span class="s"><input type="number" inputmode="numeric" min="5" max="600" value="' + esc(r.sec) + '" aria-label="停幾秒"> 秒</span><button type="button" data-sc="up" aria-label="往前"' + (on[0] === r ? ' disabled' : '') + '>▲</button><button type="button" data-sc="down" aria-label="往後"' + (on[on.length - 1] === r ? ' disabled' : '') + '>▼</button></div>';
+        }).join('') +
+        '<div style="margin:16px 0 8px"><b>老師送出料單的時候</b></div><div class="sc-r' + (scE.pop ? ' on' : '') + '"><label><input type="checkbox" id="scP"' + (scE.pop ? ' checked' : '') + '><span>📝 在這台跳出來（大字，停 1 分鐘）<small>⚠ 會顯示老師名字和食材；語音不唸名字</small></span></label></div>' +
+        '<div class="muted small" style="margin:10px 0">待辦、公告沒有內容時會自動跳過。想加別的網頁（課表系統…），先到「🔁 電視輪播」加，這裡就會多一格。</div>' +
+        '<button type="button" class="btn" data-sc="save" style="width:100%">💾 儲存</button><div class="row" style="margin-top:10px;gap:8px"><button type="button" class="btn ghost" data-sc="back" style="flex:1">不改了</button>' + (scE.id ? '<button type="button" class="btn ghost" data-sc="del" style="flex:1;color:#b42318">🗑 刪掉這台</button>' : '') + '</div>';
+    };
+    var scOpen = function (s) {   // 勾的排前面（照順序），沒勾的接在後面
+      var K = Object.keys(SCN).concat(scD.extra.map(function (x) { return 'x:' + x.url; })), P = s.pages.filter(function (p) { return K.indexOf(p[0]) >= 0; });
+      scE = { id: s.id || '', name: s.name || '', pop: !!s.pop, rows: P.map(function (p) { return { k: p[0], on: true, sec: p[1] }; }).concat(K.filter(function (k) { return !P.some(function (p) { return p[0] === k; }); }).map(function (k) { return { k: k, on: false, sec: SCD[k] || 30 }; })) };
+      msg('scMsg', '', ''); scDraw(); window.scrollTo(0, 0);
+    };
+    $('scBox').addEventListener('change', function (e) {
+      if (e.target.id === 'scP') { scSec(); scE.pop = e.target.checked; scDraw(); return; }
+      if (e.target.dataset.sc !== 'tick') return;
+      scSec(); var k = +e.target.closest('.sc-r').dataset.k, r = scE.rows.splice(k, 1)[0]; r.on = e.target.checked;
+      scE.rows.splice(scE.rows.filter(function (x) { return x.on; }).length, 0, r); scDraw();   // 勾起來接在最後一頁；取消就排到沒勾的最前面
+    });
+    $('scBox').addEventListener('click', function (e) {
+      var b = e.target.closest('button[data-sc]'); if (!b) return;
+      var a = b.dataset.sc, c = b.closest('.sc-c'), s = c && scD.list[+c.dataset.i], k = b.closest('.sc-r') ? +b.closest('.sc-r').dataset.k : -1;
+      if (a === 'new') return scOpen({ pages: [['st', 30], ['week', 30]] });
+      if (a === 'edit') return scOpen(s);
+      if (a === 'back') { scE = null; msg('scMsg', '', ''); return scDraw(); }
+      if (a === 'up' || a === 'down') { scSec(); var t = k + (a === 'up' ? -1 : 1), x = scE.rows[k]; scE.rows[k] = scE.rows[t]; scE.rows[t] = x; return scDraw(); }
+      if (a === 'open' || a === 'copy') {
+        var url = scUrl(s.id); if (!url) return msg('scMsg', 'error', '還不知道網站網址。請先到「系統 → 網站網址」貼上並儲存，重新登入後再來。');
+        if (a === 'open') return void window.open(url, '_blank', 'noopener');
+        var done = function () { b.textContent = '✔ 已複製'; setTimeout(function () { b.textContent = '複製網址'; }, 2000); };
+        return void (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(done, function () { window.prompt('複製下面的網址：', url); });
+      }
+      if (a === 'del') return void ask('刪掉「' + scE.name + '」？那台螢幕的網址會不能用。', '刪掉').then(function (y) { if (y) scSend(b, 'adminScreenDel', scE.id, '已刪掉。'); });
+      if (a === 'save') { scSec(); scSend(b, 'adminScreenSave', { id: scE.id, name: scE.name, pop: scE.pop, pages: scE.rows.filter(function (r) { return r.on; }).map(function (r) { return [r.k, r.sec]; }) }, scE.id ? '已儲存，那台螢幕 1 分鐘左右自己換。' : '已新增。按「複製網址」，貼到那台螢幕。'); }
+    });
+    var scSend = function (b, fn, arg, ok) {
+      setBusy(b, true, '處理中…');
+      call(fn, token, arg).then(function (r) { scD = r; scE = null; scDraw(); msg('scMsg', 'ok', ok); }).catch(function (e) { setBusy(b, false); msg('scMsg', 'error', e.message); });
+    };
     var blLoad = function () {
       $('blBox').innerHTML = '<span class="muted">讀取中…</span>';
       boardRows().then(function (rows) { if (rows) boardBox($('blBox'), rows); else $('blBox').innerHTML = '還不知道網站網址。請先到「系統 → 網站網址」貼上並儲存，重新登入後再來。'; });
