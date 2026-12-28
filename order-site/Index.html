@@ -630,6 +630,18 @@
   .st-t small, .st-r small { color: var(--muted); font-size: 13px; font-weight: 400; }
   .st-n { flex: none; min-width: 24px; padding: 2px 7px; border-radius: 99px; background: #dc2626; color: #fff; font-size: 13px; font-weight: 700; text-align: center; }
   .st-t .st-n { position: absolute; top: 10px; right: 10px; }
+  /* 🔍 找功能 */
+  .nav-fold #fnBtn { background: #fff; color: #3a2a12; border-color: #fff; font-weight: 700; font-size: 14px; padding: 5px 14px; }
+  .nav-fold #fnBtn:hover { background: #fff3d6; }
+  #fnBox { position: fixed; inset: 0; z-index: 9000; background: rgba(0,0,0,.45); display: flex; justify-content: center; align-items: flex-start; padding: 8vh 12px 12px; }
+  .fn-w { width: 100%; max-width: 560px; max-height: 84vh; background: #fff; color: var(--ink); border-radius: 18px; overflow: hidden; display: flex; flex-direction: column; }
+  .fn-h { display: flex; gap: 8px; padding: 12px; border-bottom: 1px solid #ececec; }
+  .fn-h input { flex: 1; min-width: 0; font-size: 18px; padding: 10px 12px; }
+  .fn-h button { flex: none; border: 0; background: none; color: var(--brand); font: inherit; font-weight: 700; cursor: pointer; }
+  #fnOut { overflow: auto; } .fn-t { padding: 12px 16px 6px; color: #6b7280; font-size: 14px; }
+  #fnOut .st-r.on { background: #fdf6e6; }
+  .fn-hit { outline: 4px solid #f59e0b !important; outline-offset: 3px; }
+  @media (max-width: 640px) { header.mini #fnBtn span { display: none; } header.mini #fnBtn { padding: 5px 11px; } header:not(.mini) .nav-fold:has(#fnBtn:not(.hidden)) { width: 100%; } header:not(.mini) #fnBtn { order: 9; margin-left: auto; } #fnBox { padding: 10px 10px 0; } .fn-w { max-height: 72vh; } }
   .st-l { background: #fff; border: 1px solid var(--line); border-radius: 18px; overflow: hidden; }
   .st-r { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; font: inherit; color: var(--ink); background: #fff; border: 0; border-bottom: 1px solid #ececec; padding: 14px 16px; cursor: pointer; }
   .st-r:last-child { border-bottom: 0; }
@@ -1411,7 +1423,7 @@
   <header>
     <div class="wrap">
       <div><h1><span id="hdrLogo" class="hdr-logo" title="三信家商"></span><span class="hdr-title">三信家商餐飲科訂貨系統</span></h1><div style="display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center"><div class="who" id="who"></div><span class="fs-sw noprint" role="group" aria-label="字的大小"><span class="fs-t">字</span><button type="button" data-fs="s">小</button><button type="button" data-fs="m">中</button><button type="button" data-fs="l">大</button></span></div></div>
-      <div class="nav-fold noprint"><span id="navCur"></span><button type="button" id="navPin" class="hidden" title="以後都展開，不再自動收起">📌 一直展開</button><button type="button" id="navFold" title="把上方選單收起來／打開">▲ 收起選單</button></div>
+      <div class="nav-fold noprint"><span id="navCur"></span><button type="button" id="fnBtn" class="hidden" title="打幾個字，找功能在哪裡（鍵盤 Ctrl＋K）">🔍 <span>找功能</span></button><button type="button" id="navPin" class="hidden" title="以後都展開，不再自動收起">📌 一直展開</button><button type="button" id="navFold" title="把上方選單收起來／打開">▲ 收起選單</button></div>
       <nav id="nav">
         <!-- 常用的放外面；管理者其他功能收在下拉選單（🗂 訂單、📈 報表、🥕 食材、✨ 更多）。整組都看不到時，下拉選單自己藏起來 -->
         <button type="button" data-view="viewOrder" class="active">🛒 訂貨</button>
@@ -3379,7 +3391,7 @@
     });
   }
   // 🚦 警示燈：管理者右上角一顆燈（2 分鐘更新一次）、系統設定最上面看詳細；老師按「🆘 臨時狀況」
-  var altData = null, altTimer = null, stGo = null, stDraw = null;   // stGo(哪一項)／stDraw()：系統設定首頁，見 settingsHome
+  var altData = null, altTimer = null, stGo = null, stDraw = null, stAll = null;   // stGo(哪一項)／stDraw()：系統設定首頁，見 settingsHome
   function altApply(a) {
     altData = a; if (!a) return;
     var n = $('altNav'), L = a.items || [];
@@ -6531,7 +6543,7 @@
       more.insertBefore($('boardNav'), more.firstChild); put(more, [$('noteBtn'), $('helpBtn'), $('logoutBtn')]);
       put(nav, [$('altNav'), $('todayNav'), od, $('ngMine'), rp, it, B('viewSettings'), mo]);
     } else navOrig.forEach(function (o) { put(o[0], o[1]); });
-    nav.classList.toggle('adm', on);
+    nav.classList.toggle('adm', on); $('fnBtn').classList.toggle('hidden', !on);
   }
   function navGroupSync() {
     navLayout();
@@ -18117,6 +18129,97 @@
       }, 0);
     });
   })();
+  // 🔍 找功能（管理者，右上角）：打幾個字就列出功能，寫在哪個選單裡，按了直接過去。設定的項目從 settingsHome 拿（stAll），不用另外維護
+  (function findFn() {
+    var box = null, sel = 0, hits = [], wait = 0;
+    // [圖示, 名稱, 在哪裡, 其他叫法, 去哪]　v:頁面#區塊（打開、捲過去、閃一下）　s:設定　c:按那顆　q:補訂貨　r:驗收網
+    var F = [
+      ['📌', '今天要做的事', '最上面 → 今天', '今日 待辦 提醒 早上', 'c:todayNav'], ['➕', '快速補訂貨', '只有這裡找得到', '補叫 補叫貨 追加 漏訂 臨時加訂', 'q:'],
+      ['🔎', '問題總整理', '訂單 → 問題', '異常 錯誤 沒處理 檢查', 'v:viewProblems'],
+      ['📊', '訂單彙整', '訂單', '審核料單 退單 料單 查訂單 核准 通過 修改 標記異常 滑卡片', 'v:viewSummary'], ['🖨', '列印料單', '訂單 → 訂單彙整', '印料單 請料單 列印', 'v:viewSummary'], ['🔍', '搜以前的訂單', '訂單 → 訂單彙整 → 更多篩選', '最近一年 關鍵字 老師 狀態 舊訂單 歷史', 'v:viewSummary#sMore'], ['📜', '老師操作紀錄', '報表 → 紀錄', '誰改的 登入紀錄 送出失敗 我有訂 修改紀錄 查', 'v:viewTrail'],
+      ['①', '扣貨單', '訂單 → 廠商訂貨單 → ①', '扣庫存 學生 印扣貨單', 'v:viewVendor#[data-vk=deduct]'], ['②', '訂貨單（確定叫貨）', '訂單 → 廠商訂貨單 → ②', '叫貨量 改數量 合計 確定 草稿 補庫存', 'v:viewVendor#[data-vk=order]'], ['③', '叫貨單（給廠商）', '訂單 → 廠商訂貨單 → ③', '傳廠商 複製文字 列印 叫料單', 'v:viewVendor#[data-vk=purchase]'], ['④', '跨教室領料單', '訂單 → 廠商訂貨單 → ④', '領料 別間教室', 'v:viewVendor#[data-vk=pickup]'], ['⑤', '分班標籤', '訂單 → 廠商訂貨單 → ⑤', '貼紙 分貨 標籤', 'v:viewVendor#[data-vk=labels]'],
+      ['📅', '每家廠商哪天叫貨', '訂單 → 廠商訂貨單', '叫貨日 送貨日 廠商設定 星期幾', 'v:viewVendor#odBox'], ['🧾', '廠商簽收單', '訂單', '簽收 明細表', 'v:viewSign'],
+      ['🗓️', '總課表', '訂單', '課表 教室 調課 新增一堂課 印課表 老師課表', 'v:viewSchedule'], ['📋', '未叫料名單', '訂單 → 總課表', '還沒叫料 沒訂貨 line群 催老師 尚未訂貨', 'v:viewSchedule#todoBtn'], ['📅', '放假日設定', '訂單 → 總課表', '國定假日 補假 校慶 停課 放假', 'v:viewSchedule#holBox'], ['🚫', '不用叫料的課程', '訂單 → 總課表', '餐服 不用訂貨 理論課', 'v:viewSchedule#noOrdBox'], ['📦', '批次退單', '訂單 → 總課表', '月考 停課 露營 一次退 整批取消', 'v:viewSchedule#brBox'], ['🧊', '放置登記', '訂單', '冰箱 校隊 放哪裡 冷藏 冷凍', 'v:viewCrew'],
+      ['💰', '成本', '報表', '材料費 預算 實際成本 花多少錢 金額 一次整理', 'v:viewCost'], ['🔎', '查單價', '報表 → 成本', '價格 多少錢 價錢 單價', 'v:viewCost#psBox'], ['📈', '單價漲跌一覽', '報表 → 成本', '漲價 降價 變貴 價格', 'v:viewCost#ptBox'],
+      ['📑', '週報表', '報表', '報告 每週 主任 pdf 摘要', 'v:viewReport'], ['📦', '班級料單匯出', '報表 → 週報表', '材料費試算 excel 下載 csv', 'v:viewReport#clsBox'], ['🏆', '老師成就', '報表', '徽章 等級 經驗值 遊戲人氣', 'v:viewAchieve'],
+      ['✅', '審核食材', '食材', '新食材 待審核 新單位 對應', 'v:viewPending'], ['🥕', '新增食材', '食材 → 食材管理', '加食材 食材總表 新品項', 'v:viewItems#addItemPanel'], ['⚖️', '單位管理', '食材 → 食材管理', '新增單位 合併單位 斤 包', 'v:viewItems#unitPanel'], ['📏', '每樣食材的單位', '食材 → 食材管理', '可以選哪些單位 限制', 'v:viewItems#iuPanel'], ['📚', '丙級題庫', '食材 → 食材管理', '檢定 題號 範本', 'v:viewItems#bjAdmPanel'], ['🧂', '乾貨進貨科別', '食材 → 食材管理', '中餐乾貨 烘焙乾貨', 'v:viewItems#dryPanel'], ['✏️', '食材改名、合併', '食材 → 食材管理', '改名字 重複 併在一起', 'v:viewItems#renamePanel'], ['🔀', '科別替換', '食材 → 食材管理', '同一個叫法 不同科', 'v:viewItems#subPanel'], ['🧠', '系統學會的叫法', '食材 → 食材管理', '別名 別稱 俗名', 'v:viewItems#aliasPanel'], ['🚫', '停用食材、換廠商', '食材 → 食材管理', '恢復 不賣了 下架 改廠商', 'v:viewItems#actPanel'],
+      ['🛒', '訂貨', '我要訂貨', '叫料 下單 送料單 新訂單', 'v:viewOrder'], ['📋', '我的訂單', '我要訂貨', '我訂的 修改訂單', 'v:viewMine'], ['📅', '我的課', '我要訂貨', '我的課表', 'v:viewLessons'],
+      ['🏫', '教室看板', '更多', '電視 使用狀態 平板 網址', 'c:boardNav'], ['📮', '建議信箱', '更多', '寫建議 謝謝卡', 'v:viewWish'], ['🏅', '我的徽章', '更多', '成就 等級', 'v:viewBadges'], ['🎮', '遊戲', '更多', '小遊戲 休息', 'v:viewGames'], ['🔑', '改我的密碼', '更多 → 改密碼', '修改密碼 換密碼', 'v:viewPassword'], ['▶', '教學', '更多', '怎麼用 影片 說明 操作', 'c:helpBtn'], ['👋', '登出', '更多', '換人 離開', 'c:logoutBtn'],
+      ['📦', '驗收點貨', '驗收網', '到貨 少送 缺貨 退貨', 'r:check'], ['💰', '銷貨單', '驗收網 → 銷貨單', '廠商單子 金額 照片 讀銷貨單', 'r:slip'], ['🛎', '驗收問題追蹤', '驗收網 → 問題追蹤', '少送 補送 品質不好', 'r:issues'], ['🧮', '核銷', '驗收網 → 核銷', '發票 經費 送簽 請款', 'r:hx']
+    ];
+    var ok = function (x) {
+      var k = x[4].charAt(0), a = x[4].slice(2);
+      if (k === 'r') return !!data.receiveUrl;
+      if (k === 'c') return !$(a).classList.contains('hidden');
+      if (k === 'v') { var b = document.querySelector('#nav [data-view="' + a.split('#')[0] + '"]'); return !b || !b.classList.contains('hidden'); }
+      return true;
+    };
+    var all = function () { return F.concat(stAll ? stAll() : []).filter(ok); };
+    var find = function (w) {
+      w = w.trim().toLowerCase(); if (!w) return null;
+      var T = w.split(/\s+/), L = [];
+      all().forEach(function (x, i) {
+        var nm = x[1].toLowerCase(), t = nm + ' ' + (x[2] + ' ' + x[3]).toLowerCase(), s = 0;
+        if (T.every(function (k) { return t.indexOf(k) >= 0; })) s = 100 + (nm === w ? 60 : nm.indexOf(w) >= 0 ? 30 : x[3].toLowerCase().indexOf(w) >= 0 ? 10 : 0);
+        else { var c = w.replace(/\s/g, ''); for (var j = 0; j < c.length - 1; j++) if (t.indexOf(c.substr(j, 2)) >= 0) s += nm.indexOf(c.substr(j, 2)) >= 0 ? 2 : 1; }   // 打整句話也找得到：看有幾組兩個字的對得上
+        if (s) L.push([s, i, x]);
+      });
+      L.sort(function (a, b) { return b[0] - a[0] || a[1] - b[1]; });
+      return L.filter(function (a) { return L[0][0] < 100 || a[0] >= 100; }).slice(0, 12).map(function (a) { return a[2]; });
+    };
+    var used = function () { try { return JSON.parse(localStorage.getItem('fnUsed') || '[]'); } catch (e) { return []; } };
+    var draw = function () {
+      var w = $('fnQ').value, L = find(w), t = '';
+      if (!L) {
+        var A = all(), key = used(), old = key.map(function (k) { return A.filter(function (x) { return x[4] + x[1] === k; })[0]; }).filter(Boolean);
+        L = old.length ? old : ['q:', 'v:viewVendor#[data-vk=order]', 'v:viewSchedule#todoBtn', 'v:viewCost#psBox', 'r:slip', 's:updPanel'].map(function (k) { return A.filter(function (x) { return x[4] === k; })[0]; }).filter(Boolean);
+        t = old.length ? '最近找過的' : '常找的';
+      }
+      hits = L; sel = Math.max(0, Math.min(sel, L.length - 1));
+      $('fnOut').innerHTML = (t ? '<div class="fn-t">' + t + '</div>' : '') + (L.length ? L.map(function (x, i) {
+        return '<button type="button" class="st-r' + (i === sel && w.trim() ? ' on' : '') + '" data-fn="' + i + '"><em>' + x[0] + '</em><span><b>' + esc(x[1]) + '</b><small>在「' + esc(x[2]) + '」</small></span><u>' + (x[4].charAt(0) === 'r' ? '↗' : '›') + '</u></button>';
+      }).join('') : '<div class="fn-t">找不到「' + esc(w.trim()) + '」，換個字試試，例如：單價、放假、印料單</div>');
+    };
+    var close = function () { if (box) { box.remove(); box = null; } };
+    var flash = function (el) {
+      if (!el) return;
+      if (el.tagName === 'DETAILS') el.open = true;
+      var hd = document.querySelector('#app > header'), top = hd && /sticky|fixed/.test(getComputedStyle(hd).position) ? hd.offsetHeight : 0;
+      window.scrollTo(0, Math.max(0, el.getBoundingClientRect().top + window.pageYOffset - top - 14));
+      el.classList.add('fn-hit'); setTimeout(function () { el.classList.remove('fn-hit'); }, 2600);
+    };
+    var go = function (x) {
+      var k = x[4].charAt(0), a = x[4].slice(2), id = x[4] + x[1];
+      try { localStorage.setItem('fnUsed', JSON.stringify([id].concat(used().filter(function (u) { return u !== id; })).slice(0, 6))); } catch (e) {}
+      close(); navPeek = false; navFoldSync();
+      if (k === 'r') window.open(data.receiveUrl + (a === 'check' ? '' : '?go=' + a), '_blank');
+      else if (k === 'c') $(a).click();
+      else if (k === 'q') quickOpen();
+      else if (k === 's') { if ($('viewSettings').classList.contains('hidden')) show('viewSettings'); stGo(a); window.scrollTo(0, 0); }
+      else {
+        var v = a.split('#')[0], q = a.slice(v.length + 1);
+        leaveTo(v);
+        // 等那一頁真的打開（離開訂單彙整時可能會先問「還沒列印」）
+        if (q) { var n = 0; clearInterval(wait); wait = setInterval(function () { if (++n > 200 || box) { clearInterval(wait); return; } if (!$(v).classList.contains('hidden')) { clearInterval(wait); flash(q.charAt(0) === '[' ? $(v).querySelector(q) : $(q)); } }, 120); }
+      }
+    };
+    var open = function () {
+      if (box) return;
+      box = document.createElement('div'); box.id = 'fnBox'; box.className = 'noprint';
+      box.innerHTML = '<div class="fn-w" role="dialog" aria-label="找功能"><div class="fn-h"><input id="fnQ" type="search" placeholder="🔍 要找什麼？例如：單價、放假、密碼" autocomplete="off"><button type="button" id="fnX">關閉</button></div><div id="fnOut"></div></div>';
+      document.body.appendChild(box); sel = 0; draw(); $('fnQ').focus();
+      box.addEventListener('input', function () { sel = 0; draw(); });
+      box.addEventListener('click', function (e) { var b = e.target.closest('[data-fn]'); if (b) go(hits[+b.getAttribute('data-fn')]); else if (e.target === box || e.target.id === 'fnX') close(); });
+      box.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') { e.stopPropagation(); close(); }
+        else if (e.isComposing || e.keyCode === 229) return;   // 注音還在選字
+        else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); sel = Math.max(0, Math.min(hits.length - 1, sel + (e.key === 'ArrowDown' ? 1 : -1))); draw(); var o = box.querySelector('.st-r.on'); if (o) o.scrollIntoView({ block: 'nearest' }); }
+        else if (e.key === 'Enter' && e.target.id === 'fnQ' && $('fnQ').value.trim() && hits[sel]) { e.preventDefault(); go(hits[sel]); }
+      });
+    };
+    $('fnBtn').addEventListener('click', open);
+    document.addEventListener('keydown', function (e) { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && String(e.key).toLowerCase() === 'k' && !$('fnBtn').classList.contains('hidden')) { e.preventDefault(); open(); } });
+  })();
   // ⚙️ 系統設定：首頁 6 格 → 一格裡的清單 → 一次只看一項。每一項是 #viewSettings 裡的一塊（id 不變），這裡只管顯示哪一塊
   (function settingsHome() {
     var view = $('viewSettings'), home = $('stHome'), head = $('stHead'), at = '', q = '', byId = {};
@@ -18185,7 +18288,7 @@
       if (it) { var el = $(to); el.classList.add('on'); if (el.tagName === 'DETAILS') el.open = true; if (to === 'blPanel') blLoad(); if (to === 'scPanel') scLoad(); }
       else draw();
     };
-    stGo = go; stDraw = draw;
+    stGo = go; stDraw = draw; stAll = function () { var L = []; G.forEach(function (g) { g[4].forEach(function (x) { if (usable(x[0])) L.push([x[1], x[2], '系統設定' + (g[4].length > 1 ? ' → ' + g[2] : ''), x[3] + ' ' + x[4], 's:' + x[0]]); }); }); L.push(['🚦', '警示燈', '系統設定', '紅燈 黃燈 要處理的事 提醒 狀態', 's:altPanel']); return L; };
     view.addEventListener('click', function (e) { var b = e.target.closest('[data-st]'); if (b) { go(b.getAttribute('data-st')); window.scrollTo(0, 0); } });
     home.addEventListener('input', function (e) { if (e.target.id === 'stQ') { q = e.target.value; out(); } });
     $('sfCache').addEventListener('click', function () {

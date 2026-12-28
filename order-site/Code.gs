@@ -635,6 +635,7 @@ function getBootstrap0_(token) {
     menuSeason: isAdmin ? PropertiesService.getScriptProperties().getProperty('MENU_SEASON') : undefined,   // LINE 選單圖是哪個季節畫的（null＝還沒記過）
     accReq: isAdmin ? accReqs_().length : undefined,   // 🙋 幾位老師申請帳號在等同意
     boardUrl: webAppUrl_() ? webAppUrl_() + '?board=1' : '',   // 🏫 教室看板（不用登入）
+    receiveUrl: isAdmin ? PropertiesService.getScriptProperties().getProperty('RECEIVE_URL') || '' : '',   // 🔍 找功能：驗收網的項目
     items: items,
     vendors: vendors,
     vendorSplit: VENDOR_SPLIT,

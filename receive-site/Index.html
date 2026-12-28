@@ -5293,10 +5293,11 @@
     rToken = ''; try { localStorage.removeItem('rcvToken'); } catch (e) {}
     showLogin('已登出。');
   });
-  var goView = '';   // 網址 ?go=hx：一打開（登入後）直接到「核銷」（平板警示燈 ☰ 選單用）
+  var goView = '';   // 網址 ?go=hx／slip／issues：一打開（登入後）直接到「核銷／銷貨單／問題追蹤」（平板警示燈 ☰ 選單、訂貨網 🔍 找功能用）
   function start() {
     setWeek(0);
-    if (goView === 'hx') { goView = ''; setTimeout(function () { var b = document.querySelector('header nav button[data-v="vHx"]'); if (b) b.click(); }, 300); }
+    var gv = { hx: 'vHx', slip: 'vSlip', issues: 'vIssues' }[goView]; goView = '';
+    if (gv) setTimeout(function () { var b = document.querySelector('header nav button[data-v="' + gv + '"]'); if (b) b.click(); }, 300);
     refreshIssueCount();
     call('whoAmI').then(function (e) { wmWho = e || ''; drawWatermark(); }).catch(function () {});
   }
