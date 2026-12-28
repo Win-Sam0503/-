@@ -9975,41 +9975,57 @@ function lxParseLine_(t) {
   const body = String(t).replace(/^(?:🛒\s*)?(?:我要訂|訂貨|訂|叫貨|叫)\s*[:：]?\s*/, '');
   const parts = body.split(/[、，,;；\n]+/).map(function (x) { return x.trim(); }).filter(Boolean);
   const out = [];
-  for (let i = 0; i < parts.length; i++) {
-    const m = parts[i].match(/^(.{1,30}?)\s*[x×*]?\s*(\d+(?:\.\d+)?|半)\s*([^\d\s]{0,4})$/);
-    if (!m || /^\d/.test(m[1])) return null;
-    out.push({ name: m[1].trim(), qty: m[2] === '半' ? 0.5 : Number(m[2]), unit: m[3].trim() });
-  }
+  out.skip = [];   // 看不懂的（標題、課名…）：跳過並告訴他，不要整份都不理
+  parts.forEach(function (p) {
+    const nt = p.match(/\s*[(（]([^)）]*)[)）]?$/), x = nt ? p.slice(0, nt.index).trim() : p;   // 「楓糖 700毫升 (一瓶)」→ 括號放備註
+    const m = x.match(/^(.{1,30}?)\s*[x×*]?\s*(\d+(?:\.\d+)?|半)\s*([^\d\s]{0,4})$/) || p.match(/^(.{1,30}?)\s*[x×*]?\s*(\d+(?:\.\d+)?|半)\s*([^\d\s]{0,4})$/);
+    const few = !m && x.match(/^([^\d\s].{0,29}?)\s*(少許|適量|些許|少量|酌量)$/);   // 沒寫數量的：放進去，數量讓他自己填
+    if (few) { out.push({ name: few[1].trim(), qty: '', unit: '', note: few[2] }); return; }
+    if (!m || /^\d/.test(m[1])) { out.skip.push(p); return; }
+    out.push({ name: m[1].trim(), qty: m[2] === '半' ? 0.5 : Number(m[2]), unit: m[3].trim(), note: nt && x !== p && m[0] === x ? nt[1].trim().slice(0, 30) : '' });
+  });
   return out;
 }
 function lxTypeOrder_(t, userId) {
   const pre = /^(?:🛒\s*)?(?:我要訂|訂貨|訂|叫貨|叫)\s*[:：]?\s*\S/.test(t);
   if (/^(?:🛒\s*)?(?:打字訂貨|我要訂|訂貨)$/.test(t)) return [lxText_('🛒 直接打要訂的東西和數量，用「、」或換行分開，例如：\n洋蔥 2斤、雞蛋 30顆、無鹽奶油 1條\n\n我會對食材總表，給你一個按鈕，點開訂貨網東西就放進購物車了，再選上課日期送出。')];
   const list = lxParseLine_(t);
-  if (!list || !list.length || list.length > 40) return null;
+  if (!list.length) return null;
+  const many = list.length >= 4 && list.length > list.skip.length;   // 看起來就是一份料單：有問題要講，不要沒反應
+  if (list.length > 40) return pre || many ? [lxText_('一次最多 40 樣，這份有 ' + list.length + ' 樣，請分兩次傳。')] : null;
   const items = readItems_(), norm = function (x) { return String(x || '').replace(/\s+/g, ''); };
   const find = function (n) {
     const q = norm(n);
     return items.filter(function (x) { return norm(x.name) === q; })[0] ||
       items.filter(function (x) { return String(x.alias || '').split(/[、,，\s]+/).map(norm).indexOf(q) >= 0; })[0] || null;
   };
+  // 找不到時：列出名字像的（杏仁果 → 熟杏仁果、楓糖 → 楓糖漿）
+  const near = function (n) {
+    const q = norm(n);
+    return q.length < 2 ? [] : items.filter(function (x) { return norm(x.name).indexOf(q) >= 0; }).sort(function (a, b) { return a.name.length - b.name.length; }).slice(0, 3).map(function (x) { return x.name; });
+  };
+  const missText = function (x) { const l = near(x.name); return x.name + (l.length ? '（有：' + l.join('、') + '）' : ''); };
   const got = [], miss = [];
   list.forEach(function (x) {
     const c = find(x.name);
     if (!c) { miss.push(x); return; }
     // 食材有設「可用單位」就照它；沒設＝不限制，單位選單裡有的都可以
     const u = normUnit_(x.unit), ok = !u || u === c.unit || (c.units.length ? c.units.indexOf(u) >= 0 : unitLists_().all.indexOf(u) >= 0);
-    got.push({ id: c.id, name: c.name, vendor: c.vendor || '', qty: x.qty, unit: ok ? (u || c.unit || '') : '', want: ok ? '' : x.unit });
+    got.push({ id: c.id, name: c.name, vendor: c.vendor || '', qty: x.qty, unit: ok ? (u || c.unit || '') : '', want: ok ? '' : x.unit, note: x.note || '' });
   });
-  if (!pre && got.length * 2 < list.length) return null;   // 不像在訂貨（例如聊天剛好有數字）就不理
+  if (!pre && !many && got.length * 2 < list.length + list.skip.length) return null;   // 不像在訂貨（例如聊天剛好有數字）就不理
   const account = lineAccountOf_(userId);
   if (!account) return lxNeedBind_();
-  if (!got.length) return [lxText_('食材總表裡找不到：' + miss.map(function (x) { return x.name; }).join('、') + '\n試試別的寫法（傳「查 名字」可以查），或到訂貨網直接打新的名字。')];
+  if (!got.length) return [lxText_('食材總表裡找不到：' + miss.map(missText).join('、') + '\n試試別的寫法（傳「查 名字」可以查），或到訂貨網直接打新的名字。')];
   const code = Utilities.getUuid().replace(/-/g, '').slice(0, 16);
   CacheService.getScriptCache().put('lxcart:' + code, JSON.stringify({ a: account, items: got }), 21600);
   const link = lineLoginLink_(account, 'cart-' + code);
-  const rows = got.map(function (x) { return fxT_('・' + x.name + ' ' + x.qty + ' ' + (x.unit || '（單位請重選：' + x.want + ' 不能用）'), { size: 'sm', color: x.unit ? '#333333' : FX_BAD }); });
-  if (miss.length) rows.push(fxT_('找不到（要自己在訂貨網加）：' + miss.map(function (x) { return x.name; }).join('、'), { size: 'xs', color: FX_BAD }));
+  const rows = got.map(function (x) { 
+    if (x.qty === '') return fxT_('・' + x.name + '（' + x.note + '：數量要自己填）', { size: 'sm', color: FX_BAD });
+    return fxT_('・' + x.name + ' ' + x.qty + ' ' + (x.unit || (x.want ? '（單位請重選：' + x.want + ' 不能用）' : '（單位沒寫，請自己選）')) + (x.note ? '（' + x.note + '）' : ''), { size: 'sm', color: x.unit ? '#333333' : FX_BAD });
+  });
+  if (miss.length) rows.push(fxT_('找不到（要自己在訂貨網加）：' + miss.map(function (x) { return missText(x) + (x.qty === '' ? '' : ' ' + x.qty + x.unit); }).join('、'), { size: 'xs', color: FX_BAD }));
+  if (list.skip.length) rows.push(fxT_('這幾行沒有放進去：' + list.skip.join('、').slice(0, 120), { size: 'xs', color: '#888888' }));
   return [fxFlexMsg_('打字訂貨 ' + got.length + ' 樣', [fxB_('🛒 找到 ' + got.length + ' 樣', '點下面按鈕，放進購物車後選上課日期、送出', rows,
     link ? [{ type: 'button', style: 'primary', color: FX_BRAND, height: 'sm', action: { type: 'uri', label: '🛒 放進購物車', uri: link } }] : null)])];
 }

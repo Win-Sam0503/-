@@ -3636,8 +3636,8 @@
           var cat = itemById[x.id]; if (!cat) return;
           var same = draft.cart.filter(function (c) { return c.id === x.id; })[0];
           var u = validUnit(x.unit) || '';
-          if (same) { same.qty = x.qty; if (u) same.unit = u; add++; return; }
-          draft.cart.push({ key: 'c' + Date.now() + i, id: x.id, name: cat.name, vendor: cat.vendor, qty: x.qty, unit: u, note: '', isNew: false, noOrder: false, section: '' });
+          if (same) { same.qty = x.qty; if (u) same.unit = u; if (x.note) same.note = x.note; add++; return; }
+          draft.cart.push({ key: 'c' + Date.now() + i, id: x.id, name: cat.name, vendor: cat.vendor, qty: x.qty, unit: u, note: x.note || '', isNew: false, noOrder: false, section: '' });
           add++;
         });
         saveDraft(); renderCart(); renderResults(); updateDateHint();
