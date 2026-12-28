@@ -1537,7 +1537,7 @@
           <div><label for="fAmpm">上課時間 <span class="req">*</span></label>
             <select id="fAmpm" aria-label="上午、下午或夜間"><option value="">請選擇</option><option>上午</option><option>下午</option><option value="晚上">夜間</option></select>
             <input type="hidden" id="fTime"></div>
-          <div><label for="fRoom">上課教室</label><input id="fRoom" type="text" maxlength="30"></div>
+          <div><label for="fRoomSel">上課教室</label><input id="fRoom" type="text" maxlength="30"></div>
           <div><label for="fClass">上課班級 <span class="req">*</span></label><input id="fClass" type="text" maxlength="30" placeholder="例：408"><div id="fClassSize" class="small muted" style="margin-top:2px"></div></div>
           <div><label for="fGroups">組數</label><input id="fGroups" type="text" class="num-input" data-int="1" autocomplete="off" maxlength="4" placeholder="例：6"></div>
           <div id="forBox" class="hidden"><label for="fFor">代訂對象老師 <a href="#" id="forHide" class="small" style="font-weight:normal">（不代訂）</a></label><select id="fFor"></select></div>
@@ -6777,6 +6777,46 @@
   // ------------------------------------------------------------------
   // 上課資訊
   // ------------------------------------------------------------------
+  // 上課教室：下拉選（原本的輸入框留著存值；選「其他」才出現，自己打）
+  var ROOM_MENU = [['中餐', ['中一', '中二', '中三']], ['廚藝', ['廚一', '廚二', '廚三']], ['烘焙', ['烘一', '烘二']], ['西餐、日料', ['西餐', '丹日料']],
+    ['飲調、咖啡', ['調一', '調二', '調一二', '迦咖啡']], ['餐服', ['餐服二', '餐服三', '餐服四']], ['沒有用專業教室', ['普通教室']]];
+  function roomNorm(v) {   // 以前打的各種寫法 → 清單上的名字（跟看板同一套）；對不到就照原樣
+    v = String(v || '').trim();
+    var n = v.replace(/[()（）\[\]【】「」、,，\s]/g, '').replace(/專業|教室/g, '').replace(/ㄧ|1|１/g, '一').replace(/2|２/g, '二').replace(/3|３/g, '三').replace(/4|４/g, '四'), m;
+    if (n === '普通') return '普通教室';
+    if ((m = n.match(/^(?:中餐|中)([一二三])$/))) return '中' + m[1];
+    if ((m = n.match(/^餐([二三四])$/))) return '餐服' + m[1];   // 餐二、餐三、餐四＝餐服（不是中餐）
+    if (/^(?:中餐|中)四$/.test(n)) return '餐服四';
+    if ((m = n.match(/^(?:餐服|餐飲服務|餐旅服務|餐廳服務)([二三四])$/))) return '餐服' + m[1];
+    if ((m = n.match(/^(?:廚藝|廚)([一二三])$/))) return '廚' + m[1];
+    if ((m = n.match(/^(?:烘焙|烘)([一二])$/))) return '烘' + m[1];
+    if (/^(?:飲調|調酒|飲料|調)(?:一二|一\+?調二|一及二|一和二)$/.test(n)) return '調一二';
+    if ((m = n.match(/^(?:飲調|調酒|飲料|調)([一二])$/))) return '調' + m[1];
+    if (n === '西餐') return '西餐';
+    if (/^(?:丹)?日料$|^日本料理$/.test(n)) return '丹日料';
+    if (/^(?:迦)?咖啡$/.test(n)) return '迦咖啡';
+    return v;
+  }
+  function roomPick(inp, tidy) {
+    var D = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value'), sel = document.createElement('select'), all = [];
+    sel.innerHTML = '<option value="">請選擇</option>' + ROOM_MENU.map(function (g) {
+      return '<optgroup label="' + g[0] + '">' + g[1].map(function (r) { all.push(r); return '<option value="' + r + '">' + (r === '調一二' ? '調一＋調二（兩間）' : r) + '</option>'; }).join('') + '</optgroup>';
+    }).join('') + '<option value="?">✏️ 其他（自己打）</option>';
+    sel.setAttribute('aria-label', '上課教室'); inp.parentNode.insertBefore(sel, inp); inp.placeholder = '打教室名稱'; inp.style.marginTop = '6px';
+    var show = function () {
+      var n = roomNorm(D.get.call(inp)), ok = !n || all.indexOf(n) >= 0;
+      if (!n && sel.value === '?' && document.activeElement === inp) return;
+      sel.value = ok ? n : '?'; inp.classList.toggle('hidden', ok);
+    };
+    Object.defineProperty(inp, 'value', { configurable: true, get: function () { return D.get.call(inp); }, set: function (v) { D.set.call(inp, tidy ? roomNorm(v) : v); show(); } });
+    sel.addEventListener('change', function (e) {
+      e.stopPropagation();
+      var other = sel.value === '?'; D.set.call(inp, other ? '' : sel.value); inp.classList.toggle('hidden', !other);
+      inp.dispatchEvent(new Event('change', { bubbles: true })); if (other) inp.focus();
+    });
+    show(); return sel;
+  }
+  roomPick($('fRoom'), true).id = 'fRoomSel';
   var INFO_FIELDS = { useDate: 'fDate', dept: 'fDept', classTime: 'fTime', room: 'fRoom', className: 'fClass', groups: 'fGroups', project: 'fProject', onBehalfOf: 'fFor' };
   // 還料單：實作項目自動寫成「【還料】還給○○老師：原因」
   var RETURN_TAG = '【還料】';
@@ -7045,7 +7085,7 @@
     var grp = draft.qtyMode === 'group', g = currentGroups(), self = c.vendor === data.selfVendor;
     $('pkBox').innerHTML = pkHead(it, '<span id="pkPrice"></span>') +
       '<div class="pk-lb' + (grp ? ' grp' : '') + '">' + (grp ? '一組的數量' + (g ? '（× ' + g + ' 組）' : '') : '數量') + '</div>' +
-      '<div class="pk-q"><button type="button" data-pkstep="-1" aria-label="減少">−</button><input id="pkQty" type="text" class="num-input" inputmode="decimal" enterkeyhint="done" autocomplete="off" maxlength="10" placeholder="' + (grp ? '一組多少' : '多少') + '" aria-label="' + esc(it.name) + ' 數量" value="' + esc((grp ? c.per : c.qty) || '') + '">' +
+      '<div class="pk-q"><button type="button" data-pkstep="-1" aria-label="減少">−</button><input id="pkQty" type="text" class="num-input"' + (NO_IM ? '' : ' inputmode="decimal"') + ' enterkeyhint="done" autocomplete="off" maxlength="10" placeholder="' + (grp ? '一組多少' : '多少') + '" aria-label="' + esc(it.name) + ' 數量" value="' + esc((grp ? c.per : c.qty) || '') + '">' +
       '<button type="button" data-pkstep="1" aria-label="增加">＋</button></div>' +
       '<div class="pk-lb">單位</div><div class="pk-u" id="pkUnit"></div>' +
       '<div class="pk-info" id="pkInfo"></div>' +
@@ -7709,6 +7749,13 @@
   // ------------------------------------------------------------------
   // 訂購清單
   // ------------------------------------------------------------------
+  // 電腦（滑鼠）上不要 inputmode：Windows 的 Chrome 會照 inputmode 把注音切成英數，回到品名、備註又要再切回來。手機、平板照樣跳數字鍵盤
+  var NO_IM = !(window.matchMedia && matchMedia('(pointer: coarse)').matches);
+  if (NO_IM) (function () {
+    var off = function (n) { if (n.hasAttribute('inputmode')) n.removeAttribute('inputmode'); Array.prototype.forEach.call(n.querySelectorAll('[inputmode]'), function (el) { el.removeAttribute('inputmode'); }); };
+    off(document.body);
+    new MutationObserver(function (ms) { ms.forEach(function (m) { Array.prototype.forEach.call(m.addedNodes, function (n) { if (n.nodeType === 1) off(n); }); }); }).observe(document.body, { childList: true, subtree: true });
+  })();
   // 數量：用一般文字欄（數字欄在 Windows 會強制切成英文輸入法），自己把中文輸入法打出的內容轉成數字
   var CN_DIGIT = { '零': 0, '〇': 0, '一': 1, '二': 2, '兩': 2, '三': 3, '四': 4, '五': 5, '六': 6, '七': 7, '八': 8, '九': 9 };
   function cnInt(t) {
@@ -10775,6 +10822,7 @@
       '<label class="check" style="margin-top:6px"><input type="checkbox" data-notify checked> LINE 通知老師（' + esc(o.onBehalfOf || o.teacher) + '）</label>' +
       '<div class="actions"><button type="button" class="btn ghost small" data-act="edit-cancel" data-no="' + esc(o.orderNo) + '">取消</button>' +
       '<button type="button" class="btn small" data-act="edit-save" data-no="' + esc(o.orderNo) + '">儲存修改</button></div>';
+    roomPick(card.querySelector('[data-info="room"]'), false);
     Array.prototype.forEach.call(card.querySelectorAll('.edit-table tr[data-row]'), syncEditRow);
   }
   // 食材總表有新增時，重新取得食材清單（搜尋、帶入檔案都會用到）
@@ -18186,7 +18234,7 @@
     $('csQ').innerHTML = Q.map(function (q) { return '<button type="button" data-csq="' + esc(q) + '">' + esc(q) + '</button>'; }).join('');
   }
   function csCard(r) { return '<div class="cs-rf"><b>📋 ' + esc(r.proj || '料單') + '</b><div>' + esc(r.when) + '</div>' + (r.item ? '<div class="it">🥕 ' + esc(r.item) + '</div>' : '') + '</div>'; }
-  function csRender() {
+  function csDraw() {
     var L = CS.list, day = '', rf = '', h = '';
     (L || []).forEach(function (m) {
       if (m.d !== day) { h += '<div class="cs-dy">' + esc(m.d) + '</div>'; day = m.d; }
@@ -18201,12 +18249,12 @@
   }
   function csLoad() {
     var acc = data.account;
-    return call('getMyChat', token).then(function (l) { if (!data || data.account !== acc || CS.sending) return; CS.list = l || []; csRender(); csRead(); csPhLoad(); }).catch(function (e) { if (!CS.list) { CS.list = []; csRender(); } msg('csErr', 'error', e.message); });
+    return call('getMyChat', token).then(function (l) { if (!data || data.account !== acc || CS.sending) return; CS.list = l || []; csDraw(); csRead(); csPhLoad(); }).catch(function (e) { if (!CS.list) { CS.list = []; csDraw(); } msg('csErr', 'error', e.message); });
   }
   function csPhLoad() {   // 照片一張一張讀（只有本人和管理者看得到）
     var m = (CS.list || []).filter(function (x) { return x.ph && !(x.id in CS.ph); }).pop(), acc = data && data.account; if (!m || !CS.open) return;
     CS.ph[m.id] = '';
-    call('getChatPhoto', token, m.id).then(function (u) { if (!data || data.account !== acc) return; CS.ph[m.id] = u || ''; csRender(); csPhLoad(); }).catch(function () { delete CS.ph[m.id]; });
+    call('getChatPhoto', token, m.id).then(function (u) { if (!data || data.account !== acc) return; CS.ph[m.id] = u || ''; csDraw(); csPhLoad(); }).catch(function () { delete CS.ph[m.id]; });
   }
   function csRead() { var a = (CS.list || []).filter(function (m) { return !m.me; }).pop(); if (a) { csSeen(a.id); if (!CS.ver) CS.ver = a.id; } if (CS.open && CS.ver) csSeen(CS.ver); csSync(); }
   function csOpen(on, ref) {
@@ -18215,7 +18263,7 @@
     csBan('');
     if (ref) CS.ref = ref;
     CS.inAt = Date.now(); msg('csErr', '', '');
-    csPick(); csRender(); csSync(); csLoad(); csLoadOrders();
+    csPick(); csDraw(); csSync(); csLoad(); csLoadOrders();
     $('csMs').scrollTop = $('csMs').scrollHeight;
   }
   function csSend() {
@@ -18224,8 +18272,8 @@
     if (!t && !pic) { $('csIn').focus(); return; }
     CS.sending = true; CS.inAt = Date.now(); msg('csErr', '', '');
     var old = CS.list || []; CS.list = old.concat([{ id: '', d: old.length ? old[old.length - 1].d : '今天', me: true, text: t, ref: ref, pv: pic, wait: true }]);
-    $('csIn').value = ''; csPhoto(''); csRender(); $('csGo').disabled = true;
-    call('chatSend', token, t, ref, livePos(), pic).then(function (l) { CS.list = l || []; var z = CS.list.filter(function (m) { return m.me; }).pop(); if (pic && z) CS.ph[z.id] = pic; }, function (e) { CS.list = old; if (!$('csIn').value) $('csIn').value = t; if (pic) csPhoto(pic); msg('csErr', 'error', '沒有送出：' + e.message); }).then(function () { CS.sending = false; $('csGo').disabled = false; csRender(); csRead(); });
+    $('csIn').value = ''; csPhoto(''); csDraw(); $('csGo').disabled = true;
+    call('chatSend', token, t, ref, livePos(), pic).then(function (l) { CS.list = l || []; var z = CS.list.filter(function (m) { return m.me; }).pop(); if (pic && z) CS.ph[z.id] = pic; }, function (e) { CS.list = old; if (!$('csIn').value) $('csIn').value = t; if (pic) csPhoto(pic); msg('csErr', 'error', '沒有送出：' + e.message); }).then(function () { CS.sending = false; $('csGo').disabled = false; csDraw(); csRead(); });
   }
   $('csFab').addEventListener('click', function () { if (data && data.isAdmin) { if (CS.url) window.open(CS.url, '_blank'); return; } csOpen(true); });
   $('mineList').addEventListener('click', function (e) {   // 我的訂單每張的「💬 聊聊」：帶著那張料單打開
