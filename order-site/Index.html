@@ -386,6 +386,19 @@
   .pk-ok.on { opacity: 1; }
   @media print { .pk-back, .pk-bar, .pk-ok { display: none !important; } }
   /* 🎤 用講的、🔎 以前的料單 */
+  /* 選日期就列出那天的課；整張帶入（範本、題庫、檔案）從旁邊滑出來，平常不佔位子 */
+  .dl-c { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 2fr; gap: 6px 12px; align-items: start; }
+  .dl-t { font-size: 14px; color: var(--muted); margin-bottom: 4px; } .dl-l { display: flex; flex-wrap: wrap; gap: 8px; }
+  .dl-l button { min-height: 44px; padding: 6px 14px; border: 1.5px solid var(--line); border-radius: 12px; background: #fff; color: var(--text); font-size: 15px; text-align: left; cursor: pointer; line-height: 1.35; }
+  .dl-l button b { font-size: 16px; } .dl-l button small { color: var(--muted); display: block; font-size: 13px; } .dl-l button.on { border-color: #067647; background: #ecfdf3; } .dl-l button.add { border-style: dashed; color: #6d4e05; }
+  .sd-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 12px; padding: 8px 12px; background: #fff; border-radius: 14px; border: 1px solid var(--line); }
+  .sd-row span { font-weight: 700; font-size: 14px; } .sd-row button { min-height: 40px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: var(--text); font-size: 15px; cursor: pointer; }
+  #sdMsg:not(:empty) { margin: -4px 0 12px; padding: 8px 12px; background: #fff; border-radius: 10px; }
+  .sd-back { position: fixed; inset: 0; z-index: 980; background: rgba(10,16,34,.5); } .sd-back.hidden { display: none; }
+  .sd-box { position: absolute; top: 0; right: 0; bottom: 0; width: min(620px, 94vw); overflow-y: auto; overscroll-behavior: contain; background: var(--sd-bg, #f3f4f6); padding: 12px; animation: sdIn .18s ease-out; }
+  @keyframes sdIn { from { transform: translateX(40px); opacity: .3; } } .sd-box > .panel { margin: 0; } .sd-box > .panel:not(.sd-on) { display: none; }
+  .sd-x { display: block; margin: 0 0 10px auto; min-height: 44px; padding: 6px 16px; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: var(--text); font-size: 16px; font-weight: 700; cursor: pointer; }
+  @media (max-width: 640px) { .dl-c { grid-template-columns: 1fr; } .sd-row { padding: 8px; gap: 6px; } .sd-row span { flex-basis: 100%; } .sd-row button { flex: 1 1 auto; padding: 4px 8px; font-size: 14px; } }
   .qs2 { display: flex; gap: 10px; margin: 0 0 12px; }
   .qs2 button { flex: 1; min-height: 50px; border: 1.5px solid #b8860b; border-radius: 14px; background: #fbf3df; color: #6d4e05; font-size: 17px; font-weight: 700; cursor: pointer; }
   .qs-t { position: relative; margin-top: 10px; }
@@ -1525,6 +1538,9 @@
       <div id="deadlineBar" class="deadline-bar hidden"></div>
       <div id="lastBox"></div>
       <div id="multiBox"></div>
+      <div class="sd-row noprint" id="sdRow"><span>⚡ 整張帶入</span><button type="button" data-sd="tplPanel">📋 我的範本</button><button type="button" data-sd="bjPanel" class="hidden">📚 丙級題庫</button><button type="button" data-sd="importPanel">📷 檔案／打字</button></div>
+      <div id="sdMsg" class="small"></div>
+      <div class="sd-back hidden noprint" id="sdBack"><aside class="sd-box" role="dialog" aria-modal="true" aria-label="整張帶入"><button type="button" class="sd-x" id="sdX">✕ 關閉</button>
       <div class="panel" id="tplPanel">
         <h2>我的範本 <span class="muted small" style="font-weight:normal">存一組的量，帶入時自動乘以組數</span></h2>
         <div class="tpl-row">
@@ -1561,6 +1577,7 @@
         <div id="impMsg" style="margin-top:8px"></div>
         <div id="impReview"></div>
       </div>
+      </aside></div>
       <div class="panel">
         <h2>上課資訊</h2>
         <label class="small" style="display:flex;gap:6px;align-items:center;margin:0 0 8px"><input type="checkbox" id="fReturn" style="width:auto"> <span>🔁 這張是<b>還料</b>（還別的老師借的材料，不是上課用）</span></label>
@@ -1570,7 +1587,7 @@
           <div class="hint" style="grid-column:1/-1">還料單：上課日期填要送來的日期、上課時間選交給對方的時段、班級填借料的班。不會對課表，也不算那堂課已叫料。</div>
         </div>
         <div class="grid2">
-          <div><label for="fDate">上課日期 <span class="req">*</span></label><input id="fDate" type="date"><div class="hint" id="dateHint"></div></div>
+          <div class="dl-c"><div><label for="fDate">上課日期 <span class="req">*</span></label><input id="fDate" type="date"><div class="hint" id="dateHint"></div></div><div id="dayLes" class="hidden"></div></div>
           <div><label for="fDept">科別 <span class="req">*</span></label><select id="fDept"></select></div>
           <div><label for="fAmpm">上課時間 <span class="req">*</span></label>
             <select id="fAmpm" aria-label="上午、下午或夜間"><option value="">請選擇</option><option>上午</option><option>下午</option><option value="晚上">夜間</option></select>
@@ -6972,13 +6989,15 @@
       draft.info.project = to ? RETURN_TAG + '還給' + to + '老師' + (why ? '：' + why : '') : '';
       draft.info.returnTo = to;
     } else delete draft.info.returnTo;
-    var gn = normNum(draft.info.groups);
+    var gn = normNum(noZu(draft.info.groups));
     if (gn) draft.info.groups = gn;
   }
   // 班級人數（管理者在系統設定填，老師只能看）：「213/214」合班自動加總
   // 好幾班一起上：「308.309.110」「308、309、110」「308 309 110」都統一成「308/309/110」（每段都像班級才合併）
+  function noZu(v) { return String(v == null ? '' : v).replace(/\s*[組组]\s*$/, ''); }   // 「6組」→「6」
   function normClassList(s) {
     s = String(s || '').trim();
+    if (/^[1-3]\d\d[1-3]\d\d$/.test(s)) s = s.slice(0, 3) + '/' + s.slice(3);   // 「107110」→「107/110」
     var parts = s.split(/[\/.．。、,，;；\s+＋&]+/).map(function (x) { return x.trim(); }).filter(Boolean);
     if (parts.length < 2 || !parts.every(function (x) { return /^[一-鿿]{0,3}\d{2,3}班?$/.test(x); })) return s;
     return parts.map(function (x) { return x.replace(/班$/, ''); }).join('/');
@@ -7185,6 +7204,15 @@
     });
     if (fav) list.sort(function (a, b) { return favN[a.id].i - favN[b.id].i; });
     if (fav && !list.length) { $('results').innerHTML = '<div class="more">' + (deptOnly ? '「' + esc(dept) + '」還沒有常訂的食材。' : '這天沒有常訂的食材。') + '按上面的「🧺 全部」，或直接打字搜尋。</div>'; return; }
+    SQ = null;
+    if (!list.length && q) {   // 「洋蔥3斤」：拆成食材＋數量＋單位，點下去就填好
+      SQ = splitAmt($('search').value);
+      if (SQ) {
+        list = data.items.filter(function (it) { return (!code || it.group === '全部' || it.group.indexOf(code) >= 0) && matches(it, SQ.name); });
+        if (!list.length) list = similarItems(SQ.name, 6);
+        if (!list.length) SQ = null;
+      }
+    }
     if (!list.length) {
       var sim = q ? similarItems(q, 6) : [];
       $('results').innerHTML = sim.length
@@ -7199,7 +7227,7 @@
         '<span><span class="nm">' + esc(it.name) + '</span>' +
         (it.alias ? '<div class="al">又名 ' + esc(it.alias) + '</div>' : '') +
         '<div class="al">' + (it.code ? esc(it.code) + '・' : '') + vIco(it.vendor) + ' ' + esc(vName(it.vendor)) + (fav ? '・訂過 ' + favN[it.id].n + ' 次' : it.unit ? '・' + esc(it.unit) : '') + '</div></span>' +
-        '<span class="add">' + (last ? '<span class="fav">↺ ' + esc(last.t.replace('上次訂', '上次')) + '</span>' : added ? '<span class="badge info">✓ ' + esc(added.length > 1 ? added.length + ' 筆' : pkAmt(added[0]) || '沒填數量') + '</span>' : '+') + '</span></button>';
+        '<span class="add">' + (SQ ? '<span class="badge ok">＋ ' + esc(SQ.qty + ' ' + SQ.unit) + '</span>' : last ? '<span class="fav">↺ ' + esc(last.t.replace('上次訂', '上次')) + '</span>' : added ? '<span class="badge info">✓ ' + esc(added.length > 1 ? added.length + ' 筆' : pkAmt(added[0]) || '沒填數量') + '</span>' : '+') + '</span></button>';
     }).join('') + (list.length > SHOW_LIMIT ? '<div class="more">還有 ' + (list.length - SHOW_LIMIT) + ' 項，請輸入關鍵字縮小範圍</div>' : '') + (fav ? '<div class="more">要找別的：按上面的「🧺 全部」，或直接打字搜尋</div>' : '');
   }
   $('search').addEventListener('input', renderResults);
@@ -7223,8 +7251,30 @@
     }
     var b = e.target.closest('.item');
     if (!b) return;
-    pickItem(itemById[b.getAttribute('data-id')]);
+    pickItem(itemById[b.getAttribute('data-id')], SQ);
   });
+  var SQ = null;   // 搜尋框打了「洋蔥3斤」時拆出來的 { name, qty, unit, note }
+  // 「3斤」「兩斤半」「3斤切絲」→ { qty, unit, note }；沒有數量、單位看不懂回傳 null
+  function splitQty(t) {
+    t = halfWidth(String(t || '')).trim();
+    var m = t.match(/^(\d+(?:\.\d+)?(?:\/\d+)?)\s*(.*)$/), cn = !m; if (cn) m = t.match(/^([半一二兩三四五六七八九十]+?)\s*(\D+)$/);
+    if (!m || !(toNum(m[1]) > 0)) return null;
+    var rest = m[2].trim(), u = '', n = 0;
+    for (var k = Math.min(3, rest.length); k > 0 && !u; k--) if ((u = validUnit(rest.slice(0, k)))) n = k;
+    if (rest && !u) return null;
+    rest = rest.slice(n); var q = toNum(m[1]);
+    if (rest.charAt(0) === '半') { q += 0.5; rest = rest.slice(1); }
+    return { qty: String(round2(q)), unit: u, note: rest.replace(/^[\s（(，,]+|[）)\s]+$/g, '') };
+  }
+  function splitAmt(t) {
+    t = halfWidth(String(t || '')).trim(); if (/[、，,；;]/.test(t)) return null;
+    for (var k = 1; k < t.length; k++) {
+      if (!/[\d半一二兩三四五六七八九十]/.test(t.charAt(k)) || /\d/.test(t.charAt(k)) && /[\d.]/.test(t.charAt(k - 1))) continue;
+      var a = splitQty(t.slice(k)); if (!a || !a.unit && !/\d/.test(t.charAt(k))) continue;
+      a.name = t.slice(0, k).trim(); return a.name ? a : null;
+    }
+    return null;
+  }
   // 學校統一用別樣（例如酥油、白油、安佳 → 羅亞無鹽）：加入時先問；一定要用的要填原因，原因寫進備註「【特殊需求】…」
   // 這堂課的課程名稱（從「我的課」帶進來的，班級沒改才算）
   function curCourse() { return draft && draft.lessonCourse && draft.lessonClass === $('fClass').value.trim() ? draft.lessonCourse : ''; }
@@ -7252,16 +7302,16 @@
   // ---- 點食材：直接跳出視窗填數量、單位、備註，加好留在原位繼續選（不用上下捲） ----
   var PK = null, pkH = 0, pkTm = null;   // PK＝{ it, key（改哪一筆，新加的是 ''）, c（填到一半的內容）, other（打字找單位） }
   function pkAmt(c) { var q = toNum(c.qty); return q > 0 ? fmtQty(q) + (c.unit ? ' ' + c.unit : '') : ''; }
-  function pickItem(it0) {
+  function pickItem(it0, pre) {   // pre＝搜尋時已經打好的數量、單位
     if (!it0) return;
-    var had = draft.cart.filter(function (c) { return !c.isNew && c.id === it0.id; });
-    if (had.length) { pkOpen(it0, had); return; }
-    if (preferOf(it0)) { preferCheck(it0).then(function (pc) { if (pc) pkNew(pc.item, pc.note); }); return; }
-    pkNew(it0, '');   // 不經過 Promise：手機要在點下去的當下才跳得出鍵盤
+    var had = draft.cart.filter(function (c) { return !c.isNew && c.id === it0.id; }), pn = pre && pre.note || '';
+    if (had.length) { pkOpen(it0, had, '', pre); return; }
+    if (preferOf(it0)) { preferCheck(it0).then(function (pc) { if (pc) pkNew(pc.item, [pc.note, pn].filter(Boolean).join(' '), pre); }); return; }
+    pkNew(it0, pn, pre);   // 不經過 Promise：手機要在點下去的當下才跳得出鍵盤
   }
-  function pkNew(it0, note) {
+  function pkNew(it0, note, pre) {
     var it = deptSub(it0), had = draft.cart.filter(function (c) { return !c.isNew && c.id === it.id; });
-    if (had.length) pkOpen(it, had); else pkOpen(it, null, note);
+    if (had.length) pkOpen(it, had, '', pre); else pkOpen(it, null, note, pre);
   }
   // 這位老師上次訂這樣食材的量（代訂就看那位老師的）；取消的、正在改的那張不算
   function pkLast(id) {
@@ -7352,6 +7402,8 @@
   }
   function pkSave() {
     var c = PK.c, grp = draft.qtyMode === 'group', bad = function (t, id) { $('pkErr').textContent = '⚠ ' + t; var el = id && $(id); if (el) el.focus({ preventScroll: true }); $('pkErr').scrollIntoView({ block: 'nearest' }); };
+    var sp = /[^\d.]/.test($('pkQty') ? $('pkQty').value.trim() : '') ? splitQty($('pkQty').value) : null;   // 數量格直接打「3斤」
+    if (sp && sp.unit) { $('pkQty').value = sp.qty; pkSetQty(sp.qty); pkSetUnit(sp.unit); }
     if (grp && !currentGroups()) return bad('數量是填「一組的量」，請先關掉這個視窗，到最上面填「組數」。');
     if (!(toNum(grp ? c.per : c.qty) > 0)) return bad('還沒填數量（數字，例如 2、0.5、半）', 'pkQty');
     var u = validUnit(c.unit), al = itemAllowed(c);
@@ -7368,6 +7420,7 @@
   function pkDone(text) {
     var top = $('results').scrollTop, y = window.pageYOffset;
     var from = PK && PK.voice; pkClose(); if (from) qsRemove(from);
+    if (SQ) { SQ = null; $('search').value = ''; }
     saveDraft(); renderCart(); renderResults();
     if ($('orderMsg').querySelector('.msg.error')) msg('orderMsg', '', '');
     $('results').scrollTop = top; if (Math.abs(window.pageYOffset - y) > 1) window.scrollTo(0, y);
@@ -8007,7 +8060,7 @@
   document.addEventListener('focusout', function (e) {
     var el = e.target;
     if (!el.classList || !el.classList.contains('num-input')) return;
-    var n = normNum(el.value);
+    var n = normNum(el.id === 'fGroups' ? noZu(el.value) : el.value);
     var bad = n === null || (n !== '' && el.getAttribute('data-int') && !/^\d+$/.test(n));
     if (!bad && n !== el.value) {
       el.value = n;
@@ -8531,7 +8584,7 @@
     renderTools();
     renderCost(); pkBar();
     if (!cart.length) {
-      $('cart').innerHTML = '<div class="empty">還沒有選食材，從上方點選加入，或用「我的範本」帶入。</div>';
+      $('cart').innerHTML = '<div class="empty">還沒有選食材，從上方點選加入，或用最上面的「⚡ 整張帶入」。</div>';
       return;
     }
     var html = '', lastSec = null, lastVendor = null;
@@ -8707,8 +8760,15 @@
       : $('fReturn').checked && !$('fReturnTo').value ? '還料單請選擇「還給哪位老師」。'
       : !i.project ? '請填寫實作項目。'
       : (perMode && !currentGroups()) ? '數量是填「一組的量」，請先填組數。' : '';
+    var miss = [[!d, 'fDate', '上課日期'], [!i.dept, 'fDept', '科別'], [!i.classTime, 'fAmpm', '上課時間'], [!i.className, 'fClass', '上課班級'], [!i.project && !$('fReturn').checked, 'fProject', '實作項目'], [perMode && !i.groups, 'fGroups', '組數']].filter(function (x) { return x[0]; });
+    if (miss.length > 1) err = '還有 ' + miss.length + ' 格沒填：' + miss.map(function (x) { return x[2]; }).join('、') + '。';   // 沒填的一次全部講、全部標紅
     if (!err) {
-      for (var k = 0; k < draft.cart.length; k++) {
+      var noQ = draft.cart.filter(function (c) { return !(toNum(c.qty) > 0); }), noU = draft.cart.filter(function (c) { return !validUnit(c.unit); });
+      if (noQ.length + noU.length > 1) {
+        err = [noQ.length ? '沒填數量：' + noQ.map(function (c) { return c.name; }).join('、') : '', noU.length ? '沒選單位：' + noU.map(function (c) { return c.name; }).join('、') : ''].filter(Boolean).join('；') + '。';
+        focusCartRow((noQ[0] || noU[0]).key); noQ.forEach(function (c) { cartErr(c.key, 'qty'); }); noU.forEach(function (c) { cartErr(c.key, 'unit'); });
+      }
+      for (var k = 0; k < draft.cart.length && !err; k++) {
         var c = draft.cart[k];
         if (!(toNum(c.qty) > 0)) { err = '請填寫「' + c.name + '」' + (perMode ? '一組' : '') + '的數量（數字，例如 2、0.5、半）。'; focusCartRow(c.key); break; }
         if (!validUnit(c.unit)) { err = '請選擇「' + c.name + '」的單位。'; break; }
@@ -8750,14 +8810,19 @@
       // 捲到要補的欄位，框紅色
       var field = /日期|截止|週末/.test(err) ? 'fDate' : /科別/.test(err) ? 'fDept' : /上課時間/.test(err) ? 'fAmpm'
         : /班級/.test(err) ? 'fClass' : /組數/.test(err) ? 'fGroups' : /實作/.test(err) ? 'fProject' : '';
-      if (field) {
-        var el = $(field);
-        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        el.classList.add('field-err');
-        setTimeout(function () { el.classList.remove('field-err'); }, 4000);
-      }
+      if (miss.length) field = miss[0][1];
+      if (field) $(field).scrollIntoView({ behavior: 'smooth', block: 'center' });
+      (miss.length ? miss.map(function (x) { return x[1]; }) : field ? [field] : []).forEach(function (f) { $(f).classList.add('field-err'); });   // 紅框留到那格有改才拿掉
       return;
     }
+    msg('orderMsg', '', '');
+    // 班級、日期跟課表不一樣：提醒一次（代課、補課按「沒錯」就送得出去，同一班之後不再問）
+    var lb = lesOkOnce ? null : lesBad(i);
+    if (lb) {
+      lesAsk(i, lb).then(function (ok) { if (ok) { lesRemember(i); lesOkOnce = true; $('submitBtn').click(); } });
+      return;
+    }
+    lesOkOnce = false;
 
     // 單位跟平常不一樣的：送出前再確認一次（打錯單位，廠商會送錯、成本也會算錯）
     var odd = draft.cart.map(function (c) { var us = unitOdd(c); return us ? '・' + c.name + ' ' + c.qty + ' ' + c.unit + '（平常用 ' + us.join('、') + '）' : ''; }).filter(Boolean);
@@ -12033,7 +12098,7 @@
   function loadBingji() {
     return call('getBingji', token).then(function (list) {
       bingji = list || [];
-      $('bjPanel').classList.toggle('hidden', !bingji.length);
+      $('bjPanel').classList.toggle('hidden', !bingji.length); $('sdRow').querySelector('[data-sd=bjPanel]').classList.toggle('hidden', !bingji.length);
       var cats = bingji.map(function (b) { return b.cat; }).filter(function (c, i, a) { return a.indexOf(c) === i; });
       var curCat = $('bjCat').value;
       $('bjCat').innerHTML = cats.map(function (c) { return '<option>' + esc(c) + '</option>'; }).join('');
@@ -12084,7 +12149,7 @@
     var g = currentGroups();
     if (!miss.length && !g) miss = [['fGroups', '組數（1～99 的整數）']];
     if (miss.length) {
-      $('bjMsg').innerHTML = '<span style="color:var(--bad)">請先填好上課資訊：' + esc(miss.map(function (x) { return x[1]; }).join('、')) + '，再帶入丙級題目。</span>';
+      $('bjMsg').innerHTML = '<span style="color:var(--bad)">請先填好上課資訊：' + esc(miss.map(function (x) { return x[1]; }).join('、')) + '，再帶入丙級題目。</span>'; sdDone('bjMsg');
       var el = $(miss[0][0]); el.scrollIntoView({ block: 'center', behavior: 'smooth' }); setTimeout(function () { try { el.focus(); } catch (e) {} }, 300);
       return;
     }
@@ -12107,6 +12172,7 @@
     $('bjMsg').innerHTML = '<span style="color:var(--ok)">已帶入「' + esc(bjTitle(b)) + '」× ' + g + ' 組，實作項目也填好了。</span>' +
       (b.cat === '烘焙' ? '<div style="margin-top:6px;padding:8px 10px;border-radius:8px;background:#fef0c7;color:#93370d;font-weight:600">⚠ 這是範例配方：每個老師的配方不太一樣，請自行確認是否符合您的需求（數量、品項都可以在下面的訂購清單修改）。</div>' : '') +
       (skipped.length ? '<span style="color:var(--bad)"> 這些食材已停用，沒有帶入：' + esc(skipped.join('、')) + '</span>' : '');
+    sdDone('bjMsg');
   });
 
   // ---- 管理者：匯入／修改 ----
@@ -12290,7 +12356,7 @@
     }).catch(function (e) { $('tplMsg').textContent = '範本載入失敗：' + e.message; });
   }
   function currentGroups() {
-    var n = normNum($('fGroups').value);
+    var n = normNum(noZu($('fGroups').value));
     var g = Number(n);
     return n && /^\d+$/.test(n) && g >= 1 && g <= 99 ? g : 0;
   }
@@ -12323,6 +12389,7 @@
     saveDraft(); renderCart(); renderResults();
     $('tplMsg').innerHTML = '<span style="color:var(--ok)">已帶入「' + esc(t.name) + '」× ' + g + ' 組。</span>' +
       (skipped.length ? '<span style="color:var(--bad)"> 這些食材已停用，沒有帶入：' + esc(skipped.join('、')) + '</span>' : '');
+    sdDone('tplMsg');
   });
   $('tplDelete').addEventListener('click', function () {
     var name = $('tplSelect').value;
@@ -16613,6 +16680,7 @@
     msg('impMsg', left.length ? 'warn' : 'ok', (left.length ? '⚠ 有 ' + left.length + ' 項沒有加進去：' + left.join('、') + '\n需要的話，請在下面「選擇食材」搜尋，或再打一次並勾選。\n' : '') + '已' + (act === 'replace' ? '帶入' : '加入') + ' ' + nFood + ' 項食材' + (nTool ? '、' + nTool + ' 項器具' : '') + '。請檢查訂購清單和上課資訊後再送出。' +
       (newUnits.length ? '（新單位「' + newUnits.join('、') + '」會送管理者審核）' : '') +
       (outDate ? '（檔案上的日期 ' + fileDate + ' 不在可訂貨的範圍，請重新選上課日期）' : ''));
+    sdDone('impMsg'); dayLesDraw();
     confirmImportedInfo(outDate ? fileDate : '');
   });
 
@@ -16654,6 +16722,106 @@
   // ------------------------------------------------------------------
   // 我的課：未訂貨的課、不用訂貨、自訂上課時間
   // ------------------------------------------------------------------
+  // ---- 訂貨頁：選日期就列出那天的課，按一下填好；送出前比對班級、日期 ----
+  var DL = {}, dlBusy = {}, dlTok = '', lesOkOnce = false;   // DL[老師]＝getMyLessons 的結果（''＝自己）
+  function dlSet(who, x) { if (dlTok !== token) { DL = {}; dlTok = token; } DL[who || ''] = x; dayLesDraw(); }
+  function dlWho() { var w = $('fFor').value; return w && data && w !== data.account ? w : ''; }
+  function dlGet() {   // 別的老師的課只有管理者看得到：老師互相代訂時不列、也不比對
+    var w = dlWho(); if (!data || w && !data.isAdmin) return null;
+    if (dlTok === token && DL[w]) return DL[w];
+    if (!dlBusy[w]) { dlBusy[w] = 1; var t0 = token; call('getMyLessons', token, w).then(function (x) { if (t0 === token) dlSet(w, x); }).catch(function () {}).then(function () { setTimeout(function () { dlBusy[w] = 0; }, 20000); }); }
+    return null;
+  }
+  function dlSes(x) { return x === '晚上' ? '夜間' : x; }
+  function dlName(x) { return dlSes(x.session) + ' ' + [x.className, x.room].filter(Boolean).join('・'); }
+  function dayLesDraw() {
+    var box = $('dayLes'), v = $('fDate').value, d = parseDate(v), R = v && d && !$('fReturn').checked && !dateLate(v) && v <= data.maxDate && d.getDay() % 6 ? dlGet() : null;
+    box.classList.toggle('hidden', !R); if (!R) { box.innerHTML = ''; return; }
+    var L = R.lessons.filter(function (x) { return x.date === v && x.status !== 'holiday'; }), cls = normClassList($('fClass').value), ses = $('fTime').value;
+    box.innerHTML = '<div class="dl-t">' + (L.length ? '📅 這天' + (dlWho() ? '「' + esc(dlWho()) + '」' : '你') + '的課，<b>按一下就填好</b>' + (L.length > 1 ? '（有 ' + L.length + ' 堂，選要訂的那堂）' : '') : '這天課表上沒有課') + '</div><div class="dl-l">' +
+      L.map(function (x, n) {
+        var on = x.session === ses && normClassList(x.className) === cls;
+        return '<button type="button" data-dl="' + n + '"' + (on ? ' class="on"' : '') + '><b>' + (on ? '✓ ' : '') + esc(dlName(x)) + '</b><small>' + esc(x.course || '') + (x.status === 'ordered' ? '・已訂過' : x.status === 'skipped' ? '・不用訂貨' : '') + '</small></button>';
+      }).join('') + '<button type="button" class="add" data-dladd>＋ 課表沒有的班<small>代課、補課、夜間部…</small></button></div>';
+    box._l = L;
+  }
+  function dlFill(x, move) {   // 填上課資訊，食材不動
+    readInfo();
+    draft.info.useDate = x.date; draft.info.classTime = x.session; draft.info.className = x.className || ''; draft.info.room = x.room || '';
+    if (x.source === '國技' && !draft.info.project) draft.info.project = x.course;
+    draft.lessonCourse = x.course || ''; draft.lessonClass = x.className || '';
+    if (!draft.info.dept) {   // 科別：教室看得出來的先選好（廚一這種看不出來的不猜）
+      var dp = [[/^烘/, '烘焙'], [/^中[一二三四]/, '中餐'], [/^西餐/, '西餐'], [/^日/, '日料'], [/^(調|飲)/, '飲調']].filter(function (y) { return y[0].test(x.room || ''); })[0];
+      if (dp && data.departments.indexOf(dp[1]) >= 0) draft.info.dept = dp[1];
+    }
+    writeInfo(); saveDraft(); updateDateHint(); renderResults(); renderCart(); dayLesDraw();
+    ['fDate', 'fDept', 'fAmpm', 'fClass'].forEach(function (f) { if ($(f).value) $(f).classList.remove('field-err'); });
+    if (!move) $('pkOk').textContent = '✓ 已填 ' + shortDate(x.date) + ' ' + dlName(x), $('pkOk').classList.add('on'), clearTimeout(pkTm), pkTm = setTimeout(function () { $('pkOk').classList.remove('on'); }, 1800);
+  }
+  ['fDate', 'fFor', 'fReturn', 'fClass', 'fAmpm'].forEach(function (id) { $(id).addEventListener('change', function () { dayLesDraw(); }); });
+  $('dayLes').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    if (b.hasAttribute('data-dladd')) return dlAdd();
+    var x = this._l[Number(b.getAttribute('data-dl'))]; if (x) dlFill(x);
+  });
+  // 課表沒有的班：記到「我的課」（只有這次／每週都有），同時填好上課資訊
+  function dlAdd() {
+    var v = $('fDate').value, d = parseDate(v), w = dlWho(), wd = WEEK[d.getDay()];
+    ask('', '新增，並填好', { noText: '取消', html: '<div class="info-check"><h3>＋ 課表沒有的班</h3><div class="muted small" style="margin-bottom:8px">' + esc(shortDate(v)) + '。會加到' + (w ? '「' + esc(w) + '」' : '你') + '的「我的課」，不會動到學校課表。</div>' +
+      '<label>時段</label><select id="dlS"><option value="">請選擇</option><option>上午</option><option>下午</option><option value="晚上">夜間</option></select>' +
+      '<label style="margin-top:8px">班級</label><input id="dlC" type="text" maxlength="30" autocomplete="off" placeholder="例：夜202、109/110">' +
+      '<label style="margin-top:8px">課程或實習項目</label><input id="dlN" type="text" maxlength="30" autocomplete="off" placeholder="例：中餐烹調（代課）">' +
+      '<label style="margin-top:8px">教室（選填）</label><input id="dlR" type="text" maxlength="20" autocomplete="off" placeholder="例：中一">' +
+      '<div style="margin-top:10px"><label class="check"><input type="radio" name="dlT" value="單次" checked> 只有這一次</label> <label class="check"><input type="radio" name="dlT" value="每週"> 每週' + wd + '都有</label></div><div id="dlE" class="pk-err"></div></div>' }).then(function (ok) {
+      if (!ok) return;
+      var x = { type: document.querySelector('input[name=dlT]:checked').value, weekday: wd, date: v, session: $('dlS').value, course: $('dlN').value.trim(), className: normClassList($('dlC').value), room: $('dlR').value.trim() };
+      if (!x.session || !x.className || !x.course) { notice('時段、班級、課程都要填，請再按一次「＋ 課表沒有的班」。'); return; }
+      var b = $('dayLes').querySelector('[data-dladd]'); if (b) setBusy(b, true, '新增中…');
+      call('addMyLesson', token, x, w).then(function (r) { dlSet(w, r); if (!w) { lessonsCache = r; lessonsCacheAs = ''; setLessonCount(r.nextWeek.todo); } dlFill({ date: v, session: x.session, course: x.course, className: x.className, room: x.room }); })
+        .catch(function (er) { notice('沒有新增成功：' + er.message); dayLesDraw(); });
+    });
+  }
+  // 送出前：同一天同時段的課班級不一樣、或那個時段沒有課 → 提醒。沒有班號的（校隊、公差…）、按過「沒錯」的不問
+  function lesNums(t) { return halfWidth(String(t || '')).match(/\d{3}/g) || []; }
+  function lesKey(i) { return i.className + '|' + parseDate(i.useDate).getDay() + '|' + i.classTime; }
+  function lesOks() { try { return JSON.parse(localStorage.getItem('lesOk:' + (dlWho() || data.account)) || '[]'); } catch (e) { return []; } }
+  function lesRemember(i) { try { var a = lesOks(); if (a.indexOf(lesKey(i)) < 0) a.push(lesKey(i)); localStorage.setItem('lesOk:' + (dlWho() || data.account), JSON.stringify(a.slice(-80))); } catch (e) {} }
+  function lesBad(i) {
+    var R = $('fReturn').checked ? null : dlGet(), n = lesNums(i.className);
+    if (!R || !R.lessons.length || !n.length || lesOks().indexOf(lesKey(i)) >= 0) return null;
+    var hit = function (x) { return lesNums(x.className).some(function (c) { return n.indexOf(c) >= 0; }); };
+    var day = R.lessons.filter(function (x) { return x.date === i.useDate; }), slot = day.filter(function (x) { return x.session === i.classTime; });
+    if (slot.some(function (x) { return hit(x) || !lesNums(x.className).length; }) || !day.length && i.useDate < R.nextWeek.from) return null;
+    var mon = function (v) { var t = parseDate(v); return t.getTime() - ((t.getDay() + 6) % 7) * 864e5; };
+    return { slot: slot, cands: R.lessons.filter(function (x) { return x.status !== 'holiday' && mon(x.date) === mon(i.useDate) && hit(x); }) };
+  }
+  function lesAsk(i, r) {
+    $('askText')._les = r.cands;
+    return ask('', '沒錯，照樣送出', { noText: '回去改', html: '<div class="info-check"><h3>⚠ 日期或班級對嗎？</h3>' +
+      '<table><tbody><tr><th>你填的</th><td class="bad">' + esc(shortDate(i.useDate) + ' ' + dlSes(i.classTime) + '　' + i.className) + '</td></tr><tr><th>課表上</th><td>' +
+      (r.slot.length ? esc(r.slot.map(function (x) { return dlName(x); }).join('、')) : '那個時段沒有課') + '</td></tr></tbody></table>' +
+      (r.cands.length ? '<div style="margin:10px 0 6px;font-weight:700">👉 是不是這堂？按一下就改好</div><div class="dl-l">' + r.cands.map(function (x, n) { return '<button type="button" data-lesfix="' + n + '"><b>' + esc(shortDate(x.date) + ' ' + dlName(x)) + '</b><small>' + esc(x.course || '') + '</small></button>'; }).join('') + '</div>' : '') +
+      '<div class="muted small" style="margin-top:10px">代課、補課這種課表上沒有的，按「沒錯」就可以送出；同一班、同一個時段以後不會再問。</div></div>' });
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('#askText [data-lesfix]'); if (!b) return;
+    var x = $('askText')._les[Number(b.getAttribute('data-lesfix'))]; $('askNo').click(); dlFill(x, true);
+    setTimeout(function () { notice('已改成 ' + shortDate(x.date) + ' ' + dlName(x) + '。\n請再按一次「' + $('submitBtn').textContent.trim() + '」。'); }, 0);
+  });
+  function cartErr(key, f) { var el = document.querySelector('.cart-row[data-key="' + key + '"] [data-f="' + f + '"]'); if (el) el.classList.add('field-err'); }
+  ['input', 'change'].forEach(function (ev) { $('viewOrder').addEventListener(ev, function (e) { if (e.target.classList && String(e.target.value || '').trim()) e.target.classList.remove('field-err'); }); });
+  // 整張帶入：按鈕打開旁邊滑出來的那一欄
+  function sdOpen(id) {
+    Array.prototype.forEach.call($('sdBack').querySelectorAll('.panel'), function (x) { x.classList.toggle('sd-on', x.id === id); });
+    if (id === 'bjPanel') $('bjPanel').open = true;
+    $('sdMsg').innerHTML = ''; $('sdBack').classList.remove('hidden'); $('sdX').focus({ preventScroll: true });
+  }
+  function sdClose() { closeUnitPop(); $('sdBack').classList.add('hidden'); }
+  function sdDone(id) { if ($('sdBack').classList.contains('hidden')) return; $('sdMsg').innerHTML = $(id).innerHTML; $(id).innerHTML = ''; sdClose(); }   // 帶入好了：收起來，結果留在按鈕下面
+  $('sdRow').addEventListener('click', function (e) { var b = e.target.closest('[data-sd]'); if (b) sdOpen(b.getAttribute('data-sd')); });
+  $('sdX').addEventListener('click', sdClose);
+  $('sdBack').addEventListener('click', function (e) { if (e.target === this) sdClose(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('sdBack').classList.contains('hidden') && $('askBox').classList.contains('hidden')) sdClose(); });
   var lessonsCache = null, lessonsCacheAs = null;
   var LESSON_STATUS = { ordered: '<span class="badge ok">已訂貨</span>', skipped: '<span class="badge">不用訂貨</span>', todo: '<span class="badge warn">未訂貨</span>', holiday: '<span class="badge holiday">放假</span>' };
   function holWho(h) { return h.kinds && h.kinds.length ? '（只有' + h.kinds.join('、') + '）' : ''; }   // 只有某些班別放假
@@ -16665,7 +16833,7 @@
     $('lessonCount').classList.toggle('hidden', !n);
   }
   function refreshLessonCount() {
-    call('getMyLessons', token).then(function (r) { lessonsCache = r; lessonsCacheAs = '';   /* 自己的課：之後點「我的課」直接先顯示這份 */ setLessonCount(r.nextWeek.todo); cdRender(); if (myStats) renderMyStats(); }).catch(function () {});
+    call('getMyLessons', token).then(function (r) { lessonsCache = r; lessonsCacheAs = ''; dlSet('', r);   /* 自己的課：之後點「我的課」直接先顯示這份 */ setLessonCount(r.nextWeek.todo); cdRender(); if (myStats) renderMyStats(); }).catch(function () {});
   }
   var lessonAs = '';   // 管理者正在查看的老師（空白 = 自己）
   // 載入中：先放幾個灰色方塊（閃爍），比只有「載入中…」三個字看起來快
@@ -16839,7 +17007,7 @@
       }).join('') + '</div>';
   }
   function renderLessons(r, note) {
-    lessonsCache = r;
+    lessonsCache = r; if (r) dlSet(lessonAs, r);
     if (!lessonAs) setTimeout(cdRender, 0);
     setLessonCount(r.nextWeek.todo);
     var nw = r.nextWeek;
