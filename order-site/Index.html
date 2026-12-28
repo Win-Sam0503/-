@@ -8973,16 +8973,20 @@
     var L = o.lesson;
     if (!L) return '';
     if (L.match.length) return '<div class="lesson-ok noprint">📅 對到課表：' + esc(L.match.map(lessonText).join('、')) + '</div>';
-    return '<details class="lw noprint"><summary><span class="badge warn">⚠ 課表對不到（點開看）</span></summary>' + lessonWarnHtml(o) + '</details>';
+    return '<details class="lw noprint"><summary><span class="badge warn">' + ((L.other || []).length ? '⚠ 班級跟課表不一樣（點開看）' : '⚠ 課表對不到（點開看）') + '</span></summary>' + lessonWarnHtml(o) + '</details>';
   }
   function lessonWarnHtml(o) {
     var L = o.lesson;
-    var head = '⚠ 課表對不到：' + esc(L.teacher) + ' 在 ' + esc(shortDate(o.useDate) + ' ' + L.session) + ' 課表上沒有課';
+    var oth = L.other || [], fixable = o.status === '待處理' || o.status === '已審核';
+    var head = oth.length ? '⚠ ' + esc(shortDate(o.useDate) + ' ' + L.session) + ' 課表上是「' + esc(oth.map(function (l) { return l.className; }).join('、')) + '」，這張寫「' + esc(o.className) + '」。日期或班級可能填錯；沒有填錯就不用理' :
+      '⚠ 課表對不到：' + esc(L.teacher) + ' 在 ' + esc(shortDate(o.useDate) + ' ' + L.session) + ' 課表上沒有課';
     if (!L.known) return '<div class="lesson-warn noprint">' + head + '。課表上也找不到「' + esc(L.teacher) + '」這位老師（名字可能打錯，或還沒排進課表）。</div>';
-    return '<div class="lesson-warn noprint">' + head + (L.near.length ? '，這週課表上的課：' : '，這週課表上也沒有他的課（日期可能填錯週）。') +
+    return '<div class="lesson-warn noprint">' + head + (L.near.length ? (oth.length ? '。' : '，') + '這週課表上的課：' : '，這週課表上也沒有他的課（日期可能填錯週）。') +
       L.near.map(function (l, i) {
-        return '<div class="lesson-near"><span>' + esc(lessonText(l)) + (l.source && l.source !== '課表' ? '（' + esc(l.source) + '）' : '') +
+        var here = l.date === o.useDate && l.session === L.session;
+        return '<div class="lesson-near"><span>' + (l.guess ? '👉 <b>應該是這堂：</b>' : '') + esc(lessonText(l)) + (l.source && l.source !== '課表' ? '（' + esc(l.source) + '）' : '') +
           ' <span class="badge' + (l.status === 'todo' ? ' unprinted' : '') + '">' + LESSON_ST[l.status] + '</span></span>' +
+          (fixable && (l.guess || here) ? '<button type="button" class="btn small' + (l.guess ? '' : ' ghost') + '" data-act="lessonfix" data-no="' + esc(o.orderNo) + '" data-li="' + i + '">把訂單改成這堂</button>' : '') +
           (l.status === 'todo' ? '<button type="button" class="btn ghost small" data-act="lessonmark" data-no="' + esc(o.orderNo) + '" data-li="' + i + '">標記這堂已叫料</button>' : '') + '</div>';
       }).join('') + '</div>';
   }
@@ -10916,6 +10920,25 @@
         }).catch(function (err) { msg('sumMsg', 'error', err.message); });
       });
       setTimeout(function () { var t = $('flagNote'); if (t) t.focus(); }, 50);
+      return;
+    }
+    if (act === 'lessonfix') {   // 日期、班級填錯：照課表改這張訂單（食材不動，會留修改紀錄）
+      var lf = o.lesson.near[Number(b.getAttribute('data-li'))];
+      if (!lf) return;
+      var fch = [];
+      if (lf.date !== o.useDate) fch.push('上課日期：' + shortDate(o.useDate) + ' → ' + shortDate(lf.date));
+      if (lf.session !== o.lesson.session) fch.push('時段：' + o.lesson.session + ' → ' + lf.session);
+      if (lf.className && String(lf.className) !== String(o.className)) fch.push('班級：' + (o.className || '（沒填）') + ' → ' + lf.className);
+      if (lf.room && lf.room !== o.room) fch.push('教室：' + (o.room || '（沒填）') + ' → ' + lf.room);
+      ask('', '把訂單改成這堂', { noText: '先不要', html: '<div class="info-check"><h3>要把訂單改成這堂課嗎？</h3><div style="margin-bottom:6px"><b>' + esc(o.project || '') + '</b>（' + esc(o.orderNo) + '）</div>' +
+        '<ul style="margin:4px 0 8px 18px;padding:0">' + fch.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul><div class="muted small">只改上課資訊，食材和數量不變；會留修改紀錄。建議先跟老師確認。</div></div>' }).then(function (ok) {
+        if (!ok) return;
+        setBusy(b, true, '修改中…');
+        call('fixOrderLesson', token, o.orderNo, { date: lf.date, session: lf.session, className: lf.className, room: lf.room }, o.lesson.teacher).then(function () {
+          msg('sumMsg', 'ok', '訂單 ' + o.orderNo + ' 已改成「' + lessonText(lf) + '」。');
+          loadSummaryKeepMsg();
+        }).catch(function (err) { msg('sumMsg', 'error', err.message); setBusy(b, false); });
+      });
       return;
     }
     if (act === 'lessonmark') {

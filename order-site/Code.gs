@@ -2535,7 +2535,7 @@ function adminGetOrders0_(token, from, to, lite) {
 
 /**
  * 每張訂單對照課表：o.lesson = { match: [課], near: [同一週這位老師的其他課（含叫料狀態）], known: 課表上有沒有這位老師 }。
- * 老師的日期、時段填錯時，管理者一眼就看得出來是哪一堂課。
+ * 老師的日期、時段、班級填錯時，管理者一眼就看得出來是哪一堂課。other＝同時段有課但班級不一樣；near 裡 guess＝班級一樣，應該是這堂。
  */
 function matchLessons_(list, start, end) {
   if (!list.length) return;
@@ -2557,9 +2557,12 @@ function matchLessons_(list, start, end) {
     if (o.status === '已取消') return;
     const who = o.onBehalfOf || o.teacher, ses = sessionOf_(o.classTime), wk = weekOf(o.useDate);
     const mine = lessons.filter(function (x) { return x.teacher === who; });
-    const match = mine.filter(function (x) { return x.date === o.useDate && x.session === ses; });
-    o.lesson = { teacher: who, session: ses, known: !!teachers[who], match: match.map(brief),
-      near: match.length ? [] : mine.filter(function (x) { return weekOf(x.date) === wk; }).map(brief) };
+    const slot = mine.filter(function (x) { return x.date === o.useDate && x.session === ses; }), on = classNums_(o.className);
+    // 同一個時段有課、但班級完全不一樣（109 班的單寫成 1/6，那個時段其實是 309/310）→ 不算對到
+    const same = function (x) { const ln = classNums_(x.className); return !on.length || !ln.length || ln.some(function (c) { return on.indexOf(c) >= 0; }); };
+    const match = slot.filter(same);
+    o.lesson = { teacher: who, session: ses, known: !!teachers[who], match: match.map(brief), other: match.length ? [] : slot.map(brief),
+      near: match.length ? [] : mine.filter(function (x) { return weekOf(x.date) === wk; }).map(function (x) { const b = brief(x); if (on.length && classNums_(x.className).length && same(x)) b.guess = true; return b; }) };
   });
 }
 
@@ -8791,6 +8794,10 @@ function getMyLessons0_(token, as) {
   };
 }
 
+/** 班級裡的三位數班號：「僑生輪調班315」→ 315、「１０７．１１０」→ 107、110；「國技19」沒有三位數 → 空的（不比班級） */
+function classNums_(s) {
+  return String(s == null ? '' : s).replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); }).match(/\d{3}/g) || [];
+}
 /** 班級對不對得上：「213/214」和「213」算對得上（拆開來有一樣的） */
 function sameClass_(a, b) {
   const sp = function (v) { return String(v || '').split(/[\/、,，\s]+/).map(function (x) { return x.trim(); }).filter(Boolean); };
@@ -8874,7 +8881,7 @@ function fixOrderLesson(token, orderNo, lesson, as) {
       if (set['使用日期'] && t.cols['使用日期'] !== undefined) t.sheet.getRange(r._row, t.cols['使用日期']).setNumberFormat('yyyy-mm-dd');
     });
     SpreadsheetApp.flush();
-    try { changes = diffOrders_(before, orderOf_(orderNo)); logOrderEdit_(orderNo, account, changes, '老師在我的課對應課表'); } catch (e) { console.error(e.message); }
+    try { changes = diffOrders_(before, orderOf_(orderNo)); const by = auth_(token); logOrderEdit_(orderNo, by, changes, by === account ? '老師在我的課對應課表' : '管理者對應課表'); } catch (e) { console.error(e.message); }
   } finally {
     lock.releaseLock();
   }
