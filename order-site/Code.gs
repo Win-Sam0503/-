@@ -9653,6 +9653,7 @@ function lineStatus_() {
 const LX_MENU_TEXT = '功能';
 function lxQuick_(items) {
   return { items: items.slice(0, 13).map(function (x) {
+    if (x.pick) return { type: 'action', action: { type: 'datetimepicker', label: String(x.label).slice(0, 20), data: x.data, mode: 'date', initial: x.pick, max: x.max } };
     return { type: 'action', action: x.data ? { type: 'postback', label: String(x.label).slice(0, 20), data: x.data, displayText: String(x.show || x.label).slice(0, 300) }
       : { type: 'message', label: String(x.label).slice(0, 20), text: String(x.text || x.label).slice(0, 300) } };
   }) };
@@ -9883,7 +9884,7 @@ function lxMenu_(t, userId) {
 }
 function lineExtraReply_(text, userId) {
   const t = String(text || '').trim(), account = lineAccountOf_(userId);
-  return lxMenu_(t, userId) || lxAdmin_(t, account) || lxTodo_(t, account) || lxReorder_(t, userId) || lxRooms_(t, userId) || lxItem_(t, userId) ||
+  return lxMenu_(t, userId) || lxAdmin_(t, account) || lxTodo_(t, account) || lxExtraText_(t, userId, account) || lxReorder_(t, userId) || lxRooms_(t, userId) || lxItem_(t, userId) ||
     lxEditList_(t, userId) || lxResch_(t, userId) || lxDeadline_(t, userId) || lxNews_(t, userId) || lxReport_(t, userId) || lxSheet_(t, userId) || lxTypeOrder_(t, userId);
 }
 
@@ -10068,10 +10069,10 @@ function lxPhotoEvent_(ev, userId) {
   cache.put(key, JSON.stringify(ids), 1800);
   if (!first) return;   // 一次傳好幾張：只回第一張，按按鈕時全部一起存
   const invs = lxRecentInvoices_();
-  const items = [{ label: '📄 銷貨單（驗收網）', data: 'lxp=sl', show: '放到驗收網的銷貨單' }].concat(invs.slice(0, 10).map(function (x) { return { label: (x.vendor + ' ' + (x.amount ? x.amount : '') + ' ' + x.date.slice(5)).slice(0, 20), data: 'lxp=i&id=' + encodeURIComponent(x.id), show: '放到：' + x.vendor + ' ' + (x.no || '') + ' ' + x.date + ' $' + x.amount }; }));
+  const items = [{ label: '📄 銷貨單（驗收網）', data: 'lxp=sl', show: '放到驗收網的銷貨單' }, { label: '🛒 另外叫的銷貨單', data: 'lxp=ex', show: '另外叫的（叫貨單沒有）' }].concat(invs.slice(0, 9).map(function (x) { return { label: (x.vendor + ' ' + (x.amount ? x.amount : '') + ' ' + x.date.slice(5)).slice(0, 20), data: 'lxp=i&id=' + encodeURIComponent(x.id), show: '放到：' + x.vendor + ' ' + (x.no || '') + ' ' + x.date + ' $' + x.amount }; }));
   items.push({ label: '只存雲端（不配發票）', data: 'lxp=i&id=', show: '只存到雲端硬碟' });
   items.push({ label: '❌ 取消', data: 'lxp=x', show: '取消' });
-  lineReplyMsgs_(ev.replyToken, [lxText_('📷 收到照片（一次傳好幾張也可以，會一起存）。\n銷貨單照片按「📄 銷貨單（驗收網）」，會放到驗收網「💰 銷貨單」那一筆。\n發票要放到哪一筆核銷發票？（列最近建立的；找不到的話先到驗收網建立發票，再傳一次）', items)]);
+  lineReplyMsgs_(ev.replyToken, [lxText_('📷 收到照片（一次傳好幾張也可以，會一起存）。\n銷貨單照片按「📄 銷貨單（驗收網）」，會放到驗收網「💰 銷貨單」那一筆；叫貨單沒有、另外叫的按「🛒 另外叫的銷貨單」。\n發票要放到哪一筆核銷發票？（列最近建立的；找不到的話先到驗收網建立發票，再傳一次）', items)]);
 }
 function lxRecentInvoices_() {
   if (!ss_().getSheetByName('核銷發票')) return [];
@@ -10102,18 +10103,38 @@ function lxPostback_(ev, userId) {
     if (!p.w) {
       lineReplyMsgs_(ev.replyToken, [lxText_('📅 銷貨單上的日期是哪一週？\n（看單子上印的「日期」，不是上課那天）', W.map(function (w) {
         return { label: w.label.slice(0, 20), data: 'lxp=sl&w=' + w.mon, show: '銷貨單：' + w.label };
-      }).concat([{ label: '❌ 取消', data: 'lxp=x', show: '取消' }]))]);
+      }).concat([{ label: '🛒 另外叫的', data: 'lxp=ex', show: '另外叫的（叫貨單沒有）' }, { label: '❌ 取消', data: 'lxp=x', show: '取消' }]))]);
       return true;
     }
     const wk = W.filter(function (w) { return w.mon === p.w; })[0], V = B.filter(function (b) { return b.wk === p.w; });
     if (!wk) { lineReply_(ev.replyToken, '找不到那一週的叫貨紀錄，照片還留著，請再傳一張照片重新選。'); return true; }
-    lineReplyMsgs_(ev.replyToken, [lxText_('📄 ' + wk.label + '，放到哪一家？\n（後面是送到的日子，選跟單子日期最近的）', V.slice(0, 12).map(function (b) {
+    lineReplyMsgs_(ev.replyToken, [lxText_('📄 ' + wk.label + '，放到哪一家？\n（後面是送到的日子，選跟單子日期最近的）', V.slice(0, 11).map(function (b) {
       const nm = b.vendor + (/生涯$/.test(b.group) ? ' ' + b.group : ''), ds = b.days.map(function (d) { return shortDateTw_(parseDate_(d)); }).join('、');
       return { label: (nm + ' ' + ds).length <= 20 ? nm + ' ' + ds : nm.slice(0, 20), data: 'lxp=ss&id=' + encodeURIComponent(b.id), show: '銷貨單：' + b.label };
-    }).concat(V.length > 11 ? [] : [{ label: '📅 重選哪一週', data: 'lxp=sl', show: '重選哪一週' }], [{ label: '❌ 取消', data: 'lxp=x', show: '取消' }]))]);
+    }).concat([{ label: '🚚 提早／晚到', data: 'lxp=se', show: '提早或晚到的貨' }], V.length > 10 ? [] : [{ label: '📅 重選哪一週', data: 'lxp=sl', show: '重選哪一週' }], [{ label: '❌ 取消', data: 'lxp=x', show: '取消' }]))]);
     return true;
   }
-  if (p.lxp === 'ss') { lineReply_(ev.replyToken, lxSlipSave_(userId, p.id)); return true; }
+  if (p.lxp === 'ex') { lineReplyMsgs_(ev.replyToken, lxExtraAsk_(userId, p.v || '', p.d || (ev.postback.params && ev.postback.params.date) || '')); return true; }
+  if (p.lxp === 'se') {   // 🚚 提早送、晚送：不看單子日期，直接選哪一家、哪一次叫的貨（含下週的）
+    const A = lxSlipBatches_(true);
+    if (!p.v) {
+      const vs = A.map(function (b) { return b.vendor; }).filter(function (v, i, a) { return a.indexOf(v) === i; }).sort();
+      if (!vs.length) { lineReply_(ev.replyToken, '最近都沒有叫貨紀錄，找不到要放的銷貨單。照片還留著 30 分鐘。'); return true; }
+      lineReplyMsgs_(ev.replyToken, [lxText_('🚚 提早到或晚到的貨，是哪一家？', vs.slice(0, 12).map(function (v) {
+        return { label: v.slice(0, 20), data: 'lxp=se&v=' + encodeURIComponent(v), show: v };
+      }).concat([{ label: '❌ 取消', data: 'lxp=x', show: '取消' }]))]);
+      return true;
+    }
+    const td = today_(), far = function (b) { return Math.abs(parseDate_(b.days[0]) - td); };
+    const L = A.filter(function (b) { return b.vendor === p.v; }).sort(function (a, b) { return far(a) - far(b); }).slice(0, 10).sort(function (a, b) { return b.days[0].localeCompare(a.days[0]); });
+    if (!L.length) { lineReply_(ev.replyToken, '找不到「' + p.v + '」的叫貨紀錄，照片還留著，請再傳一張照片重新選。'); return true; }
+    lineReplyMsgs_(ev.replyToken, [lxText_('📄 ' + p.v + '：這批貨「本來」是哪一天要進貨的？\n（例如星期五的貨，星期二就先到 → 選星期五那個）', L.map(function (b) {
+      const ds = b.days.map(function (d) { return shortDateTw_(parseDate_(d)); }).join('、') + (/生涯$/.test(b.group) ? ' 生涯' : '');
+      return { label: ds.slice(0, 20), data: 'lxp=ss&e=1&id=' + encodeURIComponent(b.id), show: '銷貨單：' + b.vendor + '，本來 ' + ds + ' 進貨' };
+    }).concat([{ label: '◀ 重選哪一家', data: 'lxp=se', show: '重選哪一家' }, { label: '❌ 取消', data: 'lxp=x', show: '取消' }]))]);
+    return true;
+  }
+  if (p.lxp === 'ss') { lineReply_(ev.replyToken, lxSlipSave_(userId, p.id, p.e)); return true; }
   if (p.lxp === 'f') { lineReply_(ev.replyToken, lxPhotoSave_(userId, p.id, LX_PHOTO_COL[p.f] ? p.f : 'inv')); return true; }
   if (p.lxp === 'okall') {   // 「沒審」列表的「全部通過」
     let nos = []; try { nos = JSON.parse(cache.get('lxok:' + acc) || '[]') || []; } catch (e) {}
@@ -10169,8 +10190,8 @@ function lxSlipWeeks_() {
  * 週別照送到的日子（＝銷貨單上的日期），跟驗收網「💰 銷貨單」的分週一樣，不是上課那週：
  *   一二組、一週一次的（蛋、乾貨、飲調、統清）＝前一週星期五送、下週上課用；三四五組＝那週星期二送；生涯實作照叫貨紀錄的日期
  */
-function lxSlipBatches_() {
-  const W = lxSlipWeeks_(), f = W[W.length - 1].mon, t = dateStr_(addDays_(parseDate_(W[0].mon), 13)), out = {};
+function lxSlipBatches_(all) {   // all：連下週才要進貨的也列（提早送來的）
+  const W = lxSlipWeeks_(), f = W[W.length - 1].mon, t = dateStr_(addDays_(parseDate_(W[0].mon), all ? 20 : 13)), out = {};
   readTable_(SHEET.purchase, ['送貨日期', '廠商']).rows.forEach(function (x) {
     const d = purchaseDate_(x['送貨日期']);
     if (!/^\d{4}-/.test(d) || d < f || d > t || String(x['狀態'] || '').trim() === '草稿') return;
@@ -10185,29 +10206,62 @@ function lxSlipBatches_() {
     const b = out[k]; b.days.sort(); b.wk = lxMonday_(b.days[0]);
     b.label = b.vendor + (/生涯$/.test(b.group) ? ' ' + b.group : '') + '，' + b.days.map(function (d) { return shortDateTw_(parseDate_(d)); }).join('、') + '送到';
     return b;
-  }).filter(function (b) { return W.some(function (w) { return w.mon === b.wk; }); })
+  }).filter(function (b) { return all || W.some(function (w) { return w.mon === b.wk; }); })
     .sort(function (a, b) { return b.wk.localeCompare(a.wk) || a.vendor.localeCompare(b.vendor) || a.days[0].localeCompare(b.days[0]); });
 }
 function lxMonday_(ds) { const d = parseDate_(ds); return dateStr_(addDays_(d, -((d.getDay() + 6) % 7))); }
-/** 從 LINE 下載照片 → 存到那週的雲端資料夾 → 加到「銷貨單紀錄」那一筆的銷貨單照片（驗收網「💰 銷貨單」看得到） */
-function lxSlipSave_(userId, id) {
-  const cache = CacheService.getScriptCache(), key = 'lxph:' + userId;
-  let ids = []; try { ids = JSON.parse(cache.get(key) || '[]'); } catch (e) {}
-  if (!ids.length) return '找不到剛才的照片（超過 30 分鐘或已經存過了），請再傳一次。';
-  const b = lxSlipBatches_().filter(function (x) { return x.id === id; })[0];
-  if (!b) return '找不到這一家的叫貨紀錄，照片還留著，請再傳一張照片重新選。';
-  const lineToken = PropertiesService.getScriptProperties().getProperty('LINE_TOKEN'), folder = lxWeekFolder_(b.mon), urls = [];
+/**
+ * 🛒 另外叫的（叫貨單沒有）：選廠商 → 選單子上的日期 → 開一張「臨時銷貨單」放照片（編號 S 開頭，跟驗收網「＋ 新增銷貨單」一樣）。
+ * 選單沒有的店：管理者直接打「另外叫 全聯」
+ */
+function lxExtraAsk_(userId, vendor, date) {
+  let ids = []; try { ids = JSON.parse(CacheService.getScriptCache().get('lxph:' + userId) || '[]'); } catch (e) {}
+  if (!ids.length) return [lxText_('請先傳銷貨單的照片，再選「🛒 另外叫的銷貨單」。（照片只留 30 分鐘，存過的要重傳）')];
+  const no = { label: '❌ 取消', data: 'lxp=x', show: '取消' }, td = today_();
+  vendor = String(vendor || '').replace(/\s+/g, ' ').trim().slice(0, 30);
+  if (!vendor) {
+    const vs = ['A菜商', 'B肉商', 'C蛋商', 'D海鮮', 'E中餐乾貨', 'E烘焙乾貨', 'F飲調', 'G統清'];
+    if (ss_().getSheetByName('銷貨單紀錄')) readTable_('銷貨單紀錄', ['驗收編號', '廠商']).rows.slice().reverse().forEach(function (r) {   // 以前開過臨時單的店，最近的 3 家
+      const v = String(r['廠商'] || '').trim(); if (/^S\d{8}-/.test(String(r['驗收編號'])) && v && vs.indexOf(v) < 0 && vs.length < 11) vs.push(v);
+    });
+    return [lxText_('🛒 另外叫的，是哪一家？\n按鈕沒有的店，直接打「另外叫 店名」，例如：另外叫 全聯', vs.map(function (v) { return { label: v, data: 'lxp=ex&v=' + encodeURIComponent(v), show: '另外叫：' + v }; }).concat([no]))];
+  }
+  const d = parseDate_(date), V = 'lxp=ex&v=' + encodeURIComponent(vendor);
+  if (!d || d > td) return [lxText_('📅 ' + vendor + '：單子上的日期是哪一天？' + (d ? '\n（還沒到的日期不能選）' : ''), [0, 1, 2, 3, 4, 5, 6].map(function (k) {
+    const x = addDays_(td, -k); return { label: (k < 3 ? ['今天 ', '昨天 ', '前天 '][k] : '') + shortDateTw_(x), data: V + '&d=' + dateStr_(x), show: vendor + ' ' + shortDateTw_(x) };
+  }).concat([{ label: '📅 選別天', data: V, pick: dateStr_(td), max: dateStr_(td) }, { label: '◀ 重選哪一家', data: 'lxp=ex', show: '重選哪一家' }, no]))];
+  const ds = dateStr_(d), folder = lxWeekFolder_(lxMonday_(ds)), urls = lxFetchPhotos_(ids, folder, ds + ' ' + vendor + ' 臨時銷貨單 ');
+  CacheService.getScriptCache().remove('lxph:' + userId);
+  if (!urls.length) return [lxText_('照片下載失敗（LINE 的照片可能過期了），請再傳一次。')];
+  // 同一家同一天已經有一張還沒填金額的：照片加進去，不重複開
+  const old = ss_().getSheetByName('銷貨單紀錄') ? readTable_('銷貨單紀錄', ['驗收編號']).rows.filter(function (r) {
+    return String(r['驗收編號']).indexOf('S' + ds.replace(/-/g, '') + '-') === 0 && String(r['廠商'] || '').trim() === vendor && !(Number(r['銷貨單金額']) > 0);
+  })[0] : null;
+  const id = old ? String(old['驗收編號']).trim() : 'S' + ds.replace(/-/g, '') + '-' + vendor + '-' + Utilities.formatDate(new Date(), tz_(), 'HHmmss');
+  lxSlipPhotoPut_(userId, { id: id, mon: ds, vendor: vendor, group: '' }, urls);
+  return [lxText_('✅ 已' + (old ? '加到' : '開') + '一張臨時銷貨單：' + vendor + '，' + shortDateTw_(d) + '，' + urls.length + ' 張照片。\n到驗收網「💰 銷貨單」，選 ' + shortDateTw_(parseDate_(lxMonday_(ds))) + ' 那一週，打開有「臨時」標籤的「' + vendor + '」，填好金額再按「💾 儲存銷貨單」。')];
+}
+/** 管理者打「另外叫 全聯」：選單沒有的店 */
+function lxExtraText_(t, userId, account) {
+  const m = t.match(/^(?:🛒\s*)?另外叫(?:的|料)?(?:\s+|[:：]\s*)(\S[\s\S]*)$/);
+  return m && account && isAdmin_(account) ? lxExtraAsk_(userId, m[1], '') : null;
+}
+/** 從 LINE 下載照片存到資料夾，回傳網址 */
+function lxFetchPhotos_(ids, folder, name) {
+  const lineToken = PropertiesService.getScriptProperties().getProperty('LINE_TOKEN'), urls = [];
   ids.forEach(function (mid, i) {
     try {
       const res = UrlFetchApp.fetch('https://api-data.line.me/v2/bot/message/' + encodeURIComponent(mid) + '/content', { muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + lineToken } });
       if (res.getResponseCode() !== 200) return;
       const blob = res.getBlob(), ext = /png/.test(blob.getContentType() || '') ? 'png' : 'jpg';
-      blob.setName(b.mon + ' ' + b.vendor + ' 銷貨單 ' + Utilities.formatDate(new Date(), tz_(), 'HHmmss') + (i ? '-' + (i + 1) : '') + '.' + ext);
+      blob.setName(name + Utilities.formatDate(new Date(), tz_(), 'HHmmss') + (i ? '-' + (i + 1) : '') + '.' + ext);
       urls.push(folder.createFile(blob).getUrl());
-    } catch (e) { console.error('lxSlipSave_ ' + e.message); }
+    } catch (e) { console.error('lxFetchPhotos_ ' + e.message); }
   });
-  cache.remove(key);
-  if (!urls.length) return '照片下載失敗（LINE 的照片可能過期了），請再傳一次。';
+  return urls;
+}
+/** 照片加到「銷貨單紀錄」那一筆（沒有就新增一筆）；b＝{ id, mon 送貨日期（起）, vendor, group } */
+function lxSlipPhotoPut_(userId, b, urls) {
   const H = ['驗收編號', '送貨日期（起）', '廠商', '送貨組別', '銷貨單照片', '銷貨單金額', '銷貨單合計', '備註', '更新時間', '更新人'];
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
@@ -10223,7 +10277,19 @@ function lxSlipSave_(userId, id) {
     } else appendRows_('銷貨單紀錄', [{ '驗收編號': b.id, '送貨日期（起）': b.mon, '廠商': b.vendor, '送貨組別': b.group, '銷貨單照片': urls.join('\n'), '更新時間': new Date(), '更新人': who }]);
   } finally { lock.releaseLock(); }
   logError_(lineAccountOf_(userId), 'LINE 傳照片', '操作紀錄', urls.length + ' 張銷貨單 → ' + b.id, 'LINE');
-  return '✅ 已放 ' + urls.length + ' 張銷貨單照片到驗收網：' + b.label + '。\n到驗收網「💰 銷貨單」，選 ' + shortDateTw_(parseDate_(b.wk)) + ' 那一週，打開「' + b.vendor + '」（' + (/生涯$/.test(b.group) ? b.group : b.group.charAt(0) === '三' ? '星期二進貨' : '星期五進貨') + '），按「🔎 自動讀銷貨單」或「🤖 AI 讀取」讀金額，再按「💾 儲存銷貨單」。';
+}
+/** 從 LINE 下載照片 → 存到那週的雲端資料夾 → 加到「銷貨單紀錄」那一筆的銷貨單照片（驗收網「💰 銷貨單」看得到） */
+function lxSlipSave_(userId, id, early) {
+  const cache = CacheService.getScriptCache(), key = 'lxph:' + userId;
+  let ids = []; try { ids = JSON.parse(cache.get(key) || '[]'); } catch (e) {}
+  if (!ids.length) return '找不到剛才的照片（超過 30 分鐘或已經存過了），請再傳一次。';
+  const b = lxSlipBatches_(true).filter(function (x) { return x.id === id; })[0];
+  if (!b) return '找不到這一家的叫貨紀錄，照片還留著，請再傳一張照片重新選。';
+  const urls = lxFetchPhotos_(ids, lxWeekFolder_(b.mon), b.mon + ' ' + b.vendor + ' 銷貨單 ');
+  cache.remove(key);
+  if (!urls.length) return '照片下載失敗（LINE 的照片可能過期了），請再傳一次。';
+  lxSlipPhotoPut_(userId, b, urls);
+  return '✅ 已放 ' + urls.length + ' 張銷貨單照片到驗收網：' + (early ? b.label.replace(/送到$/, '進貨的那張') : b.label) + '。\n到驗收網「💰 銷貨單」，選 ' + shortDateTw_(parseDate_(b.wk)) + ' 那一週，打開「' + b.vendor + '」（' + (/生涯$/.test(b.group) ? b.group : b.group.charAt(0) === '三' ? '星期二進貨' : '星期五進貨') + '），按「🔎 自動讀銷貨單」或「🤖 AI 讀取」讀金額，再按「💾 儲存銷貨單」。' + (early ? '\n日期照單子上的填就好；跳出黃色提醒時，按「✓ 是這張」。' : '');
 }
 function lxWeekFolder_(week) {
   const P = PropertiesService.getScriptProperties();
