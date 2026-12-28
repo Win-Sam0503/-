@@ -9949,18 +9949,18 @@ function lxPostback_(ev, userId) {
     return true;
   }
   if (p.lxp === 'sl') {   // 📄 銷貨單照片 → 一定先選哪一週（星期一常常在傳上一週的）→ 再選哪一家
-    const B = lxSlipBatches_(), W = lxSlipWeeks_().filter(function (w) { return B.some(function (b) { return b.mon === w.mon; }); });
+    const B = lxSlipBatches_(), W = lxSlipWeeks_().filter(function (w) { return B.some(function (b) { return b.wk === w.mon; }); });
     if (!B.length) { lineReply_(ev.replyToken, '最近 4 週都沒有叫貨紀錄，找不到要放的銷貨單。照片還留著 30 分鐘。'); return true; }
     if (!p.w) {
-      lineReplyMsgs_(ev.replyToken, [lxText_('📅 這張是哪一週的銷貨單？\n（看銷貨單上的送貨日期）', W.map(function (w) {
+      lineReplyMsgs_(ev.replyToken, [lxText_('📅 銷貨單上的日期是哪一週？\n（看單子上印的「日期」，不是上課那天）', W.map(function (w) {
         return { label: w.label.slice(0, 20), data: 'lxp=sl&w=' + w.mon, show: '銷貨單：' + w.label };
       }).concat([{ label: '❌ 取消', data: 'lxp=x', show: '取消' }]))]);
       return true;
     }
-    const wk = W.filter(function (w) { return w.mon === p.w; })[0], V = B.filter(function (b) { return b.mon === p.w; });
+    const wk = W.filter(function (w) { return w.mon === p.w; })[0], V = B.filter(function (b) { return b.wk === p.w; });
     if (!wk) { lineReply_(ev.replyToken, '找不到那一週的叫貨紀錄，照片還留著，請再傳一張照片重新選。'); return true; }
-    lineReplyMsgs_(ev.replyToken, [lxText_('📄 ' + wk.label + '，放到哪一家？（後面是到貨日期）', V.slice(0, 12).map(function (b) {
-      const nm = b.vendor + (b.group ? ' ' + b.group : ''), ds = b.days.map(function (d) { return Number(d.slice(5, 7)) + '/' + Number(d.slice(8)); }).join('、');
+    lineReplyMsgs_(ev.replyToken, [lxText_('📄 ' + wk.label + '，放到哪一家？\n（後面是送到的日子，選跟單子日期最近的）', V.slice(0, 12).map(function (b) {
+      const nm = b.vendor + (/生涯$/.test(b.group) ? ' ' + b.group : ''), ds = b.days.map(function (d) { return shortDateTw_(parseDate_(d)); }).join('、');
       return { label: (nm + ' ' + ds).length <= 20 ? nm + ' ' + ds : nm.slice(0, 20), data: 'lxp=ss&id=' + encodeURIComponent(b.id), show: '銷貨單：' + b.label };
     }).concat(V.length > 11 ? [] : [{ label: '📅 重選哪一週', data: 'lxp=sl', show: '重選哪一週' }], [{ label: '❌ 取消', data: 'lxp=x', show: '取消' }]))]);
     return true;
@@ -10016,21 +10016,31 @@ function lxSlipWeeks_() {
   const td = today_(), mon = addDays_(td, -((td.getDay() + 6) % 7)), md = function (d) { return (d.getMonth() + 1) + '/' + d.getDate(); };
   return ['這週', '上週', '上上週', '3 週前'].map(function (n, k) { const m = addDays_(mon, -7 * k); return { mon: dateStr_(m), label: n + ' ' + md(m) + '～' + md(addDays_(m, 4)) }; });
 }
-/** 最近 4 週有叫貨的廠商（跟驗收網一樣：一家廠商一個送貨組別一筆，驗收編號＝R＋那週星期一＋廠商＋組別） */
+/**
+ * 最近 4 週「送到」的叫貨單（驗收編號跟驗收網一樣：R＋上課那週星期一＋廠商＋組別）。
+ * 週別照送到的日子（＝銷貨單上的日期），跟驗收網「💰 銷貨單」的分週一樣，不是上課那週：
+ *   一二組、一週一次的（蛋、乾貨、飲調、統清）＝前一週星期五送、下週上課用；三四五組＝那週星期二送；生涯實作照叫貨紀錄的日期
+ */
 function lxSlipBatches_() {
-  const W = lxSlipWeeks_(), f = W[W.length - 1].mon, t = dateStr_(addDays_(parseDate_(W[0].mon), 6)), out = {};
+  const W = lxSlipWeeks_(), f = W[W.length - 1].mon, t = dateStr_(addDays_(parseDate_(W[0].mon), 13)), out = {};
   readTable_(SHEET.purchase, ['送貨日期', '廠商']).rows.forEach(function (x) {
     const d = purchaseDate_(x['送貨日期']);
     if (!/^\d{4}-/.test(d) || d < f || d > t || String(x['狀態'] || '').trim() === '草稿') return;
     const vg = rcvVendor_(String(x['廠商'] || '').trim(), String(x['送貨組別'] || '').trim()), v = vg[0], g = vg[1];
     if (!v) return;
-    const pd = parseDate_(d), m = dateStr_(addDays_(pd, -((pd.getDay() + 6) % 7))), id = 'R' + m.replace(/-/g, '') + '-' + v + (g ? '-' + g : ''), w = W.filter(function (a) { return a.mon === m; })[0];
-    if (!out[id]) out[id] = { id: id, mon: m, vendor: v, group: g, days: [], label: v + (g ? ' ' + g : '') + '（' + w.label + '）' };
-    if (out[id].days.indexOf(d) < 0) out[id].days.push(d);
+    const m = lxMonday_(d), id = 'R' + m.replace(/-/g, '') + '-' + v + (g ? '-' + g : '');
+    if (!out[id]) out[id] = { id: id, mon: m, vendor: v, group: g, days: [] };
+    const got = /生涯$/.test(g) ? d : dateStr_(addDays_(parseDate_(m), g.charAt(0) === '三' ? 1 : -3));
+    if (out[id].days.indexOf(got) < 0) out[id].days.push(got);
   });
-  Object.keys(out).forEach(function (k) { out[k].days.sort(); });
-  return Object.keys(out).map(function (k) { return out[k]; }).sort(function (a, b) { return b.mon.localeCompare(a.mon) || a.vendor.localeCompare(b.vendor) || a.group.localeCompare(b.group); });
+  return Object.keys(out).map(function (k) {
+    const b = out[k]; b.days.sort(); b.wk = lxMonday_(b.days[0]);
+    b.label = b.vendor + (/生涯$/.test(b.group) ? ' ' + b.group : '') + '，' + b.days.map(function (d) { return shortDateTw_(parseDate_(d)); }).join('、') + '送到';
+    return b;
+  }).filter(function (b) { return W.some(function (w) { return w.mon === b.wk; }); })
+    .sort(function (a, b) { return b.wk.localeCompare(a.wk) || a.vendor.localeCompare(b.vendor) || a.days[0].localeCompare(b.days[0]); });
 }
+function lxMonday_(ds) { const d = parseDate_(ds); return dateStr_(addDays_(d, -((d.getDay() + 6) % 7))); }
 /** 從 LINE 下載照片 → 存到那週的雲端資料夾 → 加到「銷貨單紀錄」那一筆的銷貨單照片（驗收網「💰 銷貨單」看得到） */
 function lxSlipSave_(userId, id) {
   const cache = CacheService.getScriptCache(), key = 'lxph:' + userId;
@@ -10065,7 +10075,7 @@ function lxSlipSave_(userId, id) {
     } else appendRows_('銷貨單紀錄', [{ '驗收編號': b.id, '送貨日期（起）': b.mon, '廠商': b.vendor, '送貨組別': b.group, '銷貨單照片': urls.join('\n'), '更新時間': new Date(), '更新人': who }]);
   } finally { lock.releaseLock(); }
   logError_(lineAccountOf_(userId), 'LINE 傳照片', '操作紀錄', urls.length + ' 張銷貨單 → ' + b.id, 'LINE');
-  return '✅ 已放 ' + urls.length + ' 張銷貨單照片到驗收網：' + b.label + '。\n到驗收網「💰 銷貨單」，日期選那一週，打開「' + b.vendor + (b.group ? '（' + b.group + '）' : '') + '」，按「🔎 自動讀銷貨單」或「🤖 AI 讀取」讀金額，再按「💾 儲存銷貨單」。';
+  return '✅ 已放 ' + urls.length + ' 張銷貨單照片到驗收網：' + b.label + '。\n到驗收網「💰 銷貨單」，選 ' + shortDateTw_(parseDate_(b.wk)) + ' 那一週，打開「' + b.vendor + '」（' + (/生涯$/.test(b.group) ? b.group : b.group.charAt(0) === '三' ? '星期二進貨' : '星期五進貨') + '），按「🔎 自動讀銷貨單」或「🤖 AI 讀取」讀金額，再按「💾 儲存銷貨單」。';
 }
 function lxWeekFolder_(week) {
   const P = PropertiesService.getScriptProperties();
