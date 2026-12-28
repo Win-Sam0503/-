@@ -295,7 +295,7 @@
   #gmMsg.hidden { display: none; }
   /* 🏆 老師成就 */
   .ac-sum { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; margin: 6px 0; }
-  .ac-sum div { background: var(--bg); border-radius: 10px; padding: 8px 10px; } .ac-sum b { display: block; font-size: 22px; } .ac-sum span { font-size: 13px; color: var(--muted); }
+  .ac-sum div { background: #f3f4f6; border-radius: 10px; padding: 8px 10px; } .ac-sum b { display: block; font-size: 22px; } .ac-sum span { font-size: 13px; color: var(--muted); }
   .ac-table td { vertical-align: top; padding: 6px; border-top: 1px solid var(--line); } .ac-table th { text-align: left; padding: 6px; }
   .ac-bar { height: 6px; border-radius: 3px; background: #eee; overflow: hidden; margin: 3px 0; min-width: 120px; } .ac-bar i { display: block; height: 100%; background: #d4a72c; }
   .ac-games { display: flex; flex-wrap: wrap; gap: 3px; max-width: 260px; } .ac-games span { font-size: 12px; padding: 1px 6px; border-radius: 999px; background: #f1f5f9; color: #64748b; white-space: nowrap; }
@@ -839,6 +839,7 @@
   .hol-list div { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--line); }
   .slesson .src { display: inline-block; font-size: 11px; padding: 0 5px; border-radius: 6px; background: #e0eaff; color: #3538cd; margin-right: 3px; }
   .grid-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin: 8px 0; font-size: 14px; }
+  @media screen { .grid-legend { width: fit-content; max-width: 100%; padding: 6px 12px; border-radius: 10px; background: #fff; color: #1f2937; } }   /* 節慶版背景是深色，沒有白底會看不到字 */
   .grid-legend i { display: inline-block; width: 14px; height: 14px; border-radius: 4px; vertical-align: -2px; margin-right: 4px; border: 1px solid; }
   .grid-print-head { display: none; }
   @page gridland { size: A4 landscape; margin: 14mm 8mm 8mm; @top-right { content: '第 ' counter(page) ' 頁／共 ' counter(pages) ' 頁'; font-size: 9pt; color: #555; vertical-align: middle; padding-top: 3mm; } }

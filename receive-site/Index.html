@@ -185,6 +185,7 @@
   #watermark { position: fixed; inset: 0; pointer-events: none; z-index: 40; background-repeat: repeat; will-change: transform; transform: translateZ(0); contain: strict; }
   @media print { #watermark, .copyright { display: none !important; } }
   table { width: 100%; border-collapse: collapse; } th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid #eaecf0; vertical-align: top; }
+  @media (max-width: 600px) { .is-t, .is-t tbody, .is-t tr, .is-t td { display: block; } .is-t tr > td:first-child { border-bottom: 0; padding-bottom: 0; } }   /* 手機：問題一行、處理備註在下面，字才不會擠成一直排 */
   .slipt input { width: 100%; min-width: 56px; padding: 6px; font: inherit; font-size: 16px; }
   .slipt td.w1 { width: 72px; } .slipt td.w2 { width: 90px; }
   .slipt .sn { font-size: 13px; }
@@ -5718,7 +5719,7 @@
           (h.group ? ' <span class="muted">' + esc(gName(h.group)) + '</span>' : '') + '<div class="muted small">' + esc(h.from ? md(h.from) + '～' + md(h.to) : '') + '・驗收 ' + esc(h.time) +
           (h.photos.length ? '・' + h.photos.map(function (u, i) { return '<a href="' + esc(u) + '" target="_blank">銷貨單' + (h.photos.length > 1 ? i + 1 : '') + '</a>'; }).join(' ') : '') + '</div></div>' +
           '<button type="button" class="btn ghost small" data-copy="' + esc(id) + '">📋 複製給廠商</button></div>' +
-          '<table><tbody>' + g.map(function (x) {
+          '<table class="is-t"><tbody>' + g.map(function (x) {
             return '<tr><td>' + esc(issueLine(x)) + (x.itemPhotos && x.itemPhotos.length ? ' ' + x.itemPhotos.map(function (u, i) { return '<a href="' + esc(u) + '" target="_blank" class="small">📷' + (i + 1) + '</a>'; }).join(' ') : '') + (x.doneTime ? '<div class="muted small">' + esc(x.state + '・' + x.doneTime + (x.doneNote ? '・' + x.doneNote : '')) + '</div>' : '') + '</td>' +
               '<td style="white-space:nowrap"><input type="text" data-note="' + x.row + '" placeholder="處理備註（選填）" style="width:150px" value="' + esc(x.doneNote) + '"> <select data-row="' + x.row + '">' + r.states.map(function (s) { return '<option' + (s === x.state ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select></td></tr>';
           }).join('') + '</tbody></table></div>';
