@@ -1421,6 +1421,8 @@ function validateOrder_(p, account, isAdmin) {
 
   let onBehalfOf = clean_(p.onBehalfOf, 30);
   if (onBehalfOf === account) onBehalfOf = '';
+  // 🔀 那天停課的課擋下來；換教室的自動改成新教室
+  const room = classMoveCheck_({ useDate: useDate, classTime: classTime, className: className, room: clean_(p.room, 30) }, onBehalfOf || account, isAdmin);
   if (!isAdmin_(account) && isCrew_(account)) {
     if (!onBehalfOf) throw new Error('校隊是幫老師代訂，請在「代訂對象老師」選是哪位老師的課。');
     if (isCrew_(onBehalfOf)) throw new Error('代訂對象要選老師，不能選校隊帳號。');
@@ -1512,7 +1514,7 @@ function validateOrder_(p, account, isAdmin) {
   const rounded = roundUpCountable_(lines);
 
   return {
-    useDate: useDate, dept: dept, classTime: classTime, room: clean_(p.room, 30),
+    useDate: useDate, dept: dept, classTime: classTime, room: room,
     className: className, project: project, onBehalfOf: onBehalfOf, groups: groups, lines: lines, learned: learned, rounded: rounded,
     newUnits: newUnits.filter(function (u) { return lines.some(function (l) { return l.unit === u; }); }),
   };
@@ -3439,6 +3441,133 @@ function adminBatchReturn(token, orderNos, reason) {
     catch (e) { fail.push(no + '：' + e.message); }
   });
   return { done: done, fail: fail };
+}
+
+// =================== 🔀 停課／換教室（選手集訓、借教室…只有某一天的某幾堂） ===================
+const PLAIN_ROOM = '普通教室';   // 換到普通教室＝上理論課：不佔專業教室、不催叫料（老師要訂還是可以訂）
+/** 只改那一天那一堂：[{ d 日期, s 時段, t 老師, c 班級, r 原教室, p 節次, to 新教室（空白＝停課）, w 原因, by }]，存在專案屬性 CLASS_MOVES（課表分頁不動） */
+function classMoves_() {
+  return memo_('classMoves', function () {
+    try { const o = JSON.parse(PropertiesService.getScriptProperties().getProperty('CLASS_MOVES') || '[]'); return Array.isArray(o) ? o : []; } catch (e) { return []; }
+  });
+}
+/** 這堂課（room＝原本的教室）那天有沒有停課／換教室 → 那一筆或 null */
+function classMoveOf_(date, session, teacher, className, room) {
+  const L = classMoves_(); if (!L.length) return null;
+  return L.filter(function (m) { return m.d === date && m.s === session && m.t === teacher && sameClass_(m.c, className) && (boardRoom_(room) || room) === m.r; })[0] || null;
+}
+/** 課的節次 [第幾節, 第幾節]；沒寫就是整個上午 1-4／下午 5-7，晚上 null */
+function lessonSpan_(period, session) {
+  if (session === '晚上') return null;
+  return boardNoticePeriods_(String(period || '').replace(/[\[\]()（）]/g, '')) || (session === '上午' ? [1, 4] : [5, 7]);
+}
+/** 看板：停課、搬走的那幾節顯示原因（例如「集訓」），不要顯示空閒；別班搬進來用的就不算 */
+function classMoveClosed_(from, to) {
+  const L = classMoves_(), cut = function (m) { return m.p ? m.p.split('-').map(Number) : null; };
+  return L.filter(function (m) {
+    const a = cut(m); if (!a || m.d < from || m.d > to || !boardOk_(m.r)) return false;
+    return !L.some(function (n) { const b = cut(n); return n.d === m.d && n.to === m.r && b && a[0] <= b[1] && b[0] <= a[1]; });
+  }).map(function (m) {
+    const a = cut(m);
+    return { mv: true, rooms: [m.r], from: m.d, until: m.d, word: m.w.slice(0, 4), text: '', periods: m.p, pa: a[0], pb: a[1], t0: BOARD_PERIODS[a[0]][0], t1: BOARD_PERIODS[a[1]][1] };
+  });
+}
+/** 老師送料單時：停課的擋下來；換教室的自動改成新教室。o 要有 useDate（Date）、classTime、className、room；回傳教室 */
+function classMoveCheck_(o, teacher, isAdmin) {
+  const ds = dateStr_(o.useDate), ses = sessionOf_(o.classTime), rm = boardRoom_(o.room) || o.room;
+  const L = classMoves_().filter(function (m) { return m.d === ds && m.s === ses && m.t === teacher; });
+  const mv = L.filter(function (m) { return m.to && (sameClass_(m.c, o.className) || rm === m.r); })[0];
+  if (mv) return !rm || rm === mv.r ? mv.to : o.room;
+  const st = L.filter(function (m) { return !m.to && sameClass_(m.c, o.className); })[0];
+  if (st && !isAdmin) throw new Error(shortDateTw_(o.useDate) + ' ' + ses + '「' + st.c + '」' + st.w + '停課，這堂課不用叫料。有問題請問管理者。');
+  return o.room;
+}
+
+/** 管理者：from～to 每一堂課（原本的教室）、現在的設定、對得到的料單 */
+function adminMovesLoad(token, from, to) {
+  auth_(token, true);
+  fastReads_();
+  const f = parseDate_(from), t = parseDate_(to || from);
+  if (!f || !t) throw new Error('請選日期。');
+  if (t < f) throw new Error('結束日期不能比開始日期早。');
+  if ((t - f) / 864e5 > 13) throw new Error('一次最多選兩個星期。');
+  const st = lessonStatusMaps_(f, t), seen = {}, out = [];
+  lessonsBetween_(f, t, null).forEach(function (x) {
+    if (holidayOf_(x.date)) return;
+    const r0 = x.roomFrom || x.room, r = boardRoom_(r0) || r0, k = [x.date, x.session, x.teacher, x.className, r].join('|');
+    if (!r || seen[k]) return; seen[k] = 1;
+    const m = classMoveOf_(x.date, x.session, x.teacher, x.className, r), sp = lessonSpan_(x.period, x.session), mine = classTokens_(x.className);
+    out.push({ d: x.date, s: x.session, t: x.teacher, c: String(x.className || ''), co: x.course || '', r: r, p: sp ? sp[0] + '-' + sp[1] : '', src: x.source,
+      act: m ? (m.to ? 'move' : 'stop') : '', to: m ? m.to : '', w: m ? m.w : '',
+      orders: st.list.filter(function (o) { return o.teacher === x.teacher && o.date === x.date && o.session === x.session && (sameClass_(o.className, x.className) || boardRoom_(o.room) === r); }).map(function (o) {
+        const tk = classTokens_(o.className);
+        return { no: o.orderNo, proj: o.project, cls: o.className, room: o.room, status: o.status, multi: mine.length > 0 && tk.some(function (c) { return mine.indexOf(c) < 0; }) };
+      }) });
+  });
+  out.sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : SESSIONS.indexOf(a.s) - SESSIONS.indexOf(b.s) || BOARD_ROOM_ORDER.indexOf(a.r) - BOARD_ROOM_ORDER.indexOf(b.r); });
+  return { from: dateStr_(f), to: dateStr_(t), list: out, rooms: BOARD_ROOM_ORDER.concat([PLAIN_ROOM]) };
+}
+/** 管理者：存停課／換教室。list = [{ d, s, t, c, r, act: 'stop'|'move'|'', to }]（只送有改的）；停課的料單退掉、換教室的料單改教室；act 空白＝改回照常 */
+function adminMovesSave(token, list, why, from, to) {
+  const admin = auth_(token, true);
+  why = clean_(why, 10) || '停課';
+  why = why.replace(/停課$/, '') || '臨時';
+  const now = {}; adminMovesLoad(token, from, to).list.forEach(function (x) { now[[x.d, x.s, x.t, x.c, x.r].join('|')] = x; });
+  const jobs = (Array.isArray(list) ? list : []).slice(0, 80).map(function (a) {
+    const x = now[[a.d, a.s, a.t, a.c, a.r].join('|')];
+    if (!x) throw new Error('課表剛剛有變動（' + a.d + ' ' + a.c + '），請重新列出再試一次。');
+    if (a.act === 'move' && ((BOARD_ROOM_ORDER.indexOf(a.to) < 0 && a.to !== PLAIN_ROOM) || a.to === x.r)) throw new Error(x.d + ' ' + x.c + ' 請選要換到哪一間教室。');
+    return { x: x, act: a.act === 'stop' || a.act === 'move' ? a.act : '', to: a.act === 'move' ? a.to : '' };
+  });
+  if (!jobs.length) throw new Error('沒有要改的課。');
+  const lock = scriptLock_();
+  lock.waitLock(20000);
+  try {
+    memoClear_();
+    const old = dateStr_(addDays_(today_(), -45));
+    let L = classMoves_().filter(function (m) { return m.d >= old && !jobs.some(function (j) { const x = j.x; return m.d === x.d && m.s === x.s && m.t === x.t && m.c === x.c && m.r === x.r; }); });
+    jobs.forEach(function (j) { const x = j.x; if (j.act) L.push({ d: x.d, s: x.s, t: x.t, c: x.c, r: x.r, p: x.p, to: j.to, w: why, by: admin }); });
+    L.sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : 0; });
+    const js = JSON.stringify(L);
+    if (Utilities.newBlob(js).getBytes().length > 8800) throw new Error('停課／換教室的紀錄太多了，請先把用不到的改回「照常」。');
+    PropertiesService.getScriptProperties().setProperty('CLASS_MOVES', js);
+    memoClear_();
+  } finally { lock.releaseLock(); }
+  const res = { returned: [], moved: [], call: [], multi: [], fail: [] };
+  jobs.forEach(function (j) {
+    const x = j.x, nm = shortDateTw_(parseDate_(x.d)) + x.s + ' ' + x.c;
+    if (x.act === 'stop' && j.act !== 'stop') try { classMoveUnskip_(x, admin); } catch (e) { res.fail.push(nm + '：' + e.message); }
+    x.orders.forEach(function (o) {
+      const lab = nm + '「' + o.proj + '」';
+      try {
+        if (j.act === 'stop') {
+          if (o.multi) { res.multi.push(lab + '（' + o.cls + '）'); return; }
+          adminReturnOrder(token, o.no, why + '停課', false, true);
+          res.returned.push(lab);
+          if (o.status === '已叫貨') res.call.push(lab);
+        } else {
+          const want = j.act === 'move' ? j.to : x.act === 'move' ? x.r : '';
+          if (!want || boardRoom_(o.room) === want || (j.act === 'move' && o.multi)) { if (want && o.multi) res.multi.push(lab + '（' + o.cls + '）'); return; }
+          adminUpdateOrder(token, o.no, [], { room: want }, why + (j.act ? '換教室' : '取消，改回原教室'), false);
+          res.moved.push(lab + ' → ' + want);
+        }
+      } catch (e) { res.fail.push(lab + '：' + e.message); }
+    });
+  });
+  memoClear_();
+  return { done: res, data: adminMovesLoad(token, from, to) };
+}
+/** 停課改回照常：停課退單時自動標的「不用訂貨」拿掉（老師自己標的不動） */
+function classMoveUnskip_(x) {
+  const sh = ss_().getSheetByName(SHEET.skips); if (!sh || sh.getLastRow() < 2) return;
+  const lock = scriptLock_(); lock.waitLock(20000);
+  try {
+    const hit = readTable_(SHEET.skips, ['老師', '日期', '時段']).rows.filter(function (r) {
+      const d = toDate_(r['日期']);
+      return d && dateStr_(d) === x.d && String(r['老師']).trim() === x.t && String(r['時段']).trim() === x.s && String(r['備註'] || '').trim() === '不用訂貨原因：' + x.w + '停課（退單）';
+    });
+    if (hit.length) deleteRows_(sh, hit.map(function (r) { return r._row; }));
+  } finally { lock.releaseLock(); }
 }
 
 /** 實到只打數字的：補上應到的單位（應到 1 斤、實到 0.5 → 0.5 斤） */
@@ -8475,6 +8604,11 @@ function lessonsBetween_(from, to, teacher) {
       }
     });
   }
+  if (classMoves_().length) out.forEach(function (x) {   // 🔀 只有那天停課／換教室的課
+    const m = classMoveOf_(x.date, x.session, x.teacher, x.className, x.room); if (!m) return;
+    x.moveWhy = m.w; x.roomFrom = x.room;
+    if (m.to) { x.moved = true; x.room = m.to; } else x.stopped = true;
+  });
   return out;
 }
 
@@ -8524,6 +8658,8 @@ function lessonsWithStatus_(from, to, teacher, st0) {
     }
     if (x.status === 'skipped' && typeof skip[k] === 'string') x.skipNote = skip[k];
     if (nw) { x.skipNote = '不用叫料的課（' + nw + '）'; x.autoSkip = true; }
+    if (x.stopped && x.status === 'todo') { x.status = 'skipped'; x.autoSkip = x.moveWhy + '停課'; x.skipNote = x.moveWhy + '停課，不用叫料'; }   // 🔀 停課
+    if (x.moved && x.room === PLAIN_ROOM && x.status === 'todo') { x.status = 'skipped'; x.autoSkip = '改在普通教室'; x.skipNote = '改在普通教室上課，不用叫料'; }
     if (x.status === 'todo') {   // 🔧 看板公告停課（評鑑、維修…）的課：不用叫料
       const cl = boardClosedLesson_(x, cls);
       if (cl) { const w = /停課/.test(cl.word) ? cl.word : cl.word + '停課'; x.status = 'skipped'; x.skipNote = w + '，不用叫料' + (cl.text ? '（' + cl.text.slice(0, 40) + '）' : ''); x.autoSkip = w; x.closed = w; }
@@ -9033,12 +9169,16 @@ function adminGetSchedule0_(token, weekOf) {
     x.marked = !!r.marked;
     x.holiday = r.holiday || '';
     x.date = dates[i];
+    const mv = classMoveOf_(dates[i], x.session, x.teacher, x.className, x.room);   // 🔀 這週停課／換教室（課表本身不動）
+    if (mv) { x.mvTo = mv.to; x.mvWhy = mv.w; if ((!mv.to || mv.to === PLAIN_ROOM) && x.status === 'todo') { x.status = 'skipped'; x.autoSkip = mv.to ? '改在普通教室' : mv.w + '停課'; } }
   });
   out.extras = lessonsBetween_(mon, fri, null).filter(function (x) { return x.source !== '課表'; }).map(function (x) {
     const r = status(x.teacher, x.date, x.session, x.course, x.room);
+    if (x.stopped && r.status === 'todo') { r.status = 'skipped'; r.autoSkip = x.moveWhy + '停課'; }
+    if (x.moved && x.room === PLAIN_ROOM && r.status === 'todo') { r.status = 'skipped'; r.autoSkip = '改在普通教室'; }
     return { source: x.source, autoSkip: r.autoSkip || '', teacher: x.teacher, weekday: '一二三四五'.charAt(dates.indexOf(x.date)), session: x.session, course: x.course,
       className: x.className, room: x.room, status: r.status, orders: r.orders || [], noAccount: !!x.teacher && !accounts[x.teacher],
-      manual: r.manual || null, marked: !!r.marked, date: x.date, holiday: r.holiday || '',
+      manual: r.manual || null, marked: !!r.marked, date: x.date, holiday: r.holiday || '', mvTo: x.moved ? x.room : '', mvWhy: x.moveWhy || '', mvFrom: x.roomFrom || '',
       kind: x.source === '自訂' && x.session === '晚上' ? '夜間部' : '日間部' };
   });
   out.week = { from: dates[0], to: dates[4], dates: dates, holidays: dates.map(holidayOf_) };
@@ -12781,7 +12921,7 @@ function boardClosed_(from, to) {
       const p = boardNoticePeriods_(x.periods);
       return { rooms: x.rooms, from: x.from, until: x.until, word: x.word || '維修', text: x.text, periods: x.periods,
         pa: p ? p[0] : 0, pb: p ? p[1] : 0, t0: p ? BOARD_PERIODS[p[0]][0] : '', t1: p ? BOARD_PERIODS[p[1]][1] : '' };
-    });
+    }).concat(classMoveClosed_(from, to));
 }
 /** 這堂課（課表／我的課）是不是被看板公告停課（教室、日期、節次有對到）→ 停課那筆或 null。我的課、叫料提醒用：停課的課不用叫料 */
 function boardClosedLesson_(x, cls) {
@@ -12792,6 +12932,7 @@ function boardClosedLesson_(x, cls) {
   let a = m ? Number(m[1]) : one ? Number(one[1]) : 0, b = m ? Number(m[2]) : a;
   if (!(BOARD_PERIODS[a] && BOARD_PERIODS[b])) { a = x.session === '上午' ? 1 : x.session === '下午' ? 5 : 0; b = x.session === '上午' ? 4 : x.session === '下午' ? 7 : 0; }
   return cls.filter(function (c) {
+    if (c.mv) return false;   // 🔀 停課／換教室已經一堂一堂算好了
     if ((c.from && x.date < c.from) || (c.until && x.date > c.until)) return false;
     if (!rooms.some(function (r) { return c.rooms.indexOf(r) >= 0; })) return false;
     if (!c.pa) return true;   // 整天
@@ -13179,7 +13320,8 @@ function boardLessons_(from, to) {
     const dt = parseDate_(x.date), w = dt.getDay();
     if (w === 0 || w === 6) return;
     let room = boardRoom_(x.room);
-    if (x.src !== '訂單') {
+    if (x.stopped && x.src !== '訂單') return;   // 🔀 停課
+    if (x.src !== '訂單' && !x.moved) {
       const g = guess[x.teacher + '|' + '一二三四五'.charAt(w - 1) + '|' + x.session];
       if (g && g !== room) room = g;
     }

@@ -413,6 +413,11 @@
   .qs-c .pick { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; } .qs-c .pick span { flex-basis: 100%; font-weight: 700; color: #b54708; } .qs-c .pick button { flex: 1; }
   #results .fav { flex: none; background: #fbf3df; color: #6d4e05; border: 1px solid #e2c679; border-radius: 999px; font-size: 14px; font-weight: 700; padding: 5px 10px; white-space: nowrap; }
   /* 💬 客服專員（聊聊） */
+    .kh-day{font-weight:800;font-size:17px;margin:14px 0 4px}.kh-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border:1px solid var(--line);border-left:6px solid #98a2b3;border-radius:12px;padding:10px 12px;margin:6px 0;background:#fff;color:#1d2939}
+    .kh-row.stop{border-left-color:#d92d20;background:#fff1f0}.kh-row.move{border-left-color:#12843f;background:#effaf2}.kh-i{flex:1;min-width:210px}.kh-i b{font-size:16px}.kh-i>span{display:block;font-size:14px;color:#475467;margin-top:2px}.kh-i .kh-o{color:#7a2e0e}.kh-i .kh-o b{font-size:14px}.kh-x,.kh-i>.kh-x{color:#b42318;font-weight:700;font-size:14px}
+    .kh-a{display:flex;border:1px solid #98a2b3;border-radius:10px;overflow:hidden}.kh-b{border:0;background:#fff;color:#344054;padding:9px 13px;font-size:15px;min-height:42px;cursor:pointer}.kh-b+.kh-b{border-left:1px solid #98a2b3}.kh-b.on{font-weight:800;color:#fff;background:#475467}.kh-b.on.stop{background:#d92d20}.kh-b.on.move{background:#12843f}
+    .kh-to{flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:14px}.kh-to button{border:1px solid #98a2b3;background:#fff;color:#1d2939;border-radius:9px;padding:6px 10px;min-height:38px;font-size:14px;cursor:pointer}.kh-to button.on{background:#12843f;color:#fff;font-weight:800;border-color:#12843f}.kh-to button.busy:not(.on){color:#98a2b3;background:#f2f4f7}.kh-to small{margin-left:4px;color:inherit}
+    .kh-go{position:sticky;bottom:8px;background:#fff;color:#1d2939;border:2px solid var(--line);border-radius:14px;padding:12px;margin-top:12px;display:flex;flex-direction:column;gap:8px;box-shadow:0 6px 22px #0003}@media (max-width:899px){.kh-go{position:static;margin-bottom:96px}}.kh-ok{border:1px solid #47cd89;background:#f0fdf4;color:#1d2939;border-radius:12px;padding:10px 12px;margin:10px 0;font-size:15px;line-height:1.7}.kh-ok pre{white-space:pre-wrap;font:inherit;background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px;margin:6px 0}
   .cs-fab { position: fixed; left: 12px; bottom: 14px; z-index: 61; display: flex; flex-direction: column; align-items: center; gap: 1px; border: 0; background: none; padding: 0; cursor: pointer; }
   .cs-fab.hidden, .cs-top.hidden, .cs-box.hidden { display: none; }
   .cs-av { position: relative; width: 52px; height: 52px; border-radius: 50%; background: #fff; border: 2px solid #14213d; display: flex; align-items: center; justify-content: center; font-size: 28px; box-shadow: 0 4px 14px rgba(0,0,0,.3); }
@@ -461,7 +466,7 @@
   /* 回覆來了：畫面上面滑下來的橫幅，按了打開對話 */
   .cs-ban { position: fixed; left: 50%; top: calc(10px + env(safe-area-inset-top, 0px)); z-index: 955; transform: translate(-50%, -160%); transition: transform .35s; width: min(440px, calc(100vw - 20px)); display: flex; align-items: center; gap: 10px; text-align: left; background: #fff; color: #1f2a44; border: 0; border-radius: 16px; padding: 11px 14px; box-shadow: 0 10px 34px rgba(0,0,0,.4); cursor: pointer; visibility: hidden; }
   .cs-ban.on { transform: translate(-50%, 0); visibility: visible; } .cs-ban span { font-size: 27px; } .cs-ban div { flex: 1; min-width: 0; font-size: 15px; } .cs-ban b { display: block; font-size: 15px; } .cs-ban p { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .cs-ban em { font-style: normal; font-size: 13px; color: #667085; }
-  #csMsg:empty { display: none; }
+  #csErr:empty { display: none; }
   .unsent-pill { position: fixed; right: 14px; bottom: 16px; z-index: 60; border: 0; border-radius: 999px; padding: 11px 16px; font-size: 15px; font-weight: 700; color: #fff; background: #c2410c; box-shadow: 0 4px 14px rgba(0,0,0,.25); cursor: pointer; animation: unsentIn .4s ease-out; }
   .unsent-pill b { margin-left: 4px; text-decoration: underline; }
   @keyframes unsentIn { from { transform: translateY(30px); opacity: 0; } }
@@ -2264,6 +2269,19 @@
         </div>
         <div id="stMsg"></div><div id="stBox"></div>
       </details>
+      <details class="panel noprint" id="khPanel">
+        <summary style="cursor:pointer"><h2 style="display:inline">🔀 停課／換教室</h2> <span class="muted small">選手集訓、借教室：只有那幾天的某幾堂課，一次改好</span></summary>
+        <div class="tpl-row" style="margin-top:8px">
+          <div><label for="khFrom">從</label><input id="khFrom" type="date"></div>
+          <div><label for="khTo">到</label><input id="khTo" type="date"></div>
+          <div><label for="khWhy">原因</label><input id="khWhy" type="text" value="集訓" maxlength="10" style="width:120px"></div>
+          <button type="button" class="btn secondary small" id="khLoad">📋 列出這幾天的課</button>
+        </div>
+        <details id="khPasteBox" style="margin-top:8px"><summary class="small" style="cursor:pointer;font-weight:700">📄 有現成的表？貼上文字，自動幫你選好</summary>
+          <textarea id="khPaste" rows="5" style="margin-top:6px" placeholder="例如：&#10;1/11（一） 廚一 1-3 311 改中三&#10;1/11（一） 廚二 2-4 309 停課"></textarea>
+          <button type="button" class="btn small" id="khParse">✨ 自動選好</button></details>
+        <div id="khMsg"></div><div id="khBox"></div>
+      </details>
       <details class="panel noprint" id="tsPanel">
         <summary style="cursor:pointer"><h2 style="display:inline">🏅 老師準時排行</h2> <span class="muted small">只有管理者看得到：準時率、連續準時週數、徽章；可以一鍵寫感謝卡</span></summary>
         <div id="tsMsg"></div><div id="tsBox" style="margin-top:8px"></div>
@@ -2576,7 +2594,7 @@
     <div class="cs-h"><span class="cs-av">🧑‍💼</span><div style="flex:1"><b>客服專員</b><div id="csSt"></div></div><button type="button" id="csX" aria-label="關閉">✕</button></div>
     <div id="csPick"></div>
     <div id="csMs" class="cs-ms"></div>
-    <div id="csMsg"></div>
+    <div id="csErr"></div>
     <div id="csQ" class="cs-q"></div>
     <div id="csPv" class="cs-pv hidden"></div>
     <div class="cs-in"><label class="cs-cam" title="附照片">📷<input type="file" id="csFile" accept="image/*"></label><textarea id="csIn" rows="1" maxlength="300" placeholder="打你的問題…"></textarea><button type="button" id="csGo">送出</button></div>
@@ -6181,6 +6199,130 @@
     else window.prompt('請複製：', txt);
   });
   // =================== ☁️ 颱風／停課應變（系統設定） ===================
+  // =================== 🔀 停課／換教室（系統設定） ===================
+  var khX = null, khData = null, khOld = {}, khRoom = '', khOnly = false, khText = '';
+  function khKey(x) { return [x.d, x.s, x.t, x.c, x.r].join('|'); }
+  function khSpan(x) { return x.p ? x.p.split('-').map(Number) : null; }
+  function khChanged(x) { var o = khOld[khKey(x)] || { act: '', to: '' }; return x.act !== o.act || (x.act === 'move' && x.to !== o.to); }
+  function khClash(x, to) {   // 那個時段新教室有沒有別的課（停課、搬走的不算）
+    if (to === '普通教室') return [];   // 普通教室不只一間，不用怕撞
+    var a = khSpan(x);
+    return khData.list.filter(function (y) {
+      if (y === x || y.d !== x.d || y.act === 'stop' || (y.act === 'move' ? y.to : y.r) !== to) return false;
+      var b = khSpan(y); return !a || !b ? y.s === x.s && !a === !b : a[0] <= b[1] && b[0] <= a[1];
+    });
+  }
+  function khSet(r) { khData = r; khOld = {}; r.list.forEach(function (x) { khOld[khKey(x)] = { act: x.act, to: x.to }; }); }
+  function khWhy() { return $('khWhy').value.trim().replace(/停課$/, '') || '臨時'; }
+  function khRender() {
+    if (!khData) { $('khBox').innerHTML = ''; return; }
+    var L = khData.list, cnt = {}, days = {}, n = { stop: 0, move: 0, back: 0, ret: 0, room: 0, call: 0, clash: 0, no: 0 };
+    L.forEach(function (x) { cnt[x.r] = (cnt[x.r] || 0) + 1; });
+    if (khRoom && !cnt[khRoom]) khRoom = '';
+    var show = L.filter(function (x) { return (!khRoom || x.r === khRoom) && (!khOnly || x.act || khChanged(x)); });
+    show.forEach(function (x) { (days[x.d] = days[x.d] || []).push(x); });
+    L.forEach(function (x) {
+      if (x.act === 'move') { if (!x.to) n.no++; else if (khClash(x, x.to).length) n.clash++; }
+      if (!khChanged(x)) return;
+      if (x.act === 'stop') { n.stop++; x.orders.forEach(function (o) { if (!o.multi) { n.ret++; if (o.status === '已叫貨') n.call++; } }); }
+      else if (x.act === 'move') { n.move++; x.orders.forEach(function (o) { if (!o.multi && o.room !== x.to) n.room++; }); }
+      else n.back++;
+    });
+    var chip = function (r, t) { return '<button type="button" class="' + (khRoom === r && !(khOnly && !r) ? 'on' : '') + '" data-cmr="' + esc(r) + '">' + esc(t) + '</button>'; };
+    var h = '<div class="status-chips" style="margin:10px 0 4px">' + chip('', '全部教室') + khData.rooms.filter(function (r) { return cnt[r]; }).map(function (r) { return chip(r, r); }).join('') + '</div>' +
+      '<label class="check small"><input type="checkbox" id="khOnly"' + (khOnly ? ' checked' : '') + '> 只看停課、換教室的課</label>';
+    h += Object.keys(days).sort().map(function (d) {
+      return '<div class="kh-day">' + esc(shortDate(d)) + '</div>' + days[d].map(function (x) {
+        var i = L.indexOf(x), cl = x.act === 'move' && x.to ? khClash(x, x.to) : [];
+        var b = function (a, t) { return '<button type="button" class="kh-b' + (x.act === a ? ' on ' + (a || 'ok') : '') + '" data-cma="' + a + '" data-i="' + i + '">' + t + '</button>'; };
+        return '<div class="kh-row ' + (x.act || '') + '"><div class="kh-i"><b>' + esc(x.r) + '　' + esc(x.c || '（沒寫班級）') + '</b><span>' + esc(x.s + (x.p ? ' ' + x.p.replace('-', '～') + ' 節' : '') + '・' + x.co + '・' + x.t) + '</span>' +
+          x.orders.map(function (o) {
+            var w = x.act === 'stop' ? (o.multi ? '⚠ 這張單還有別班（' + o.cls + '），不會自動退，請自己改' : '→ 會退掉' + (o.status === '已叫貨' ? '，⚠ 已叫貨，要打電話給廠商' : '')) : x.act === 'move' && x.to && o.room !== x.to ? (o.multi ? '⚠ 這張單還有別班，教室請自己改' : '→ 教室改成' + x.to) : '';
+            return '<span class="kh-o">📋 已送料單「' + esc(o.proj) + '」' + (w ? ' <b>' + esc(w) + '</b>' : '') + '</span>';
+          }).join('') +
+          (cl.length ? '<span class="kh-x">⚠ ' + esc(x.to) + '那時候有課：' + esc(cl.map(function (y) { return y.c + ' ' + y.co; }).join('、')) + '</span>' : '') + '</div>' +
+          '<div class="kh-a">' + b('', '照常') + b('stop', '停課') + b('move', '換教室') + '</div>' +
+          (x.act === 'move' && x.to && !x.pick ? '<div class="kh-to"><span>換到</span><button type="button" class="on" data-khp="' + i + '">' + esc(x.to) + '</button><button type="button" data-khp="' + i + '">換別間</button></div>' : x.act === 'move' ? '<div class="kh-to"><span>換到</span>' + khData.rooms.filter(function (r) { return r !== x.r; }).map(function (r) { var busy = khClash(x, r).length; return '<button type="button" class="' + (x.to === r ? 'on' : '') + (busy ? ' busy' : '') + '" data-cmt="' + esc(r) + '" data-i="' + i + '">' + esc(r) + (busy ? '<small>有課</small>' : '') + '</button>'; }).join('') + '</div>' : '') + '</div>';
+      }).join('');
+    }).join('') || '<div class="muted small" style="margin:10px 0">沒有符合的課。</div>';
+    var sum = [n.stop ? '停課 ' + n.stop + ' 堂' : '', n.move ? '換教室 ' + n.move + ' 堂' : '', n.back ? '改回照常 ' + n.back + ' 堂' : '', n.ret ? '退掉料單 ' + n.ret + ' 張' : '', n.room ? '料單改教室 ' + n.room + ' 張' : ''].filter(Boolean);
+    h += '<div class="kh-go">' + (sum.length ? '<b>' + sum.join('、') + '</b>' + (n.clash ? '<div class="kh-x">⚠ 有 ' + n.clash + ' 堂換到的教室那時候有課，請先確認。</div>' : '') + (n.no ? '<div class="kh-x">還有 ' + n.no + ' 堂沒選要換到哪一間。</div>' : '') : '<span class="muted">還沒有改。在上面選「停課」或「換教室」。</span>') +
+      '<button type="button" class="btn" id="khSave"' + (sum.length && !n.no ? '' : ' disabled') + '>✅ 確定，一次改好</button></div>';
+    $('khBox').innerHTML = h; khData.sum = sum; khData.n = n;
+  }
+  function khFetch() {
+    var a = $('khFrom').value, b = $('khTo').value || a;
+    if (!a) { msg('khMsg', 'error', '請選日期。'); return Promise.reject(); }
+    $('khTo').value = b; msg('khMsg', 'info', '讀取課表…'); setBusy($('khLoad'), true, '讀取中…');
+    return call('adminMovesLoad', token, a, b).then(function (r) { khSet(r); msg('khMsg', '', ''); if (!r.list.length) msg('khMsg', 'warn', '這幾天沒有課（可能是放假）。'); khRender(); }, function (e) { msg('khMsg', 'error', e.message); throw e; })
+      .then(function () { setBusy($('khLoad'), false); }, function (e) { setBusy($('khLoad'), false); throw e; });
+  }
+  $('khLoad').addEventListener('click', function () { khOnly = false; khRoom = ''; khFetch().catch(function (e) { if (e) msg('khMsg', 'error', e.message); }); });
+  // 貼上的表：從日期切成一堂一堂，找「教室＋停課／改哪間」，再用老師、班級、節次對課表
+  function khParseText(t) {
+    var RM = '中[一二三]|廚[一二三]|烘[一二]|調[一二]|西餐|餐服[二三四]|迦咖啡|丹日料|普通教室', out = [], now = new Date();
+    t = String(t || '').replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 65248); }).replace(/[–—－~～]/g, '-');
+    t.split(/(?=\d{1,2}\/\d{1,2}\s*[（(][一二三四五][)）])/).forEach(function (p) {
+      var m = p.match(/^(\d{1,2})\/(\d{1,2})\s*[（(][一二三四五][)）]\s*/); if (!m) return;
+      var b = p.slice(m[0].length), r = b.match(new RegExp('^\\s*(' + RM + ')')); if (!r) return;
+      var mv = b.match(new RegExp('(?:改|換)(?:到|成|至)?\\s*(' + RM + ')')), sp = b.match(/(\d)\s*-\s*(\d)/);
+      if (!mv && !/停課/.test(b)) return;
+      var y = now.getFullYear(), mo = Number(m[1]), dt = new Date(y, mo - 1, Number(m[2]));
+      if (dt.getTime() < now.getTime() - 60 * 864e5) dt = new Date(y + 1, mo - 1, Number(m[2]));
+      out.push({ d: isoDate(dt), r: r[1], p: sp ? [Number(sp[1]), Number(sp[2])] : null, act: mv ? 'move' : 'stop', to: mv ? mv[1] : '', text: m[1] + '/' + m[2] + ' ' + b.replace(/\s+/g, ' ').trim().slice(0, 30), raw: b });
+    });
+    return out;
+  }
+  $('khParse').addEventListener('click', function () {
+    var P = khParseText($('khPaste').value), btn = this;
+    if (!P.length) { msg('khMsg', 'error', '看不懂這段文字。每一堂要有日期、教室，還有「停課」或「改中三」，例如：1/11（一） 廚一 1-3 311 改中三'); return; }
+    var ds = P.map(function (x) { return x.d; }).sort(); $('khFrom').value = ds[0]; $('khTo').value = ds[ds.length - 1];
+    setBusy(btn, true, '對課表中…');
+    khFetch().then(function () {
+      var bad = [], ok = 0;
+      P.forEach(function (q) {
+        var c = khData.list.filter(function (x) { return x.d === q.d && x.r === q.r; });
+        var hit = c.filter(function (x) { return x.t && q.raw.indexOf(x.t) >= 0 && (!q.p || !khSpan(x) || khSpan(x)[0] <= q.p[1] && q.p[0] <= khSpan(x)[1]); });
+        if (!hit.length) hit = c.filter(function (x) { return (x.c.match(/\d{2,3}/g) || []).some(function (k) { return new RegExp('(^|\\D)' + k + '(\\D|$)').test(q.raw); }) && (!q.p || !khSpan(x) || khSpan(x)[0] <= q.p[1] && q.p[0] <= khSpan(x)[1]); });
+        if (hit.length !== 1) { bad.push(q.text); return; }
+        hit[0].act = q.act; hit[0].to = q.to; ok++;
+      });
+      khOnly = true; khRoom = ''; khRender();
+      msg('khMsg', bad.length ? 'warn' : 'ok', '選好 ' + ok + ' 堂了，請看一下下面對不對，再按最下面「確定」。' + (bad.length ? '\n⚠ 這幾堂在課表找不到，請自己選：' + bad.join('；') : ''));
+    }).catch(function (e) { if (e) msg('khMsg', 'error', e.message); }).then(function () { setBusy(btn, false); });
+  });
+  function khGroupText() {   // 可以貼到老師群組的文字（不寫老師名字）
+    var S = khData.list.filter(function (x) { return x.act; }), w = khData.w, by = function (a) { return S.filter(function (x) { return x.act === a; }); };
+    var ln = function (x) { return shortDate(x.d) + x.s + ' ' + x.c + ' ' + x.co; };
+    var st = by('stop'), all = by('move'), pl = all.filter(function (x) { return x.to === '普通教室'; }), mv = all.filter(function (x) { return x.to !== '普通教室'; });
+    return '老師們好，' + w + '期間有些課停課或換教室：' + (st.length ? '\n\n🔴 停課（不用叫料，已送的料單系統退掉了）\n' + st.map(function (x) { return '・' + ln(x) + '（' + x.r + '）'; }).join('\n') : '') +
+      (mv.length ? '\n\n🟢 換教室（照常上課、照常叫料）\n' + mv.map(function (x) { return '・' + ln(x) + '：' + x.r + ' → ' + x.to; }).join('\n') : '') +
+      (pl.length ? '\n\n🔵 改在普通教室上課\n' + pl.map(function (x) { return '・' + ln(x) + '（原本' + x.r + '）'; }).join('\n') : '') + '\n\n沒有寫到的課照常上課，謝謝老師！';
+  }
+  $('khBox').addEventListener('change', function (e) { if (e.target.id === 'khOnly') { khOnly = e.target.checked; khRender(); } });
+  $('khBox').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b || !khData) return;
+    if (b.hasAttribute('data-cmr')) { khRoom = b.getAttribute('data-cmr'); khRender(); return; }
+    if (b.id === 'khCopy') { try { navigator.clipboard.writeText(khText); msg('khMsg', 'ok', '已複製，可以貼到 LINE 群組。'); } catch (x) { window.prompt('複製下面的文字：', khText); } return; }
+    var x = khData.list[Number(b.getAttribute('data-i'))];
+    if (b.hasAttribute('data-cma')) { x.act = b.getAttribute('data-cma'); if (x.act !== 'move') x.to = ''; khRender(); return; }
+    if (b.hasAttribute('data-khp')) { khX = khData.list[Number(b.getAttribute('data-khp'))]; khX.pick = true; khRender(); return; }
+    if (b.hasAttribute('data-cmt')) { x.to = b.getAttribute('data-cmt'); x.pick = false; khRender(); return; }
+    if (b.id !== 'khSave') return;
+    var L = khData.list.filter(khChanged).map(function (y) { return { d: y.d, s: y.s, t: y.t, c: y.c, r: y.r, act: y.act, to: y.to }; });
+    if (!safeConfirm('確定嗎？\n\n' + khData.sum.map(function (t) { return '・' + t; }).join('\n') + (khData.n.clash ? '\n\n⚠ 有 ' + khData.n.clash + ' 堂換到的教室那時候有課。' : '') + (khData.n.call ? '\n\n⚠ 有 ' + khData.n.call + ' 張已經叫貨，退單後要打電話給廠商。' : '') + '\n\n不會傳 LINE 給老師。')) return;
+    setBusy(b, true, '處理中…（大約 ' + Math.max(5, (khData.n.ret + khData.n.room) * 3) + ' 秒）');
+    var w = khWhy();
+    call('adminMovesSave', token, L, w, khData.from, khData.to).then(function (r) {
+      var d = r.done, line = function (t, a) { return a.length ? '<div style="margin-top:6px"><b>' + t + '</b><br>' + a.map(function (z) { return '・' + esc(z); }).join('<br>') + '</div>' : ''; };
+      khSet(r.data); khData.w = w; khOnly = true; khRender(); msg('khMsg', d.fail.length ? 'warn' : 'ok', d.fail.length ? '大部分改好了，有幾張沒改成，請看下面。' : '✅ 都改好了！');
+      khText = khData.list.some(function (x) { return x.act; }) ? khGroupText() : '';
+      $('khBox').insertAdjacentHTML('afterbegin', '<div class="kh-ok">' + line('退掉的料單', d.returned) + line('改教室的料單', d.moved) + line('📞 已經叫貨，要打電話給廠商', d.call) + line('⚠ 還有別班，請自己改', d.multi) + line('❌ 沒改成', d.fail) +
+        (khText ? '<div style="margin-top:8px"><b>傳老師群組的文字</b><pre>' + esc(khText) + '</pre><button type="button" class="btn small" id="khCopy">📋 複製文字</button></div>' : '') + '</div>');
+      $('khPanel').scrollIntoView({ block: 'start' });
+    }).catch(function (err) { msg('khMsg', 'error', err.message); setBusy(b, false); });
+  });
+
   var stormPv = null;
   function stormDay(n) { var d = new Date(); d.setDate(d.getDate() + n); return isoDate(d); }
   $('stPreview').addEventListener('click', function () {
@@ -16430,6 +16572,7 @@
             var btns = x.status === 'todo'
               ? '<label class="check lpick"><input type="checkbox" data-lpick> 勾選</label><button type="button" class="btn small" data-lact="order">去訂貨</button>' +
                 '<button type="button" class="btn secondary small" data-lact="orderlast" title="帶入上次同一堂課的材料和實作項目">⚡ 照上次訂</button><button type="button" class="btn ghost small" data-lact="skip">不用訂貨</button>'
+              : x.stopped && x.status === 'skipped' ? ''
               : x.status === 'skipped' && x.autoSkip ? '<button type="button" class="btn ghost small" data-lact="order" title="這種課平常不用叫料；這次需要的話照樣可以訂">這次要訂</button>'
               : x.status === 'skipped' ? '<button type="button" class="btn ghost small" data-lact="unskip">改回要訂貨</button>'
               : (x.orders || []).map(function (o) {
@@ -16443,7 +16586,7 @@
               }).join('');
             return '<tr data-date="' + esc(x.date) + '" data-session="' + esc(x.session) + '" data-course="' + esc(x.course) + '" data-source="' + esc(x.source || '') + '" data-class="' + esc(x.className) + '" data-room="' + esc(x.room) + '">' +
               '<td class="lt-date" style="white-space:nowrap">' + esc(shortDate(x.date)) + ' ' + esc(x.session) + '</td>' +
-              '<td class="lt-course"><b>' + esc(x.course) + '</b><div class="muted small">' + esc([x.className, classSizeText(x.className, x.course) ? '👥 ' + classSizeText(x.className, x.course) : '', x.room].filter(Boolean).join('・')) + (x.source === '自訂' ? ' <span class="badge info">自訂</span>' : x.source === '國技' ? ' <span class="badge warn">國技</span>' : '') + '</div>' +
+              '<td class="lt-course"><b>' + esc(x.course) + '</b><div class="muted small">' + esc([x.className, classSizeText(x.className, x.course) ? '👥 ' + classSizeText(x.className, x.course) : '', x.room].filter(Boolean).join('・')) + (x.source === '自訂' ? ' <span class="badge info">自訂</span>' : x.source === '國技' ? ' <span class="badge warn">國技</span>' : '') + (x.moved ? ' <span class="badge warn">🔀 ' + esc(x.moveWhy) + '換教室（原本' + esc(x.roomFrom) + '）</span>' : '') + '</div>' +
                 (x.orders || []).map(function (o) { return '<div class="small" style="margin-top:2px">📝 <b>' + esc(o.project || '（沒填實作項目）') + '</b> ' + statusBadge(o.status) + '</div>'; }).join('') + '</td>' +
               '<td class="lt-status">' + LESSON_STATUS[x.status] + (x.skipNote ? '<div class="small muted">' + esc(x.skipNote) + '</div>' : '') + (x.holiday ? '<div class="small" style="color:var(--muted)">' + esc(x.holiday) + '</div>' : '') + '</td>' +
               '<td class="lt-act"><div class="actions" style="margin:0;justify-content:flex-end">' + btns + '</div></td></tr>';
@@ -16940,11 +17083,11 @@
       return (gridKind === '夜間部' ? s === '晚上' : s !== '晚上') || kindRows.concat(extras).some(function (x) { return x.session === s; });
     });
     var rooms = [];
-    kindRows.concat(extras).forEach(function (x) { var k = x.room || '（沒填教室）'; if (rooms.indexOf(k) < 0) rooms.push(k); });
+    kindRows.concat(extras).forEach(function (x) { var k = x.mvTo || x.room || '（沒填教室）'; if (rooms.indexOf(k) < 0) rooms.push(k); });
     rooms.sort(roomCompare);
     var cells = {};
     rows.forEach(function (x) {
-      var k = (x.room || '（沒填教室）') + '|' + x.weekday + '|' + x.session;
+      var k = (x.mvTo || x.room || '（沒填教室）') + '|' + x.weekday + '|' + x.session;
       (cells[k] = cells[k] || []).push(x);
     });
     var shortS = { '上午': '上', '下午': '下', '晚上': '晚' };
@@ -16974,6 +17117,7 @@
                 (x.className ? '<span>' + esc(x.className) + '</span> ' : '') + (x.period ? '<span class="muted">' + esc(x.period) + '</span>' : '') +
                 '<div class="t' + (x.noAccount ? ' warn-t' : '') + '"' + (x.noAccount ? ' title="帳號設定沒有這位老師"' : '') + '>' + esc(x.teacher) + (x.noAccount ? ' ⚠' : '') + '</div>' +
                 (schedRange(x) ? '<div class="small">' + esc(schedRange(x)) + '</div>' : '') +
+                (x.mvWhy ? '<div class="small" style="color:#b54708;font-weight:700">🔀 ' + esc(x.mvWhy) + (x.mvTo ? '換教室（原' + esc(x.mvFrom || x.room) + '）' : '停課') + '</div>' : '') +
                 (x.skipped ? '<div class="small">國技／預留</div>' : !x.need ? '<div class="small">已取消</div>' : x.outOfWeek ? '<div class="small">這週沒上</div>' : '') +
                 (x.status ? '<div class="st">' + stText[x.status] + (x.holiday && x.status === 'holiday' ? '：' + esc(x.holiday) : '') + (x.manual ? '（手動）' : '') + '</div>' : '') +
                 (ord ? '<div class="pj">📝 ' + esc(ord) + '</div>' : '') +
@@ -17009,8 +17153,8 @@
   function teacherSheetsHtml(r, who) {
     var wk = r.week; if (!wk) return '';
     var lessons = [];
-    (r.rows || []).forEach(function (x) { if (x.need && !x.skipped && !x.outOfWeek && x.date) lessons.push(x); });
-    (r.extras || []).forEach(function (x) { if (x.date) lessons.push(x); });
+    (r.rows || []).forEach(function (x) { if (x.need && !x.skipped && !x.outOfWeek && x.date && !(x.mvWhy && !x.mvTo)) lessons.push(x.mvTo ? Object.assign({}, x, { room: x.mvTo }) : x); });
+    (r.extras || []).forEach(function (x) { if (x.date && !(x.mvWhy && !x.mvTo)) lessons.push(x); });
     var names = []; lessons.forEach(function (x) { if (x.teacher && names.indexOf(x.teacher) < 0) names.push(x.teacher); });
     names.sort(function (a, b) { return a.localeCompare(b, 'zh-Hant'); });
     if (who) names = names.filter(function (n) { return n === who; });
@@ -17086,8 +17230,8 @@
   function masterSheetHtml(r) {
     var wk = r.week; if (!wk) return '';
     var lessons = [];
-    (r.rows || []).forEach(function (x) { if (x.need && !x.skipped && !x.outOfWeek && x.date) lessons.push(x); });
-    (r.extras || []).forEach(function (x) { if (x.date) lessons.push(x); });
+    (r.rows || []).forEach(function (x) { if (x.need && !x.skipped && !x.outOfWeek && x.date && !(x.mvWhy && !x.mvTo)) lessons.push(x.mvTo ? Object.assign({}, x, { room: x.mvTo }) : x); });
+    (r.extras || []).forEach(function (x) { if (x.date && !(x.mvWhy && !x.mvTo)) lessons.push(x); });
     // 🎓 生涯實作：訂單標了生涯實作，或班級／課程寫了「生涯」→ 另外一張
     var isCareer = function (x) { return (x.orders || []).some(function (o) { return o.career; }) || /生涯/.test((x.className || '') + (x.course || '')); };
     var career = lessons.filter(isCareer), rest = lessons.filter(function (x) { return !isCareer(x); });
@@ -18057,7 +18201,7 @@
   }
   function csLoad() {
     var acc = data.account;
-    return call('getMyChat', token).then(function (l) { if (!data || data.account !== acc || CS.sending) return; CS.list = l || []; csRender(); csRead(); csPhLoad(); }).catch(function (e) { if (!CS.list) { CS.list = []; csRender(); } msg('csMsg', 'error', e.message); });
+    return call('getMyChat', token).then(function (l) { if (!data || data.account !== acc || CS.sending) return; CS.list = l || []; csRender(); csRead(); csPhLoad(); }).catch(function (e) { if (!CS.list) { CS.list = []; csRender(); } msg('csErr', 'error', e.message); });
   }
   function csPhLoad() {   // 照片一張一張讀（只有本人和管理者看得到）
     var m = (CS.list || []).filter(function (x) { return x.ph && !(x.id in CS.ph); }).pop(), acc = data && data.account; if (!m || !CS.open) return;
@@ -18070,7 +18214,7 @@
     if (!on) return;
     csBan('');
     if (ref) CS.ref = ref;
-    CS.inAt = Date.now(); msg('csMsg', '', '');
+    CS.inAt = Date.now(); msg('csErr', '', '');
     csPick(); csRender(); csSync(); csLoad(); csLoadOrders();
     $('csMs').scrollTop = $('csMs').scrollHeight;
   }
@@ -18078,10 +18222,10 @@
     var t = $('csIn').value.trim(), ref = CS.ref, pic = CS.photo;
     if (CS.sending) return;
     if (!t && !pic) { $('csIn').focus(); return; }
-    CS.sending = true; CS.inAt = Date.now(); msg('csMsg', '', '');
+    CS.sending = true; CS.inAt = Date.now(); msg('csErr', '', '');
     var old = CS.list || []; CS.list = old.concat([{ id: '', d: old.length ? old[old.length - 1].d : '今天', me: true, text: t, ref: ref, pv: pic, wait: true }]);
     $('csIn').value = ''; csPhoto(''); csRender(); $('csGo').disabled = true;
-    call('chatSend', token, t, ref, livePos(), pic).then(function (l) { CS.list = l || []; var z = CS.list.filter(function (m) { return m.me; }).pop(); if (pic && z) CS.ph[z.id] = pic; }, function (e) { CS.list = old; if (!$('csIn').value) $('csIn').value = t; if (pic) csPhoto(pic); msg('csMsg', 'error', '沒有送出：' + e.message); }).then(function () { CS.sending = false; $('csGo').disabled = false; csRender(); csRead(); });
+    call('chatSend', token, t, ref, livePos(), pic).then(function (l) { CS.list = l || []; var z = CS.list.filter(function (m) { return m.me; }).pop(); if (pic && z) CS.ph[z.id] = pic; }, function (e) { CS.list = old; if (!$('csIn').value) $('csIn').value = t; if (pic) csPhoto(pic); msg('csErr', 'error', '沒有送出：' + e.message); }).then(function () { CS.sending = false; $('csGo').disabled = false; csRender(); csRead(); });
   }
   $('csFab').addEventListener('click', function () { if (data && data.isAdmin) { if (CS.url) window.open(CS.url, '_blank'); return; } csOpen(true); });
   $('mineList').addEventListener('click', function (e) {   // 我的訂單每張的「💬 聊聊」：帶著那張料單打開
@@ -18093,7 +18237,7 @@
   $('csBan').addEventListener('click', function () { csOpen(true); });
   $('csFile').addEventListener('change', function () {
     var f = this.files && this.files[0]; if (!f) return;
-    msg('csMsg', '', ''); auditShrink(f).then(function (u) { csPhoto(u || ''); if (!u) msg('csMsg', 'error', '這張照片打不開，請換一張，或先截圖再附。'); });
+    msg('csErr', '', ''); auditShrink(f).then(function (u) { csPhoto(u || ''); if (!u) msg('csErr', 'error', '這張照片打不開，請換一張，或先截圖再附。'); });
   });
   $('csIn').addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); csSend(); } });
   $('csBox').addEventListener('click', function (e) {
@@ -18233,7 +18377,7 @@
         ['scPanel', '🖥', '我的螢幕', '每一台螢幕自己選播哪幾頁', '兩台 輪播 顯示器 警示燈 四格 電視 料單 跳出來'], ['blPanel', '🔗', '看板網址', '一頁一個網址，按一下複製', '即時狀態 警示燈 高鐵 總課表 教室看板'], ['xpPanel', '🔁', '電視輪播', '每一頁停幾秒、加別的網頁', '秒數 網址 設定'],
         ['tdPanel', '📝', '看板待辦事項', '電視輪播的第三頁', '公告 負責人 網址'], ['bnPanel', '📢', '看板跑馬燈', '空閒教室旁邊捲動的字', '公告 維修 評鑑']]],
       ['o', '📅', '訂貨和停課', '截止時間・颱風', [
-        ['lkPanel', '⏰', '訂貨截止時間', '每週幾、幾點截止', '期限'], ['stormPanel', '☁️', '颱風／停課應變', '放假、取消料單、通知老師，一次做完', '放假日'],
+        ['lkPanel', '⏰', '訂貨截止時間', '每週幾、幾點截止', '期限'], ['stormPanel', '☁️', '颱風／停課應變', '放假、取消料單、通知老師，一次做完', '放假日'], ['khPanel', '🔀', '停課／換教室', '只有某幾堂：退單、改教室一次做完', '集訓 借教室 停課 調教室 擋住'],
         ['ruPanel', '📊', '專業教室使用率', '哪些時段常空著', '統計 節數']]],
       ['n', '🔔', '通知', '手機・Email・LINE', [
         ['ntPanel', '📲', '手機提醒', 'Bark，免費、不用 LINE 則數', 'ntfy iphone 推播 通知'], ['mailPanel', '✉️', 'Email 通知', '每日摘要寄給誰', '信箱'],
