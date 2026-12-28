@@ -2548,7 +2548,7 @@ function matchLessons_(list, start, end) {
   const brief = function (x) {
     const k = x.teacher + '|' + x.date + '|' + x.session;
     return { date: x.date, session: x.session, course: x.course, room: x.room, className: x.className, source: x.source,
-      status: st.have[k] ? 'ordered' : st.manual[k] ? 'manual' : st.skip[k] ? 'skipped' : holidayOf_(x.date) ? 'holiday' : 'todo' };
+      status: st.have[k] ? 'ordered' : st.manual[k] ? 'manual' : st.skip[k] ? 'skipped' : holidayFor_(x.date, x.className, x.course) ? 'holiday' : 'todo' };
   };
   list.forEach(function (o) {
     if (isReturn_(o.project)) { o.lesson = null; return; }   // 還料單不對課表
@@ -3358,7 +3358,7 @@ const CLASS_TYPES = ['正規班', '輪調班', '僑生班', '僑生輪調', '特
 /** 班級寫法統一：全形數字轉半形、去空白、去括號內容和結尾的「班」（225(中品) → 225、國技3班 → 國技3） */
 function classNo_(c) {
   return String(c || '').replace(/[０-９]/g, function (x) { return String.fromCharCode(x.charCodeAt(0) - 0xFEE0); })
-    .replace(/[(（][^)）]*[)）]/g, '').replace(/\s+/g, '').replace(/班$/, '').trim();
+    .replace(/[(（][^)）]*[)）]/g, '').replace(/\s+/g, '').replace(/班$/, '').replace(/^日(?=\d{3}$)/, '').trim();   // 日119 → 119
 }
 /** 從「班級人數」備註找班別：備註「109/110輪調班」→ 109、110 都是輪調班；備註寫僑生、特教也認 */
 function classTypeHints_() {
@@ -3494,7 +3494,7 @@ function adminMovesLoad(token, from, to) {
   if ((t - f) / 864e5 > 13) throw new Error('一次最多選兩個星期。');
   const st = lessonStatusMaps_(f, t), seen = {}, out = [];
   lessonsBetween_(f, t, null).forEach(function (x) {
-    if (holidayOf_(x.date)) return;
+    if (holidayOf_(x.date) || (holidayFor_(x.date, x.className, x.course) && !st.have[x.teacher + '|' + x.date + '|' + x.session])) return;   // 放假的班不列（也不會算撞課）
     const r0 = x.roomFrom || x.room, r = boardRoom_(r0) || r0, k = [x.date, x.session, x.teacher, x.className, r].join('|');
     if (!r || seen[k]) return; seen[k] = 1;
     const m = classMoveOf_(x.date, x.session, x.teacher, x.className, r), sp = lessonSpan_(x.period, x.session), mine = classTokens_(x.className);
@@ -8520,21 +8520,37 @@ function readMyLessonRowsRaw_() {
   }).filter(function (x) { return x.teacher && SESSIONS.indexOf(x.session) >= 0; });
 }
 
-/** 放假日：[{ row, from, to, name }]（日期是 yyyy-MM-dd，一次執行只讀一次） */
+/** 放假日：[{ row, from, to, name, kinds }]（日期是 yyyy-MM-dd，一次執行只讀一次）；kinds＝只有這些班別放假（空的＝全校） */
 let holidayCache_ = null;
 function readHolidays_() {
   if (holidayCache_) return holidayCache_;
   const sh = ss_().getSheetByName(SHEET.holidays);
   holidayCache_ = !sh || sh.getLastRow() < 2 ? [] : readTable_(SHEET.holidays, ['開始日期']).rows.map(function (r) {
     const a = toDate_(r['開始日期']), b = toDate_(r['結束日期']) || a;
-    return a ? { row: r._row, from: dateStr_(a), to: dateStr_(b < a ? a : b), name: String(r['名稱'] || '').trim() || '放假' } : null;
+    return a ? { row: r._row, from: dateStr_(a), to: dateStr_(b < a ? a : b), name: String(r['名稱'] || '').trim() || '放假', kinds: holKinds_(r['班別']) } : null;
   }).filter(Boolean).sort(function (x, y) { return x.from < y.from ? -1 : 1; });
   return holidayCache_;
 }
-/** 這天放假的話回傳名稱，不然回傳空字串 */
+/** 「正規班、特教班」或陣列 → ['正規班', '特教班']（看不懂的不要） */
+function holKinds_(v) {
+  const a = Array.isArray(v) ? v : String(v || '').split(/[、,，\/\s]+/);
+  return CLASS_TYPES.filter(function (k) { return a.indexOf(k) >= 0; });
+}
+/** 這天全校放假的話回傳名稱，不然回傳空字串（只有某些班別放假的不算，那個用 holidayFor_） */
 function holidayOf_(ds) {
-  const h = readHolidays_().find(function (x) { return ds >= x.from && ds <= x.to; });
+  const h = readHolidays_().find(function (x) { return !x.kinds.length && ds >= x.from && ds <= x.to; });
   return h ? h.name : '';
+}
+/** 這堂課那天放不放假：全校放假，或這個班的班別放假（例如寒假只有正規班放，輪調班照常）→ 名稱或空字串 */
+function holidayFor_(ds, className, course) {
+  const all = holidayOf_(ds); if (all) return all;
+  const h = readHolidays_().find(function (x) { return x.kinds.length && ds >= x.from && ds <= x.to && classInKinds_(className, course, x.kinds); });
+  return h ? h.name : '';
+}
+/** 一堂課的班別（好幾班合上的都看）是不是全部都在 kinds 裡；有一班照常上就不算放假 */
+function classInKinds_(className, course, kinds) {
+  const T = memo_('holTypes', function () { return { hints: classTypeHints_(), ov: classTypeOverrides_() }; }), ks = classKeys_(className);
+  return (ks.length ? ks : ['']).every(function (k) { return kinds.indexOf(classTypeOf_(k, course, T.hints, T.ov)) >= 0; });
 }
 /** from～to 之間的放假日（給畫面顯示） */
 function holidaysBetween_(from, to) {
@@ -8542,15 +8558,30 @@ function holidaysBetween_(from, to) {
   return readHolidays_().filter(function (x) { return x.to >= a && x.from <= b; });
 }
 
-/** 管理者：from～to 還沒取消的訂單（颱風假、臨時停課要一起取消的），給畫面預覽 */
-function adminHolidayOrders(token, from, to) {
+/** 管理者：from～to 課表上有哪些班別、各是哪幾班（設定「只有某些班別放假」時看得到是哪些班）→ [{ kind, classes }] */
+function adminHolidayKinds(token, from, to) {
   auth_(token, true);
+  fastReads_();
+  const a = parseDate_(from), b0 = parseDate_(to) || a;
+  if (!a || b0 < a) return [];
+  const b = (b0 - a) / 864e5 > 62 ? addDays_(a, 62) : b0, hints = classTypeHints_(), ov = classTypeOverrides_(), by = {};
+  lessonsBetween_(a, b, null).forEach(function (x) {
+    classKeys_(x.className).forEach(function (c) { const k = classTypeOf_(c, x.course, hints, ov); (by[k] = by[k] || {})[classNo_(c) || c] = 1; });
+  });
+  return CLASS_TYPES.filter(function (k) { return by[k]; }).map(function (k) { return { kind: k, classes: Object.keys(by[k]).sort() }; });
+}
+
+/** 管理者：from～to 還沒取消的訂單（颱風假、臨時停課要一起取消的），給畫面預覽。kinds＝只看這些班別 */
+function adminHolidayOrders(token, from, to, kinds) {
+  auth_(token, true);
+  const ks = holKinds_(kinds);
   const a = parseDate_(from), b = parseDate_(to) || a;
   if (!a) return [];
   const map = {};
   readTable_(SHEET.orders, ['訂單編號', '使用日期', '狀態']).rows.forEach(function (r) {
     const d = toDate_(r['使用日期']);
     if (!d || d < a || d > b || String(r['狀態']).trim() === '已取消') return;
+    if (ks.length && !classInKinds_(r['上課班級'], r['實作項目'], ks)) return;
     const no = String(r['訂單編號']).trim();
     map[no] = map[no] || { orderNo: no, date: dateStr_(d), className: String(r['上課班級'] || ''), teacher: String(r['代訂對象老師'] || r['操作老師'] || ''),
       project: String(r['實作項目'] || ''), status: String(r['狀態'] || '') };
@@ -8558,9 +8589,10 @@ function adminHolidayOrders(token, from, to) {
   return Object.keys(map).map(function (k) { return map[k]; }).sort(function (x, y) { return x.date < y.date ? -1 : x.date > y.date ? 1 : 0; });
 }
 
-/** 管理者：新增放假日（from～to，名稱），回傳全部放假日。cancel = true：這幾天的訂單一起取消（颱風假、臨時停課） */
-function adminAddHoliday(token, from, to, name, cancel) {
-  const who = auth_(token, true);
+/** 管理者：新增放假日（from～to，名稱），回傳全部放假日。cancel = true：這幾天的訂單一起取消（颱風假、臨時停課）。kinds＝只有這些班別放假（空的＝全校） */
+function adminAddHoliday(token, from, to, name, cancel, kinds) {
+  const who = auth_(token, true), ks = holKinds_(kinds);
+  if (Array.isArray(kinds) && kinds.length && !ks.length) throw new Error('班別不正確，請重新整理再試一次。');
   const a = parseDate_(from), b = parseDate_(to) || a;
   if (!a) throw new Error('請選擇放假日期。');
   if (b < a) throw new Error('結束日期不能早於開始日期。');
@@ -8571,12 +8603,14 @@ function adminAddHoliday(token, from, to, name, cancel) {
   lock.waitLock(20000);
   try {
     ensureSheet_(SHEET.holidays, HOLIDAY_HEADERS);
-    appendRows_(SHEET.holidays, [{ '開始日期': a, '結束日期': b, '名稱': n }], { '開始日期': 'yyyy-mm-dd', '結束日期': 'yyyy-mm-dd' });
+    if (ks.length) ensureHeaders_(sheet_(SHEET.holidays), ['班別']);
+    appendRows_(SHEET.holidays, [{ '開始日期': a, '結束日期': b, '名稱': n, '班別': ks.join('、') }], { '開始日期': 'yyyy-mm-dd', '結束日期': 'yyyy-mm-dd' });
     if (cancel) {
       const t = readTable_(SHEET.orders, ['訂單編號', '使用日期', '狀態']), nos = {};
       t.rows.forEach(function (r) {
         const d = toDate_(r['使用日期']);
         if (!d || d < a || d > b || String(r['狀態']).trim() === '已取消') return;
+        if (ks.length && !classInKinds_(r['上課班級'], r['實作項目'], ks)) return;
         setCell_(t, r._row, '狀態', '已取消');
         nos[String(r['訂單編號']).trim()] = true;
       });
@@ -8685,7 +8719,7 @@ function lessonsWithStatus_(from, to, teacher, st0) {
     return true;
   }).map(function (x) {
     const k = x.teacher + '|' + x.date + '|' + x.session;
-    const hol = holidayOf_(x.date);
+    const hol = holidayFor_(x.date, x.className, x.course);
     const nw = have[k] || manual[k] || skip[k] || hol ? '' : noOrderWordOf_(x.course, x.room);   // 餐服、烘焙概論…不用叫料
     x.status = have[k] || manual[k] ? 'ordered' : skip[k] ? 'skipped' : hol ? 'holiday' : nw ? 'skipped' : 'todo';
     // 一張訂單寫了好幾班（例如 12/14 那張寫「109/309/308」，一次叫整週的料）：同一週、同一位老師、班級有對到的其他堂課也算已叫料
@@ -9184,9 +9218,9 @@ function adminGetSchedule0_(token, weekOf) {
   const mon = addDays_(base, -((base.getDay() + 6) % 7)), fri = addDays_(mon, 4);
   const dates = [0, 1, 2, 3, 4].map(function (i) { return dateStr_(addDays_(mon, i)); });
   const st = lessonStatusMaps_(mon, fri);
-  const status = function (teacher, date, session, course, room) {
+  const status = function (teacher, date, session, course, room, className) {
     const k = teacher + '|' + date + '|' + session;
-    const hol = holidayOf_(date);
+    const hol = holidayFor_(date, className, course);
     const nw = noOrderWordOf_(course, room);   // 餐服、烘焙概論…不用叫料
     const r = st.have[k] ? { status: 'ordered', orders: st.have[k] } : st.manual[k] ? { status: 'ordered', manual: st.manual[k] } : st.skip[k] ? { status: 'skipped' } : hol ? { status: 'holiday', holiday: hol } :
       nw ? { status: 'skipped', autoSkip: nw } : { status: 'todo' };
@@ -9198,7 +9232,7 @@ function adminGetSchedule0_(token, weekOf) {
     const i = '一二三四五'.indexOf(x.weekday);
     if (i < 0) return;
     if ((x.from && dates[i] < x.from) || (x.to && dates[i] > x.to) || altWeekOff_(x.alt, dates[i])) { x.outOfWeek = true; return; }
-    const r = status(x.teacher, dates[i], x.session, x.course, x.room);
+    const r = status(x.teacher, dates[i], x.session, x.course, x.room, x.className);
     x.status = r.status;
     x.autoSkip = r.autoSkip || '';
     x.orders = r.orders || [];
@@ -9210,7 +9244,7 @@ function adminGetSchedule0_(token, weekOf) {
     if (mv) { x.mvTo = mv.to; x.mvWhy = mv.w; if ((!mv.to || mv.to === PLAIN_ROOM) && x.status === 'todo') { x.status = 'skipped'; x.autoSkip = mv.to ? '改在普通教室' : mv.w + '停課'; } }
   });
   out.extras = lessonsBetween_(mon, fri, null).filter(function (x) { return x.source !== '課表'; }).map(function (x) {
-    const r = status(x.teacher, x.date, x.session, x.course, x.room);
+    const r = status(x.teacher, x.date, x.session, x.course, x.room, x.className);
     if (x.stopped && r.status === 'todo') { r.status = 'skipped'; r.autoSkip = x.moveWhy + '停課'; }
     if (x.moved && x.room === PLAIN_ROOM && r.status === 'todo') { r.status = 'skipped'; r.autoSkip = '改在普通教室'; }
     return { source: x.source, autoSkip: r.autoSkip || '', teacher: x.teacher, weekday: '一二三四五'.charAt(dates.indexOf(x.date)), session: x.session, course: x.course,
@@ -9218,7 +9252,7 @@ function adminGetSchedule0_(token, weekOf) {
       manual: r.manual || null, marked: !!r.marked, date: x.date, holiday: r.holiday || '', mvTo: x.moved ? x.room : '', mvWhy: x.moveWhy || '', mvFrom: x.roomFrom || '',
       kind: x.source === '自訂' && x.session === '晚上' ? '夜間部' : '日間部' };
   });
-  out.week = { from: dates[0], to: dates[4], dates: dates, holidays: dates.map(holidayOf_) };
+  out.week = { from: dates[0], to: dates[4], dates: dates, holidays: dates.map(function (ds) { return holidayOf_(ds); }), part: holidaysBetween_(mon, fri).filter(function (x) { return x.kinds.length; }) };
   out.holidays = readHolidays_();
   out.weekOrders = st.list;
   return out;
@@ -13439,7 +13473,9 @@ function boardLessons_(from, to) {
     const pj = String(r['實作項目'] || '').trim();
     if (pj && ord[k].projects.indexOf(pj) < 0) ord[k].projects.push(pj);   // 同一堂課分好幾張單：實作項目都列出來
   });
-  const lessons = lessonsBetween_(from, to, null), used = {}, days = {};
+  const lessons = lessonsBetween_(from, to, null).filter(function (x) {   // 只有某些班別放假（寒假…）：放假的班不顯示；有料單的照樣顯示
+    return ord[x.teacher + '|' + x.date + '|' + x.session] || !holidayFor_(x.date, x.className, x.course);
+  }), used = {}, days = {};
   // 跟「我的課／總課表」同一套判斷：不用訂貨（餐服、停課、老師勾不用訂）、合併在別張單 → 看板不要顯示「未訂」
   const stOf = {};
   try { lessonsWithStatus_(from, to, null).forEach(function (x) { const k = x.teacher + '|' + x.date + '|' + x.session; if (x.status === 'ordered' || !stOf[k]) stOf[k] = x.status; }); } catch (e) {}

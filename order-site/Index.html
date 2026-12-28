@@ -901,6 +901,14 @@
   .edit-log li { margin-bottom: 6px; }
   .status-chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
   .status-chips button { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 4px 12px; font-size: 15px; cursor: pointer; }
+  .hol-kinds { font-size: 14px; margin: 0 0 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: #fafbfc; }
+  .hol-kinds label { display: flex; gap: 10px; align-items: flex-start; margin: 6px 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: #fff; cursor: pointer; }
+  .hol-kinds label.on { border-color: #f97066; background: #fff5f4; }
+  .hol-kinds input { width: 20px; height: 20px; margin: 2px 0 0; flex: none; }
+  .hol-kinds i { font-style: normal; font-size: 12px; margin-left: 6px; padding: 1px 8px; border-radius: 99px; background: #dcfae6; color: #067647; }
+  .hol-kinds label.on i { background: #fee4e2; color: #b42318; }
+  .hol-kinds small { display: block; color: var(--muted); line-height: 1.5; word-break: break-word; }
+  .hol-list .hol-k { display: block; color: #b42318; }
   .status-chips button.on { border-color: var(--brand); color: var(--brand); font-weight: 700; }
   .copyright { text-align: center; color: var(--muted); font-size: 12px; line-height: 1.7; padding: 16px; }
   .login .copyright { padding: 16px 0 0; text-align: left; border-top: 1px solid var(--line); margin-top: 16px; }
@@ -2073,15 +2081,17 @@
       </div>
       <details class="panel noprint" id="holBox" style="padding:10px 16px">
         <summary style="cursor:pointer;font-weight:700">📅 放假日設定（國定假日、補假、校慶補假…）</summary>
-        <div class="muted small" style="margin-top:6px">設定後，這幾天的課在老師的「我的課」顯示「放假」、不算未訂貨、也不會 LINE 提醒；老師選到這天訂貨會跳出提醒。連續放假可以填一段日期。<br>颱風假、臨時停課：勾「同時取消這幾天的訂單」，已經送出的訂單會一起改成「已取消」（會先列出哪幾張）；已經叫的貨請打電話跟廠商取消，進貨驗收那張按「⛔ 停送」。</div>
+        <div class="muted small" style="margin-top:6px">設定後，這幾天的課在老師的「我的課」顯示「放假」、不算未訂貨、也不會 LINE 提醒；老師選到這天訂貨會跳出提醒。連續放假可以填一段日期。<br>寒暑假只有一般班放、輪調班照常上課：按「只有某些班別」，再勾哪些班別放假。<br>颱風假、臨時停課：勾「同時取消這幾天的訂單」，已經送出的訂單會一起改成「已取消」（會先列出哪幾張）；已經叫的貨請打電話跟廠商取消，進貨驗收那張按「⛔ 停送」。</div>
         <div class="grid-tools">
           <div><label for="holFrom">開始日期</label><input id="holFrom" type="date"></div>
           <div><label for="holTo">結束日期（一天就不用填）</label><input id="holTo" type="date"></div>
           <div><label for="holName">名稱</label><input id="holName" type="text" maxlength="30" placeholder="例：國慶日補假"></div>
-          <button type="button" class="btn secondary small" id="holAdd" style="margin-bottom:8px">新增</button>
         </div>
+        <div class="status-chips" id="holMode" style="margin:2px 0 6px;align-items:center"><span class="small">誰放假：</span><button type="button" class="on" data-holm="">全校</button><button type="button" data-holm="1">只有某些班別</button></div>
+        <div id="holKinds" class="hol-kinds hidden"></div>
         <label class="small" style="display:flex;gap:6px;align-items:center;margin:4px 0"><input type="checkbox" id="holCancel" style="width:auto"> 同時取消這幾天的訂單（颱風假、臨時停課）</label>
         <div id="holPreview" class="small"></div>
+        <button type="button" class="btn small" id="holAdd" style="margin:6px 0 10px">＋ 新增放假日</button>
         <div id="holList" class="hol-list small"></div>
       </details>
       <details class="panel noprint" id="noOrdBox" style="padding:10px 16px">
@@ -6991,8 +7001,8 @@
     } else if (d.getDay() === 0 || d.getDay() === 6) {
       h.textContent = '星期' + WEEK[d.getDay()] + '：週末不送貨'; h.style.color = 'var(--bad)';
     } else if ((data.holidays || []).some(function (x) { return v >= x.from && v <= x.to; })) {
-      var hd = data.holidays.find(function (x) { return v >= x.from && v <= x.to; });
-      h.textContent = '⚠ 這天是「' + hd.name + '」，學校放假，請確認日期'; h.style.color = 'var(--bad)';
+      var hin = data.holidays.filter(function (x) { return v >= x.from && v <= x.to; }), hd = hin.find(function (x) { return !holWho(x); }) || hin[0];
+      h.textContent = '⚠ 這天是「' + hd.name + '」，' + (holWho(hd) ? hd.kinds.join('、') + '放假、其他班照常上課' : '學校放假') + '，請確認日期'; h.style.color = 'var(--bad)';
     } else {
       h.textContent = '星期' + WEEK[d.getDay()] + '・菜商、肉商、海鮮是 ' + deliveryCode(d) + ' 組送貨'; h.style.color = '';
     }
@@ -13137,7 +13147,7 @@
     var r = cl.data; if (!r) return;
     Array.prototype.forEach.call(document.querySelectorAll('#clTabs [data-clt]'), function (b) { b.classList.toggle('on', b.getAttribute('data-clt') === cl.tab); });
     $('clTodoBox').classList.toggle('hidden', cl.tab === 'orders');
-    $('clRange').textContent = (r.mon === r.fri ? shortDate(r.mon) : shortDate(r.mon) + '～' + shortDate(r.fri)) + (r.holidays && r.holidays.length ? '　（放假：' + r.holidays.map(function (h) { return h.name; }).join('、') + '）' : '');
+    $('clRange').textContent = (r.mon === r.fri ? shortDate(r.mon) : shortDate(r.mon) + '～' + shortDate(r.fri)) + (r.holidays && r.holidays.length ? '　（放假：' + r.holidays.map(function (h) { return h.name + holWho(h); }).join('、') + '）' : '');
     var q = $('clQ').value.trim().toLowerCase().split(/\s+/).filter(Boolean), tf = $('clT').value, df = $('clD').value, todo = $('clTodo').checked;
     var byNo = {}; r.orders.forEach(function (o) { byNo[o.orderNo] = o; });
     var hit = function (txt) { txt = txt.toLowerCase(); return q.every(function (w) { return txt.indexOf(w) >= 0; }); };
@@ -16493,8 +16503,9 @@
   // ------------------------------------------------------------------
   var lessonsCache = null, lessonsCacheAs = null;
   var LESSON_STATUS = { ordered: '<span class="badge ok">已訂貨</span>', skipped: '<span class="badge">不用訂貨</span>', todo: '<span class="badge warn">未訂貨</span>', holiday: '<span class="badge holiday">放假</span>' };
+  function holWho(h) { return h.kinds && h.kinds.length ? '（只有' + h.kinds.join('、') + '）' : ''; }   // 只有某些班別放假
   function holidayText(list) {
-    return list.map(function (h) { return shortDate(h.from) + (h.to !== h.from ? '～' + shortDate(h.to) : '') + ' ' + h.name; }).join('、');
+    return list.map(function (h) { return shortDate(h.from) + (h.to !== h.from ? '～' + shortDate(h.to) : '') + ' ' + h.name + holWho(h); }).join('、');
   }
   function setLessonCount(n) {
     $('lessonCount').textContent = n;
@@ -16699,7 +16710,7 @@
       unmList(r).forEach(function (u) { if (!byWeek[u.week]) { byWeek[u.week] = []; weeks.push(u.week); } (unmBy[u.week] = unmBy[u.week] || []).push(u); });
       weeks.sort();
       var hols = r.holidays || [];
-      $('lessonsList').innerHTML = (hols.length ? '<div class="msg warn holiday-note">📅 <b>放假提醒</b>：' + esc(holidayText(hols)) + '。這幾天學校放假，課不用訂貨，也不會提醒你。</div>' : '') + weeks.map(function (k) {
+      $('lessonsList').innerHTML = (hols.length ? '<div class="msg warn holiday-note">📅 <b>放假提醒</b>：' + esc(holidayText(hols)) + (hols.some(holWho) ? '。放假的課不用訂貨，也不會提醒你；其他班照常上課、照常訂貨。' : '。這幾天學校放假，課不用訂貨，也不會提醒你。') + '</div>' : '') + weeks.map(function (k) {
         var list = byWeek[k], todo = list.filter(function (x) { return x.status === 'todo'; }).length, um = unmBy[k] || [];
         var fri = parseDate(k); fri = isoDate(new Date(fri.getFullYear(), fri.getMonth(), fri.getDate() + 4));
         var open = lessonOpen[k] !== undefined ? lessonOpen[k] : !!(todo || um.length);   // 都處理好的週先收起來
@@ -17014,17 +17025,42 @@
     var today = isoDate(new Date());
     var show = list.filter(function (h) { return h.to >= today; });
     $('holList').innerHTML = show.length ? show.map(function (h) {
-      return '<div><span>' + esc(shortDate(h.from) + (h.to !== h.from ? '～' + shortDate(h.to) : '') + '　' + h.name) + '</span>' +
+      return '<div><span>' + esc(shortDate(h.from) + (h.to !== h.from ? '～' + shortDate(h.to) : '') + '　' + h.name) + (holWho(h) ? '<small class="hol-k">只有 ' + esc(h.kinds.join('、')) + ' 放假</small>' : '') + '</span>' +
         '<button type="button" class="btn ghost small" data-holdel="' + h.row + '" data-holfrom="' + esc(h.from) + '">刪除</button></div>';
     }).join('') : '<div class="muted">還沒有設定接下來的放假日。</div>';
   }
   // 颱風假：勾「同時取消訂單」時先列出會取消哪些
-  var holPv = [];
+  var holPv = [], holOn = false, holPick = {}, holKl = [], holKey = '', holSeq = 0, holPvSeq = 0;
+  function holKs() { return holOn ? holKl.map(function (x) { return x.kind; }).filter(function (k) { return holPick[k]; }) : []; }
+  function holKdRender() {
+    var box = $('holKinds'), f = $('holFrom').value; box.classList.toggle('hidden', !holOn); if (!holOn) return;
+    if (!f) { box.innerHTML = '<span class="muted">先選上面的日期，就會列出那幾天有課的班。</span>'; return; }
+    box.innerHTML = holKl.length ? '<b>勾要放假的班別</b>（沒勾的照常上課、照常叫料）' + holKl.map(function (x) {
+      return '<label class="' + (holPick[x.kind] ? 'on' : '') + '"><input type="checkbox" data-holk="' + esc(x.kind) + '"' + (holPick[x.kind] ? ' checked' : '') + '><span><b>' + esc(x.kind) + '</b><i>' + (holPick[x.kind] ? '放假' : '照常') + '</i><small>' + esc(x.classes.join('、')) + '</small></span></label>';
+    }).join('') + '<div class="muted">班級的班別不對？到下面「📦 批次退單」改一次就會記得。</div>' : '<span class="muted">' + (holKey ? '這幾天課表沒有課。' : '查詢中…') + '</span>';
+  }
+  function holKdLoad() {
+    var f = $('holFrom').value, t = $('holTo').value || f, key = f + '|' + t, sq;
+    if (!holOn || !f || key === holKey) return holKdRender();
+    sq = ++holSeq; holKey = ''; holKl = []; holKdRender();
+    call('adminHolidayKinds', token, f, t).then(function (L) { if (sq !== holSeq) return; holKl = L; holKey = key; holKdRender(); holPreview(); })
+      .catch(function (err) { if (sq === holSeq) $('holKinds').textContent = err.message; });
+  }
+  $('holMode').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-holm]'); if (!b) return;
+    holOn = !!b.getAttribute('data-holm');
+    Array.prototype.forEach.call(this.querySelectorAll('[data-holm]'), function (x) { x.classList.toggle('on', x === b); });
+    holKdLoad(); holPreview();
+  });
+  $('holKinds').addEventListener('change', function (e) { var k = e.target.getAttribute('data-holk'); if (!k) return; holPick[k] = e.target.checked; holKdRender(); holPreview(); });
+  ['holFrom', 'holTo'].forEach(function (id) { $(id).addEventListener('change', holKdLoad); });
   function holPreview() {
     var f = $('holFrom').value, t = $('holTo').value || f;
-    if (!$('holCancel').checked || !f) { $('holPreview').innerHTML = ''; holPv = []; return; }
+    if (!$('holCancel').checked || !f || (holOn && !holKs().length)) { $('holPreview').innerHTML = ''; holPv = []; return; }
     $('holPreview').innerHTML = '<span class="muted">查詢中…</span>';
-    call('adminHolidayOrders', token, f, t).then(function (list) {
+    var hq = ++holPvSeq;
+    call('adminHolidayOrders', token, f, t, holKs()).then(function (list) {
+      if (hq !== holPvSeq) return;
       holPv = list;
       $('holPreview').innerHTML = list.length ? '<div class="msg warn">會取消 ' + list.length + ' 張訂單：' + esc(list.map(function (o) { return shortDate(o.date) + ' ' + o.className + ' ' + o.teacher + (o.status === '已叫貨' ? '（已叫貨）' : ''); }).join('、')) +
         '。已經跟廠商叫的貨請打電話取消；進貨驗收那天按「停送」。</div>' : '<div class="muted">這幾天沒有訂單。</div>';
@@ -17032,12 +17068,13 @@
   }
   ['holFrom', 'holTo', 'holCancel'].forEach(function (id) { $(id).addEventListener('change', holPreview); });
   $('holAdd').addEventListener('click', function () {
-    var b = this, cancel = $('holCancel').checked;
+    var b = this, cancel = $('holCancel').checked, ks = holKs();
+    if (holOn && !ks.length) { msg('gridMsg', 'error', '請勾要放假的班別，或改選「全校」。'); toast('請勾要放假的班別'); return; }
     if (cancel && holPv.length && !safeConfirm('新增放假日，並取消這幾天的 ' + holPv.length + ' 張訂單？')) return;
     setBusy(b, true, '新增中…');
-    call('adminAddHoliday', token, $('holFrom').value, $('holTo').value || $('holFrom').value, $('holName').value.trim(), cancel).then(function (r) {
+    call('adminAddHoliday', token, $('holFrom').value, $('holTo').value || $('holFrom').value, $('holName').value.trim(), cancel, ks).then(function (r) {
       var list = cancel ? r.list : r;
-      renderHolidays(list); $('holFrom').value = ''; $('holTo').value = ''; $('holName').value = ''; $('holCancel').checked = false; holPreview();
+      renderHolidays(list); $('holFrom').value = ''; $('holTo').value = ''; $('holName').value = ''; $('holCancel').checked = false; holPick = {}; holOn = false; holKey = ''; $('holMode').querySelector('[data-holm=""]').click();
       setBusy(b, false); loadGrid('已新增放假日。' + (cancel ? '取消了 ' + r.canceled + ' 張訂單（修改紀錄有記）。' : ''));
     }).catch(function (err) { msg('gridMsg', 'error', err.message); setBusy(b, false); });
   });
@@ -17240,6 +17277,7 @@
       '<span><i style="background:#fff;border-color:#f97066;border-width:2px"></i>未叫料 ' + count.todo + '</span>' +
       '<span><i style="background:#f2f4f7;border-color:#d0d5dd"></i>不用訂貨 ' + count.skipped + '</span>' +
       (hols.some(Boolean) ? '<span style="color:#b42318">📅 放假：' + esc(hols.map(function (h, i) { return h ? md(dates[i]) + ' ' + h : ''; }).filter(Boolean).join('、')) + '</span>' : '') +
+      ((week.part || []).length ? '<span style="color:#b42318">📅 部分放假：' + esc(holidayText(week.part)) + '</span>' : '') +
       '<span class="noprint muted small">虛線框：國技排班、老師自己新增的課（請到「我的課」修改）</span></div>' : '';
     var html = (week ? '<div class="grid-print-head"><h1>' + esc(printTitle) + '</h1></div>' : '') + legend +
       '<div class="sgrid-wrap"><table class="sgrid"><thead><tr><th class="room">教室</th>' +
