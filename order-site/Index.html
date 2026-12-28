@@ -901,6 +901,13 @@
   .edit-log li { margin-bottom: 6px; }
   .status-chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
   .status-chips button { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 4px 12px; font-size: 15px; cursor: pointer; }
+  .op-s { margin: 0 0 14px; } .op-s > b { display: block; margin-bottom: 5px; } .op-s select, .op-s input { width: 100%; max-width: 340px; } .op-s .status-chips { margin-top: 7px; }
+  #opC { margin-top: 8px; padding: 10px 12px; font: inherit; border: 1px solid var(--line); border-radius: 12px; background: #fff; color: inherit; } #opMsg .msg, #opMsg.msg { margin-top: 10px; }
+  .op-say { padding: 10px 14px; border-radius: 12px; background: #fffaeb; color: #7a2e0e; line-height: 1.6; }
+  .op-r { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; padding: 12px 14px; border: 1px solid #abefc6; background: #f6fef9; border-radius: 12px; }
+  .op-r > div { flex: 1 1 210px; } .op-r small { display: block; color: var(--muted); line-height: 1.6; }
+  .op-me { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin-top: 8px; padding: 10px 12px; border-radius: 10px; background: #ecfdf3; color: #054f31; border: 1px solid #75e0a7; }
+  .op-me span { flex: 1 1 200px; }
   .hol-kinds { font-size: 14px; margin: 0 0 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: #fafbfc; }
   .hol-kinds label { display: flex; gap: 10px; align-items: flex-start; margin: 6px 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: #fff; cursor: pointer; }
   .hol-kinds label.on { border-color: #f97066; background: #fff5f4; }
@@ -2279,6 +2286,16 @@
         </div>
         <div id="stMsg"></div><div id="stBox"></div>
       </details>
+      <div class="panel noprint" id="opPanel">
+        <h2 style="margin:0">🔓 臨時開放</h2>
+        <div class="muted small" style="margin:4px 0 10px">過了截止，只讓<b>一位老師</b>自己打那幾天的料單，時間到自動關。其他老師一樣是截止的。</div>
+        <div class="op-s"><b>① 哪位老師</b><select id="opT"></select></div>
+        <div class="op-s"><b>② 哪天的課</b><input id="opD" type="date"><div class="status-chips" id="opW"><button type="button" class="on" data-opw="">只有這天</button><button type="button" data-opw="1">那一整週</button></div></div>
+        <div class="op-s"><b>③ 開放到</b><div class="status-chips" id="opU"></div><input id="opC" type="datetime-local" class="hidden"></div>
+        <div id="opSay" class="op-say hidden"></div>
+        <button type="button" class="btn" id="opGo" style="width:100%;margin-top:10px">🔓 開放</button>
+        <div id="opMsg"></div><div id="opList"></div>
+      </div>
       <details class="panel noprint" id="khPanel">
         <summary style="cursor:pointer"><h2 style="display:inline">🔀 停課／換教室</h2> <span class="muted small">選手集訓、借教室：只有那幾天的某幾堂課，一次改好</span></summary>
         <div class="tpl-row" style="margin-top:8px">
@@ -3576,10 +3593,6 @@
     $('nVendor').innerHTML = '<option value="">請選擇</option>' + data.vendors.map(function (v) {
       return '<option>' + esc(v) + '</option>';
     }).join('');
-    $('lockBanner').innerHTML = data.isAdmin
-      ? '管理者不受鎖單限制，可以訂今天起 30 天內的課。'
-      : '<b>訂貨規則：</b>' + esc(data.lockRule) + '。目前最早可以訂 <b>' + esc(shortDate(data.minDate)) +
-        '</b> 起的課，最晚到 ' + esc(shortDate(data.maxDate)) + '。';
     renderDeadline();
     syncForBox();
     $('setupWarn').innerHTML = data.missingSetup && data.missingSetup.length
@@ -3595,7 +3608,7 @@
     });
     orderVendors.sort();
     $('vVendor').innerHTML = '<option value="">全部廠商</option>' + orderVendors.map(function (v) { return '<option>' + esc(v) + '</option>'; }).join('');
-    $('fDate').min = data.minDate;
+    opApply();
     $('fDate').max = data.maxDate;
     $('itemList').innerHTML = data.items.map(function (it) {
       return '<option value="' + esc(it.id + ' ' + it.name) + '">';
@@ -6972,7 +6985,7 @@
   ['fClass', 'fDate', 'fFor'].forEach(function (id) { var e = $(id); if (e) e.addEventListener('change', function () { try { renderCost(); } catch (x) {} }); });   // 換班級、日期：可用食材跟著換
   function writeInfo() {
     Object.keys(INFO_FIELDS).forEach(function (k) { $(INFO_FIELDS[k]).value = draft.info[k] || ''; });
-    if (draft.info.useDate && (draft.info.useDate < data.minDate || draft.info.useDate > data.maxDate)) $('fDate').value = '';
+    if (draft.info.useDate && (dateLate(draft.info.useDate) || draft.info.useDate > data.maxDate)) $('fDate').value = '';
     var tm = String(draft.info.classTime || '').match(TIME_RE);   // 以前存的「下午 1:05」只留時段
     $('fTime').value = tm ? tm[1] : '';
     if (tm) draft.info.classTime = tm[1];
@@ -6989,12 +7002,101 @@
   var TIME_RE = /^(上午|下午|晚上)(?: (?:1[0-2]|[1-9]):[0-5][05])?$/;
   $('fAmpm').addEventListener('change', function () { $('fTime').value = this.value; saveDraft(); });
   function deliveryCode(d) { return d.getDay() <= 2 ? '一二' : '三四五'; }
+  // 🔓 臨時開放：管理者讓這位老師在截止後也能打某幾天的料單（data.opens，伺服器送出時還會再查一次）
+  function opNow() { return ((data && data.opens) || []).filter(function (x) { return x.ms > Date.now(); }); }
+  function dateLate(v) { return v < data.minDate && !opNow().some(function (x) { return v >= x.from && v <= x.to; }); }
+  function opDays(x) { return shortDate(x.from) + (x.to !== x.from ? '～' + shortDate(x.to) : ''); }
+  function opApply() {
+    var L = opNow(), min = data.minDate;
+    L.forEach(function (x) { if (x.from < min) min = x.from; });
+    $('fDate').min = min;
+    $('lockBanner').innerHTML = data.isAdmin
+      ? '管理者不受鎖單限制，可以訂今天起 30 天內的課。'
+      : '<b>訂貨規則：</b>' + esc(data.lockRule) + '。目前最早可以訂 <b>' + esc(shortDate(data.minDate)) + '</b> 起的課，最晚到 ' + esc(shortDate(data.maxDate)) + '。' +
+        L.map(function (x) { return '<div class="op-me"><span>🔓 <b>管理者幫你臨時開放：' + esc(opDays(x)) + '</b> 的料單，<b>' + esc(x.until) + '</b> 前都可以送。</span><button type="button" class="btn small" data-opgo="' + esc(x.from) + '">打這' + (x.from === x.to ? '天' : '週') + '的料單</button></div>'; }).join('');
+  }
+  var opAt = 0;
+  function opCheck() {   // 老師網頁本來就開著：回到網頁、點日期、點「訂貨」時再問一次有沒有開放，不用重新整理
+    if (!data || !token || data.isAdmin || data.isCrew || data.cview || Date.now() - opAt < 15000) return;
+    opAt = Date.now();
+    call('myOpens', token).then(function (r) { if (!data || JSON.stringify(r) === JSON.stringify(data.opens || [])) return; data.opens = r; opApply(); updateDateHint(); }).catch(function () {});
+  }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) opCheck(); });
+  $('fDate').addEventListener('focus', opCheck);
+  document.querySelector('#nav button[data-view=viewOrder]').addEventListener('click', opCheck);
+  $('lockBanner').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-opgo]'); if (!b) return;
+    $('fDate').value = b.getAttribute('data-opgo'); saveDraft(); updateDateHint(); $('fDate').dispatchEvent(new Event('change', { bubbles: true }));
+    $('fDate').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  });
+  // 管理者的設定頁
+  var opOpen;
+  (function opAdmin() {
+    var wk = false, pick = 0, L = [], p2 = function (n) { return ('0' + n).slice(-2); };
+    var loc = function (d) { return isoDate(d) + 'T' + p2(d.getHours()) + ':' + p2(d.getMinutes()); };
+    var opts = function () {   // 今天已經過的時間不列
+      var n = new Date(), at = function (add, h) { return new Date(n.getFullYear(), n.getMonth(), n.getDate() + add, h, 0); };
+      return [['1 小時', new Date(n.getTime() + 36e5)], ['今天 17:00', at(0, 17)], ['今天 22:00', at(0, 22)], ['明天 12:00', at(1, 12)], ['明天 17:00', at(1, 17)]].filter(function (x) { return x[1] - n > 6e5; }).concat([['自己選', null]]);
+    };
+    var O = [];
+    var range = function () {
+      var v = $('opD').value, d = parseDate(v); if (!d) return null; if (!wk) return [v, v];
+      var m = new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7)); return [isoDate(m), isoDate(new Date(m.getFullYear(), m.getMonth(), m.getDate() + 4))];
+    };
+    var until = function () { var o = O[pick]; return !o ? '' : o[1] ? loc(o[1]) : $('opC').value; };
+    var uTxt = function (u) { return shortDate(u.slice(0, 10)) + ' ' + u.slice(11, 16); };
+    var say = function () {
+      var t = $('opT').value, g = range(), u = until(), ok = t && g && u;
+      $('opSay').classList.toggle('hidden', !ok);
+      if (ok) $('opSay').innerHTML = '<b>' + esc(t) + '</b> 可以打 <b>' + esc(opDays({ from: g[0], to: g[1] })) + '</b> 上課的料單，到 <b>' + esc(uTxt(u)) + '</b> 自動關閉。';
+    };
+    var chips = function () {
+      $('opU').innerHTML = O.map(function (x, i) { return '<button type="button" class="' + (i === pick ? 'on' : '') + '" data-opu="' + i + '">' + x[0] + '</button>'; }).join('');
+      $('opC').classList.toggle('hidden', !(O[pick] && !O[pick][1])); say();
+    };
+    var list = function (r) {
+      L = r || [];
+      $('opList').innerHTML = L.length ? '<h3 style="margin:16px 0 0">正在開放</h3>' + L.map(function (x) {
+        return '<div class="op-r"><div><b>' + esc(x.teacher) + '　' + esc(opDays(x)) + '</b><small>到 ' + esc(x.until) + ' 自動關閉・' + (x.sent ? '✅ 已送 ' + x.sent + ' 張' : '還沒送') + '</small></div>' +
+          '<button type="button" class="btn secondary small" data-opcp="' + x.id + '">📋 複製給老師</button><button type="button" class="btn ghost small" data-opdel="' + x.id + '">關閉</button></div>';
+      }).join('') : '<div class="muted small" style="margin-top:12px">現在沒有開放給誰。</div>';
+    };
+    var load = function () {
+      if (!data || !data.isAdmin) return;
+      var t = $('opT').value;
+      $('opT').innerHTML = '<option value="">請選老師</option>' + data.teachers.map(function (x) { return '<option>' + esc(x) + '</option>'; }).join(''); $('opT').value = t || '';
+      $('opD').min = data.today || isoDate(new Date()); O = opts(); if (pick >= O.length) pick = 0; chips(); msg('opMsg', '', '');
+      call('adminOpens', token).then(list).catch(function (e) { msg('opMsg', 'error', e.message); });
+    };
+    opOpen = load;
+    $('opT').addEventListener('change', say); $('opD').addEventListener('change', say); $('opC').addEventListener('change', say);
+    $('opW').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-opw]'); if (!b) return; wk = !!b.getAttribute('data-opw');
+      Array.prototype.forEach.call(this.children, function (x) { x.classList.toggle('on', x === b); }); say();
+    });
+    $('opU').addEventListener('click', function (e) { var b = e.target.closest('[data-opu]'); if (!b) return; pick = Number(b.getAttribute('data-opu')); chips(); });
+    $('opGo').addEventListener('click', function () {
+      var b = this, t = $('opT').value, g = range(), u = until(), er = !t ? '請選哪位老師。' : !g ? '請選哪天的課。' : !u ? '請選開放到什麼時候。' : '';
+      if (er) { msg('opMsg', 'error', er); return; }
+      setBusy(b, true, '開放中…');
+      call('adminAddOpen', token, t, g[0], g[1], u).then(function (r) { list(r); msg('opMsg', 'ok', '✅ 已開放。按「📋 複製給老師」，貼到 LINE 傳給老師就好。'); $('opT').value = ''; $('opD').value = ''; say(); })
+        .catch(function (e) { msg('opMsg', 'error', e.message); }).then(function () { setBusy(b, false); });
+    });
+    $('opList').addEventListener('click', function (e) {
+      var c = e.target.closest('[data-opcp]'), d = e.target.closest('[data-opdel]'), id = (c || d) && (c || d).getAttribute(c ? 'data-opcp' : 'data-opdel'), x = L.filter(function (y) { return y.id === id; })[0]; if (!x) return;
+      if (c) return copyText(x.teacher + ' 老師您好，已經幫您開放 ' + opDays(x) + ' 上課的料單，請在 ' + x.until + ' 前到訂貨網送出，時間到會自動關閉，謝謝！').then(function () { toast('已複製，貼到 LINE 給老師', true); }, function () { toast('複製不了，請再按一次'); });
+      ask('關閉「' + x.teacher + '」' + opDays(x) + ' 的臨時開放？\n已經送出的料單不會不見。', '關閉').then(function (y) {
+        if (!y) return; setBusy(d, true, '關閉中…');
+        call('adminDelOpen', token, id).then(function (r) { list(r); msg('opMsg', 'ok', '已關閉。'); }).catch(function (er) { setBusy(d, false); msg('opMsg', 'error', er.message); });
+      });
+    });
+  })();
   function updateDateHint() {
     var d = parseDate($('fDate').value);
     var h = $('dateHint');
     if (!d) { h.textContent = ''; h.style.color = ''; return; }
     var v = $('fDate').value;
-    if (v < data.minDate) {
+    if (dateLate(v)) {
       h.textContent = '已過訂貨截止，最早只能訂 ' + shortDate(data.minDate); h.style.color = 'var(--bad)';
     } else if (v > data.maxDate) {
       h.textContent = '最晚只能訂 ' + shortDate(data.maxDate); h.style.color = 'var(--bad)';
@@ -8572,7 +8674,7 @@
     var perMode = draft.qtyMode === 'group';
     var d = parseDate(i.useDate);
     var err = !d ? '請選擇上課日期。'
-      : i.useDate < data.minDate ? '已過訂貨截止，上課日期最早只能選 ' + shortDate(data.minDate) + '。'
+      : dateLate(i.useDate) ? '已過訂貨截止，上課日期最早只能選 ' + shortDate(data.minDate) + '。'
       : i.useDate > data.maxDate ? '上課日期最晚只能選 ' + shortDate(data.maxDate) + '。'
       : (d.getDay() === 0 || d.getDay() === 6) ? '上課日期是週末，廠商不送貨，請改選平日。'
       : !i.dept ? '請選擇科別。'
@@ -16468,7 +16570,7 @@
     readInfo();
     var i = draft.info, d = parseDate(i.useDate);
     var dateErr = badFileDate ? '檔案上是 ' + badFileDate + '，不在可訂貨的範圍，請重新選'
-      : !d ? '' : i.useDate < data.minDate ? '已過訂貨截止，請重新選' : i.useDate > data.maxDate ? '超過 30 天，請重新選'
+      : !d ? '' : dateLate(i.useDate) ? '已過訂貨截止，請重新選' : i.useDate > data.maxDate ? '超過 30 天，請重新選'
       : (d.getDay() === 0 || d.getDay() === 6) ? '是週末，請重新選' : '';
     var rows = [
       ['上課日期', d && !dateErr ? shortDate(i.useDate) : '', dateErr, 'fDate'],
@@ -18556,7 +18658,7 @@
         ['scPanel', '🖥', '我的螢幕', '每一台螢幕自己選播哪幾頁', '兩台 輪播 顯示器 警示燈 四格 電視 料單 跳出來'], ['blPanel', '🔗', '看板網址', '一頁一個網址，按一下複製', '即時狀態 警示燈 高鐵 總課表 教室看板'], ['xpPanel', '🔁', '電視輪播', '每一頁停幾秒、加別的網頁', '秒數 網址 設定'],
         ['tdPanel', '📝', '看板待辦事項', '電視輪播的第三頁', '公告 負責人 網址'], ['bnPanel', '📢', '看板跑馬燈', '空閒教室旁邊捲動的字', '公告 維修 評鑑']]],
       ['o', '📅', '訂貨和停課', '截止時間・颱風', [
-        ['lkPanel', '⏰', '訂貨截止時間', '每週幾、幾點截止', '期限'], ['stormPanel', '☁️', '颱風／停課應變', '放假、取消料單、通知老師，一次做完', '放假日'], ['khPanel', '🔀', '停課／換教室', '只有某幾堂：退單、改教室一次做完', '集訓 借教室 停課 調教室 擋住'],
+        ['lkPanel', '⏰', '訂貨截止時間', '每週幾、幾點截止', '期限'], ['stormPanel', '☁️', '颱風／停課應變', '放假、取消料單、通知老師，一次做完', '放假日'], ['opPanel', '🔓', '臨時開放', '過了截止，讓一位老師自己打料單', '補訂 補叫 過截止 解鎖 晚訂 忘記訂 代訂'], ['khPanel', '🔀', '停課／換教室', '只有某幾堂：退單、改教室一次做完', '集訓 借教室 停課 調教室 擋住'],
         ['ruPanel', '📊', '專業教室使用率', '哪些時段常空著', '統計 節數']]],
       ['n', '🔔', '通知', '手機・Email・LINE', [
         ['ntPanel', '📲', '手機提醒', 'Bark，免費、不用 LINE 則數', 'ntfy iphone 推播 通知'], ['mailPanel', '✉️', 'Email 通知', '每日摘要寄給誰', '信箱'],
@@ -18608,7 +18710,7 @@
         var g = it ? it.g : G.filter(function (x) { return x[0] === to; })[0], up = it && g && g[4].length > 1;
         head.innerHTML = '<button type="button" data-st="' + (up ? g[0] : '') + '">‹ 回' + (up ? g[2] : '設定') + '</button><b>' + (it ? it.x[1] + ' ' + it.x[2] : g[1] + ' ' + g[2]) + '</b>';
       }
-      if (it) { var el = $(to); el.classList.add('on'); if (el.tagName === 'DETAILS') el.open = true; if (to === 'blPanel') blLoad(); if (to === 'scPanel') scLoad(); }
+      if (it) { var el = $(to); el.classList.add('on'); if (el.tagName === 'DETAILS') el.open = true; if (to === 'blPanel') blLoad(); if (to === 'scPanel') scLoad(); if (to === 'opPanel') opOpen(); }
       else draw();
     };
     stGo = go; stDraw = draw; stAll = function () { var L = []; G.forEach(function (g) { g[4].forEach(function (x) { if (usable(x[0])) L.push([x[1], x[2], '系統設定' + (g[4].length > 1 ? ' → ' + g[2] : ''), x[3] + ' ' + x[4], 's:' + x[0]]); }); }); L.push(['🚦', '警示燈', '系統設定', '紅燈 黃燈 要處理的事 提醒 狀態', 's:altPanel']); return L; };

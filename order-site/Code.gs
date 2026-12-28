@@ -645,6 +645,7 @@ function getBootstrap0_(token) {
     departments: depts,
     minDate: dateStr_(isAdmin ? today_() : earliestClassDate_(now)),
     maxDate: dateStr_(addDays_(today_(), MAX_DAYS_AHEAD)),
+    opens: isAdmin ? [] : myOpens_(account),   // 🔓 臨時開放
     lockRule: lockRuleText_(),
     deadline: nextDeadline_(now),
     statuses: ORDER_STATUSES,
@@ -1309,7 +1310,7 @@ function updateOrder(token, orderNo, payload) {
     if (active.some(function (r) { return String(r['狀態']).trim() !== '待處理'; })) {
       throw new Error('這張訂單已經在處理，無法修改，請聯絡管理者。');
     }
-    if (!isAdmin && isLocked_(toDate_(r0['使用日期']))) throw new Error('這張訂單的上課週已過訂貨截止時間，無法修改，請聯絡管理者。');
+    if (!isAdmin && isLocked_(toDate_(r0['使用日期']), account)) throw new Error('這張訂單的上課週已過訂貨截止時間，無法修改，請聯絡管理者。');
 
     // 代訂對象老師自己改的時候，保留原本的操作老師和代訂對象
     const p = Object.assign({}, payload);
@@ -1398,7 +1399,8 @@ function validateOrder_(p, account, isAdmin) {
   if (!useDate) throw new Error('請選擇上課日期。');
   const min = isAdmin ? today_() : earliestClassDate_(new Date());
   const max = addDays_(today_(), MAX_DAYS_AHEAD);
-  if (useDate < min) {
+  const opened = !isAdmin && useDate < min ? openFor_(account, useDate) : null;   // 🔓 管理者臨時開放
+  if (useDate < min && !opened) {
     throw new Error(isAdmin ? '上課日期不能早於今天。'
       : '已過訂貨截止（' + lockRuleText_() + '），目前最早只能訂 ' + dateStr_(min) + ' 的課。');
   }
@@ -2489,7 +2491,7 @@ function cancelOrderChecked_(account, isAdmin, orderNo) {
     if (rows.some(function (x) { return String(x['狀態']).trim() !== '待處理'; })) {
       throw new Error('這張訂單已經在處理，無法自行取消，請聯絡管理者。');
     }
-    if (isLocked_(toDate_(r['使用日期']))) {
+    if (isLocked_(toDate_(r['使用日期']), account)) {
       throw new Error('這張訂單的上課週已過訂貨截止時間，無法取消，請聯絡管理者。');
     }
   });
@@ -7235,7 +7237,8 @@ function ntfyNewOrder_(o, res) {
   const d = o.useDate, md = (d.getMonth() + 1) + '/' + d.getDate() + '（' + '日一二三四五六'.charAt(d.getDay()) + '）';
   const msg = md + ' ' + (o.className ? o.className + ' 班　' : '') + (o.project || '') + '\n食材 ' + res.count + ' 樣' + (res.tools ? '、器具 ' + res.tools + ' 樣' : '') +
     (res.pending ? '\n⚠️ 有 ' + res.pending + ' 樣新食材，要先到網站審核新食材' : '');
-  ntfySend_('📋 新料單送來了', msg, 3, ['clipboard'], res.pending ? [] : [ntfyBtn_('✓ 審核通過', 'ok', res.orderNo), ntfyBtn_('✗ 取消', 'nok', res.orderNo)], true);
+  const late = d < earliestClassDate_(new Date());   // 臨時開放的：貨可能已經叫了
+  ntfySend_(late ? '🔓 臨時開放的料單送來了' : '📋 新料單送來了', msg + (late ? '\n⏰ 已過截止：那週如果已經叫貨，記得跟廠商追加' : ''), 3, ['clipboard'], res.pending ? [] : [ntfyBtn_('✓ 審核通過', 'ok', res.orderNo), ntfyBtn_('✗ 取消', 'nok', res.orderNo)], true);
 }
 // =====================================================================
 // 🔎 問題總整理（管理者）：要處理的事全部列在一頁，不用自己一頁一頁找
@@ -8765,10 +8768,15 @@ function getMyLessons0_(token, as) {
   const deadline = addDays_(from, -7 + (lockRule_().wd - 1));
   const wk0 = addDays_(today_(), -((today_().getDay() + 6) % 7));   // 這週一：未對應的訂單從這週開始找（鎖單的這週也算）
   const st = lessonStatusMaps_(wk0 < from ? wk0 : from, to);
-  const lessons = lessonsWithStatus_(from, to, account, st).sort(function (a, b) {
+  let early = [];   // 🔓 臨時開放的日子：已經過截止，也列出來讓老師按「去訂貨」
+  myOpens_(account).forEach(function (o) {
+    const b = parseDate_(o.to), e = b < from ? b : addDays_(from, -1), a = parseDate_(o.from);
+    if (a <= e) lessonsWithStatus_(a, e, account, st).forEach(function (x) { if (!early.some(function (y) { return y.date === x.date && y.session === x.session && y.className === x.className && y.room === x.room; })) early.push(x); });
+  });
+  const lessons = early.concat(lessonsWithStatus_(from, to, account, st)).sort(function (a, b) {
     return a.date === b.date ? SESSIONS.indexOf(a.session) - SESSIONS.indexOf(b.session) : (a.date < b.date ? -1 : 1);
   });
-  const todoNext = lessons.filter(function (x) { return x.status === 'todo' && parseDate_(x.date) <= firstWeekEnd; }).length;
+  const todoNext = lessons.filter(function (x) { return x.status === 'todo' && parseDate_(x.date) >= from && parseDate_(x.date) <= firstWeekEnd; }).length;
   return {
     lessons: lessons,
     nextWeek: { from: dateStr_(from), to: dateStr_(firstWeekEnd), deadline: shortDateTw_(deadline) + ' ' + lockTime_(), todo: todoNext },
@@ -11421,7 +11429,7 @@ function groupOrders_(rows, account) {
     if (active.length) s = active;
     o.status = s.every(function (x) { return x === s[0]; }) ? s[0] : '部分處理';
     o.archived = !!o.archived;
-    o.locked = o.archived || isLocked_(parseDate_(o.useDate));
+    o.locked = o.archived || isLocked_(parseDate_(o.useDate), account);
     o.canCancel = !!account && o.status === '待處理' && !o.locked;
     o.canEdit = o.canCancel;
   });
@@ -12181,8 +12189,82 @@ function earliestClassDate_(now) {
 }
 
 /** 這個上課日期的訂單是否已鎖住（已過截止，老師不能再取消）。 */
-function isLocked_(classDate) {
-  return !classDate || classDate < earliestClassDate_(new Date());
+function isLocked_(classDate, account) {   // 有給老師：那位老師被「臨時開放」的那天不算截止
+  return !classDate || (classDate < earliestClassDate_(new Date()) && !openFor_(account, classDate));
+}
+
+// =====================================================================
+// 🔓 臨時開放（管理者）：過了截止，只讓某一位老師打某幾天的料單，時間到自動關
+//   指令碼屬性 OPEN_ONCE：[{ id, t: 老師, f: 從, e: 到（yyyy-MM-dd）, u: 開放到（毫秒）, a: 幾時開的（毫秒） }]
+// =====================================================================
+const OPEN_KEY_ = 'OPEN_ONCE';
+function openRead_() {
+  return memo_('openOnce', function () {
+    let a; try { a = JSON.parse(PropertiesService.getScriptProperties().getProperty(OPEN_KEY_) || '[]'); } catch (e) { a = []; }
+    return Array.isArray(a) ? a : [];
+  }).filter(function (x) { return x && x.u > Date.now(); });
+}
+/** 這位老師這天有沒有被臨時開放（過去的日子不算） */
+function openFor_(account, d) {
+  if (!account || !d || d < today_()) return null;
+  const ds = dateStr_(d);
+  return openRead_().find(function (x) { return x.t === account && ds >= x.f && ds <= x.e; }) || null;
+}
+function openUntilTw_(ms) { const d = new Date(ms); return shortDateTw_(d) + ' ' + Utilities.formatDate(d, tz_(), 'HH:mm'); }
+/** 老師的網頁用：[{ from, to, until（文字）, ms }] */
+function myOpens_(account) {
+  const td = dateStr_(today_());
+  return openRead_().filter(function (x) { return x.t === account && x.e >= td; }).map(function (x) { return { from: x.f > td ? x.f : td, to: x.e, until: openUntilTw_(x.u), ms: x.u }; });
+}
+function myOpens(token) { return myOpens_(auth_(token)); }
+/** 管理者：正在開放的，各附上開放後送了幾張 */
+function adminOpens(token) { auth_(token, true); return openList_(); }
+function openList_() {
+  const L = openRead_(); if (!L.length) return [];
+  const n = {};
+  readTable_(SHEET.orders, ['訂單編號', '使用日期']).rows.forEach(function (r) {
+    const d = toDate_(r['使用日期']), at = r['送出時間'] instanceof Date ? r['送出時間'].getTime() : 0; if (!d || !at || String(r['狀態']).trim() === '已取消') return;
+    const ds = dateStr_(d), who = String(r['操作老師'] || '').trim();
+    L.forEach(function (x) { if (x.t === who && at >= x.a - 1000 && ds >= x.f && ds <= x.e) (n[x.id] = n[x.id] || {})[String(r['訂單編號']).trim()] = 1; });
+  });
+  return L.slice().sort(function (a, b) { return a.u - b.u; }).map(function (x) { return { id: x.id, teacher: x.t, from: x.f, to: x.e, until: openUntilTw_(x.u), ms: x.u, sent: Object.keys(n[x.id] || {}).length }; });
+}
+function openWrite_(fn) {
+  const lock = scriptLock_(); lock.waitLock(20000);
+  try {
+    memoClear_();
+    PropertiesService.getScriptProperties().setProperty(OPEN_KEY_, JSON.stringify(fn(openRead_())));
+    memoClear_(); dataBump_();
+  } finally { lock.releaseLock(); }
+  return openList_();
+}
+/** 管理者：開放 teacher 打 from～to（同一週）上課的料單，到 until（yyyy-MM-ddTHH:mm）為止。同一位老師同一段日期再按一次＝改時間 */
+function adminAddOpen(token, teacher, from, to, until) {
+  auth_(token, true);
+  const t = clean_(teacher, 30), a0 = parseDate_(from), b = parseDate_(to) || a0, m = String(until || '').match(/^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)/);
+  if (!t || bootStatic_().teachers.indexOf(t) < 0) throw new Error('請選老師。');
+  if (!a0 || !b || b < a0) throw new Error('請選上課日期。');
+  const a = a0 < today_() ? today_() : a0;
+  if (b < a) throw new Error('上課日期已經過了。');
+  if ((b - a) / 864e5 > 6) throw new Error('一次最多開放一週。');
+  if (a.getTime() === b.getTime() && (a.getDay() === 0 || a.getDay() === 6)) throw new Error('這天是週末，廠商不送貨，請選平日。');
+  if (a >= earliestClassDate_(new Date())) throw new Error('這天還沒過訂貨截止，老師本來就可以訂，不用開放。');
+  if (!m) throw new Error('請選開放到什麼時候。');
+  const u = new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5]).getTime(), now = Date.now();
+  if (u <= now) throw new Error('「開放到」的時間已經過了，請選晚一點。');
+  if (u > now + 7 * 864e5) throw new Error('最多開放 7 天。');
+  const f = dateStr_(a), e = dateStr_(b);
+  return openWrite_(function (L) {
+    const L2 = L.filter(function (x) { return !(x.t === t && x.f === f && x.e === e); });
+    if (L2.length >= 30) throw new Error('同時開放太多了，請先關掉幾個。');
+    const old = L.filter(function (x) { return L2.indexOf(x) < 0; })[0];
+    return L2.concat([{ id: Utilities.getUuid().replace(/-/g, '').slice(0, 8), t: t, f: f, e: e, u: u, a: old ? old.a : now }]);
+  });
+}
+/** 管理者：提早關閉 */
+function adminDelOpen(token, id) {
+  auth_(token, true);
+  return openWrite_(function (L) { return L.filter(function (x) { return x.id !== String(id); }); });
 }
 
 /** 管理者：🔎 查單價（成本頁） */
