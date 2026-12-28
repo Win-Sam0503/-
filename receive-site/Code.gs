@@ -135,7 +135,7 @@ const API_ = {
   priceSearch: function (a) { return priceSearch_.apply(null, a); },
   aiKeyStatus: function () { return aiKeyStatus_(); }, aiKeySet: function (a) { return aiKeySet_.apply(null, a); },
   aiModelSet: function (a) { return aiModelSet_.apply(null, a); },
-  getMonth: function (a) { return getMonthBySlip_.apply(null, a); }, getSlipBatch: function (a) { return getSlipBatch_.apply(null, a); }, findClassBatch: function (a) { return findClassBatch_.apply(null, a); }, findPaperBatch: function (a) { return findPaperBatch_.apply(null, a); }, findItemBatch: function (a) { return findItemBatch_.apply(null, a); }, findDelivery: function (a) { return findDelivery_.apply(null, a); }, auditSlips: function (a) { return auditSlips_.apply(null, a); }, movePaper: function (a) { return movePaper_.apply(null, a); }, saveMonth: function (a) { return saveMonth_.apply(null, a); },
+  getMonth: function (a) { return getMonthBySlip_.apply(null, a); }, getSlipBatch: function (a) { return getSlipBatch_.apply(null, a); }, findClassBatch: function (a) { return findClassBatch_.apply(null, a); }, findPaperBatch: function (a) { return findPaperBatch_.apply(null, a); }, findItemBatch: function (a) { return findItemBatch_.apply(null, a); }, vendorBatches: function (a) { return vendorBatches_.apply(null, a); }, findDelivery: function (a) { return findDelivery_.apply(null, a); }, auditSlips: function (a) { return auditSlips_.apply(null, a); }, movePaper: function (a) { return movePaper_.apply(null, a); }, saveMonth: function (a) { return saveMonth_.apply(null, a); },
   saveDraftRemote: function (a) { return saveDraftRemote_.apply(null, a); }, slipDraftSave: function (a) { return slipDraftSave_.apply(null, a); }, slipDraftGet: function (a) { return slipDraftGet_.apply(null, a); }, dropDraftRemote: function (a) { return dropDraftRemote_.apply(null, a); },
   getIssues: function (a) { return getIssues_.apply(null, a); }, setIssues: function (a) { return setIssues_.apply(null, a); },
   whoAmI: function () { return CURRENT_USER_; }, dataVer: function () { return CacheService.getScriptCache().get('rcvDataVer') || ''; },
@@ -167,7 +167,7 @@ function api(token, fn, args) {
   if (!NO_WRITE_FN_.test(fn)) { try { cache.put('rcvDataVer', String(Date.now()) + ':' + account, 21600); } catch (e) {} }
   return out;
 }
-const NO_WRITE_FN_ = /^(getWeek|getMonth|getSlipBatch|findClassBatch|findPaperBatch|findItemBatch|findDelivery|getIssues|slipMonth|hxGet|hxCandidates|hxStats|hxBudgets|hxItems|hxPrintData|hxOrders|whoAmI|dataVer|getPhoto|readSlip|readSlips|priceSearch|aiKeyStatus|fundCodes|slipDraftGet|slipDraftSave|signLineList|uploadPhoto)$/;
+const NO_WRITE_FN_ = /^(getWeek|getMonth|getSlipBatch|findClassBatch|findPaperBatch|findItemBatch|vendorBatches|findDelivery|getIssues|slipMonth|hxGet|hxCandidates|hxStats|hxBudgets|hxItems|hxPrintData|hxOrders|whoAmI|dataVer|getPhoto|readSlip|readSlips|priceSearch|aiKeyStatus|fundCodes|slipDraftGet|slipDraftSave|signLineList|uploadPhoto)$/;
 
 /**
  * 授權跳不出來、或出現「你沒有呼叫 ○○ 的權限」時：在 Apps Script 編輯器選這個函式按「執行」。
@@ -1487,6 +1487,29 @@ function findPaperBatch_(vendor, names, around, exceptId, byBatch, slipDate) {
     return o;
   }).filter(function (o) { return o.hit >= 2 && o.sc >= 0.3 && slipDayOk_(o, slipDate); })   // 有銷貨單日期：只找那天進貨的叫貨單（菜商每週買的菜都很像，不看日期會一直配到上週、下下週）
     .sort(function (x, y) { return y.sc - x.sc || Math.abs(parseDate_(x.dates[0]) - a) - Math.abs(parseDate_(y.dates[0]) - a); }).slice(0, 3);
+}
+
+/**
+ * 新增銷貨單：這家廠商前後兩週叫的貨，讓人選「這張單子是哪一次叫的」（提早到、晚到，日期對不上也能選）。
+ * 回傳 [{ id, group, day 平常進貨日, n 幾樣, items, amount 已經填的金額 }]，離單子日期最近的排前面，最多 5 張
+ */
+function vendorBatches_(vendor, date) {
+  vendor = String(vendor || '').trim();
+  const a = parseDate_(date) || today_(), mon = mondayOf_(a), by = {};
+  if (!vendor) return [];
+  purchaseRows_(dateStr_(addDays_(mon, -14)), dateStr_(addDays_(mon, 18))).forEach(function (r) {
+    const sv = SITE_VENDORS[r.vendor], v = sv ? sv.base : r.vendor;
+    if (v !== vendor || r.status === '草稿' || !(r.qty > 0)) return;
+    const g = sv ? (/生涯$/.test(r.group) ? '生涯' : '') : r.group, m = mondayOf_(parseDate_(r.date)), id = checkId_(dateStr_(m), v, g);
+    const o = by[id] = by[id] || { id: id, group: g, day: dateStr_(deliverDay_(id, g) || parseDate_(r.date)), items: [] };
+    if (o.items.indexOf(r.name) < 0) o.items.push(r.name);
+  });
+  const slips = slipsById_(), far = function (o) { return Math.abs(parseDate_(o.day) - a); };
+  return Object.keys(by).map(function (id) {
+    const o = by[id]; o.n = o.items.length; o.items = o.items.slice(0, 6);
+    o.amount = (slips[id] || []).reduce(function (t, r) { return t + (Number(r.amount) || 0); }, 0);
+    return o;
+  }).sort(function (x, y) { return far(x) - far(y); }).slice(0, 5);
 }
 
 /**

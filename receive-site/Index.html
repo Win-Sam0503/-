@@ -992,8 +992,32 @@
     var v = vcode($('slNewV').value), d = $('slNewD').value;
     if (!v) { msg('slNewMsg', 'error', '請填廠商或店名。'); $('slNewV').focus(); return; }
     if (!d) { msg('slNewMsg', 'error', '請選送貨日期。'); return; }
-    openSlip({ id: '', extra: true, vendor: v, date: d, group: '', lines: [], totals: {}, prices: vPrices(v), slip: null });
+    var none = function () { openSlip({ id: '', extra: true, vendor: v, date: d, group: '', lines: [], totals: {}, prices: vPrices(v), slip: null }); };
+    var go = e.target; go.disabled = true; msg('slNewMsg', 'info', '找這家廠商叫的貨…');
+    call('vendorBatches', v, d).then(function (list) {
+      go.disabled = false;
+      if (!list.length) return none();
+      // 提早到、晚到都可以：日期照單子，貨算哪一次叫的自己選
+      $('slNewMsg').innerHTML = '<div class="msg info"><b>這張單子是哪一次叫的貨？</b><div class="small">單子日期 ' + esc(mdw(d)) + '。提早到、晚到都可以選，日期不會被改。</div>' + list.map(function (x) {
+        return '<button type="button" class="btn ghost" data-nwgo="' + esc(x.id) + '" style="display:block;width:100%;text-align:left;margin-top:8px;white-space:normal;line-height:1.5"><b>🚚 ' + esc(mdw(x.day)) + ' 進貨那張</b>' + newTag(d, x.day) + (x.amount ? ' <span class="badge ok">已填 $' + money(x.amount) + '，會再加一張</span>' : ' <span class="badge none">還沒填</span>') +
+          '<br><span class="small" style="font-weight:400">叫 ' + x.n + ' 樣：' + esc(x.items.join('、') + (x.n > x.items.length ? '…' : '')) + '</span></button>';
+      }).join('') + '<button type="button" class="btn ghost small" data-nwno style="margin-top:10px">都不是，是臨時叫的</button></div>';
+      $('slNewMsg').onclick = function (ev) {
+        if (ev.target.closest('[data-nwno]')) return none();
+        var b = ev.target.closest('[data-nwgo]'); if (!b || b.disabled) return;
+        b.disabled = true;
+        call('getSlipBatch', b.getAttribute('data-nwgo')).then(function (r) {
+          if (r.lastUnits && week) { week.lastUnits = r.lastUnits; week.slipMem = r.slipMem; }
+          openSlip(r.batch); window.scrollTo(0, 0); paperMode();
+          var ps = cur.slip.papers, last = ps[ps.length - 1];
+          if (!last || last.rows.some(function (x) { return String(x.name || '').trim() || numv(x.amount) !== null; })) ps.push(last = newPaper());
+          last.date = d; dateOkSet(r.batch, d);
+          renderSlip(); saveDraft();
+        }).catch(function (err) { b.disabled = false; window.alert(err.message); });
+      };
+    }).catch(function (err) { go.disabled = false; msg('slNewMsg', 'error', err.message); });
   });
+  function newTag(d, day) { var n = Math.round((pd(d) - pd(day)) / 86400000); return Math.abs(n) <= 1 ? '' : ' <span class="badge warn">' + (n < 0 ? '提早 ' + -n : '晚 ' + n) + ' 天到</span>'; }
   $('cards').addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing && (e.target.id === 'slNewV' || e.target.id === 'slNewD')) { e.preventDefault(); $('slNewGo').click(); } });
   // 這張叫貨單沒有銷貨單的原因（銷貨單頁按「這次沒有銷貨單」，或驗收標「整張停送」）；有填金額就不算
   function slipStopped(b) { var sl = b.slip; if (sl && sl.amount > 0) return ''; return sl && sl.noSlip || (b.stopAll ? b.stopNote || '停送' : ''); }
@@ -2218,12 +2242,16 @@
     if (!b || b.extra || /生涯$/.test(String(b.group || ''))) return null;
     var m = pd(bFrom(b)); return new Date(m.getFullYear(), m.getMonth(), m.getDate() + (String(b.group || '').charAt(0) === '三' ? 1 : -3));
   }
+  // 「是這張，提早送來的」按過就不再提醒（這台記住：叫貨單＋單子日期）
+  function dateOkKey(b, d) { return 'rcvDateOk|' + b.id + '|' + d; }
+  function dateOkSet(b, d) { try { localStorage.setItem(dateOkKey(b, d), '1'); } catch (e) {} }
+  function dateOkHas(b, d) { try { return localStorage.getItem(dateOkKey(b, d)) === '1'; } catch (e) { return false; } }
   function dateFar() {
     var box = $('bDateMsg'); if (!box) return;
     var b = cur && cur.b, exp = expDay(b), sd = slipDay();
     if (!exp || !sd) { box.innerHTML = ''; return; }
     var d = pd(sd), diff = Math.abs(d - exp) / 86400000;
-    if (diff <= 1.5) { box.innerHTML = ''; return; }
+    if (diff <= 1.5 || dateOkHas(b, sd)) { box.innerHTML = ''; return; }
     var w = d.getDay(), two = !!b.group, g = '', mon;
     if (w >= 4 || w === 0) { mon = new Date(d.getFullYear(), d.getMonth(), d.getDate() + (w === 0 ? 1 : 8 - w)); g = two ? '一二' : ''; }
     else { mon = new Date(d.getFullYear(), d.getMonth(), d.getDate() - (w - 1)); g = two ? '三四五' : ''; }
@@ -2231,8 +2259,10 @@
     var want = g ? gName(g) : '星期五進貨（一週一次）';
     box.innerHTML = id === b.id ? '' : '<div class="msg warn">📅 <b>銷貨單日期是星期' + WD[w] + '，不是這張的進貨日</b>（這張是「' + esc(b.group ? gName(b.group) : '星期五進貨（一週一次）') + '」' + (b.early ? '' : b.late ? '、上一批' : '') + '）。<br>' +
       '這天送來的應該打在「' + esc(want) + '」' + (w >= 4 || w === 0 ? '（下週用的那張）' : '（這週用的那張）') + '。 <button type="button" class="btn small" data-pgo="' + esc(id) + '" data-pall>📦 整份搬過去</button>' +
-      '<div class="small" style="margin-top:4px">如果日期打錯了，改日期就好；確定是這張就不用理它。</div></div>';
+      ' <button type="button" class="btn ghost small" data-dateok="' + esc(sd) + '">✓ 是這張，' + (d < exp ? '提早送來的' : '晚送來的') + '</button>' +
+      '<div class="small" style="margin-top:4px">如果日期打錯了，改日期就好。</div></div>';
   }
+  if ($('bDateMsg')) $('bDateMsg').addEventListener('click', function (e) { var k = e.target.closest('[data-dateok]'); if (k && cur) { dateOkSet(cur.b, k.getAttribute('data-dateok')); dateFar(); } });
   function clsSlip() { return !!(cur && cur.b && cur.b.perClass && /^A/.test(cur.b.vendor || '')); }
   function clsGroups() {
     var by = {}, out = [];
