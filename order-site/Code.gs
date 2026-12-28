@@ -780,7 +780,8 @@ function readBudget_() {
   if (!ss_().getSheetByName(BUDGET_SHEET)) return [];
   return readTable_(BUDGET_SHEET, ['班級', '課程']).rows.map(function (r) {
     return [String(r['班級']).trim(), String(r['課程']).trim(), String(r['授課老師'] || '').trim(), Number(r['人數']) || 0,
-      Number(r['每人每次食材(元)']) || 0, Number(r['每次可用食材(元)']) || 0, String(r['上課期間'] || '').trim(), String(r['學期'] || '').trim()];
+      Number(r['每人每次食材(元)']) || 0, Number(r['每次可用食材(元)']) || 0, String(r['上課期間'] || '').trim(), String(r['學期'] || '').trim(),
+      (String(r['備註'] || '').match(/含原(\d{3})/) || [])[1] || ''];   // 最後一格：併進來的班（208 含原207）
   }).filter(function (x) { return x[0] && x[5] > 0; });
 }
 
@@ -8141,6 +8142,35 @@ function weekSem_(mon) {
   const sd = parseDate_(start);
   if (sd) { const sm = addDays_(sd, -((sd.getDay() + 6) % 7)); week = Math.floor(Math.round((mon - sm) / 864e5) / 7) + 1; }
   return { roc: roc, term: term, key: key, start: start, week: week, code: key + (week ? '-W' + ('0' + week).slice(-2) : '-' + dateStr_(mon).slice(5).replace('-', '')) };
+}
+/**
+ * 週報表「七、實習費用累計」用：這週屬於哪個學期、系統從哪一天開始有料單、學期最後一天，
+ * 還有這週之後到學期末還要叫料的課（放假、停課、不用叫料的不算）。[[日期, 班級, 課程, 老師, 時段], …]
+ */
+function adminTermPlan(token, to) {
+  auth_(token, true);
+  const t = parseDate_(to); if (!t) throw new Error('請選擇週次。');
+  const mon = addDays_(t, -((t.getDay() + 6) % 7)), sem = weekSem_(mon), y1 = sem.roc + 1911;
+  const start = parseDate_(sem.start) || (sem.term === 1 ? new Date(y1, 7, 1) : new Date(y1 + 1, 1, 1));
+  let end = sem.term === 1 ? new Date(y1 + 1, 0, 20) : new Date(y1 + 1, 5, 30);
+  readBudget_().forEach(function (b) {   // 材料費預算的「上課期間」有寫更晚的日期就照它
+    if (b[7] !== sem.key) return;
+    const m = b[6].match(/[–\-~～]\s*(\d{1,2})\/(\d{1,2})/); if (!m) return;
+    const d = new Date(Number(m[1]) >= 8 ? y1 : y1 + 1, Number(m[1]) - 1, Number(m[2]));
+    if (weekSem_(d).key === sem.key && d > end) end = d;
+  });
+  const a = dateStr_(start), b = dateStr_(t);
+  let first = '';
+  withHistory_(readTable_(SHEET.orders, ['訂單編號', '使用日期']).rows, start).forEach(function (r) {
+    const d = toDate_(r['使用日期']); if (!d) return;
+    const ds = dateStr_(d); if (ds >= a && ds <= b && (!first || ds < first)) first = ds;
+  });
+  const rest = [], next = addDays_(t, 1);
+  if (next <= end) lessonsWithStatus_(next, end, null).forEach(function (x) {
+    if (x.stopped || (x.status !== 'todo' && x.status !== 'ordered')) return;
+    rest.push([x.date, x.className || '', x.course || '', x.teacher || '', x.session]);
+  });
+  return { sem: sem, first: first, to: b, end: dateStr_(end), rest: rest };
 }
 /** 管理者：設定某學期的開學日（週報表算第幾週用）。key＝'115-1'，date＝'yyyy-mm-dd'（空白＝清掉） */
 function adminSetSemStart(token, key, date) {

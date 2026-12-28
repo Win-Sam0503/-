@@ -1682,7 +1682,7 @@
     <section id="viewReport" class="hidden">
       <div class="panel noprint">
         <h2 style="margin:0">📑 週報表</h2>
-        <div class="muted small">一週一疊，列印後當紙本歷史資料（交接用）：本週金額、訂單總覽、各老師小計、每一堂課的叫料狀況、對帳待辦、經費支出、異動紀錄，封面有製表／核對／科主任簽核欄。依上課日期週一～週五。<br>
+        <div class="muted small">一週一疊，列印後當紙本歷史資料（交接用）：本週金額、訂單總覽、各老師小計、每一堂課的叫料狀況、對帳待辦、經費支出、異動紀錄、<b>這學期每一班的實習費用累計和超支的科目</b>，封面有製表／核對／科主任簽核欄。依上課日期週一～週五。<br>
           已經結束的週，打開時雲端硬碟「三信家商餐飲科週報表」資料夾還沒有這週的 PDF，就會自動存一份。</div>
         <div class="status-chips" id="wrWeeks" style="margin:8px 0"><button type="button" data-wrw="-2">上上週</button><button type="button" data-wrw="-1">上週</button><button type="button" data-wrw="0">本週</button></div>
         <div class="grid-tools">
@@ -5496,7 +5496,88 @@
   function wrTeacher(o) { return o.onBehalfOf || o.teacher || ''; }
   // 一張訂單的金額：{ sum, est }（est＝有幾項是估的）
   function wrCost(o) { var c = orderCost(o); return { sum: c.sum, est: c.est + c.none, real: c.real }; }
-  function wrBuild(orders, r) {
+  // ---- 七、實習費用累計：每一班這學期花了多少、哪些科目超支 ----
+  // 「輪調311」「202夜」「１０７．１１０」→ 預算表的班級；「大灣生涯208」「105第八節」不是正課，不算進那一班
+  function wrTermCls(t) {
+    var al = {}, out = [];
+    ((data && data.budget) || []).forEach(function (b) { if (b[8]) al[b[8]] = b[0]; });   // 208 含原207
+    String(t || '').replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 65248); }).split(/[\/、,，.．;；\s]+/).forEach(function (x) {
+      var m = x.match(/^(?:日|(?:僑?生)?輪調班?)?(\d{3})$/), n = x.match(/^夜(\d{3})$|^(\d{3})夜$/), c = m ? al[m[1]] || m[1] : n ? '夜' + (n[1] || n[2]) : '';
+      if (c && out.indexOf(c) < 0) out.push(c);
+    });
+    return out;
+  }
+  function wrTermHits(cls, course, teacher, ds) {
+    var h = course ? budgetHits(cls, course, '', ds) : null, s = bgNorm(course).replace(/(實習|實務)$/, '');
+    if (!h && s && s !== bgNorm(course)) h = budgetHits(cls, s, '', ds);   // 課表寫「西餐烹飪實務」、預算寫「西餐烹飪實習」
+    return h || (teacher ? budgetHits(cls, '', teacher, ds) : null);
+  }
+  function wrTermCalc(term) {
+    var C = {}, S = {}, none = { n: 0, amt: 0 }, total = 0, est = 0;
+    var cOf = function (c) { return C[c] = C[c] || { cls: c, n: 0, spent: 0, cap: 0, other: 0, otherN: 0, over: [] }; };
+    var sOf = function (h) { var k = h[0] + '|' + h[1]; return S[k] = S[k] || { cls: h[0], course: h[1], per: h[5], days: {}, spent: 0, rest: 0 }; };
+    var known = {}; ((data && data.budget) || []).forEach(function (b) { (known[b[0]] = known[b[0]] || []).push(b[6]); });
+    term.orders.forEach(function (o) {
+      if (o.status === '已取消' || String(o.project || '').indexOf(RETURN_TAG) === 0) return;
+      var c = wrCost(o), cls = wrTermCls(o.className), L = o.lesson && o.lesson.match && o.lesson.match[0];
+      total += c.sum; if (c.est) est++;
+      var h = cls.length ? wrTermHits(cls, L ? L.course : '', wrTeacher(o), o.useDate) : null;
+      if (h) {   // 合班一起上：照各班可用的錢分
+        var cap = h.reduce(function (a, x) { return a + x[5]; }, 0);
+        h.forEach(function (x) { var s = sOf(x); s.spent += c.sum * x[5] / cap; s.days[o.useDate + '|' + sessionLabel(o.classTime)] = 1; });
+        return;
+      }
+      cls = cls.filter(function (x) { return known[x]; });
+      var inP = cls.filter(function (x) { return known[x].some(function (p) { return bgInPeriod(p, o.useDate); }); }); if (inP.length) cls = inP;   // 輪調班：那天在校的那一班
+      if (!cls.length) { none.n++; none.amt += c.sum; return; }
+      cls.forEach(function (x) { var v = cOf(x); v.other += c.sum / cls.length; v.otherN++; });
+    });
+    var seen = {};
+    (term.plan.rest || []).forEach(function (x) {
+      var k = x.slice(0, 3).join('|') + '|' + x[4]; if (seen[k]) return; seen[k] = 1;
+      var cls = wrTermCls(x[1]), h = cls.length ? wrTermHits(cls, x[2], x[3], x[0]) : null;
+      (h || []).forEach(function (b) { if (bgInPeriod(b[6], x[0])) sOf(b).rest++; });
+    });
+    var SL = Object.keys(S).map(function (k) {
+      var s = S[k]; s.n = Object.keys(s.days).length; s.cap = s.per * s.n; s.over = s.spent - s.cap;
+      s.end = s.n ? s.over + (s.spent / s.n - s.per) * s.rest : 0;
+      if (s.n) { var c = cOf(s.cls); c.n += s.n; c.spent += s.spent; c.cap += s.cap; if (Math.round(s.over) > 0) c.over.push(s.course); }
+      return s;
+    }).filter(function (s) { return s.n; });
+    return { cls: Object.keys(C).map(function (k) { return C[k]; }).sort(function (a, b) { return a.cls.localeCompare(b.cls, 'zh-Hant', { numeric: true }); }), sub: SL,
+      over: SL.filter(function (s) { return Math.round(s.over) > 0; }).sort(function (a, b) { return b.end - a.end; }), none: none, total: total, est: est };
+  }
+  function wrTermHtml(term, T) {
+    var P = term.plan, d = function (x) { return String(x || '').slice(5).replace('-', '/').replace(/^0/, '').replace('/0', '/'); };
+    var left = function (n) { return Math.round(n) < 0 ? '<b class="bad">超支 ' + wrMoney(-n) + '</b>' : wrMoney(n); };
+    var sum = T.cls.reduce(function (a, c) { a.n += c.n; a.t += c.spent + c.other; a.cap += c.cap; a.l += c.cap - c.spent; return a; }, { n: 0, t: 0, cap: 0, l: 0 });
+    return '<h2>七、實習費用累計（這學期）</h2><div class="sub"><span class="dt">' + d(P.first) + '～' + d(P.to) + '</span>　系統從 ' + d(P.first) + ' 開始有料單，之前的沒有算進來</div>' +
+      '<h3>7-1 每一班總共用了多少</h3><table><thead><tr><th>班級</th><th class="r">堂數</th><th class="r">總共用了</th><th class="r">可用</th><th class="r">剩下</th><th>超支的科目</th></tr></thead><tbody>' +
+      T.cls.map(function (c) {
+        return '<tr><td>' + esc(c.cls) + '</td><td class="r">' + c.n + '</td><td class="r"><b>' + wrMoney(c.spent + c.other) + '</b></td><td class="r">' + wrMoney(c.cap) + '</td><td class="r">' + left(c.cap - c.spent) + '</td><td>' + esc(c.over.join('、')) +
+          (c.otherN ? '<span class="muted">' + (c.over.length ? '；' : '') + '有 ' + c.otherN + ' 張對不到科目（$' + wrMoney(c.other) + '）</span>' : '') + '</td></tr>';
+      }).join('') + '<tr class="sum"><td>合計</td><td class="r">' + sum.n + '</td><td class="r">' + wrMoney(sum.t) + '</td><td class="r">' + wrMoney(sum.cap) + '</td><td class="r">' + left(sum.l) + '</td><td>' + T.over.length + ' 門科目超支</td></tr></tbody></table>' +
+      '<h3>7-2 超支的科目（' + T.over.length + '）</h3><table><thead><tr><th>班級</th><th>科目</th><th class="r">堂數</th><th class="r">用了</th><th class="r">可用</th><th class="r">目前超支</th><th class="r">還有幾堂</th><th class="r">學期末大約超支</th></tr></thead><tbody>' +
+      (T.over.length ? T.over.map(function (s) {
+        return '<tr><td>' + esc(s.cls) + '</td><td>' + esc(s.course) + '</td><td class="r">' + s.n + '</td><td class="r">' + wrMoney(s.spent) + '</td><td class="r">' + wrMoney(s.cap) + '</td><td class="r">' + wrMoney(s.over) + '</td><td class="r">' + s.rest + '</td><td class="r"><b class="bad">' + wrMoney(s.end) + '</b></td></tr>';
+      }).join('') : '<tr><td colspan="8" class="none">目前沒有科目超支</td></tr>') + '</tbody></table>' +
+      '<div class="muted">可用＝材料費預算的每次可用食材 × 有叫料的堂數。剩下＝可用 − 對得到科目的花費。學期末大約超支＝剩下的課（到 ' + d(P.end) + '）照目前平均每堂花的錢推算。合班照各班可用的錢分攤。' +
+      (T.est ? '有 ' + T.est + ' 張料單含估算。' : '') + (T.none.n ? '另有 ' + T.none.n + ' 張（$' + wrMoney(T.none.amt) + '）是沒有設定材料費預算的（特教班、國技班、校隊等），不在表裡。' : '') + '</div>';
+  }
+  // 週報表要的資料：那週的訂單、那週的報表、這學期累計（累計讀不到的話，其他部分照樣出）
+  function wrFetch(from, to) {
+    return Promise.all([call('adminGetOrders', token, from, to), call('adminWeekReport', token, from, to),
+      call('adminTermPlan', token, to).then(function (plan) {
+        if (!plan.first) return null;
+        var parts = [], a = wrMonday(parseDate(plan.first)), end = parseDate(plan.to);
+        while (a <= end) {   // 一次讀 4 週，比較不會逾時
+          var b = new Date(a.getFullYear(), a.getMonth(), a.getDate() + 27); if (b > end) b = end;
+          parts.push([isoDate(a), isoDate(b)]); a = new Date(a.getFullYear(), a.getMonth(), a.getDate() + 28);
+        }
+        return Promise.all(parts.map(function (x) { return call('adminGetOrders', token, x[0], x[1]); })).then(function (L) { return { plan: plan, orders: [].concat.apply([], L) }; });
+      }).catch(function (e) { return { err: e.message }; })]);
+  }
+  function wrBuild(orders, r, term) {
     var range = r.from.replace(/-/g, '/') + '（一）～' + r.to.slice(5).replace('-', '/') + '（五）';
     var head = function (t, s) { return '<h2>' + t + '</h2><div class="sub"><span class="dt">' + range + '</span>　依上課日期' + (s ? '　' + s : '') + '</div>'; };
     var foot = '<div class="ft"><span>三信家商餐飲科　訂貨週報表　' + range + (r.sem && r.sem.code ? '　歸檔編號 ' + esc(r.sem.code) : '') + '</span><span>製表 ' + esc(r.generated) + '（' + esc(r.by) + '）</span></div>';
@@ -5526,6 +5607,7 @@
     var notChecked = r.deliveries.filter(function (d) { return d.ordered && !d.checked; });
     var noSlip = r.deliveries.filter(function (d) { return d.checked && (d.amount === '' || d.amount === null) && !d.noSlip; });
     var todoN = notChecked.length + noSlip.length + bigDiff.length + r.issues.length;
+    var TC = term && term.orders && ((data && data.budget) || []).length ? wrTermCalc(term) : null;
     var pages = [];
     // 封面
     var sem = r.sem || {}, semText = sem.roc ? sem.roc + ' 學年度第 ' + sem.term + ' 學期' + (sem.week ? '　第 ' + sem.week + ' 週' : '') : '';
@@ -5540,8 +5622,9 @@
       '<div>銷貨單金額合計<b>$' + wrMoney(slipSum) + '</b>' + r.deliveries.filter(function (d) { return d.amount > 0; }).length + ' 張銷貨單</div></div>' +
       '<div class="cards"><div>課表上的課<b>' + L.length + ' 堂</b>已叫料 ' + cnt.ordered + '・不用叫料 ' + cnt.skipped + '・放假 ' + cnt.holiday + '</div>' +
       '<div>沒叫料<b class="' + (cnt.todo ? 'bad' : '') + '">' + cnt.todo + ' 堂</b>見第三部分</div>' +
-      '<div>對帳待辦<b class="' + (todoN ? 'bad' : '') + '">' + todoN + ' 件</b>未驗收 ' + notChecked.length + '・缺銷貨單 ' + noSlip.length + '・金額差 ' + bigDiff.length + '・問題品項 ' + r.issues.length + '</div></div>' +
-      '<h3>目錄</h3><div>一、本週金額（依廠商、依科別）<br>二、訂單總覽（一張一列）、各老師小計<br>三、課表叫料狀況（每一堂課）<br>四、對帳待辦<br>五、經費支出<br>六、異動紀錄（退單、修改、取消）</div>' +
+      '<div>對帳待辦<b class="' + (todoN ? 'bad' : '') + '">' + todoN + ' 件</b>未驗收 ' + notChecked.length + '・缺銷貨單 ' + noSlip.length + '・金額差 ' + bigDiff.length + '・問題品項 ' + r.issues.length + '</div>' +
+      (TC ? '<div>這學期超支的科目<b class="' + (TC.over.length ? 'bad' : '') + '">' + TC.over.length + ' 門</b>見第七部分</div>' : '') + '</div>' +
+      '<h3>目錄</h3><div>一、本週金額（依廠商、依科別）<br>二、訂單總覽（一張一列）、各老師小計<br>三、課表叫料狀況（每一堂課）<br>四、對帳待辦<br>五、經費支出<br>六、異動紀錄（退單、修改、取消）<br>七、實習費用累計（每一班用了多少、哪些科目超支）</div>' +
       '<div class="sign">' + ['製表', '核對', '科主任'].map(function (t) { return '<div><span>' + t + '</span><small>日期：　　　年　　月　　日</small></div>'; }).join('') + '</div>'));
     // 一、金額
     var D = {}; act.forEach(function (o) { var k = o.dept || '（未填科別）'; D[k] = D[k] || { n: 0, sum: 0 }; D[k].n++; D[k].sum += cost[o.orderNo].sum; });
@@ -5614,6 +5697,9 @@
     pages.push(page(head('六、異動紀錄', '這週的訂單被退單、修改、取消的紀錄（共 ' + E.length + ' 筆）') +
       '<table><thead><tr><th>時間</th><th>訂單</th><th>修改人</th><th>內容</th></tr></thead><tbody>' +
       (E.length ? E.map(function (e) { return '<tr><td style="white-space:nowrap">' + esc(String(e.time).replace(/^\d{4}\//, '')) + '</td><td style="white-space:nowrap">' + wrD(e.o.useDate).replace(/（.）/, '') + ' ' + esc(e.o.className) + ' ' + esc(wrTeacher(e.o)) + '</td><td>' + esc(e.who) + '</td><td>' + esc(e.text) + '</td></tr>'; }).join('') : '<tr><td colspan="4" class="none">沒有</td></tr>') + '</tbody></table>'));
+    // 七、實習費用累計
+    if (TC) pages.push(page(wrTermHtml(term, TC)));
+    else if (term && term.err) pages.push(page('<h2>七、實習費用累計（這學期）</h2><div class="none">這次沒讀到（' + esc(term.err) + '），請再按一次「產生」。</div>'));
     return wrFit('<div class="wr">' + pages[0] + '<div class="wr-page wr-body">' + pages.slice(1).join('') + foot + '</div></div>');
   }
   // 估計印出來幾面（A4 可印約 186×270 mm）：雙面印，超過 20 面就字縮小一級、再超過再縮一級
@@ -5643,8 +5729,9 @@
     try { if (localStorage.getItem(key)) return; } catch (e) {}
     call('adminWeekReportSaved', token, wrName(f, t)).then(function (s) {
       if (s) { try { localStorage.setItem(key, '1'); } catch (e) {} return; }
-      return Promise.all([call('adminGetOrders', token, f, t), call('adminWeekReport', token, f, t)]).then(function (res) {
-        return call('adminSaveWeekReport', token, wrPdfDoc(wrBuild(res[0], res[1])), wrName(f, t));
+      return wrFetch(f, t).then(function (res) {
+        if (res[2] && res[2].err) throw new Error(res[2].err);   // 累計沒讀到就先不存，下次登入再存
+        return call('adminSaveWeekReport', token, wrPdfDoc(wrBuild(res[0], res[1], res[2])), wrName(f, t));
       }).then(function () { try { localStorage.setItem(key, '1'); } catch (e) {} toast('📑 上週週報表已自動存到雲端硬碟'); });
     }).catch(function () {});
   }
@@ -5659,11 +5746,11 @@
   function wrLoad() {
     var from = $('wrFrom').value, to = $('wrTo').value || from;
     if (!from) { msg('wrMsg', 'error', '請選擇週次。'); return; }
-    var btn = $('wrGo'); setBusy(btn, true, '產生中…'); msg('wrMsg', 'info', '產生中…（要讀訂單、課表、驗收、銷貨單，大約 5～15 秒）');
+    var btn = $('wrGo'); setBusy(btn, true, '產生中…'); msg('wrMsg', 'info', '產生中…（要讀這學期的訂單、課表、驗收、銷貨單，大約 10～30 秒）');
     $('wrPrint').disabled = $('wrSave').disabled = true; $('wrSaved').textContent = '';
-    Promise.all([call('adminGetOrders', token, from, to), call('adminWeekReport', token, from, to)]).then(function (res) {
+    wrFetch(from, to).then(function (res) {
       wrData = res[1];
-      $('wrPages').innerHTML = wrBuild(res[0], res[1]);
+      $('wrPages').innerHTML = wrBuild(res[0], res[1], res[2]);
       var sm = res[1].sem || {};
       $('wrSemBox').innerHTML = '📅 ' + sm.roc + ' 學年度第 ' + sm.term + ' 學期開學日（封面算第幾週用）：<input type="date" id="wrSemStart" value="' + esc(sm.start || '') + '" style="width:auto;padding:2px 6px"> <button type="button" class="btn ghost small" id="wrSemSave" data-key="' + esc(sm.key) + '">儲存</button>' +
         (sm.start ? '' : ' <span style="color:var(--bad)">還沒設定，封面只寫學年度學期，不寫第幾週</span>');
@@ -5719,7 +5806,7 @@
       var hit = [];
       orders.forEach(function (o) {
         if (o.status === '已取消' || String(o.project || '').indexOf(RETURN_TAG) === 0) return;
-        var on = clsNums(o.className), course = (o.lesson && o.lesson.course) || '';
+        var on = clsNums(o.className), course = ((o.lesson && o.lesson.match) || []).map(function (x) { return x.course; }).join('、');
         var ok = R.some(function (r) {
           return o.useDate >= r.from && o.useDate <= r.to && on.some(function (n) { return r.nums.indexOf(n) >= 0; }) &&
             (!r.kw || String(o.project || '').indexOf(r.kw) >= 0 || course.indexOf(r.kw) >= 0);
@@ -8207,7 +8294,14 @@
   }
   // 班級（合班「309/310」照日期挑在校的那班；真的一起上就加總）＋課程（沒有就用老師）→ { amt, n, per, label }
   function budgetFor(cls, course, teacher, ds) {
-    var B = (data && data.budget) || [], parts = String(cls || '').split(/[\/、,，\s]+/).filter(Boolean);
+    var hits = budgetHits(String(cls || '').split(/[\/、,，\s]+/).filter(Boolean), course, teacher, ds);
+    if (!hits) return null;
+    var amt = hits.reduce(function (a, r) { return a + r[5]; }, 0), n = hits.reduce(function (a, r) { return a + r[3]; }, 0);
+    return { amt: amt, n: n, per: hits.length === 1 ? hits[0][4] : Math.round(amt / n), label: hits.map(function (r) { return r[0]; }).join('/') + ' ' + hits[0][1] };
+  }
+  // 對到「材料費預算」的哪幾列（一班一列）；對不到＝null
+  function budgetHits(parts, course, teacher, ds) {
+    var B = (data && data.budget) || [];
     if (!B.length || !parts.length) return null;
     var c = bgNorm(course), hits = B.filter(function (r) { return parts.indexOf(r[0]) >= 0; });
     if (c) { var h2 = hits.filter(function (r) { return bgNorm(r[1]) === c; }); if (!h2.length) h2 = hits.filter(function (r) { var b = bgNorm(r[1]); return b.indexOf(c) >= 0 || c.indexOf(b) >= 0; }); hits = h2; }
@@ -8216,8 +8310,7 @@
     var inP = hits.filter(function (r) { return bgInPeriod(r[6], ds); }); if (inP.length) hits = inP;
     var seen = {}; hits = hits.filter(function (r) { if (seen[r[0]]) return false; seen[r[0]] = 1; return true; });   // 同一班同一門課一週好幾堂：算一堂
     if (!hits.length || (!c && hits.length > 1)) return null;   // 沒選課、這位老師在這班有好幾門課：不知道是哪一門
-    var amt = hits.reduce(function (a, r) { return a + r[5]; }, 0), n = hits.reduce(function (a, r) { return a + r[3]; }, 0);
-    return { amt: amt, n: n, per: hits.length === 1 ? hits[0][4] : Math.round(amt / n), label: hits.map(function (r) { return r[0]; }).join('/') + ' ' + hits[0][1] };
+    return hits;
   }
   function formBudget() {
     var g = function (id) { var e = $(id); return e ? e.value.trim() : ''; };
