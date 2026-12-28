@@ -722,6 +722,9 @@
   .setup-warn { background: var(--warn-soft); color: var(--warn); }
   .edit-table input, .edit-table select { padding: 5px 6px; font-size: 14px; }
   .edit-table td { vertical-align: middle; }
+  @supports selector(:has(*)) {   /* 一次列幾百張：還沒滑到的先不畫，手機才不會停住；打開「更多」或編輯中的那張除外（不然小選單會被切掉）；列印不受影響 */
+    @media screen { #sumOrders > .order:not(:has(details[open], :focus, .edit-table)) { content-visibility: auto; contain-intrinsic-size: auto 260px; } }
+  }
   .tools-box { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 8px; }
   .tool-row { grid-template-columns: 1.6fr 90px 1.4fr 36px; }
   /* 訂單彙整：字大一點 */
@@ -1051,13 +1054,25 @@
   .vedit .ptot .tin { display: inline-flex; gap: 4px; align-items: center; }
   .vedit .ptot .tin input { width: 70px; padding: 4px 6px; text-align: right; }
   .vedit .ptot .tin input.tu { width: 64px; text-align: left; }
+  @media screen and (max-width: 700px) {   /* 手機：食材欄不要一字一行、補庫存那格要點得到；說明不要擠成細長條 */
+    .vedit .ptot tr > :first-child { min-width: 112px; }
+    .vedit .ptot .pa-name { width: 100%; min-width: 96px; box-sizing: border-box; }
+    #costMiss .tablewrap > table { min-width: 660px; }   /* 成本、週報表：表格左右滑，不要一字一行 */
+    #costMiss .tablewrap > table tr > :first-child { min-width: 110px; }
+    #costMiss .tablewrap > table tr > :nth-child(2), #costMiss .tablewrap > table tr > :nth-child(4) { white-space: nowrap; }
+    #wrPages .wr-sec { overflow-x: auto; } #wrPages .wr-sec table { min-width: 560px; }
+    #csList td input:not([type=number]) { min-width: 84px; }
+    .edit-table td input[data-f=note] { min-width: 96px; }
+    .vhelp[open] { display: block; margin-left: 0; }
+    .vhelp[open] > div { position: static; max-width: none; margin-top: 6px; }
+  }
   .vedit .ptot tr.seen td:first-child::before { content: '✓ '; color: var(--ok, #067647); font-weight: 700; }
   .print-only { display: none; }
   @media print { .print-only { display: inline; } }
   /* 🧾 廠商簽收單（現金簽收單兩聯＋明細表） */
   #sgRows .sgr { display: grid; grid-template-columns: 26px 140px 1fr 110px 32px; gap: 6px; align-items: center; margin-bottom: 4px; }
   #sgRows .sgr input { margin: 0; }
-  @media (max-width: 640px) { #sgRows .sgr { grid-template-columns: 22px 1fr 90px 28px; } #sgRows .sgr .sgd { grid-column: 2 / 5; } }
+  @media (max-width: 640px) { #sgRows .sgr { grid-template-columns: 22px minmax(0, 1fr) 90px 40px; } #sgRows .sgr input { width: 100%; min-width: 0; box-sizing: border-box; } #sgRows .sgr button { padding-left: 0; padding-right: 0; min-width: 0; } #sgRows .sgr .sgd { grid-column: 2 / 5; } #sgRows .sgr > :nth-child(3) { grid-column: 2; } }
   #sgSheets .vpage.sgp { padding: 0; color: #1a1a1a; font-family: 'Noto Sans TC', sans-serif; }
   .sgp .sgc { box-sizing: border-box; height: 128mm; padding: 4mm 6mm; display: flex; flex-direction: column; }
   .sgp .sgcut { position: relative; border-top: 1.5px dashed #767676; height: 0; }
