@@ -380,6 +380,33 @@
   .pk-ok { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(84px + env(safe-area-inset-bottom, 0px)); z-index: 62; max-width: calc(100% - 40px); background: #027a48; color: #fff; border-radius: 999px; padding: 9px 20px; font-size: 16px; font-weight: 700; pointer-events: none; opacity: 0; transition: opacity .2s; }
   .pk-ok.on { opacity: 1; }
   @media print { .pk-back, .pk-bar, .pk-ok { display: none !important; } }
+  /* 🎤 用講的、🔎 以前的料單 */
+  .qs2 { display: flex; gap: 10px; margin: 0 0 12px; }
+  .qs2 button { flex: 1; min-height: 50px; border: 1.5px solid #b8860b; border-radius: 14px; background: #fbf3df; color: #6d4e05; font-size: 17px; font-weight: 700; cursor: pointer; }
+  .qs-t { position: relative; margin-top: 10px; }
+  .qs-t textarea { box-sizing: border-box; width: 100%; min-height: 92px; padding: 12px 76px 12px 14px; border: 2px solid var(--brand); border-radius: 14px; font-size: 17px; line-height: 1.5; resize: vertical; }
+  .qs-t.nomic textarea { padding-right: 14px; }
+  .qs-mic { position: absolute; right: 12px; bottom: 16px; width: 54px; height: 54px; border: 0; border-radius: 50%; background: var(--brand); font-size: 24px; cursor: pointer; }
+  .qs-mic.on { background: #d92d20; animation: qsPulse 1.2s infinite; }
+  @keyframes qsPulse { 0% { box-shadow: 0 0 0 0 rgba(217,45,32,.45); } 100% { box-shadow: 0 0 0 16px rgba(217,45,32,0); } }
+  @media (prefers-reduced-motion: reduce) { .qs-mic.on { animation: none; } }
+  .qs-hint { font-size: 14px; margin-top: 6px; color: #475467; } .qs-hint.on { color: #b42318; font-weight: 700; }
+  .qs-lb { font-weight: 700; font-size: 15px; margin: 14px 0 4px; }
+  .qs-r { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid #e4e7ec; min-height: 52px; }
+  .qs-r.w { background: #fff6e5; border-radius: 12px; border-bottom: 0; margin-top: 6px; padding: 6px 0 6px 8px; flex-wrap: wrap; }
+  .qs-r .m { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 8px 0; border: 0; background: none; color: #1f2a44; font-size: 17px; text-align: left; cursor: pointer; }
+  .qs-r .m b { flex: 1; min-width: 0; } .qs-r .m small { display: block; font-weight: 400; font-size: 13px; color: #667085; }
+  .qs-r .m .q { flex: none; font-weight: 700; color: #027a48; } .qs-r .m .f { flex: none; border: 1.5px solid #b8860b; border-radius: 999px; background: #fff; color: #6d4e05; padding: 5px 14px; font-size: 15px; font-weight: 700; }
+  .qs-r .x { flex: none; width: 40px; height: 44px; border: 0; background: none; color: #98a2b3; font-size: 17px; cursor: pointer; }
+  .qs-r .g { flex-basis: 100%; display: flex; gap: 8px; flex-wrap: wrap; padding: 0 8px 6px 0; }
+  .qs-r .g button { min-height: 40px; border: 1.5px solid #b8860b; border-radius: 999px; background: #fff; color: #6d4e05; font-size: 15.5px; font-weight: 700; padding: 4px 14px; cursor: pointer; }
+  .qs-in { box-sizing: border-box; width: 100%; height: 50px; margin-top: 10px; padding: 0 14px; border: 2px solid var(--brand); border-radius: 14px; font-size: 17px; }
+  .qs-c { border: 1px solid #d0d5dd; border-radius: 14px; padding: 12px 14px; margin-top: 10px; font-size: 15px; line-height: 1.55; color: #344054; }
+  .qs-c .h { display: flex; align-items: center; gap: 10px; } .qs-c .h b { flex: 1; min-width: 0; font-size: 18px; color: #1f2a44; }
+  .qs-c button { flex: none; min-height: 44px; border: 1px solid var(--brand); border-radius: 12px; background: var(--brand); color: #fff; font-size: 16px; font-weight: 700; padding: 0 18px; cursor: pointer; }
+  .qs-c button.w { background: #fff; color: #6d4e05; }
+  .qs-c .pick { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; } .qs-c .pick span { flex-basis: 100%; font-weight: 700; color: #b54708; } .qs-c .pick button { flex: 1; }
+  #results .fav { flex: none; background: #fbf3df; color: #6d4e05; border: 1px solid #e2c679; border-radius: 999px; font-size: 14px; font-weight: 700; padding: 5px 10px; white-space: nowrap; }
   /* 💬 客服專員（聊聊） */
   .cs-fab { position: fixed; left: 12px; bottom: 14px; z-index: 61; display: flex; flex-direction: column; align-items: center; gap: 1px; border: 0; background: none; padding: 0; cursor: pointer; }
   .cs-fab.hidden, .cs-top.hidden, .cs-box.hidden { display: none; }
@@ -1286,8 +1313,8 @@
   .login-top .fs-sw { float: left; } .login-top .fs-sw button { color: var(--brand); border-color: var(--brand); background: #fff; } .login-top .fs-sw button.on { background: var(--brand); color: #fff; }
   body.theme-newyear .login-top .fs-sw { color: #ffe08a; }
   @media screen {
-    body[data-fs="m"] #app > main, body[data-fs="m"] #loginForm, body[data-fs="m"] #askBox > div, body[data-fs="m"] #pkBox, body[data-fs="m"] #pkBar { zoom: 1.15; }
-    body[data-fs="l"] #app > main, body[data-fs="l"] #loginForm, body[data-fs="l"] #askBox > div, body[data-fs="l"] #pkBox, body[data-fs="l"] #pkBar { zoom: 1.3; }
+    body[data-fs="m"] #app > main, body[data-fs="m"] #loginForm, body[data-fs="m"] #askBox > div, body[data-fs="m"] #pkBox, body[data-fs="m"] #qsBox, body[data-fs="m"] #pkBar { zoom: 1.15; }
+    body[data-fs="l"] #app > main, body[data-fs="l"] #loginForm, body[data-fs="l"] #askBox > div, body[data-fs="l"] #pkBox, body[data-fs="l"] #qsBox, body[data-fs="l"] #pkBar { zoom: 1.3; }
     body[data-fs="m"] { --fsz: 1.15; } body[data-fs="l"] { --fsz: 1.3; }
     body[data-fs="m"] #unitPop .opt { font-size: 18px; } body[data-fs="l"] #unitPop .opt { font-size: 21px; }
     body[data-fs="m"] #nav { zoom: 1.08; } body[data-fs="l"] #nav { zoom: 1.15; }
@@ -1465,6 +1492,7 @@
 
       <div class="panel">
         <h2>選擇食材</h2>
+        <div class="qs2"><button type="button" id="qsVoice">🎤 用講的</button><button type="button" id="qsOld">🔎 以前的料單</button></div>
         <div class="searchbar">
           <input id="search" type="search" placeholder="搜尋食材名稱或別名，例如：蔥、雞腿">
           <label class="check"><input type="checkbox" id="deptOnly" checked> 只顯示本科別與通用食材</label>
@@ -2476,6 +2504,7 @@
 <div id="toast" class="toast hidden" role="alert"></div>
 <datalist id="itemList"></datalist>
 <!-- 🥬 點食材直接跳出來填；下面一條「已選 5 樣　看清單」 -->
+<div id="qsBack" class="pk-back hidden" style="position:fixed" role="dialog" aria-modal="true" aria-label="快速訂貨"><div id="qsBox" class="pk"></div></div>
 <div id="pkBack" class="pk-back hidden" style="position:fixed" role="dialog" aria-modal="true" aria-label="填數量"><div id="pkBox" class="pk"></div></div>
 <div id="pkBar" class="pk-bar noprint hidden"><span id="pkCnt"></span><button type="button" id="pkSee">看清單 →</button></div>
 <div id="pkOk" class="pk-ok noprint" role="status"></div>
@@ -3138,7 +3167,8 @@
   // ------------------------------------------------------------------
   var data = null;          // getBootstrap 結果
   var itemById = {};
-  var vendorFilter = '全部';
+  var vendorFilter = '全部', FAV = '我常訂的', vfTouched = false;   // FAV：⭐ 我常訂的（不是廠商）
+  var HIST = null, OLDC = null, QS = null, qsH = 0;   // 一年內的料單、整理好的、打開的視窗（🎤／🔎）
   var draft = emptyDraft();
   var DRAFT_KEY = function () { return 'ckOrder.draft.' + (data ? data.account : ''); };
 
@@ -3176,6 +3206,7 @@
     forcedPw = null;
     $('nav').classList.remove('forced');
     stopWatermark();
+    mineCache = []; mineLoadedDays = 0; HIST = null; vendorFilter = '全部'; vfTouched = false;   // 換一位老師登入：料單、常訂的重新讀
     try { sessionStorage.removeItem(TOKEN_KEY); } catch (e) {}
     $('app').classList.add('hidden');
     $('viewLogin').classList.remove('hidden');
@@ -3289,7 +3320,7 @@
     var later = function (ms, f) { pfQueue(f); };
     later(0, function () {
       if (mineLoadedDays) return;
-      return call('getMyOrders', token, mineDays).then(function (list) { if (!mineLoadedDays) { mineCache = list; mineLoadedDays = mineDays; } }).catch(function () {});
+      return call('getMyOrders', token, mineDays).then(function (list) { if (!mineLoadedDays) { mineCache = list; mineLoadedDays = mineDays; favReady(); } }).catch(function () {});
     });
     if (!data.isAdmin) return;
     later(800, function () { if (data.minDate) return call('adminGetOrders', token, data.minDate, data.minDate).catch(function () {}); });   // 進了 RCACHE，訂單彙整預設就是這一天
@@ -6625,8 +6656,10 @@
   var DEPT_ICO = { '中餐': '🥢', '西餐': '🍝', '日料': '🍣', '烘焙': '🍞', '飲調': '🧋', '果雕': '🍉', '刀功': '🔪', '通用': '⭐' };
   function dIco(d) { return DEPT_ICO[d] || (/烘|西點|麵包/.test(d) ? '🍞' : /飲|咖啡|調/.test(d) ? '🧋' : /中/.test(d) ? '🥢' : '📘'); }
   function renderChips() {
-    $('vendorChips').innerHTML = ['全部'].concat(data.vendors).map(function (v) {
-      return '<button type="button" class="chip' + (v === vendorFilter ? ' active' : '') + '" data-v="' + esc(v) + '">' + vIco(v) + ' ' + esc(vName(v)) + '</button>';
+    var fav = favList().length > 0;
+    if (!fav && vendorFilter === FAV) vendorFilter = '全部';
+    $('vendorChips').innerHTML = (fav ? [FAV] : []).concat(['全部'], data.vendors).map(function (v) {
+      return '<button type="button" class="chip' + (v === vendorFilter ? ' active' : '') + '" data-v="' + esc(v) + '">' + (v === FAV ? '⭐' : vIco(v)) + ' ' + esc(vName(v)) + '</button>';
     }).join('');
   }
   function matches(it, q) {
@@ -6642,8 +6675,10 @@
     var inCart = {};
     draft.cart.forEach(function (c) { if (!c.isNew) (inCart[c.id] = inCart[c.id] || []).push(c); });
 
+    var fav = vendorFilter === FAV && !q, favN = {};   // ⭐ 我常訂的；有打字搜尋就找全部的
+    if (fav) favList().forEach(function (f, i) { favN[f.id] = { n: f.n, i: i }; });
     var list = data.items.filter(function (it) {
-      if (vendorFilter !== '全部' && it.vendor !== vendorFilter) return false;
+      if (fav ? !favN[it.id] : vendorFilter !== '全部' && vendorFilter !== FAV && it.vendor !== vendorFilter) return false;
       if (deptOnly && it.dept !== '通用' && it.dept !== dept) return false;
       if (code && it.group !== '全部' && it.group.indexOf(code) < 0) return false;
       return matches(it, q);
@@ -6652,6 +6687,8 @@
     if (q) list.sort(function (a, b) {
       return (a.name.toLowerCase().indexOf(q) === 0 ? 0 : 1) - (b.name.toLowerCase().indexOf(q) === 0 ? 0 : 1);
     });
+    if (fav) list.sort(function (a, b) { return favN[a.id].i - favN[b.id].i; });
+    if (fav && !list.length) { $('results').innerHTML = '<div class="more">' + (deptOnly ? '「' + esc(dept) + '」還沒有常訂的食材。' : '這天沒有常訂的食材。') + '按上面的「🧺 全部」，或直接打字搜尋。</div>'; return; }
     if (!list.length) {
       var sim = q ? similarItems(q, 6) : [];
       $('results').innerHTML = sim.length
@@ -6661,13 +6698,13 @@
     }
     var shown = list.slice(0, SHOW_LIMIT);
     $('results').innerHTML = shown.map(function (it) {
-      var added = inCart[it.id];
+      var added = inCart[it.id], last = fav && !added ? pkLast(it.id) : null;
       return '<button type="button" class="item' + (added ? ' added' : '') + '" data-id="' + esc(it.id) + '">' +
         '<span><span class="nm">' + esc(it.name) + '</span>' +
         (it.alias ? '<div class="al">又名 ' + esc(it.alias) + '</div>' : '') +
-        '<div class="al">' + (it.code ? esc(it.code) + '・' : '') + vIco(it.vendor) + ' ' + esc(vName(it.vendor)) + (it.unit ? '・' + esc(it.unit) : '') + '</div></span>' +
-        '<span class="add">' + (added ? '<span class="badge info">✓ ' + esc(added.length > 1 ? added.length + ' 筆' : pkAmt(added[0]) || '沒填數量') + '</span>' : '+') + '</span></button>';
-    }).join('') + (list.length > SHOW_LIMIT ? '<div class="more">還有 ' + (list.length - SHOW_LIMIT) + ' 項，請輸入關鍵字縮小範圍</div>' : '');
+        '<div class="al">' + (it.code ? esc(it.code) + '・' : '') + vIco(it.vendor) + ' ' + esc(vName(it.vendor)) + (fav ? '・訂過 ' + favN[it.id].n + ' 次' : it.unit ? '・' + esc(it.unit) : '') + '</div></span>' +
+        '<span class="add">' + (last ? '<span class="fav">↺ ' + esc(last.t.replace('上次訂', '上次')) + '</span>' : added ? '<span class="badge info">✓ ' + esc(added.length > 1 ? added.length + ' 筆' : pkAmt(added[0]) || '沒填數量') + '</span>' : '+') + '</span></button>';
+    }).join('') + (list.length > SHOW_LIMIT ? '<div class="more">還有 ' + (list.length - SHOW_LIMIT) + ' 項，請輸入關鍵字縮小範圍</div>' : '') + (fav ? '<div class="more">要找別的：按上面的「🧺 全部」，或直接打字搜尋</div>' : '');
   }
   $('search').addEventListener('input', renderResults);
   $('deptOnly').addEventListener('change', renderResults);
@@ -6676,8 +6713,9 @@
   $('vendorChips').addEventListener('click', function (e) {
     var b = e.target.closest('.chip');
     if (!b) return;
-    vendorFilter = b.getAttribute('data-v');
-    renderChips(); renderResults();
+    vendorFilter = b.getAttribute('data-v'); vfTouched = true;
+    renderChips(); renderResults(); $('results').scrollTop = 0;
+    if (vendorFilter === FAV) histLoad().catch(function () {});   // 先用最近 60 天的，一年份的讀到再補上
   });
   var newConfirmed = false;
   $('results').addEventListener('click', function (e) {
@@ -6732,10 +6770,10 @@
   // 這位老師上次訂這樣食材的量（代訂就看那位老師的）；取消的、正在改的那張不算
   function pkLast(id) {
     var who = $('fFor').value || data.account, no = draft.editing ? draft.editing.orderNo : '', best = null;
-    (mineCache || []).forEach(function (o) {
-      if (o.status === '已取消' || o.orderNo === no || (o.onBehalfOf || o.teacher) !== who || best && best.d >= o.useDate) return;
-      var x = (o.items || []).filter(function (i) { return i.id === id && i.status !== '已取消' && i.qty > 0 && validUnit(i.unit); })[0];
-      if (x) best = { d: o.useDate, qty: x.qty, unit: validUnit(x.unit), g: Number(o.groups) || 0 };
+    oldOrders(who).forEach(function (o) {
+      if (o.n === no || best && best.d >= o.d) return;
+      var x = o.i.filter(function (i) { return i[0] === id && i[2] > 0 && validUnit(i[3]); })[0];
+      if (x) best = { d: o.d, qty: x[2], unit: validUnit(x[3]), g: o.g };
     });
     var al = itemAllowed({ id: id });
     if (!best || al && al.indexOf(best.unit) < 0) return null;
@@ -6754,7 +6792,7 @@
     if (PK.c.unit && !PK.other) { out = out.slice(0, 6); if (out.indexOf(PK.c.unit) < 0) out.push(PK.c.unit); }
     return out;
   }
-  function pkOpen(it, had, note) {
+  function pkOpen(it, had, note, pre) {   // pre＝先填好的 { qty, unit }（🎤 用講的帶過來）
     pkH = window.innerHeight;
     if (had && had.length > 1) {   // 同樣食材分好幾筆：先選要改哪一筆
       PK = { it: it, pick: true };
@@ -6767,6 +6805,8 @@
     if (al && al.indexOf(u) < 0) u = al.length === 1 ? al[0] : '';
     var c = { id: it.id, name: it.name, vendor: it.vendor, qty: '', unit: u, note: note || '', isNew: false, noOrder: false, section: draft.activeSection };
     if (o) Object.keys(o).forEach(function (k) { c[k] = o[k]; });
+    if (pre && pre.unit) c.unit = pre.unit;
+    if (pre && pre.qty) { if (draft.qtyMode === 'group') { c.per = pre.qty; c.qty = currentGroups() ? String(round2(toNum(pre.qty) * currentGroups())) : ''; } else c.qty = pre.qty; }
     PK = { it: it, key: o ? o.key : '', c: c, last: last, other: false };
     var grp = draft.qtyMode === 'group', g = currentGroups(), self = c.vendor === data.selfVendor;
     $('pkBox').innerHTML = pkHead(it, '<span id="pkPrice"></span>') +
@@ -6831,7 +6871,8 @@
   }
   function pkDone(text) {
     var top = $('results').scrollTop, y = window.pageYOffset;
-    pkClose(); saveDraft(); renderCart(); renderResults();
+    var from = PK && PK.voice; pkClose(); if (from) qsRemove(from);
+    saveDraft(); renderCart(); renderResults();
     if ($('orderMsg').querySelector('.msg.error')) msg('orderMsg', '', '');
     $('results').scrollTop = top; if (Math.abs(window.pageYOffset - y) > 1) window.scrollTo(0, y);
     $('pkOk').textContent = text; $('pkOk').classList.add('on'); clearTimeout(pkTm); pkTm = setTimeout(function () { $('pkOk').classList.remove('on'); }, 1800);
@@ -6841,7 +6882,7 @@
     var n = draft && draft.cart ? draft.cart.length : 0, on = n && data && $('viewLogin').classList.contains('hidden') && !$('viewOrder').classList.contains('hidden') && $('cartPanel').getBoundingClientRect().top > window.innerHeight - 90;
     if (on) $('pkCnt').textContent = '🛒 已選 ' + n + ' 樣';
     if ($('pkBar').classList.contains('hidden') === !!on) { $('pkBar').classList.toggle('hidden', !on); csPlace(); window.dispatchEvent(new Event('scroll')); }   // 客服、置頂按鈕往上讓開
-    if (PK && !$('viewLogin').classList.contains('hidden')) pkClose();
+    if (!$('viewLogin').classList.contains('hidden')) { if (PK) pkClose(); if (QS) qsClose(); }
   }
   window.addEventListener('scroll', function () { pkBar(); }, { passive: true });
   window.addEventListener('resize', function () { pkBar(); if (PK) pkFit(); });
@@ -6881,7 +6922,356 @@
   $('pkBox').addEventListener('keydown', function (e) {
     if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229 && /^(pkQty|pkNote)$/.test(e.target.id)) { e.preventDefault(); pkSave(); }
   });
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && PK && $('askBox').classList.contains('hidden') && unitPop.classList.contains('hidden')) pkClose(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && $('askBox').classList.contains('hidden') && unitPop.classList.contains('hidden')) { if (PK) pkClose(); else if (QS) qsClose(); } });
+
+  // ------------------------------------------------------------------
+  // ⭐ 我常訂的、🎤 用講的、🔎 以前的料單
+  // ------------------------------------------------------------------
+  // 一年內的料單（精簡版）用到才跟主機拿；最近的用「我的訂單」已經讀到的
+  function histLoad() {
+    var acc = data.account;
+    if (HIST && HIST.acc === acc) return HIST.p;
+    var h = HIST = { acc: acc, list: null };
+    h.p = call('getMyHist', token).then(function (l) {
+      if (HIST !== h) return;
+      h.list = l || [];
+      if (data && data.account === acc) { renderChips(); if (vendorFilter === FAV) { var y = $('results').scrollTop; renderResults(); $('results').scrollTop = y; } }
+    }, function (e) { if (HIST === h) HIST = null; throw e; });
+    return h.p;
+  }
+  // 這位老師（代訂就是那位老師）的料單，新的在前；兩邊都有的用「我的訂單」那份（比較新）
+  function oldOrders(who) {
+    who = who || $('fFor').value || data.account;
+    var h = HIST && HIST.acc === data.account && HIST.list;
+    if (OLDC && OLDC.m === mineCache && OLDC.h === h && OLDC.w === who) return OLDC.l;
+    var seen = {}, l = [];
+    (mineCache || []).forEach(function (o) {
+      seen[o.orderNo] = true;
+      if (o.status === '已取消' || (o.onBehalfOf || o.teacher) !== who) return;
+      l.push({ n: o.orderNo, d: o.useDate, w: who, p: o.project || '', c: o.className || '', t: o.classTime || '', e: o.dept || '', g: Number(o.groups) || 0,
+        i: (o.items || []).filter(function (x) { return x.status !== '已取消'; }).map(function (x) { return [x.id, x.name, Number(x.qty) || 0, x.unit, x.section || '', x.note || '', x.noOrder ? 1 : 0, x.vendor]; }) });
+    });
+    (h || []).forEach(function (o) { if (!seen[o.n] && o.w === who) l.push(o); });
+    l.sort(function (a, b) { return a.d < b.d ? 1 : a.d > b.d ? -1 : 0; });
+    OLDC = { m: mineCache, h: h, w: who, l: l, fav: null };
+    return l;
+  }
+  // 最常訂的 20 樣（照「幾張料單有訂」排，一樣多的看最近）；還料單不算
+  function favList() {
+    if (!data || !data.items) return [];
+    var l = oldOrders();
+    if (OLDC.fav && OLDC.it === data.items) return OLDC.fav;
+    var m = {};
+    l.forEach(function (o) {
+      if (o.p.indexOf(RETURN_TAG) === 0) return;
+      var got = {};
+      o.i.forEach(function (x) { if (itemById[x[0]]) got[x[0]] = 1; });
+      Object.keys(got).forEach(function (id) { if (m[id]) m[id].n++; else m[id] = { id: id, n: 1, d: o.d }; });
+    });
+    OLDC.it = data.items;
+    return (OLDC.fav = Object.keys(m).map(function (k) { return m[k]; }).sort(function (a, b) { return b.n - a.n || (a.d < b.d ? 1 : a.d > b.d ? -1 : 0); }).slice(0, 20));
+  }
+  // 讀到料單後：常訂的夠多就直接先列出來。老師自己選過廠商、正在搜尋、或已經看到食材了就不要動（免得點錯）
+  function favReady() {
+    if (!data || !data.items || !draft) return;
+    var hidden = $('viewOrder').classList.contains('hidden') || $('results').getBoundingClientRect().top > window.innerHeight;
+    if (!vfTouched && vendorFilter === '全部' && !$('search').value && hidden && favList().length >= 5) vendorFilter = FAV;
+    renderChips(); renderResults();
+  }
+  $('fFor').addEventListener('change', function () { renderChips(); renderResults(); });
+
+  // ---- 共用的視窗 ----
+  function qsOpen(k) {
+    QS = { k: k, text: '', rows: [], more: 10, ask: '', rec: null };
+    qsH = window.innerHeight; catKeys = null; UNIT_WORDS = null; impDept = '';   // 食材、單位可能更新過
+    if (k === 'v') qsVoiceDraw(); else qsOldDraw();
+    $('qsBack').classList.remove('hidden'); qsFit(); $('qsBox').scrollTop = 0;
+  }
+  function qsClose() { if (!QS) return; micStop(); QS = null; if (document.activeElement && $('qsBox').contains(document.activeElement)) document.activeElement.blur(); $('qsBack').classList.add('hidden'); $('qsBack').classList.remove('kb'); $('qsBox').innerHTML = ''; }
+  function qsFit() {   // 手機在打字：靠上面、讓開鍵盤（跟填數量的視窗一樣）
+    var a = document.activeElement, touch = window.matchMedia && matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 1;
+    var kb = !!(QS && touch && a && $('qsBox').contains(a) && /^(INPUT|TEXTAREA)$/.test(a.tagName));
+    $('qsBack').classList.toggle('kb', kb);
+    var z = parseFloat(getComputedStyle($('qsBox')).zoom) || 1, h = window.innerHeight < qsH - 120 ? window.innerHeight - 6 : qsH - 330;
+    $('qsBox').style.maxHeight = kb ? Math.max(250, h) / z + 'px' : '';
+  }
+  function qsHead(t, sub) { return '<div class="pk-h"><div><b>' + t + '</b><div class="muted small">' + sub + '</div></div><button type="button" class="pk-x" data-qsx aria-label="關閉">✕</button></div>'; }
+  $('qsVoice').addEventListener('click', function () { qsOpen('v'); if (micOk()) micStart(); else $('qsText').focus({ preventScroll: true }); });
+  $('qsOld').addEventListener('click', function () { qsOpen('o'); histLoad().then(function () { if (QS && QS.k === 'o') qsOldList(); }, function (e) { if (QS && QS.k === 'o') { QS.err = e.message; qsOldList(); } }); });
+  $('qsBox').addEventListener('focusin', qsFit);
+  $('qsBox').addEventListener('focusout', function () { setTimeout(qsFit, 60); });
+  window.addEventListener('resize', function () { if (QS) qsFit(); });
+  document.addEventListener('visibilitychange', function () { if (document.hidden) micStop(); });
+
+  // ---- 🎤 用講的 ----
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition, micBad = !SR || /\bLine\//i.test(navigator.userAgent);
+  function micOk() { return !micBad; }
+  var MIC_KB = '點一下上面的框，再按<b>手機鍵盤上的 🎤</b> 來講，也可以直接打字';
+  function qsVoiceDraw() {
+    $('qsBox').innerHTML = qsHead('🎤 用講的訂貨', '例如「洋蔥兩斤、雞蛋一盒」。講完會變成字，也可以自己改' + (draft.qtyMode === 'group' ? '<br><b>現在是填「一組的量」，請講一組要多少</b>' : '')) +
+      '<div class="qs-t' + (micOk() ? '' : ' nomic') + '" id="qsT"><textarea id="qsText" rows="3" maxlength="600" aria-label="要訂的食材" placeholder="洋蔥兩斤、雞蛋一盒、蒜頭四兩"></textarea>' + (micOk() ? '<button type="button" class="qs-mic" id="qsMic" aria-label="開始講">🎤</button>' : '') + '</div>' +
+      '<div class="qs-hint" id="qsHint" role="status">' + (micOk() ? '按 🎤 開始講' : MIC_KB) + '</div><div id="qsRows"></div>';
+  }
+  function micUi(on, hint) {
+    var b = $('qsMic'); if (b) { b.classList.toggle('on', on); b.setAttribute('aria-label', on ? '講完了' : '開始講'); }
+    if ($('qsHint')) { $('qsHint').innerHTML = hint; $('qsHint').classList.toggle('on', on); }
+  }
+  function micStop() { if (QS && QS.rec) { var r = QS.rec; QS.rec = null; try { r.stop(); } catch (e) {} micUi(false, '按 🎤 可以再講'); } }
+  function micGiveUp() { micBad = true; if (!QS || QS.k !== 'v') return; QS.rec = null; var b = $('qsMic'); if (b) b.remove(); $('qsT').classList.add('nomic'); micUi(false, '這支手機不能直接用網頁的麥克風。' + MIC_KB); }
+  function micStart() {
+    var r, base = QS.text.replace(/[、，\s]+$/, '');
+    try { r = new SR(); } catch (e) { micGiveUp(); return; }
+    r.lang = 'zh-TW'; r.continuous = true; r.interimResults = true;
+    r.onresult = function (e) {
+      if (!QS || QS.rec !== r) return;
+      var out = [];
+      for (var i = 0; i < e.results.length; i++) {
+        var t = String(e.results[i][0].transcript || '').trim(), p = out[out.length - 1];
+        if (!t) continue;
+        if (p && t.indexOf(p) === 0) out[out.length - 1] = t; else out.push(t);   // 有些 Android 會把同一句越講越長一直重複給
+      }
+      qsSetText([base].concat(out).filter(Boolean).join('、'), true);
+    };
+    r.onerror = function (e) {
+      if (!QS || QS.rec !== r) return;
+      if (/not-allowed|service-not-allowed|audio-capture|language-not-supported/.test(e.error)) { micGiveUp(); return; }
+      if (e.error === 'network') { QS.rec = null; micUi(false, '聽寫連不上網路。' + MIC_KB); }
+    };
+    r.onend = function () { if (QS && QS.rec === r) { QS.rec = null; micUi(false, QS.text ? '聽完了，看一下對不對。按 🎤 可以再講' : '沒有聽到聲音，按 🎤 再講一次'); } };
+    QS.rec = r;
+    try { r.start(); micUi(true, '正在聽…講完再按一次 🎤'); } catch (e) { micGiveUp(); }
+  }
+  function qsSetText(t, put) { QS.text = t; if (put) $('qsText').value = t; QS.rows = voiceParse(t); qsRowsDraw(); }
+
+  // 中文數字：一百五十、兩百、一百五、十二、兩點五、半、1/2 → 數字；看不懂 → NaN
+  function voiceNum(t) {
+    var m = t.match(/^(\d+)\/(\d+)$/);
+    if (m) return +m[2] ? round2(+m[1] / +m[2]) : NaN;
+    if (/^\d+(\.\d+)?$/.test(t)) return Number(t);
+    if (t === '半') return 0.5;
+    m = t.split('點');
+    if (m.length === 2) { var a = voiceNum(m[0]), b = m[1].split('').map(function (c) { return CN_DIGIT[c] === undefined ? /\d/.test(c) ? c : 'x' : CN_DIGIT[c]; }).join(''); return isNaN(a) || !/^\d+$/.test(b) ? NaN : Number(a + '.' + b); }
+    if (!/^[零〇一二兩三四五六七八九十百千]+$/.test(t)) return NaN;
+    var n = 0, d = -1, last = 1, U = { '十': 10, '百': 100, '千': 1000 };
+    for (var i = 0; i < t.length; i++) {
+      var c = t[i];
+      if (U[c]) { if (last !== 1 && U[c] >= last || d === 0) return NaN; n += (d < 0 ? 1 : d) * U[c]; last = U[c]; d = -1; }
+      else { if (d > 0) return NaN; d = CN_DIGIT[c]; if (d === 0) { d = -1; last = 1; } }
+    }
+    if (d > 0) n += last >= 100 ? d * last / 10 : d;   // 一百五＝150
+    return n > 0 ? n : NaN;
+  }
+  // 一段話拆成一樣一樣：[{ raw 原文, name 聽到的名字, qty, unit }]。沒有標點（語音常常沒有）也要拆得開，靠食材總表的名字、「數字＋單位」來切
+  var V_LEAD = /^(?:然後|還有|還要|再來|以及|另外|我想要|我要訂|我要|麻煩|幫我訂|幫我|需要|再加|加上|嗯+|呃+|就是|訂|要|再|跟|和|加|就好|就可以了|就可以|左右|謝謝|這樣|喔|吧|了|的)/;
+  function voiceSplit(text) {
+    catalogKeys();
+    var U = '(' + unitWords() + '|個|粒|根|支|隻|附|副|尾)', N = '(\\d+(?:\\.\\d+|\\/\\d+)?|[零〇一二兩三四五六七八九十百千]+(?:點[零〇一二兩三四五六七八九]+)?|半)';
+    var RQ = new RegExp('^(?:要|大概|大約|約|來|各|[:：=＝xX×*])*' + N + U + '(半(?!' + U + '))?'), RN = new RegExp('^(?:要|大概|大約|約|來|[:：=＝xX×*])*(\\d+(?:\\.\\d+)?|[零〇一二兩三四五六七八九十百千]+|半)');
+    var qAt = function (s) {   // 開頭是不是「數字＋單位」
+      var m = s.match(RQ), v = m ? voiceNum(m[1]) : NaN;
+      if (isNaN(v)) return null;
+      var u = stdUnit(m[2]), len = m[0].length;
+      if (m[3]) v += 0.5;
+      if (u === '斤' && !m[3]) { var m2 = s.slice(len).match(/^([一二兩三四五六七八九十]+|\d+)兩/), l2 = m2 ? voiceNum(m2[1]) : NaN; if (l2 > 0 && l2 < 16) { v += l2 / 16; len += m2[0].length; } }   // 一斤四兩
+      return { qty: round2(v), unit: u, len: len };
+    };
+    var keyAt = function (s) {   // 開頭最長的食材名字（食材名字裡有括號、空白，比對時拿掉）
+      for (var n = Math.min(s.length, 20); n > 0; n--) { var k = normKey(foldName(s.slice(0, n))); if (k && catExact[k]) return n; }
+      return 0;
+    };
+    var cover = function (s) {   // 整段剛好是幾個食材名字連在一起（蒜頭洋蔥）→ 拆開；用最少塊
+      var best = [[]];
+      for (var i = 0; i < s.length; i++) {
+        if (!best[i]) continue;
+        for (var j = i + 1; j <= Math.min(s.length, i + 20); j++) if (catExact[normKey(foldName(s.slice(i, j)))] && (!best[j] || best[j].length > best[i].length + 1)) best[j] = best[i].concat(s.slice(i, j));
+      }
+      return s && best[s.length] || null;
+    };
+    var out = [];
+    var put = function (raw, name, q) { name = name.trim(); if (!name) return; out.push({ raw: raw, name: name, qty: q ? q.qty : NaN, unit: q ? q.unit : '' }); };
+    var names = function (nm, rawTail, q) {   // 名字那段：可能前面幾樣都沒講數量
+      var c = cover(nm); if (!c) { put(nm + rawTail, nm, q); return; }
+      c.forEach(function (x, i) { var end = i === c.length - 1; put(x + (end ? rawTail : ''), x, end ? q : null); });
+    };
+    String(halfWidth(text)).split(/[、，,。；;！!？?\n\r]+/).forEach(function (seg) {
+      var s = seg.replace(/\s+/g, ''), m;
+      while (s) {
+        var kn = keyAt(s);
+        if (kn < 2 && (m = s.match(V_LEAD)) && !(kn && qAt(s.slice(kn)))) { s = s.slice(m[0].length); continue; }
+        var q0 = kn ? null : qAt(s);
+        if (q0 && q0.len < s.length) {   // 先講數量：兩斤洋蔥一盒雞蛋
+          var rest = s.slice(q0.len), k0 = keyAt(rest), e = 1;
+          if (k0) e = k0; else while (e < rest.length && !qAt(rest.slice(e))) e++;
+          put(s.slice(0, q0.len + e), rest.slice(0, e), q0); s = rest.slice(e); continue;
+        }
+        if (q0) { s = ''; break; }
+        var end = -1, q = null, first = null, i;
+        if (kn && (q = qAt(s.slice(kn)))) end = kn;
+        if (end < 0) for (i = 1; i < s.length; i++) {
+          var qi = qAt(s.slice(i)); if (!qi) continue;
+          if (!first) first = { i: i, q: qi };
+          if (cover(s.slice(0, i))) { end = i; q = qi; break; }
+        }
+        if (end < 0 && first) { end = first.i; q = first.q; }
+        if (end >= 0) { names(s.slice(0, end), s.slice(end, end + q.len), q); s = s.slice(end + q.len); continue; }
+        // 只有數字沒有單位：雞蛋30
+        if (kn && (m = s.slice(kn).match(RN)) && (kn + m[0].length === s.length || /^\d/.test(m[1])) && voiceNum(m[1]) > 0) {
+          put(s.slice(0, kn + m[0].length), s.slice(0, kn), { qty: voiceNum(m[1]), unit: '' }); s = s.slice(kn + m[0].length); continue;
+        }
+        m = s.match(/^(\D+?)(\d+(?:\.\d+)?)$/);
+        if (m) put(s, m[1], { qty: Number(m[2]), unit: '' }); else names(s, '', null);
+        s = '';
+      }
+    });
+    return out;
+  }
+  function voiceItem(name) {   // 名字一樣（含別名、常見的另一種叫法）才直接用
+    var k = normKey(foldName(name)), hit = catExact[k], alt = !hit && SYNONYMS[normName(name)];
+    if (alt) hit = catExact[normKey(foldName(alt))];
+    return hit ? hit.slice().sort(function (a, b) { return deptScore(b) - deptScore(a); })[0] : null;
+  }
+  function voiceParse(text) {
+    var L = voiceSplit(text), seen = {};
+    L.forEach(function (r) {
+      r.it = itemById[voiceFix[r.name]] || voiceItem(r.name);
+      if (!r.it) {
+        r.guess = similarItems(r.name, 3);
+        if (!r.guess.length) r.guess = favList().map(function (f) { return itemById[f.id]; }).filter(function (it) { return it && r.name.split('').some(function (c) { return it.name.indexOf(c) >= 0; }); }).slice(0, 3);   // 聽錯一個字（清蔥）：從常訂的裡面猜
+        return;
+      }
+      var al = itemAllowed(r.it), last = r.unit ? null : pkLast(r.it.id), u = validUnit(r.unit || r.it.unit || (last ? last.unit : ''));
+      r.unit0 = r.unit; r.unit = u && (!al || al.indexOf(u) >= 0) ? u : al && al.length === 1 && !r.unit ? al[0] : '';
+      r.why = !(r.qty > 0) ? '沒講數量' : r.unit ? '' : r.unit0 ? '不能用「' + r.unit0 + '」' : '沒講單位';
+      seen[r.it.id] = (seen[r.it.id] || []).concat(r);
+    });
+    Object.keys(seen).forEach(function (k) { var a = seen[k].filter(function (r) { return !r.why; }); a.slice(0, -1).forEach(function (r) { r.dup = true; }); if (a.length > 1) a[a.length - 1].twice = true; });   // 講兩次用後面那次
+    return L.filter(function (r) { return !r.dup; });
+  }
+  var voiceFix = {};   // 老師選過「聽到的這個就是那一樣」：這次登入都記得
+  function qsRowsDraw() {
+    var L = QS.rows, ok = L.filter(function (r) { return r.it && !r.why; }).length;
+    $('qsRows').innerHTML = !L.length ? (QS.text.trim() ? '<div class="qs-lb">還聽不出是什麼食材，再講一次或自己打字</div>' : '') :
+      '<div class="qs-lb">聽到 ' + L.length + ' 樣，看一下對不對' + (ok ? '（點一下可以改）' : '') + '</div>' + L.map(function (r, i) {
+        var x = '<button type="button" class="x" data-qsd="' + i + '" aria-label="不要 ' + esc(r.name) + '">✕</button>';
+        if (!r.it) return '<div class="qs-r w"><span class="m">❓ <b>「' + esc(r.name) + '」' + (r.qty > 0 ? ' ' + esc(fmtQty(r.qty) + ' ' + r.unit) : '') + '<small>' + (r.guess.length ? '找不到，是不是下面這個？' : '找不到這樣食材，可以改上面的字再試') + '</small></b></span>' + x +
+          (r.guess.length ? '<div class="g">' + r.guess.map(function (g) { return '<button type="button" data-qsg="' + i + '" data-id="' + esc(g.id) + '">' + esc(g.name) + '</button>'; }).join('') + '</div>' : '') + '</div>';
+        var had = draft.cart.filter(function (c) { return !c.isNew && c.id === r.it.id; }), sub = [r.it.name === r.name ? '' : '聽到「' + r.name + '」', r.twice ? '講了兩次，用後面那次' : '', had.length === 1 && pkAmt(had[0]) ? '清單裡是 ' + pkAmt(had[0]) + '，會換成這個' : ''].filter(Boolean).join('・');
+        return '<div class="qs-r' + (r.why ? ' w' : '') + '"><button type="button" class="m" data-qse="' + i + '">' + (r.why ? '⚠️' : '✅') + ' <b>' + esc(r.it.name) + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</b>' +
+          (r.why ? '<span class="muted small">' + esc(r.why) + '</span><span class="f">填一下</span>' : '<span class="q">' + esc(fmtQty(r.qty) + ' ' + r.unit) + '</span>') + '</button>' + x + '</div>';
+      }).join('') + (ok ? '<div class="pk-go"><button type="button" data-qsadd>🛒 加入 ' + ok + ' 樣</button></div>' : '');
+  }
+  // 拿掉幾樣：上面的字跟著改（字才是準的，之後再講、再改都接得上）
+  function qsRemove(rows) {
+    if (!QS || QS.k !== 'v') return;
+    micStop();
+    var left = QS.rows.filter(function (r) { return rows.indexOf(r) < 0; }).map(function (r) { return r.raw; }).join('、');
+    if (!left) { qsClose(); return; }
+    qsSetText(left, true);
+  }
+  function qsAddOk() {
+    var L = QS.rows.filter(function (r) { return r.it && !r.why; }), grp = draft.qtyMode === 'group', g = currentGroups();
+    if (!L.length) return;
+    if (grp && !g) { micUi(false, '⚠ 數量是填「一組的量」，請先關掉這個視窗，到最上面填「組數」。'); $('qsHint').classList.add('on'); return; }
+    micStop();
+    L.forEach(function (r, i) {
+      var it = deptSub(r.it), had = draft.cart.filter(function (c) { return !c.isNew && c.id === it.id; }), al = itemAllowed(it);
+      var c = had.length === 1 ? had[0] : { key: 'v' + Date.now() + i, id: it.id, name: it.name, vendor: it.vendor, note: '', isNew: false, noOrder: false, section: draft.activeSection };
+      if (grp) { c.per = fmtQty(r.qty); c.qty = String(round2(r.qty * g)); } else c.qty = fmtQty(r.qty);
+      c.unit = al && al.indexOf(r.unit) < 0 ? '' : r.unit;
+      if (had.length !== 1) draft.cart.push(c);
+    });
+    var left = QS.rows.length - L.length;
+    qsRemove(L); pkDone('✓ 加好 ' + L.length + ' 樣' + (left ? '，還有 ' + left + ' 樣要看一下' : ''));
+  }
+
+  // ---- 🔎 以前的料單 ----
+  function qsOldDraw() {
+    $('qsBox').innerHTML = qsHead('🔎 以前的料單', '打菜名、班級、食材都可以找，按「帶入」就放進清單') +
+      '<input id="qsQ" class="qs-in" type="search" enterkeyhint="search" autocomplete="off" maxlength="30" placeholder="例如：糖醋排骨" aria-label="找以前的料單"><div id="qsList"></div>';
+    qsOldList();
+  }
+  function qsOldFind() {
+    var kw = foldName(QS.text).toLowerCase().split(/\s+/).filter(Boolean), no = draft.editing ? draft.editing.orderNo : '';
+    return oldOrders().filter(function (o) {
+      if (o.n === no || o.p.indexOf(RETURN_TAG) === 0 || !o.i.length) return false;
+      if (!kw.length) return true;
+      var d = parseDate(o.d), hay = foldName([o.p, o.c, o.e, o.d, d ? (d.getMonth() + 1) + '/' + d.getDate() : ''].concat(o.i.map(function (x) { return x[1]; })).join(' ')).toLowerCase();
+      return kw.every(function (k) { return hay.indexOf(k) >= 0; });
+    }).sort(function (a, b) {   // 菜名有的排在「只是食材有」的前面，再照日期
+      var A = kw.every(function (k) { return foldName(a.p).toLowerCase().indexOf(k) >= 0; }), B = kw.every(function (k) { return foldName(b.p).toLowerCase().indexOf(k) >= 0; });
+      return B - A || (a.d < b.d ? 1 : a.d > b.d ? -1 : 0);
+    });
+  }
+  function qsOldList() {
+    var L = qsOldFind(), wait = !(HIST && HIST.list), q = QS.text.trim(), n = L.length;
+    var st = wait ? (QS.err ? '<div class="small" style="color:var(--bad);margin-top:8px">⚠ 更早的料單讀不到（' + esc(QS.err) + '），先列最近 60 天的</div>' : '<div class="muted small" style="margin-top:8px">🔄 正在找更早的料單…</div>') : '';
+    $('qsList').innerHTML = '<div class="qs-lb">' + (n ? (q ? '找到 ' + n + ' 張' : '最近訂過的') + '（我訂過的）' : wait && !QS.err ? '' : q ? '找不到「' + esc(q) + '」，換個字試試' : '一年內還沒有訂過料單') + '</div>' + st + L.slice(0, QS.more).map(function (o) {
+      var food = o.i.filter(function (x) { return x[0] !== TOOL; }), show = food.length ? food : o.i;
+      return '<div class="qs-c"><div class="h"><b>' + esc(o.p || '（沒寫實作項目）') + '</b>' + (QS.ask === o.n ? '' : '<button type="button" data-qso="' + esc(o.n) + '">帶入</button>') + '</div>' +
+        '<div>' + esc([shortDate(o.d), String(o.t).slice(0, 2), o.c].filter(Boolean).join(' ') + (o.g ? '・' + o.g + ' 組' : '')) + '</div>' +
+        '<div>' + esc(show.slice(0, 3).map(function (x) { return x[1] + ' ' + fmtQty(x[2]) + ' ' + x[3]; }).join('、')) + (show.length > 3 ? '…' : '，') + '共 ' + show.length + ' 樣</div>' +
+        (QS.ask === o.n ? '<div class="pick"><span>清單裡已經有 ' + draft.cart.length + ' 樣，要怎麼放？</span><button type="button" data-qsm="add">加在後面</button><button type="button" class="w" data-qsm="new">換掉原本的</button></div>' : '') + '</div>';
+    }).join('') + (n > QS.more ? '<button type="button" class="pk-more" data-qsmore>再看 ' + Math.min(20, n - QS.more) + ' 張</button>' : '') + (n ? '<div class="muted small" style="margin-top:12px">組數不一樣會自動換算；帶入後還可以改</div>' : '');
+  }
+  // 組數不一樣照比例換算，零頭往上算：g 到整數、斤到 0.1、一顆一包這種到半個
+  function qsScale(q, unit, k) {
+    if (k === 1) return round2(q);
+    q = q * k;
+    return /^(g|ml)$/.test(unit) ? Math.max(1, Math.round(q)) : /^(斤|公斤|公升)$/.test(unit) ? Math.ceil(q * 10 - 1e-6) / 10 : Math.ceil(q * 2 - 1e-6) / 2;
+  }
+  function qsBring(o, replace) {
+    var g0 = currentGroups(), grp = draft.qtyMode === 'group', skip = [], n = 0;
+    if (replace) { draft.cart = []; draft.tools = []; draft.sections = []; draft.activeSection = ''; }
+    if (!$('fGroups').value.trim() && o.g) { $('fGroups').value = o.g; }
+    if (!$('fProject').value.trim() && o.p) $('fProject').value = o.p;
+    if (!$('fDept').value && o.e) $('fDept').value = o.e;
+    var g = currentGroups(), k = o.g && g ? g / o.g : 1;
+    if (grp && !g) { draft.qtyMode = 'total'; grp = false; }   // 不知道幾組，沒辦法換成一組的量
+    o.i.forEach(function (x, i) {
+      var key = 'h' + Date.now() + i, u = validUnit(x[3]), per = grp ? String(Math.round(x[2] / (o.g || g) * 10000) / 10000) : '';
+      if (x[0] === TOOL) { var tq = Math.ceil(x[2] * k - 1e-6); draft.tools.push({ key: key, name: x[1], qty: String(tq), per: per, note: x[5] }); return; }
+      var it = itemById[x[0]] || (x[0] === '待審核' ? itemByNameExact(x[1]) : null);
+      if (!it) { skip.push(x[1]); return; }
+      draft.cart.push({ key: key, id: it.id, name: it.name, vendor: it.vendor, qty: String(grp ? round2(per * g) : qsScale(x[2], u, k)), per: per, unit: u, note: x[5], isNew: false, noOrder: !!x[6], section: x[4] });
+      if (x[4] && draft.sections.indexOf(x[4]) < 0) draft.sections.push(x[4]);
+      n++;
+    });
+    qsClose(); saveDraft(); renderCart(); renderResults(); updateDateHint();
+    msg('orderMsg', skip.length ? 'warn' : 'ok', '已帶入 ' + shortDate(o.d) + '「' + (o.p || '') + '」的 ' + n + ' 樣食材' + (k !== 1 ? '，' + o.g + ' 組已經換算成 ' + g + ' 組' : !g0 && o.g ? '（' + o.g + ' 組的量）' : '') + '，看一下數量再送出。' + (skip.length ? '\n⚠ 這些現在沒有了，沒有帶入：' + skip.join('、') : ''));
+    $('pkSee').click();
+  }
+
+  $('qsBox').addEventListener('input', function (e) {
+    if (!QS) return;
+    if (e.target.id === 'qsText') { if (QS.rec) micStop(); qsSetText(e.target.value, false); }
+    else if (e.target.id === 'qsQ') { QS.text = e.target.value; QS.more = 10; QS.ask = ''; qsOldList(); }
+  });
+  $('qsBox').addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.id === 'qsQ' && !e.isComposing) { e.preventDefault(); e.target.blur(); } });
+  $('qsBack').addEventListener('click', function (e) {
+    if (!QS) return;
+    if (e.target === this) { if (QS.k === 'o' || !QS.rows.length) qsClose(); return; }   // 已經講了東西，點到旁邊不要關掉
+    var b = e.target.closest('button'), r; if (!b) return;
+    if (b.hasAttribute('data-qsx')) return qsClose();
+    if (b.id === 'qsMic') return QS.rec ? micStop() : micStart();
+    if (b.hasAttribute('data-qsd')) return qsRemove([QS.rows[+b.getAttribute('data-qsd')]]);
+    if (b.hasAttribute('data-qsg')) { voiceFix[QS.rows[+b.getAttribute('data-qsg')].name] = b.getAttribute('data-id'); return qsSetText(QS.text, false); }
+    if (b.hasAttribute('data-qsadd')) return qsAddOk();
+    if (b.hasAttribute('data-qse')) {   // 填一下／改：用原本填數量的視窗，加好就從這裡拿掉
+      r = QS.rows[+b.getAttribute('data-qse')]; micStop();
+      var it = deptSub(r.it), had = draft.cart.filter(function (c) { return !c.isNew && c.id === it.id; });
+      pkOpen(it, had.length === 1 ? had : null, '', { qty: r.qty > 0 ? fmtQty(r.qty) : '', unit: r.unit });
+      if (PK) PK.voice = [r];
+      return;
+    }
+    if (b.hasAttribute('data-qsmore')) { QS.more += 20; return qsOldList(); }
+    if (b.hasAttribute('data-qso')) {
+      r = oldOrders().filter(function (o) { return o.n === b.getAttribute('data-qso'); })[0]; if (!r) return;
+      if (draft.cart.length || draft.tools.length) { QS.ask = r.n; return qsOldList(); }
+      return qsBring(r, true);
+    }
+    if (b.hasAttribute('data-qsm')) { r = oldOrders().filter(function (o) { return o.n === QS.ask; })[0]; if (r) qsBring(r, b.getAttribute('data-qsm') === 'new'); }
+  });
+
   function focusCartRow(key) {
     var rowEl = document.querySelector('.cart-row[data-key="' + key + '"]'), cc = $('cartCount');
     if (rowEl) { rowEl.classList.remove('flash'); void rowEl.offsetWidth; rowEl.classList.add('flash'); }   // 剛加入的那一行亮一下
@@ -8347,7 +8737,7 @@
     });
     call('getMyOrders', token, mineDays).then(function (list) {
       got = true;
-      mineLoadedDays = mineDays;
+      mineLoadedDays = mineDays; setTimeout(favReady, 0);
       if (quick) setTimeout(function () { window.scrollTo(0, y); }, 0);
       mineCache = list;
       if (note) msg('mineMsg', 'ok', note);
@@ -14172,7 +14562,7 @@
   });
 
   var SPEED_NAMES = { '（打開網頁）': '打開網頁', loginAndLoad: '登入', getBootstrap: '讀取基本資料', getMyLessons: '我的課', loadTemplates: '我的範本', getTemplates: '我的範本',
-    submitOrder: '送出訂單', updateOrder: '修改訂單', getMyOrders: '我的訂單', adminGetOrders: '訂單彙整／產生單據', adminGetPurchase: '讀取叫貨紀錄', adminSavePurchase: '儲存／確定叫貨',
+    submitOrder: '送出訂單', updateOrder: '修改訂單', getMyOrders: '我的訂單', getMyHist: '以前的料單', adminGetOrders: '訂單彙整／產生單據', adminGetPurchase: '讀取叫貨紀錄', adminSavePurchase: '儲存／確定叫貨',
     adminGetSchedule: '總課表', adminGetPending: '待審核食材', adminGetPendingUnits: '待審核單位', adminGetAutomation: '自動化狀態', adminUpdateOrder: '修改明細', importFile: '上傳料單' };
   function renderSpeed() {
     var a = [];

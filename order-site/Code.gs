@@ -1882,6 +1882,37 @@ function getMyOrders0_(token, days) {
 }
 
 /**
+ * ⭐ 我常訂的、🔎 以前的料單：這位老師一年內的料單（精簡版，不含單價、驗收…，比 getMyOrders 快很多）。
+ * 最近 60 天的畫面本來就有（getMyOrders），這裡放 3 小時的快取就好。
+ * 回傳 [{ n: 編號, d: 上課日期, w: 老師, p: 實作項目, c: 班級, t: 時段, e: 科別, g: 組數, i: [[食材ID, 名稱, 數量, 單位, 段落, 備註, 有貨, 廠商（只有還沒審核的新食材）]] }]
+ */
+function getMyHist(token) {
+  return prof_('getMyHist', function () {
+    const account = auth_(token), cache = CacheService.getScriptCache(), key = 'myhist1:' + account;
+    try { const c = cache.get(key); if (c) return JSON.parse(Utilities.ungzip(Utilities.newBlob(Utilities.base64Decode(c), 'application/x-gzip')).getDataAsString()); } catch (e) { console.warn('getMyHist 快取 ' + e.message); }
+    const since = addDays_(today_(), -400), map = {}, out = [];
+    const rows = withHistory_(readTable_(SHEET.orders, ['訂單編號', '操作老師']).rows, since);
+    rows.forEach(function (r) {
+      const t = String(r['操作老師'] || '').trim(), f = String(r['代訂對象老師'] || '').trim();
+      if (t !== account && f !== account) return;
+      if (String(r['狀態'] || '').trim() === '已取消') return;
+      const no = String(r['訂單編號'] || '').trim(), d = toDate_(r['使用日期']);
+      if (!no || !d || d < since) return;
+      if (!map[no]) {
+        map[no] = { n: no, d: dateStr_(d), w: f || t, p: String(r['實作項目'] || ''), c: String(r['上課班級'] || ''), t: String(r['上課時間'] || ''), e: String(r['科別'] || ''), g: Number(r['組數']) || 0, i: [] };
+        out.push(map[no]);
+      }
+      const id = String(r['食材ID'] || '').trim(), it = [id, String(r['食材名稱'] || ''), Number(r['數量']) || 0, String(r['單位'] || ''), String(r['段落'] || ''), String(r['備註'] || ''), isTrue_(r['不叫貨']) ? 1 : 0];
+      if (id === PENDING_ID) it.push(String(r['廠商'] || ''));
+      map[no].i.push(it);
+    });
+    out.sort(function (a, b) { return a.d < b.d ? 1 : a.d > b.d ? -1 : 0; });
+    try { const z = Utilities.base64Encode(Utilities.gzip(Utilities.newBlob(JSON.stringify(out))).getBytes()); if (z.length < 95000) cache.put(key, z, 10800); } catch (e) { console.warn('getMyHist 快取 ' + e.message); }
+    return out;
+  });
+}
+
+/**
  * 料單成本：每個品項帶上「那一週、那家廠商銷貨單上的單價」it.sp = { u: 單位, p: 單價 }（驗收網站填的「銷貨單明細」）。
  * 那週沒填的不帶，畫面再用單價表最新的估。
  */
