@@ -602,15 +602,36 @@
     #viewDone .panel.success, .ck-anim, .send-bar, .skel i, .cart-row.flash, .bump { animation: none !important; }
     .ck-anim circle, .ck-anim path { animation: none !important; stroke-dashoffset: 0; }
   }
-  /* 系統設定：每一區可以收合（預設收起來） */
-  details.sfold { border-top: 1px solid var(--line); padding: 2px 0; }
-  details.sfold:first-of-type { border-top: 0; }
-  details.sfold > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 0; }
-  details.sfold > summary::-webkit-details-marker { display: none; }
-  details.sfold > summary::before { content: '▸'; color: var(--muted); transition: transform .15s; display: inline-block; }
-  details.sfold[open] > summary::before { transform: rotate(90deg); }
-  details.sfold > summary h2, details.sfold > summary h3 { margin: 0 !important; display: inline; }
-  details.sfold > .sf-body { padding: 0 0 10px 18px; }
+  /* 系統設定：首頁 6 格 → 一格裡面的清單 → 一次只看一項 */
+  #viewSettings > .st-it { display: none; }
+  #viewSettings > .st-it.on { display: block; }
+  #viewSettings > details.st-it > summary { display: none; }
+  .st-it code { overflow-wrap: anywhere; }
+  .st-act { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .st-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; padding: 12px 16px; }
+  .st-head button { border: 0; border-radius: 99px; padding: 9px 16px; background: var(--brand); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+  .st-head b { font-size: 20px; }
+  .st-head span { flex-basis: 100%; }
+  .st-al { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; font: inherit; font-weight: 700; color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; margin-bottom: 12px; cursor: pointer; }
+  .st-al i { flex: none; width: 16px; height: 16px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 0 4px #bbf7d0; }
+  .st-al.y i { background: #facc15; box-shadow: 0 0 0 4px #fef08a; }
+  .st-al.r i { background: #ef4444; box-shadow: 0 0 0 4px #fecaca; }
+  .st-al u, .st-r u { margin-left: auto; text-decoration: none; color: #9ca3af; font-size: 22px; line-height: 1; }
+  #stQ { width: 100%; border-radius: 14px; margin-bottom: 12px; background: #fff; }
+  .st-g { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .st-t { position: relative; font: inherit; color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 18px 10px; text-align: center; cursor: pointer; }
+  .st-t em { display: block; font-style: normal; font-size: 38px; line-height: 1.2; }
+  .st-t b { display: block; font-size: 19px; margin: 6px 0 2px; }
+  .st-t small, .st-r small { color: var(--muted); font-size: 13px; font-weight: 400; }
+  .st-n { flex: none; min-width: 24px; padding: 2px 7px; border-radius: 99px; background: #dc2626; color: #fff; font-size: 13px; font-weight: 700; text-align: center; }
+  .st-t .st-n { position: absolute; top: 10px; right: 10px; }
+  .st-l { background: #fff; border: 1px solid var(--line); border-radius: 18px; overflow: hidden; }
+  .st-r { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; font: inherit; color: var(--ink); background: #fff; border: 0; border-bottom: 1px solid #ececec; padding: 14px 16px; cursor: pointer; }
+  .st-r:last-child { border-bottom: 0; }
+  .st-r em { flex: none; width: 32px; font-style: normal; font-size: 26px; text-align: center; }
+  .st-r b { display: block; font-size: 17px; }
+  @media (hover: hover) { .st-t:hover, .st-r:hover, .st-al:hover { background: #fdf6e6; } }
+  @media (max-width: 640px) { .st-g { grid-template-columns: 1fr 1fr; } }
   details.lweek > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   details.lweek > summary::-webkit-details-marker { display: none; }
   details.lweek > summary h2 { margin: 0; } details.lweek > summary .lw-arrow { color: var(--muted); transition: transform .15s; }
@@ -2170,6 +2191,7 @@
 
     <!-- 管理者：系統設定（自動化、管理者帳號、網址、LINE、更新程式） -->
     <section id="viewSettings" class="hidden">
+      <div id="stHead" class="panel st-head noprint hidden"></div><div id="autoMsg"></div><div id="stHome" class="noprint"></div>
       <div class="panel noprint" id="altPanel">
         <div class="alt-big g" id="altBig"><i></i><div style="flex:1"><h2 style="margin:0">🚦 警示燈</h2><div class="muted small" id="altSum">讀取中…</div></div><button type="button" class="btn ghost small" id="altRe">⟳ 重新檢查</button></div>
         <div id="altList"></div>
@@ -2179,7 +2201,6 @@
           ⚪ <b>有空再看（不算進燈號）</b>：老師還沒綁 LINE<br>
           📺 電視看板右下角也有同一顆燈（紅燈時整個畫面外框閃紅色，有幾件就閃幾下）；電視上不會顯示老師名字和錯誤內容。
         </div></details>
-        <details class="small" id="ntPanel" style="margin-top:8px;background:#f6f8fb;border-radius:8px;padding:8px"><summary style="cursor:pointer"><b>📲 手機提醒（免費、不用 LINE 則數）</b> <span class="muted" id="ntSum"></span></summary><div id="ntBox" style="margin-top:6px">讀取中…</div></details>
       </div>
       <details class="panel noprint" id="notePanel">
         <summary style="cursor:pointer"><h2 style="display:inline">💌 給老師的留言</h2> <span class="muted small">老師登入時跳出一張小卡（例如節日祝福、提醒），每則每位老師看一次</span></summary>
@@ -2283,12 +2304,8 @@
         <div class="row"><input id="cmV" placeholder="廠商（空白＝每家）" style="width:140px"><input id="cmO" list="ucItems" placeholder="老師訂的，例如 中薑" style="width:150px"><span>←</span><input id="cmS" list="ucItems" placeholder="銷貨單上的，例如 嫩薑" style="width:150px"><button type="button" class="btn secondary small" id="cmAdd">＋ 存</button></div>
         <div id="cmList" style="margin-top:6px"></div>
       </details>
-      <div class="panel noprint muted small" style="padding:10px 16px">📏 單位換算、🔗 成本品項對應 搬到上面「💰 成本」分頁了。</div>
-      <div class="panel noprint" id="autoPanel">
-        <h2>自動化 <button type="button" class="btn ghost small" id="aReload">重新整理</button></h2>
-        <div id="autoMsg"></div>
-        <div id="autoStatus" class="small" style="line-height:1.9"></div>
-        <details id="lpPanel" style="margin:8px 0;border:1px solid var(--line,#e5e7eb);border-radius:10px;padding:6px 10px">
+      <details class="panel noprint" id="ntPanel"><summary style="cursor:pointer"><b>📲 手機提醒（免費、不用 LINE 則數）</b> <span class="muted" id="ntSum"></span></summary><div id="ntBox" style="margin-top:6px">讀取中…</div></details>
+      <details class="panel noprint" id="lpPanel">
           <summary style="cursor:pointer;font-weight:600">🔗 幫老師綁定 LINE（加了好友但還沒綁定的人）</summary>
           <div class="muted small" style="margin:6px 0">① 先按「📥 抓全部 LINE 好友」把已經加好友的人列出來 → ② 按「⚡ 自動配對」，LINE 暱稱有老師名字的直接綁好 → ③ 剩下的看大頭貼自己選。<br>
             綁好後系統會傳一則確認給老師（配錯了老師會發現）。主任、管理者、校隊不會列在「還沒綁」裡；不用收提醒的老師可以按「不用綁」。</div>
@@ -2300,6 +2317,11 @@
           <div id="lpMsg"></div>
           <div id="lpList"></div>
         </details>
+      <div class="panel noprint" id="blPanel"><div id="blBox"></div></div>
+      <div class="panel noprint" id="cachePanel"><div style="line-height:1.8">直接在試算表改了課表、單位換算、放假日…，網站最慢 5 分鐘才會讀到。<br>按下面的按鈕，馬上讀新的。</div><button type="button" class="btn" id="sfCache" style="margin-top:10px">🔄 重新讀取試算表</button></div>
+      <div class="panel noprint" id="autoPanel">
+        <div class="st-act"><button type="button" class="btn ghost small" id="aReload">重新整理</button></div>
+        <div id="autoStatus" class="small" style="line-height:1.9"></div>
         <div class="actions" style="justify-content:flex-start">
           <button type="button" class="btn secondary small" id="aToggle">啟用排程</button>
           <button type="button" class="btn ghost small" id="aVendorNow">立即產生下週訂貨單</button>
@@ -2312,7 +2334,8 @@
           <button type="button" class="btn ghost small" id="aRemindNow">立即傳訂貨提醒</button>
           <button type="button" class="btn ghost small" id="aTest">傳送測試通知</button>
         </div>
-        <h3 style="font-size:16px;margin:18px 0 6px">訂貨截止時間</h3>
+      </div>
+      <div class="panel noprint" id="lkPanel">
         <div class="muted small">老師要在這個時間前訂好「下週」的課，過了就只能訂下下週的（管理者不受限制）。廠商訂貨單在截止那天產生、LINE 訂貨提醒在截止前一個上課日傳，改了會一起跟著改。</div>
         <div class="tpl-row" style="margin-top:6px">
           <div><label for="lkDay">每週</label><select id="lkDay"><option value="1">星期一</option><option value="2">星期二</option><option value="3">星期三</option><option value="4">星期四</option><option value="5">星期五</option></select></div>
@@ -2321,14 +2344,16 @@
           <button type="button" class="btn ghost small" id="lkReset">改回預設</button>
         </div>
         <div id="lkInfo" class="small" style="margin-top:4px"></div>
-        <h3 style="font-size:16px;margin:18px 0 6px">管理者帳號</h3>
+      </div>
+      <div class="panel noprint" id="admPanel">
         <div class="muted small">設成管理者的老師，用自己的帳號登入就會看到訂單彙整、廠商訂貨單、總課表、審核食材等所有管理功能（也可以修改這裡的設定），原本的訂貨功能照常可以用。也可以直接在試算表「帳號設定」的「管理者」欄打勾。</div>
         <div id="admList" class="hol-list small"></div>
         <div class="tpl-row" style="margin-top:6px">
           <div><label for="admPick">新增管理者</label><select id="admPick"></select></div>
           <button type="button" class="btn secondary small" id="admAdd">設為管理者</button>
         </div>
-        <h3 style="font-size:16px;margin:18px 0 6px">👤 老師帳號</h3>
+      </div>
+      <div class="panel noprint" id="accPanel">
         <div class="muted small">帳號就是老師的名字（登入、代訂、課表都用這個名字）。新帳號的密碼是 <b>0000</b>，第一次登入一定要自己改密碼。老師忘記密碼按「重設密碼」改回 0000；離職、不用了按「停用」（舊訂單不受影響）。</div>
         <div class="tpl-row" style="margin-top:6px">
           <div style="flex:1;min-width:200px"><label for="tchNew">新增老師（可以一次好幾位，用「、」隔開）</label><input id="tchNew" type="text" maxlength="200" autocomplete="off" placeholder="例如：王小明、陳美華"></div>
@@ -2339,36 +2364,14 @@
         <div id="tchMsg" class="small" style="margin-top:4px"></div>
         <div class="row" style="margin-top:6px;gap:6px"><input id="tchQ" type="search" placeholder="🔍 找老師" style="max-width:180px"><label class="small" style="display:flex;gap:4px;align-items:center"><input type="checkbox" id="tchOff" style="width:auto"> 顯示停用的</label></div>
         <div id="tchList" class="hol-list small"></div>
-        <h3 style="font-size:16px;margin:18px 0 6px">校隊帳號</h3>
+      </div>
+      <div class="panel noprint" id="crewPanel">
         <div class="muted small">校隊登入後只看得到「放置登記」（登記每班的東西放在哪裡），看不到金額、不能訂貨。新帳號的密碼是 0000，第一次登入要自己改密碼。畢業或不做了就按「停用」。</div>
         <label class="check" style="margin:8px 0"><input type="checkbox" id="placeOn"> <b>開放放置登記</b>（校隊登記冷藏食材放哪個冰箱，老師在「我的訂單」看得到位置）</label>
         <div id="crewAdmList" class="hol-list small"></div>
         <div class="tpl-row" style="margin-top:6px">
           <div><label for="crewNew">新增校隊（名字）</label><input id="crewNew" type="text" maxlength="30" autocomplete="off" placeholder="例如：王小明"></div>
           <button type="button" class="btn secondary small" id="crewAdd">新增</button>
-        </div>
-        <h3 style="font-size:16px;margin:18px 0 6px">Email 通知</h3>
-        <div class="muted small">每日摘要、叫貨確定、每週維護等通知寄到這些 Email（最多 5 個，用逗號分開）。空白＝寄給部署網站的 Google 帳號。寄 Email 不花 LINE 則數。</div>
-        <div class="tpl-row" style="margin-top:6px">
-          <div><label for="aEmails">收通知的 Email</label><input id="aEmails" type="text" autocomplete="off" placeholder="例如：abc@gmail.com, def@school.edu.tw"></div>
-          <button type="button" class="btn secondary small" id="aEmailSave">儲存</button>
-          <button type="button" class="btn ghost small" id="aEmailTest">寄測試信</button>
-        </div>
-        <h3 style="font-size:16px;margin:18px 0 6px">網站網址</h3>
-        <div class="muted small">LINE 通知、官方帳號選單、每日摘要裡的連結都會用這個網址。請貼上「部署 → 管理部署」裡<b>正在使用</b>的網頁應用程式網址（結尾是 /exec），存好後再按一次「設定官方帳號選單」。</div>
-        <div class="tpl-row" style="margin-top:6px">
-          <div><label for="aSiteUrl">網頁應用程式網址</label><input id="aSiteUrl" type="url" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec"></div>
-          <button type="button" class="btn secondary small" id="aSiteSave">儲存網址</button>
-        </div>
-        <div id="aSiteInfo" class="small" style="margin-top:4px;word-break:break-all"></div>
-        <div id="aRcvInfo" class="small" style="margin-top:10px;word-break:break-all"></div>
-        <h3 style="font-size:16px;margin:18px 0 6px">LINE 官方帳號通知</h3>
-        <div class="muted small">到 LINE Developers 後台 → 你的 Messaging API channel → 「Messaging API」分頁最下面，按 Issue 取得 <b>Channel access token</b>，貼在這裡。</div>
-        <div class="tpl-row" style="margin-top:6px">
-          <div><label for="aLineToken">Channel access token</label><input id="aLineToken" type="password" autocomplete="off" placeholder="貼上後按儲存（不會顯示在畫面上）"></div>
-          <button type="button" class="btn secondary small" id="aLineSave">儲存</button>
-          <button type="button" class="btn ghost small" id="aLineBind">產生綁定碼</button>
-          <button type="button" class="btn ghost small" id="aRichMenu">設定官方帳號選單</button>
         </div>
         <div style="margin-top:12px;padding-top:10px;border-top:1px dashed var(--line)">
           <b>🏅 校隊 LINE（每人一組綁定碼）</b> <span id="aCrewInfo" class="small muted"></span>
@@ -2386,15 +2389,41 @@
           </div>
           <div id="aCrewList" class="small" style="margin-top:6px"></div>
         </div>
+      </div>
+      <div class="panel noprint" id="mailPanel">
+        <div class="muted small">每日摘要、叫貨確定、每週維護等通知寄到這些 Email（最多 5 個，用逗號分開）。空白＝寄給部署網站的 Google 帳號。寄 Email 不花 LINE 則數。</div>
+        <div class="tpl-row" style="margin-top:6px">
+          <div><label for="aEmails">收通知的 Email</label><input id="aEmails" type="text" autocomplete="off" placeholder="例如：abc@gmail.com, def@school.edu.tw"></div>
+          <button type="button" class="btn secondary small" id="aEmailSave">儲存</button>
+          <button type="button" class="btn ghost small" id="aEmailTest">寄測試信</button>
+        </div>
+      </div>
+      <div class="panel noprint" id="sitePanel">
+        <div class="muted small">LINE 通知、官方帳號選單、每日摘要裡的連結都會用這個網址。請貼上「部署 → 管理部署」裡<b>正在使用</b>的網頁應用程式網址（結尾是 /exec），存好後再按一次「設定官方帳號選單」。</div>
+        <div class="tpl-row" style="margin-top:6px">
+          <div><label for="aSiteUrl">網頁應用程式網址</label><input id="aSiteUrl" type="url" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec"></div>
+          <button type="button" class="btn secondary small" id="aSiteSave">儲存網址</button>
+        </div>
+        <div id="aSiteInfo" class="small" style="margin-top:4px;word-break:break-all"></div>
+        <div id="aRcvInfo" class="small" style="margin-top:10px;word-break:break-all"></div>
+      </div>
+      <div class="panel noprint" id="linePanel">
+        <div class="muted small">到 LINE Developers 後台 → 你的 Messaging API channel → 「Messaging API」分頁最下面，按 Issue 取得 <b>Channel access token</b>，貼在這裡。</div>
+        <div class="tpl-row" style="margin-top:6px">
+          <div><label for="aLineToken">Channel access token</label><input id="aLineToken" type="password" autocomplete="off" placeholder="貼上後按儲存（不會顯示在畫面上）"></div>
+          <button type="button" class="btn secondary small" id="aLineSave">儲存</button>
+          <button type="button" class="btn ghost small" id="aLineBind">產生綁定碼</button>
+          <button type="button" class="btn ghost small" id="aRichMenu">設定官方帳號選單</button>
+        </div>
         <div id="aBindInfo" class="small" style="margin-top:8px"></div>
       </div>
       <div class="panel noprint" id="speedPanel">
-        <h2>速度紀錄（這台裝置） <button type="button" class="btn ghost small" id="spReload">重新整理</button> <button type="button" class="btn ghost small" id="spClear">清除</button> <button type="button" class="btn ghost small" id="spProf">🔍 主機明細</button> <button type="button" class="btn ghost small" id="spDev">📡 全部裝置速度</button></h2>
+        <div class="st-act"><button type="button" class="btn ghost small" id="spReload">重新整理</button> <button type="button" class="btn ghost small" id="spClear">清除</button> <button type="button" class="btn ghost small" id="spProf">🔍 主機明細</button> <button type="button" class="btn ghost small" id="spDev">📡 全部裝置速度</button></div>
         <div class="muted small">每個動作跟 Google 主機來回花幾秒（只記在這台手機／電腦）。覺得哪裡慢，截圖這裡給 Claude 看，就知道要改哪一個。</div>
         <div id="spBox" class="small" style="margin-top:6px"></div>
       </div>
       <div class="panel noprint hidden" id="updPanel">
-        <h2>⟳ 更新程式 <button type="button" class="btn ghost small" id="updReload">重新整理</button></h2>
+        <div class="st-act"><button type="button" class="btn ghost small" id="updReload">重新整理</button></div>
         <div class="muted small">從 GitHub 讀 Claude 改好的新程式，換掉網站的程式並部署（網址不變）。每次都要輸入傳到你 LINE 的驗證碼；部署後網站打不開會自動還原。只有內建的「管理者」帳號看得到。</div>
         <div id="updMsg"></div>
         <div id="updBox" class="small" style="line-height:1.8"></div>
@@ -3331,7 +3360,7 @@
     });
   }
   // 🚦 警示燈：管理者右上角一顆燈（2 分鐘更新一次）、系統設定最上面看詳細；老師按「🆘 臨時狀況」
-  var altData = null, altTimer = null;
+  var altData = null, altTimer = null, stGo = null, stDraw = null;   // stGo(哪一項)／stDraw()：系統設定首頁，見 settingsHome
   function altApply(a) {
     altData = a; if (!a) return;
     var n = $('altNav'), L = a.items || [];
@@ -3344,6 +3373,7 @@
       return '<div class="alt-row ' + x.lv + '"><span style="font-size:20px">' + x.icon + '</span><div class="x">' + esc(x.text) + '</div>' +
         (x.sos ? '<button type="button" class="btn small" data-sosdone="' + esc(x.sos) + '">✓ 處理好了</button>' : '') + '</div>';
     }).join('');
+    stDraw();
   }
   // 📲 手機提醒（ntfy）
   var NT_OPT = [['red', '🔴 亮紅燈馬上通知（平日 6:30～22:00，同一件事一天一次）'], ['am', '☀️ 平日早上 7:30 傳今天要做的事'],
@@ -5342,21 +5372,31 @@
   }
   $('boardNav').addEventListener('click', function (e) {
     e.stopImmediatePropagation();
-    if (data && data.isAdmin) { call('adminLightsKey', token).then(boardOpen).catch(function () { boardOpen(''); }); } else boardOpen('');
+    boardRows().then(function (rows) {
+      window.scrollTo(0, 0);
+      if (!rows) { msg('globalMsg', 'error', '還不知道網站網址：請管理者到「⚙️ 系統設定 → 系統 → 網站網址」貼上並儲存，重新登入後再按一次「🏫 教室看板」。'); return; }
+      $('globalMsg').innerHTML = '<div class="msg info" id="boardBox"></div>'; boardBox($('boardBox'), rows, true);
+    });
   });
-  function lvK_() { return data && data.isAdmin && (String(CS.url || '').match(/[?&]k=([^&]+)/) || [])[1] || ''; }   // 即時狀態的鑰匙（只有管理者有）
-  function boardOpen(lk) {   // lk＝警示燈的鑰匙（只有管理者拿得到）
-    var u = boardBase(data && data.boardUrl);
-    if (!u) { msg('globalMsg', 'error', '還不知道網站網址：請管理者到「⚙️ 系統設定」貼上網頁應用程式網址並儲存，重新登入後再按一次「🏫 教室看板」。'); window.scrollTo(0, 0); return; }
-    var rows = (lk ? [['🚦 平板警示燈（一件事一格，立在桌上；有老師名字，網址不要傳到群組）', u.split('?')[0] + '?lights=1&k=' + lk]] : []).concat(lvK_() ? [['📡 電視・輪播＋即時狀態（第二頁四格：誰在線上、聊聊、程式狀態、今天訂貨；有老師名字，只放自己看得到的螢幕，網址不要傳到群組）', u + '&tv=1&view=rotate&k=' + lvK_()]] : []).concat([['🔁 電視・輪播（秒數在「系統設定 → 🔁 電視輪播設定」改）', u + '&tv=1&view=rotate'], ['🚄 電視・高鐵風格', u + '&tv=1&style=hsr'], ['📅 電視・這週總課表（看誰還沒訂貨）', u + '&tv=1&view=week']]);
-    $('globalMsg').innerHTML = '<div class="msg info" id="boardBox"><b>🏫 教室看板網址</b>（不用登入；點「打開」看，或按「📋 複製」傳到平板、電視）' +
-      '<button type="button" class="ghost" data-bx="close" style="float:right">✕ 關閉</button>' +
+  function boardRows() {   // 管理者多拿兩把鑰匙（警示燈、即時狀態）才有上面三種；沒有網站網址回 null
+    var u = boardBase(data && data.boardUrl), adm = !!(data && data.isAdmin), none = function () { return ''; };
+    if (!u) return Promise.resolve(null);
+    return Promise.all(!adm ? ['', ''] : [call('adminLightsKey', token).catch(none), CS.url || call('livePing', token, { on: true }).then(function (r) { return CS.url = r && r.u || ''; }).catch(none)]).then(function (r) {
+      var lk = r[0], k = (String(r[1] || '').match(/[?&]k=([^&]+)/) || [])[1] || '', no = '有老師名字，只放自己看得到的螢幕，網址不要傳到群組';
+      return (k ? [['📡 四格畫面（一直停在四格：誰在線上、聊聊、程式狀態、今天訂貨；' + no + '）', u + '&tv=1&view=live&k=' + k], ['📡 電視・輪播＋四格畫面（四格在第二頁；' + no + '）', u + '&tv=1&view=rotate&k=' + k]] : [])
+        .concat(lk ? [['🚦 平板警示燈（一件事一格，立在桌上；有老師名字，網址不要傳到群組）', u.split('?')[0] + '?lights=1&k=' + lk]] : [])
+        .concat([['🔁 電視・輪播（秒數在「系統設定 → 電視和看板 → 電視輪播」改）', u + '&tv=1&view=rotate'], ['🚄 電視・高鐵風格', u + '&tv=1&style=hsr'], ['📅 電視・這週總課表（看誰還沒訂貨）', u + '&tv=1&view=week']]);
+    });
+  }
+  function boardBox(box, rows, close) {
+    box.innerHTML = '<b>🏫 教室看板網址</b>（不用登入；點「打開」看，或按「📋 複製」傳到平板、電視）' +
+      (close ? '<button type="button" class="ghost" data-bx="close" style="float:right">✕ 關閉</button>' : '') +
       rows.map(function (r, k) {
-        return '<div style="margin-top:8px"><b>' + r[0] + '</b><br><input readonly value="' + esc(r[1]) + '" style="width:100%;font-size:12px" onclick="this.select()">' +
-          '<button type="button" data-bx="open" data-k="' + k + '">打開</button> <button type="button" data-bx="copy" data-k="' + k + '">📋 複製</button></div>';
+        return '<div style="margin-top:12px"><b>' + r[0] + '</b><br><input readonly value="' + esc(r[1]) + '" style="width:100%;font-size:12px" onclick="this.select()">' +
+          '<div class="row" style="margin-top:4px;gap:6px"><button type="button" class="btn small" data-bx="copy" data-k="' + k + '">📋 複製</button> <button type="button" class="btn ghost small" data-bx="open" data-k="' + k + '">打開</button></div></div>';
       }).join('') +
-      '<div class="muted" style="margin-top:8px;font-size:12px">電視：在 Google TV 裝「TV Bro」，用手機的 Google TV App 鍵盤把「🔁 電視・輪播」（或「🚄 電視・高鐵風格」）網址貼到網址列，再加入書籤。</div></div>';
-    $('boardBox').onclick = function (ev) {
+      '<div class="muted" style="margin-top:12px;font-size:12px">電視：在 Google TV 裝「TV Bro」，用手機的 Google TV App 鍵盤把網址貼到網址列，再加入書籤。</div>';
+    box.onclick = function (ev) {
       var b = ev.target.closest('button[data-bx]'); if (!b) return;
       if (b.dataset.bx === 'close') { $('globalMsg').innerHTML = ''; return; }
       var url = rows[+b.dataset.k][1];
@@ -5364,7 +5404,6 @@
       var done = function () { b.textContent = '✔ 已複製'; setTimeout(function () { b.textContent = '📋 複製'; }, 2000); };
       (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(done, function () { window.prompt('複製下面的網址：', url); });
     };
-    window.scrollTo(0, 0);
   }
 
   // =================== 📑 週報表（管理者）：一週一疊，列印、存 PDF 到雲端硬碟當紙本歷史資料 ===================
@@ -5833,7 +5872,7 @@
         '<input data-wre value="' + esc(w.reply) + '" maxlength="300" placeholder="' + (ty ? '回一句謝謝（選填）' : '回覆老師（例如：已加入食材總表）') + '" style="flex:1;min-width:180px">' +
         '<button type="button" class="btn small" data-wsave>回覆</button></div>' + (w.replyTime ? '<div class="small muted" style="margin-top:2px">上次回覆 ' + esc(w.replyTime) + '（' + esc(w.replyBy) + '）</div>' : '') + '</div>';
     }).join('') : '<div class="muted small">這裡沒有。</div>';
-    $('waCount').textContent = nOpen ? '（' + nOpen + ' 則待處理）' : '';
+    $('waCount').textContent = nOpen ? '（' + nOpen + ' 則待處理）' : ''; stDraw();
   }
   function wAdmLoad() { return call('adminListWishes', token).then(function (r) { wAll = r || []; wAdmRender(); }).catch(function (e) { msg('waMsg', 'error', e.message); }); }
   $('wishPanel').addEventListener('toggle', function () { if (this.open) wAdmLoad(); });
@@ -6058,7 +6097,7 @@
   // 🌐 輪播加別的網頁：名稱、網址、停幾秒
   function xpRow(x) {
     x = x || {};
-    var d = document.createElement('div'); d.className = 'xpRow tpl-row'; d.style.cssText = 'align-items:flex-end;margin-bottom:6px';
+    var d = document.createElement('div'); d.className = 'xpRow tpl-row'; d.style.cssText = 'align-items:flex-end;flex-wrap:wrap;margin-bottom:6px';
     d.innerHTML = '<div><label class="small">名稱（看板標題）</label><input class="xpT" maxlength="20" placeholder="例如 課表待辦" style="width:130px"></div>' +
       '<div style="flex:1;min-width:220px"><label class="small">網址</label><input class="xpU" type="url" placeholder="https://..." style="width:100%"></div>' +
       '<div><label class="small">停幾秒</label><input class="xpS" type="number" min="10" max="300" style="width:70px"></div>' +
@@ -6507,7 +6546,7 @@
     }
     if (view === 'viewPending') { if (!note && $('pendList').children.length) { loadPending(null, true); loadPendingUnits(); } else loadPending(note); }   // 再回來：留著上次的清單，背景更新
     if (view === 'viewPassword') resetPwForm();
-    if (view === 'viewSettings') { loadAuto(); renderSpeed(); loadCrewAdm(); }
+    if (view === 'viewSettings') { stGo(''); loadAuto(); renderSpeed(); loadCrewAdm(); wAdmLoad(); }
     if (view === 'viewCrew') crewOpen();
     if (view === 'viewCrewLook') crewLookOpen();
     if (view === 'viewTrail') recOpen();
@@ -14378,7 +14417,7 @@
     if (n) $('accTip').querySelector('button').onclick = function () { show('viewSettings'); setTimeout(function () { $('apReqs').scrollIntoView({ block: 'center' }); }, 900); };
   }
   function renderReqs(L) {
-    if (data) data.accReq = L.length; accTip(L.length);
+    if (data) data.accReq = L.length; accTip(L.length); stDraw();
     $('apReqs').innerHTML = L.length ? '<div style="font-weight:700;margin-top:10px">有 ' + L.length + ' 位老師在等你同意</div>' + L.map(function (x) {
       return '<div class="ap-card" data-apid="' + esc(x.id) + '" data-apn="' + esc(x.name) + '"><div class="t">🙋 ' + esc(x.name) + '<span>' + esc(x.time) + '</span></div>科別：' + esc(x.dept) + (x.note ? '<br>留言：' + esc(x.note) : '') + (x.old ? '<br><b style="color:#b45309">⚠ 這個名字以前有帳號，現在是停用的</b>' : '') +
         '<div class="b"><button type="button" class="btn ghost small" data-apact="no">✗ 不同意</button><button type="button" class="btn small" style="background:#14803c;color:#fff" data-apact="ok">✓ 同意開通</button></div></div>';
@@ -14470,7 +14509,7 @@
     msg('updMsg', note ? 'ok' : (r.error ? 'error' : ''), note || r.error || '');
     var cur = r.current || {}, html = '';
     html += '目前網站：' + (cur.sha ? '<b>' + esc(cur.sha.slice(0, 7)) + '</b>（' + esc(cur.at) + ' 用一鍵更新）' : '還沒用一鍵更新過（是你手動貼上的版本）') + '<br>';
-    if (!r.lineReady) html += '<span style="color:var(--bad)">⚠ 還沒設定 LINE 通知，收不到驗證碼。請先在上面「LINE 官方帳號通知」設定並綁定。</span><br>';
+    if (!r.lineReady) html += '<span style="color:var(--bad)">⚠ 還沒設定 LINE 通知，收不到驗證碼。請先到「系統設定 → 通知 → LINE 官方帳號通知」設定並綁定。</span><br>';
     if (r.lockedUntil > Date.now()) html += '<span style="color:var(--bad)">⚠ 驗證碼錯太多次，鎖定到 ' + esc(new Date(r.lockedUntil).toLocaleTimeString()) + '。</span><br>';
     if (!r.hasToken) { html += '<span style="color:var(--bad)">還沒設定 GitHub token，請先在下面設定。</span>'; $('updBox').innerHTML = html; return; }
     if (r.branches && r.branches.length) {
@@ -14938,7 +14977,7 @@
   $('aSiteSave').addEventListener('click', function () {
     var v = $('aSiteUrl').value.trim();
     if (!v && !safeConfirm('沒有填網址，要改回系統自動判斷嗎？')) return;
-    autoCall(this, 'adminSetSiteUrl', function () { return v ? '網址已儲存。請再按一次下面的「設定官方帳號選單」，LINE 選單才會換成這個網址。' : '已改回自動判斷。'; }, v);
+    autoCall(this, 'adminSetSiteUrl', function () { return v ? '網址已儲存。請再到「通知 → LINE 官方帳號通知」按一次「設定官方帳號選單」，LINE 選單才會換成這個網址。' : '已改回自動判斷。'; }, v);
   });
   $('aLineSave').addEventListener('click', function () {
     var v = $('aLineToken').value.trim();
@@ -17726,7 +17765,7 @@
     $('seasonTip').innerHTML = '<div class="msg info small" style="display:flex;gap:8px;align-items:center;justify-content:space-between;padding:6px 12px;margin:0 0 8px"><span>🎨 ' + esc(menuSeasonMsg()) + '</span><button type="button" class="btn ghost small" style="flex:none">知道了</button></div>';
     $('seasonTip').querySelector('button').onclick = function () { $('seasonTip').innerHTML = ''; try { localStorage.setItem(k, td); } catch (e) {} };
   }
-  function menuSeasonMsg() { return '季節換了：LINE 官方帳號選單要換成' + SEASON_NAME[seasonNow()] + '，請到「系統設定」按「設定官方帳號選單」（只要按一次）。'; }
+  function menuSeasonMsg() { return '季節換了：LINE 官方帳號選單要換成' + SEASON_NAME[seasonNow()] + '，請到「系統設定 → 通知 → LINE 官方帳號通知」按「設定官方帳號選單」（只要按一次）。'; }
   function seasonNow() {
     var d = new Date(), m = d.getMonth() + 1, md = m * 100 + d.getDate();
     var t = md >= 1201 && md <= 1225 ? 'xmas' : md >= 1226 || m === 1 ? 'newyear' : '';   // 聖誕 12/1～12/25，新年 12/26～1/31
@@ -18017,7 +18056,6 @@
   // 對話開著時 8 秒看一次有沒有新回覆（10 分鐘沒動就回到 20 秒）
   setInterval(function () { if (CS.open && Date.now() - Math.max(CS.inAt, liveAct) < 600000) liveCheck(); }, 8000);
 
-  // ---------------- 系統設定：每一區收合（預設收起來，按標題打開） ----------------
   // 打字跳格（Enter、Tab、點下一格）時，那一格跑到畫面外、或被上面標題／下面送出列擋住：自動捲到畫面中間偏上，不用一直滾滑鼠
   (function keepInView() {
     var vis = function (x) { var r = x.getBoundingClientRect(); return r.height > 0 && r.bottom > 0 && r.top < window.innerHeight && getComputedStyle(x).visibility !== 'hidden'; };
@@ -18038,52 +18076,90 @@
       }, 0);
     });
   })();
-  (function settingsFold() {
-    var view = document.getElementById('viewSettings');
-    if (!view) return;
-    var mk = function (head, nodes) {
-      var d = document.createElement('details'); d.className = 'sfold';
-      var sm = document.createElement('summary'), body = document.createElement('div'); body.className = 'sf-body';
-      sm.appendChild(head); nodes.forEach(function (n) { body.appendChild(n); });
-      d.appendChild(sm); d.appendChild(body); return d;
-    };
-    // 一個面板：從每個 h2／h3 標題切開，標題到下一個標題之間的東西收進去
-    var foldPanel = function (panel) {
-      var kids = Array.prototype.slice.call(panel.childNodes), groups = [], cur = null;
-      kids.forEach(function (n) {
-        if (n.nodeType === 1 && /^H[23]$/.test(n.tagName)) { cur = { head: n, nodes: [] }; groups.push(cur); }
-        else if (cur) cur.nodes.push(n);
-      });
-      groups.forEach(function (g) {
-        var ph = document.createComment('');
-        panel.insertBefore(ph, g.head);
-        panel.replaceChild(mk(g.head, g.nodes), ph);
-      });
-    };
-    ['autoPanel', 'speedPanel', 'updPanel'].forEach(function (id) { var p = document.getElementById(id); if (p) foldPanel(p); });
-    // 標題裡的按鈕（重新整理、清除）：按了只做那件事，不要順便收合／打開
-    view.addEventListener('click', function (e) {
-      var b = e.target.closest('details.sfold > summary button, details.sfold > summary input, details.sfold > summary select');
-      if (b) e.preventDefault();
-    });
-    // 全部展開／全部收合
-    var bar = document.createElement('div');
-    bar.className = 'panel noprint'; bar.style.cssText = 'padding:8px 16px;display:flex;gap:8px;align-items:center;flex-wrap:wrap';
-    bar.innerHTML = '<span class="muted small">按標題打開或收起</span><button type="button" class="btn ghost small" data-sfall="1">全部展開</button><button type="button" class="btn ghost small" data-sfall="0">全部收合</button>' +
-      '<span style="flex:1"></span><button type="button" class="btn ghost small" id="sfCache" title="直接在試算表改了課表、單位換算、放假日…，網站最慢 5 分鐘才會讀到；按這個馬上讀新的">🔄 重新讀取試算表</button>';
-    view.insertBefore(bar, view.firstChild);
-    bar.addEventListener('click', function (e) {
-      if (e.target.id === 'sfCache') {
-        var cb = e.target; setBusy(cb, true, '…');
-        call('adminClearSheetCache', token).then(function () { setBusy(cb, false); toast('好了，網站會重新讀試算表（課表、單位換算、放假日…）。'); }).catch(function (er) { setBusy(cb, false); notice(er.message); });
-        return;
+  // ⚙️ 系統設定：首頁 6 格 → 一格裡的清單 → 一次只看一項。每一項是 #viewSettings 裡的一塊（id 不變），這裡只管顯示哪一塊
+  (function settingsHome() {
+    var view = $('viewSettings'), home = $('stHome'), head = $('stHead'), at = '', q = '', byId = {};
+    var G = [
+      ['t', '👩‍🏫', '老師和帳號', '留言・帳號・人數', [
+        ['notePanel', '💌', '給老師的留言', '登入時跳出一張小卡，每則看一次', '祝福 新功能 感謝卡'], ['wishPanel', '📮', '建議信箱、謝謝卡', '看老師寫的、回覆', '許願'],
+        ['accPanel', '👤', '老師帳號', '新增、停用、重設密碼、帳號申請', '加密 忘記密碼 登入'], ['lpPanel', '🔗', '幫老師綁 LINE', '加了好友但還沒綁定的人', '綁定 好友 配對'],
+        ['admPanel', '👑', '管理者帳號', '誰可以管理', '權限'], ['crewPanel', '🏅', '校隊帳號', '帳號、LINE 綁定碼、放置登記', '冰箱 名單 密碼'],
+        ['csPanel', '👥', '班級人數', '老師看得到（不能改）', '選修 合班'], ['tsPanel', '⏰', '老師準時排行', '準時率、徽章；只有你看得到', '感謝卡 成就']]],
+      ['b', '📺', '電視和看板', '網址・待辦・公告', [
+        ['blPanel', '🔗', '看板網址', '電視、平板、四格畫面，按一下複製', '即時狀態 警示燈 高鐵 總課表 教室看板'], ['xpPanel', '🔁', '電視輪播', '每一頁停幾秒、加別的網頁', '秒數 網址 設定'],
+        ['tdPanel', '📝', '看板待辦事項', '電視輪播的第三頁', '公告 負責人 網址'], ['bnPanel', '📢', '看板跑馬燈', '空閒教室旁邊捲動的字', '公告 維修 評鑑']]],
+      ['o', '📅', '訂貨和停課', '截止時間・颱風', [
+        ['lkPanel', '⏰', '訂貨截止時間', '每週幾、幾點截止', '期限'], ['stormPanel', '☁️', '颱風／停課應變', '放假、取消料單、通知老師，一次做完', '放假日'],
+        ['ruPanel', '📊', '專業教室使用率', '哪些時段常空著', '統計 節數']]],
+      ['n', '🔔', '通知', '手機・Email・LINE', [
+        ['ntPanel', '📲', '手機提醒', 'Bark，免費、不用 LINE 則數', 'ntfy iphone 推播 通知'], ['mailPanel', '✉️', 'Email 通知', '每日摘要寄給誰', '信箱'],
+        ['linePanel', '💬', 'LINE 官方帳號通知', '綁定碼、官方帳號選單', 'token 圖文選單 驗證碼']]],
+      ['s', '🛠', '系統', '自動化・網址・速度', [
+        ['autoPanel', '🤖', '自動化', '排程開關、現在就執行', '備份 封存 訂貨提醒 摘要 supabase 同步 測試'], ['cachePanel', '🔄', '重新讀取試算表', '試算表改了，馬上讀新的', '課表 快取'],
+        ['sitePanel', '🌐', '網站網址', '通知和選單用的網址', 'exec 部署 驗收網'], ['speedPanel', '⏱', '速度紀錄', '哪裡慢', '主機明細']]],
+      ['u', '⟳', '更新程式', '換成新版', [['updPanel', '⟳', '更新程式', '換成新版、更新驗收網', 'github 驗證碼 分支 版本 還原']]]
+    ];
+    G.forEach(function (g) { g[4].forEach(function (x) { byId[x[0]] = { x: x, g: g }; }); });
+    byId.altPanel = { x: ['altPanel', '🚦', '警示燈', '', ''], g: null };
+    Object.keys(byId).forEach(function (id) { $(id).classList.add('st-it'); });
+    var usable = function (id) { return id !== 'updPanel' || !!(data && data.isOwner); };
+    var num = function (id) { return id === 'accPanel' ? data && data.accReq || 0 : id === 'wishPanel' ? wAll.filter(function (w) { return w.type !== '謝謝卡' && w.status === '待處理'; }).length : 0; };
+    var dot = function (n) { return n ? '<span class="st-n">' + n + '</span>' : ''; };
+    var row = function (x) { return '<button type="button" class="st-r" data-st="' + x[0] + '"><em>' + x[1] + '</em><span><b>' + x[2] + '</b><small>' + x[3] + '</small></span><u>›</u>' + dot(num(x[0])) + '</button>'; };
+    var out = function () {
+      var w = q.trim().toLowerCase(), h;
+      if (w) {
+        var L = [];
+        G.forEach(function (g) { g[4].forEach(function (x) { if (usable(x[0]) && w.split(/\s+/).every(function (k) { return (g[2] + x.slice(2).join(' ')).toLowerCase().indexOf(k) >= 0; })) L.push(x); }); });
+        h = L.length ? '<div class="st-l">' + L.map(row).join('') + '</div>' : '<div class="panel muted">找不到「' + esc(q.trim()) + '」，換個字試試。</div>';
+      } else {
+        h = '<div class="st-g">' + G.filter(function (g) { return usable(g[4][0][0]); }).map(function (g) {
+          return '<button type="button" class="st-t" data-st="' + (g[4].length === 1 ? g[4][0][0] : g[0]) + '"><em>' + g[1] + '</em><b>' + g[2] + '</b><small>' + g[3] + '</small>' + dot(g[4].reduce(function (s, x) { return s + num(x[0]); }, 0)) + '</button>';
+        }).join('') + '</div>';
       }
-      var b = e.target.closest('[data-sfall]'); if (!b) return;
-      var on = b.getAttribute('data-sfall') === '1';
-      Array.prototype.forEach.call(view.querySelectorAll('details.sfold, #csPanel, #ucPanel'), function (d) { d.open = on; });
+      if ($('stOut').innerHTML !== h) $('stOut').innerHTML = h;
+    };
+    var draw = function () {   // 只重畫首頁和清單；正在看某一項時不動它
+      if (byId[at]) return;
+      var g = G.filter(function (x) { return x[0] === at; })[0];
+      if (g) { home.innerHTML = '<div class="st-l">' + g[4].map(row).join('') + '</div>'; return; }
+      if (!$('stOut')) home.innerHTML = '<button type="button" class="st-al" id="stAl" data-st="altPanel"></button><input id="stQ" type="search" placeholder="🔍 找設定，例如：截止、密碼" autocomplete="off"><div id="stOut"></div>';
+      var a = altData, n = a && a.items ? a.items.length : 0;
+      $('stAl').className = 'st-al ' + (a ? a.lv : '');
+      $('stAl').innerHTML = '<i></i><span>警示燈：' + (!a ? '讀取中…' : a.lv === 'g' ? '一切正常' : [a.red ? a.red + ' 件要馬上處理' : '', n - a.red ? (n - a.red) + ' 件提醒' : ''].filter(Boolean).join('、')) + '</span><u>›</u>';
+      if ($('stQ').value !== q) $('stQ').value = q;
+      out();
+    };
+    var go = function (to) {   // to：''＝首頁、一格的代號、某一項的 id
+      var it = byId[to], old = byId[at] && $(at);
+      if (it && !usable(to)) { to = ''; it = null; }
+      if (old && at !== to) { old.classList.remove('on'); if (old.tagName === 'DETAILS') old.open = false; msg('autoMsg', '', ''); }
+      if (!to) q = '';
+      at = to; home.innerHTML = '';
+      home.classList.toggle('hidden', !!it); head.classList.toggle('hidden', !to);
+      if (to) {
+        var g = it ? it.g : G.filter(function (x) { return x[0] === to; })[0], up = it && g && g[4].length > 1;
+        head.innerHTML = '<button type="button" data-st="' + (up ? g[0] : '') + '">‹ 回' + (up ? g[2] : '設定') + '</button><b>' + (it ? it.x[1] + ' ' + it.x[2] : g[1] + ' ' + g[2]) + '</b>';
+      }
+      if (it) { var el = $(to); el.classList.add('on'); if (el.tagName === 'DETAILS') el.open = true; if (to === 'blPanel') blLoad(); }
+      else draw();
+    };
+    stGo = go; stDraw = draw;
+    view.addEventListener('click', function (e) { var b = e.target.closest('[data-st]'); if (b) { go(b.getAttribute('data-st')); window.scrollTo(0, 0); } });
+    home.addEventListener('input', function (e) { if (e.target.id === 'stQ') { q = e.target.value; out(); } });
+    $('sfCache').addEventListener('click', function () {
+      var cb = this; setBusy(cb, true, '…');
+      call('adminClearSheetCache', token).then(function () { setBusy(cb, false); toast('好了，網站會重新讀試算表（課表、單位換算、放假日…）。'); }).catch(function (er) { setBusy(cb, false); notice(er.message); });
     });
-    // 程式要捲到、聚焦到收起來的地方（例如「設定官方帳號選單」）：自動打開
-    var openUp = function (el) { for (var p = el && el.parentElement; p; p = p.parentElement) if (p.tagName === 'DETAILS' && !p.open) p.open = true; };
+    var blLoad = function () {
+      $('blBox').innerHTML = '<span class="muted">讀取中…</span>';
+      boardRows().then(function (rows) { if (rows) boardBox($('blBox'), rows); else $('blBox').innerHTML = '還不知道網站網址。請先到「系統 → 網站網址」貼上並儲存，重新登入後再來。'; });
+    };
+    // 別的地方要捲到、聚焦到某一項裡面（例如「去同意帳號」、寫感謝卡）：自動換到那一項
+    var openUp = function (el) {
+      var it = el.closest('.st-it'); if (it && it.id !== at) go(it.id);
+      for (var p = el.parentElement; p; p = p.parentElement) if (p.tagName === 'DETAILS' && !p.open) p.open = true;
+    };
     var sv = Element.prototype.scrollIntoView, fc = HTMLElement.prototype.focus;
     Element.prototype.scrollIntoView = function () { if (view.contains(this)) openUp(this); return sv.apply(this, arguments); };
     HTMLElement.prototype.focus = function () { if (view.contains(this)) openUp(this); return fc.apply(this, arguments); };
