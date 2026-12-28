@@ -76,6 +76,11 @@
   nav .ngrp-m button:hover { background: #f5efe9; }
   nav .ngrp-m button.active { background: var(--brand); color: #fff; }
   nav .ngrp-h .ngrp-dot { background: #ffd54f; color: #3e2700; border-radius: 999px; padding: 0 6px; font-size: 12px; margin-left: 4px; }
+  @media (max-width: 640px) {   /* 手機上管理者的選單：兩欄大按鈕 */
+    header:not(.mini) #nav.adm { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; }
+    #nav.adm > button, #nav.adm .ngrp-h { width: 100%; padding: 12px 8px; font-size: 16px; border-radius: 14px; }
+    #nav.adm .ngrp-m { min-width: 100%; }
+  }
   nav .badge-count { background: #ffd54f; color: #3e2700; border-radius: 999px; padding: 0 6px; font-size: 12px; margin-left: 4px; }
 
   main { padding: 16px; }
@@ -1234,6 +1239,7 @@
   body.theme-newyear .mine-sep { border-top-color: rgba(255,255,255,.35); }
   body.theme-newyear header { background: linear-gradient(180deg, #050a24 0%, #101b4a 100%); border-bottom: 3px solid #d4a72c; position: sticky; }
   body.theme-newyear header > *:not(#hdrFireworks):not(#nyLights) { position: relative; z-index: 1; }   /* 標題、按鈕在小煙火上面 */
+  header:has(.ngrp.open) #nyLights { z-index: 0; }   /* 打開下拉選單時，彩燈退到後面，不要蓋住字 */
   #hdrFireworks { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
   .ny-lights { background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='64' height='30' preserveAspectRatio='none'><path d='M0 6 Q16 16 32 6 T64 6' fill='none' stroke='%23d4a72c' stroke-width='2'/></svg>") repeat-x 0 0 / 64px 30px; z-index: 2; }
   .ny-lights i:nth-child(7n+1) { --c: #ff3b3b; animation-delay: 0s; }
@@ -1421,6 +1427,7 @@
           <button type="button" data-view="viewPending" class="admin-only hidden">✅ 審核食材<span id="pendingCount" class="badge-count hidden"></span></button>
           <button type="button" data-view="viewItems" class="admin-only hidden">🥕 食材管理</button>
         </div></div>
+        <div class="ngrp" id="ngMine"><button type="button" class="ngrp-h">🛒 我要訂貨 ▾</button><div class="ngrp-m"></div></div><!-- 平常是空的（不顯示）；管理者登入時 navLayout 把訂貨、我的訂單、我的課搬進來 -->
         <button type="button" data-view="viewSettings" class="admin-only hidden">⚙️ 系統設定</button>
         <div class="ngrp"><button type="button" class="ngrp-h">✨ 更多 ▾</button><div class="ngrp-m">
           <button type="button" data-view="viewWish" id="wishNav">📮 建議信箱<span id="wishCount" class="badge-count hidden"></span></button>
@@ -5374,7 +5381,7 @@
     e.stopImmediatePropagation();
     boardRows().then(function (rows) {
       window.scrollTo(0, 0);
-      if (!rows) { msg('globalMsg', 'error', '還不知道網站網址：請管理者到「⚙️ 系統設定 → 系統 → 網站網址」貼上並儲存，重新登入後再按一次「🏫 教室看板」。'); return; }
+      if (!rows) { msg('globalMsg', 'error', '還不知道網站網址：請管理者到「⚙️ 系統設定 → 系統 → 網站網址」貼上並儲存，再重新登入。'); return; }
       $('globalMsg').innerHTML = '<div class="msg info" id="boardBox"></div>'; boardBox($('boardBox'), rows, true);
     });
   });
@@ -6493,7 +6500,24 @@
     if (navPeek && e.target.closest('#nav button') && !e.target.closest('.ngrp-h')) { navPeek = false; setTimeout(navFoldSync, 0); }   // 點下拉選單的標題是要打開它，不是選好了，先不收
   });
   // ---- 下拉選單（🗂 訂單、📈 報表…）：整組按鈕都藏起來時標題也藏；裡面有目前這頁就亮；有數字（待審核）就加總顯示在標題 ----
+  // 管理者的選單：14 個收成 8 個、一排（老師的照原本）。換人登入、第一次登入要改密碼時換回原本的排法
+  var navOrig = null;
+  function navLayout() {
+    var nav = $('nav'), on = !!(data && data.isAdmin && !data.cview) && !nav.classList.contains('forced');
+    if (nav.classList.contains('adm') === on) return;
+    var B = function (v) { return nav.querySelector('[data-view="' + v + '"]'); }, box = function (v) { return B(v).closest('.ngrp'); }, put = function (p, L) { L.forEach(function (x) { p.appendChild(x); }); };
+    if (!navOrig) navOrig = [nav].concat(Array.prototype.slice.call(nav.querySelectorAll('.ngrp-m'))).map(function (p) { return [p, Array.prototype.slice.call(p.children)]; });
+    if (on) {
+      var od = box('viewSummary'), rp = box('viewCost'), it = box('viewItems'), mo = box('viewPassword'), more = mo.querySelector('.ngrp-m');
+      put($('ngMine').querySelector('.ngrp-m'), [B('viewOrder'), B('viewMine'), B('viewLessons')]);
+      od.querySelector('.ngrp-m').insertBefore(B('viewProblems'), B('viewSchedule'));
+      more.insertBefore($('boardNav'), more.firstChild); put(more, [$('noteBtn'), $('helpBtn'), $('logoutBtn')]);
+      put(nav, [$('altNav'), $('todayNav'), od, $('ngMine'), rp, it, B('viewSettings'), mo]);
+    } else navOrig.forEach(function (o) { put(o[0], o[1]); });
+    nav.classList.toggle('adm', on);
+  }
   function navGroupSync() {
+    navLayout();
     Array.prototype.forEach.call(document.querySelectorAll('#nav .ngrp'), function (gp) {
       var kids = Array.prototype.filter.call(gp.querySelectorAll('.ngrp-m > button'), function (b) { return !b.classList.contains('hidden'); });
       gp.classList.toggle('hidden', !kids.length);
@@ -6501,7 +6525,7 @@
       h.classList.toggle('active', act);
       var n = 0; kids.forEach(function (b) { var c = b.querySelector('.badge-count'); if (c && !c.classList.contains('hidden')) n += parseInt(c.textContent, 10) || 0; });
       var base = h.getAttribute('data-t') || h.textContent; h.setAttribute('data-t', base);
-      var cur = kids.filter(function (b) { return b.classList.contains('active'); })[0];   // 在這組的某一頁：標題改成那一頁的名字
+      var cur = $('nav').classList.contains('adm') ? null : kids.filter(function (b) { return b.classList.contains('active'); })[0];   // 在這組的某一頁：標題改成那一頁的名字（管理者的固定不變，才找得到「更多」裡的登出）
       var html = esc(cur ? base.split(' ')[0] + ' ' + cur.textContent.replace(/\d+$/, '').replace(/^\S+ /, '').trim() + ' ▾' : base) + (n ? '<span class="ngrp-dot">' + n + '</span>' : '');
       if (h.innerHTML !== html) h.innerHTML = html;   // 沒變就不動，不然會一直觸發 MutationObserver
     });
