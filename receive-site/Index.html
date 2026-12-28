@@ -205,6 +205,10 @@
   .formbar { margin-top: 8px; } .formbar span { padding: 1px 6px; margin: 0 3px; border-radius: 6px; background: var(--card, #fff); border: 1px solid var(--line); }
   .ptab th.opt { color: var(--muted); font-weight: 400; } .ptab td.c-wu select { width: 100%; padding: 6px 2px; font-size: 16px; }
   .kinds button { font: inherit; border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 2px 8px; margin: 3px 4px 0 0; cursor: pointer; color: #344054; } .kinds button.on { border-color: var(--brand); color: var(--brand); font-weight: 700; }
+  .sn-top { font-weight: 700; color: #175cd3; font-size: 15px; margin-bottom: 2px; } .ord-ok { color: #027a48; font-size: 13px; margin-top: 2px; }
+  .ord-no { background: #fffaeb; border: 1px solid #fec84b; border-radius: 8px; padding: 4px 8px; margin-top: 4px; font-size: 13px; color: #93370d; }
+  .ptab td.c-w.isw input, .ptab td.c-w.isw select, .ptab td.c-w.isw [data-wtnote] { display: none; } .ptab td.c-w.isw::after { content: '秤重的不用填'; color: var(--muted); font-size: 12px; }
+  [data-wtnote] { font-size: 12px; color: #93370d; line-height: 1.3; } .ptab input.noamt { background: #fef3f2; border-color: #f04438; }
   .paper.gear { background: #fffaeb; border-color: #fec84b; }
   .paper { border-width: 2px; border-left: 6px solid var(--brand); }
   .paper.gear { border-left-color: #f79009; }
@@ -2019,7 +2023,7 @@
     var near = function (a, b) { return Math.abs(a - b) < 1; }, add = function (row, text, strong) { out.push({ sel: row.sel, text: '「' + row.label + '」' + text, strong: strong }); };
     rows.forEach(function (row) {
       var r = row.r, a = numv(r.amount);
-      if (a === null) { if (diff > 0) add(row, '還沒填金額', false); return; }
+      if (a === null) { if (diff > 0 && (row.r.name || !sl.papers)) { var none = rows.filter(function (x) { return numv(x.r.amount) === null && (x.r.name || !sl.papers); }).length; add(row, none === 1 ? '還沒填金額，差的 $' + money(diff) + ' 應該就是這一行' : '還沒填金額', none === 1); } return; }
       if (near(a, Math.abs(diff))) add(row, '$' + money(a) + ' 剛好等於差額：' + (diff < 0 ? '是不是單上沒有這項、或重複填了？' : '單上是不是有兩筆？'), true);
       if (near(a - a / 10, -diff)) add(row, '可能多打一個 0（$' + money(a) + ' → $' + money(r2(a / 10)) + '）', true);
       if (near(a * 10 - a, diff)) add(row, '可能少打一個 0（$' + money(a) + ' → $' + money(a * 10) + '）', true);
@@ -2139,11 +2143,15 @@
   // 品名下面的小字：單子上怎麼寫、買過的規格（兩種以上才列，點一下整行帶好）
   function nameNote(i, j, r) {
     var ks = memKinds(String(r.name || '').trim()), h = '';
-    if (r.sn && r.sn !== r.name) h += '<div class="small muted sn-note">單子寫「' + esc(r.sn) + '」' + (r.guess ? ' <button type="button" class="btn ghost small" data-nmno="' + i + '-' + j + '" style="padding:0 6px">不是這樣</button>' : '') + '</div>';
     if (ks.length > 1) h += '<div class="small kinds">' + ks.map(function (k, x) { var on = numv(r.price) === k.price && r.unit === k.unit; return '<button type="button" class="' + (on ? 'on' : '') + '" data-kind="' + i + '-' + j + '-' + x + '">' + (k.sn ? esc(k.sn) + ' ' : '') + esc(kindText(k)) + '</button>'; }).join('') + '</div>';
     return h;
   }
-  function noteRefresh(i, j) { var el = document.querySelector('[data-nmnote="' + i + '-' + j + '"]'); if (el) el.innerHTML = nameNote(i, j, cur.slip.papers[i].rows[j]); }
+  // 單子上的寫法放在品名上面，照著紙本往下看就對得到；格子裡是我們自己的名字
+  function snTop(i, j, r) { return r.sn && r.sn !== r.name ? '<div class="sn-top sn-note">📄 ' + esc(r.sn) + (r.guess ? ' <button type="button" class="btn ghost small" data-nmno="' + i + '-' + j + '" style="padding:0 6px;font-weight:400">不是這樣</button>' : '') + '</div>' : ''; }
+  function noteRefresh(i, j) {
+    var r = cur.slip.papers[i].rows[j], el = document.querySelector('[data-nmnote="' + i + '-' + j + '"]'), tp = document.querySelector('[data-nmtop="' + i + '-' + j + '"]');
+    if (el) el.innerHTML = nameNote(i, j, r); if (tp) tp.innerHTML = snTop(i, j, r);
+  }
   function rowPut(i, j, vals) {   // 系統帶入（不算自己打的），金額跟著重算
     var r = cur.slip.papers[i].rows[j]; r.fill = r.fill || {};
     Object.keys(vals).forEach(function (f) {
@@ -2183,7 +2191,7 @@
     var pe = tr.querySelector('[data-pf="price"]'); if (pe) pe.placeholder = brandNew && ks[0] ? '上次 ' + ks[0].price : '單價';
     slipCalc(r, 'price', function (x) { return tr.querySelector('[data-pf="' + x + '"]'); }); delete r.pAuto;
     pbRefresh(r, function (x) { return tr.querySelector('[data-pf="' + x + '"]'); });
-    noteRefresh(i, j); pmapRefresh(); paperTotals(); saveDraft();
+    noteRefresh(i, j); wtFix(t); pmapRefresh(); paperTotals(); saveDraft();
   }
   $('slipBox').addEventListener('click', function (e) {
     var k = e.target.closest('[data-kind]'), c = e.target.closest('[data-nmpick]'), no = e.target.closest('[data-nmno]'), ij, t, r;
@@ -2204,7 +2212,7 @@
   });
   function pmapHtml(i, j, n) {
     var kn = itemKnown(n), like = kn ? [] : nameLike(n);
-    return '<div class="small" data-pmap="' + i + '-' + j + '" style="color:var(--warn);margin-top:2px' + (kn ? ';display:none' : '') + '">是我們的哪一樣？ ' +
+    return '<div class="small" data-pmap="' + i + '-' + j + '" style="color:var(--warn);margin-top:2px' + (kn || ordAsk(i, j) ? ';display:none' : '') + '">是我們的哪一樣？ ' +
       like.map(function (x) { return '<button type="button" class="btn small" data-nmpick="' + i + '-' + j + '" data-n="' + esc(x) + '" style="padding:1px 8px;margin:2px 2px 0 0">' + esc(x) + '</button>'; }).join('') +
       '<button type="button" class="btn ghost small" data-pmapgo="' + i + '-' + j + '" style="padding:1px 6px">' + (like.length ? '都不是…' : '🔗 找食材…') + '</button></div>';
   }
@@ -2624,13 +2632,13 @@
           var at = ' data-pi="' + i + '" data-pj="' + j + '" data-pf="';
           var a = function (f, ph, extra) { return '<input' + at + f + '" value="' + esc(r[f] === undefined || r[f] === null ? '' : String(r[f])) + '" placeholder="' + ph + '"' + (extra || '') + '>'; };
           var cell = {
-            name: function () { return '<td class="c-n" data-lb="品名">' + a('name', '品名', ' list="itemList" autocomplete="off" style="min-width:140px"') + '<div data-nmnote="' + i + '-' + j + '">' + nameNote(i, j, r) + '</div>' + pmapHtml(i, j, r.name) + '</td>'; },
+            name: function () { return '<td class="c-n" data-lb="品名"><div data-nmtop="' + i + '-' + j + '">' + snTop(i, j, r) + '</div>' + a('name', '品名', ' list="itemList" autocomplete="off" style="min-width:140px"') + '<div data-nmnote="' + i + '-' + j + '">' + nameNote(i, j, r) + '</div><div data-ordrow="' + i + '-' + j + '"></div>' + pmapHtml(i, j, r.name) + '</td>'; },
             qty: function () { return '<td class="w2 c-q" data-lb="' + formLb(FM, 'qty') + '">' + a('qty', r.hint || '數量', ' inputmode="decimal"' + (r.hint ? ' title="老師' + esc(r.hint) + '，單子是秤重的，照單子打幾斤"' : '')) + '</td>'; },
             unit: function () { return '<td class="w1 c-u" data-lb="' + formLb(FM, 'unit') + '">' + a('unit', '單位', ' list="unitList" autocomplete="off"') + '</td>'; },
             wt: function () {
               var tot = totMode();
-              return '<td class="w2 c-w" data-lb="' + (FM.sea ? '總重量' : tot ? '總重量' : formLb(FM, 'wt')) + '">' + (tot ? '<input' + at + 'wt" value="' + esc(totShow(r)) + '" placeholder="總重量" inputmode="decimal">' : a('wt', '每1' + (r.unit || '單位'), ' inputmode="decimal"')) +
-                (FM.sea ? '' : '<select' + at + 'wu" style="width:auto;font-size:13px;padding:2px;margin-top:2px">' + WT_UNITS.map(function (u) { return '<option' + (wuOf(r) === u ? ' selected' : '') + '>' + u + '</option>'; }).join('') + '</select>') + '</td>';
+              return '<td class="w2 c-w' + (wtSelf(r) ? ' isw' : '') + '" data-lb="' + (FM.sea ? '總重量' : tot ? '總重量' : formLb(FM, 'wt')) + '">' + (tot ? '<input' + at + 'wt" value="' + esc(totShow(r)) + '" placeholder="總重量" inputmode="decimal">' : a('wt', '每1' + (r.unit || '單位'), ' inputmode="decimal"')) +
+                (FM.sea ? '' : '<select' + at + 'wu" style="width:auto;font-size:13px;padding:2px;margin-top:2px">' + WT_UNITS.map(function (u) { return '<option' + (wuOf(r) === u ? ' selected' : '') + '>' + u + '</option>'; }).join('') + '</select><div data-wtnote>' + wtNote(i, j, r) + '</div>') + '</td>';
             },
             wu: function () { return '<td class="w1 c-wu" data-lb="單位"><select' + at + 'wu" title="算錢的單位：照重量選斤、公斤；照數量算選條、盒">' + seaOpts(r) + '</select></td>'; },
             price: function () { return '<td class="w2 c-p" data-lb="單價">' + a('price', '單價', ' inputmode="decimal"') + (FM.sea ? '' : pbSelect(i, j, r)) + '<select' + at + 'pu" style="width:auto;font-size:13px;padding:2px;margin-top:2px' + (puShow(r) ? '' : ';display:none') + '"><option value="斤">元／斤</option><option value="兩"' + (r.pu === '兩' ? ' selected' : '') + '>元／兩</option></select></td>'; },
@@ -2664,22 +2672,48 @@
       }).catch(function () {});
     }, 900);
   }
-  function ordLike(n, miss) {   // 叫貨單還沒對到的裡面，名字像的（最多 3 個）
-    var k = nameCore(n) || itemKey(n);
+  function ordCell(n) {
+    var ot = (ordOther[cur.b.id] || {})[n];
+    if (ot && ot.length) return ' <span class="badge ok">📅 ' + esc(ot.map(function (x) { return mdw(x.date); }).join('、')) + ' 叫的</span>';
+    return ' <span class="badge none">叫貨單沒有這個名字</span>';
+  }
+  // ---- 每一行品名下面：叫料單有沒有這一樣；名字不一樣就直接點是哪一樣 ----
+  // 講法不同、其實是同一樣的
+  var SAME_ITEM = [/香菇|花菇|冬菇/, /家鄉肉|金華|火腿/, /黑糖|紅糖/, /(白|香|頂|等|蓬萊|壽司|越光)米/, /麻油/, /太白粉|馬鈴薯(澱)?粉/, /番茄糊|蕃茄糊|番茄泥/, /美乃滋|沙拉醬/, /味淋|味醂|味霖/, /昆布|海帶/];
+  function ordGuess(r, n, miss) {   // 名字、講法、上次單價、重量一起看，最像的排前面（最多 3 個）
+    var k = nameCore(r.sn || n) || itemKey(n), exp = {}, u = String(r.unit || '').trim(), q = numv(r.qty), p = numv(r.price), g = q ? q * (W[u] || (numv(r.wt) || 0) * (WG[wuOf(r)] || 0)) : 0;
+    slipLines().forEach(function (x) { exp[x.name] = exp[x.name] || x.expect; });
     return miss.map(function (w) {
-      var q = nameCore(w) || itemKey(w), a = k.length < q.length ? k : q, b = a === k ? q : k, c = 0;
-      for (var i = 0; i < a.length; i++) if (b.indexOf(a[i]) >= 0) c++;
-      return { n: w, sc: a.length < 2 ? 0 : (b.indexOf(a) >= 0 ? 2 : 0) + c / a.length };
+      var c = nameCore(w) || itemKey(w), a = k.length < c.length ? k : c, b = a === k ? c : k, same = 0, i, sc = 0;
+      for (i = 0; i < a.length; i++) if (b.indexOf(a[i]) >= 0) same++;
+      if (a.length > 1) sc += (b.indexOf(a) >= 0 ? 2 : 0) + (same / a.length >= 0.6 ? same / a.length : 0);
+      if (SAME_ITEM.some(function (re) { return re.test(r.sn || n) && re.test(w); })) sc += 1.5;
+      var lp = (cur.b.prices || {})[w]; if (lp && p && lp.unit === u && Math.abs(lp.price - p) <= p * 0.02) sc += 0.8;
+      var m = String(exp[w] || '').match(/^([\d.]+)\s*(\D+)$/), eg = m ? Number(m[1]) * (W[m[2].trim()] || 0) : 0;
+      if (sc && eg && g && Math.abs(eg - g) <= eg * 0.15) sc += 0.5;
+      return { n: w, sc: sc };
     }).filter(function (x) { return x.sc >= 0.6; }).sort(function (x, y) { return y.sc - x.sc; }).slice(0, 3).map(function (x) { return x.n; });
   }
-  function ordCell(n, miss) {
-    var ot = (ordOther[cur.b.id] || {})[n], like = ordLike(n, miss), e = esc(n);
-    if (ot && ot.length) return ' <span class="badge ok">📅 ' + esc(ot.map(function (x) { return mdw(x.date); }).join('、')) + ' 叫的</span>' + (like.length ? ordPick(e, like, miss) : '');
-    return ' <span class="badge none">叫貨單沒有這個名字</span>' + (miss.length ? ordPick(e, like, miss) : '');
-  }
-  function ordPick(e, like, miss) {
-    return '<div class="small" style="margin-top:3px">是叫貨單的哪一樣？ ' + like.map(function (w) { return '<button type="button" class="btn small" data-ordn="' + e + '" data-ordto="' + esc(w) + '" style="padding:1px 8px;margin:2px 2px 0 0">' + esc(w) + '</button>'; }).join('') +
-      '<select data-ordsel="' + e + '" style="width:auto;display:inline-block;padding:1px 6px;font-size:13px"><option value="">' + (like.length ? '其他…' : '選一樣…') + '</option>' + miss.map(function (w) { return '<option>' + esc(w) + '</option>'; }).join('') + '</select></div>';
+  function ordMiss() { var got = {}; cur.slip.papers.forEach(function (pp) { pp.rows.forEach(function (r) { got[String(r.name || '').trim()] = 1; }); }); return slipNames().filter(function (n) { return !got[n]; }); }
+  function ordAsk(i, j) { var r = cur && cur.slip && cur.slip.papers && cur.slip.papers[i] && cur.slip.papers[i].rows[j], n = r && String(r.name || '').trim(); return !!n && slipNames().indexOf(n) < 0 && ordGuess(r, n, ordMiss()).length > 0; }
+  function ordRows() {
+    var names = slipNames(), miss = ordMiss(), exp = {}, ae = document.activeElement;
+    slipLines().forEach(function (x) { (exp[x.name] = exp[x.name] || []).push(x.expect); });
+    cur.slip.papers.forEach(function (pp, i) { pp.rows.forEach(function (r, j) {
+      var el = document.querySelector('[data-ordrow="' + i + '-' + j + '"]'), n = String(r.name || '').trim(), h = ''; if (!el || el.contains(ae)) return;
+      var am = document.querySelector('[data-pi="' + i + '"][data-pj="' + j + '"][data-pf="amount"]');
+      if (am) am.classList.toggle('noamt', !!n && numv(r.amount) === null && !el.closest('tr').contains(ae) && j < pp.rows.length - 1);   // 跳過沒填的金額標紅
+      if (!names.length || !n || pp.kind === '器材' || clsSlip()) { setHtml(el, ''); return; }
+      if (ae && ae.getAttribute && ae.getAttribute('data-pf') === 'name' && ae.closest('tr') === el.closest('tr') && r.nmDone !== n) return;   // 還在打字
+      if (exp[n]) h = '<div class="ord-ok">✓ 叫料單有：' + esc(exp[n].slice(0, 3).join('＋') + (exp[n].length > 3 ? '…' : '')) + '</div>';
+      else {
+        var ot = (ordOther[cur.b.id] || {})[n], like = ordGuess(r, n, miss), e = esc(n);
+        if (ot && ot.length && !like.length) h = '<div class="ord-ok">📅 ' + esc(ot.map(function (x) { return mdw(x.date); }).join('、')) + ' 叫的</div>';
+        else if (miss.length) h = '<div class="ord-no">叫料單沒有這個名字，是哪一樣？<br>' + like.map(function (w) { return '<button type="button" class="btn small" data-ordn="' + e + '" data-ordto="' + esc(w) + '" style="padding:2px 10px;margin:3px 4px 0 0">' + esc(w) + '（' + esc((exp[w] || []).slice(0, 2).join('＋')) + '）</button>'; }).join('') +
+          '<select data-ordsel="' + e + '" style="width:auto;display:inline-block;padding:2px 6px;font-size:13px;margin-top:3px"><option value="">' + (like.length ? '其他…' : '選一樣…') + '</option>' + miss.map(function (w) { return '<option value="' + esc(w) + '">' + esc(w + ' ' + (exp[w] || []).slice(0, 2).join('＋')) + '</option>'; }).join('') + '</select></div>';
+      }
+      setHtml(el, h);
+    }); });
   }
   function ordPut(n, to) {   // 品名換成叫貨單的名字，單子上寫的另外留著（存了以後會記住，下次自動換）
     if (!to || !cur.slip.papers) return;
@@ -2691,6 +2725,8 @@
     }); });
     pmapRefresh(); paperTotals(); saveDraft();
   }
+  var ordFT = null;
+  $('slipBox').addEventListener('focusout', function () { clearTimeout(ordFT); ordFT = setTimeout(function () { if (cur && cur.slip && cur.slip.papers) ordRows(); }, 150); });
   $('slipBox').addEventListener('click', function (e) { var b = e.target.closest('[data-ordto]'); if (b) ordPut(b.getAttribute('data-ordn'), b.getAttribute('data-ordto')); });
   $('slipBox').addEventListener('change', function (e) { var b = e.target.closest('[data-ordsel]'); if (b) ordPut(b.getAttribute('data-ordsel'), b.value); });
   function paperTotals() {
@@ -2715,7 +2751,7 @@
     var miss = names.filter(function (n) { return !by[n]; });
     ordLook(names.length ? order.filter(function (n) { return names.indexOf(n) < 0 && itemKnown(n); }) : []);
     var html = order.length || miss.length ? '<details style="margin-top:8px"' + (order.length ? ' open' : '') + '><summary style="cursor:pointer"><b>品項合計</b>（同一個品項好幾行會加在一起，跟叫貨量對照）</summary><div class="slipwrap"><table class="slipt"><tr><th>品名</th><th>叫貨</th><th>單上</th><th>金額</th></tr>' +
-      order.map(function (n) { var b0 = by[n]; return '<tr><td><b>' + esc(n) + '</b>' + (names.indexOf(n) < 0 && names.length ? ordCell(n, miss) : '') + '</td><td class="small">' + esc((expect[n] || ((ordOther[cur.b.id] || {})[n] || []).slice(0, 1).map(function (x) { return x.qty; })).join('＋') || '—') + '</td><td class="small">' + esc(b0.q.join('＋') || '—') + (b0.lines > 1 ? '（' + b0.lines + ' 行）' : '') + '</td><td>$' + money(r2(b0.amt)) + '</td></tr>'; }).join('') +
+      order.map(function (n) { var b0 = by[n]; return '<tr><td><b>' + esc(n) + '</b>' + (names.indexOf(n) < 0 && names.length ? ordCell(n) : '') + '</td><td class="small">' + esc((expect[n] || ((ordOther[cur.b.id] || {})[n] || []).slice(0, 1).map(function (x) { return x.qty; })).join('＋') || '—') + '</td><td class="small">' + esc(b0.q.join('＋') || '—') + (b0.lines > 1 ? '（' + b0.lines + ' 行）' : '') + '</td><td>$' + money(r2(b0.amt)) + '</td></tr>'; }).join('') +
       '</table></div>' +
       // 叫貨單有、這張單上沒有的：收成一行（常常是分好幾張送、或還沒打完），要對再點開
       (miss.length ? '<details style="margin-top:6px"' + (order.length ? '' : ' open') + '><summary class="small" style="cursor:pointer;color:#475467">叫貨單還有 <b>' + miss.length + '</b> 樣這張單上沒有' + (order.length && order.every(function (n) { return names.indexOf(n) < 0; }) ? '（這張單的品項都不在叫貨單上，可能是另外叫的貨，可以不用管）' : '（可能是分好幾張送、或還沒打完；點開對照）') + '</summary>' +
@@ -2725,7 +2761,7 @@
     sl.papers.forEach(function (pp) { pp.rows.forEach(function (r) { var a = numv(r.amount); if (a !== null) kt[pp.kind === '器材' ? '器材' : '食材'] += a; }); });
     if (kt['器材']) html = '<div style="margin-top:8px"><span class="badge ok">🥬 食材 $' + money(r2(kt['食材'])) + '</span> <span class="badge warn">🔧 器材 $' + money(r2(kt['器材'])) + '</span></div>' + html;
     setHtml($('paperSum'), html);
-    slipFooter();
+    ordRows(); slipFooter();
   }
   function nameAmtOn() { try { return localStorage.getItem('rcvNameAmt') === '1'; } catch (e) { return false; } }
   // 單子寫的班級：打號碼 → 選好那一班
@@ -2856,6 +2892,29 @@
   }
   // 有每單位重量／總重量就照重量算。數量的單位本身是重量（例如「1.5 公斤」）但又填了總重量（單子上實際秤的 3.3 斤）：以總重量為準
   function hasWt(r) { return numv(r.wt) !== null && numv(r.wt) > 0 && (!W[String(r.unit || '').trim()] || numv(r.tw) > 0); }
+  // 單位本身就是重量（0.3 公斤、2 兩）：不用再填 1 包多重（單子「規格」欄的 1.66、16兩 跟這次送多少沒關係）
+  function wtSelf(r) { return !slipForm().sea && !totMode() && !!W[String(r.unit || '').trim()] && !(numv(r.tw) > 0); }
+  // 1 包多重的單位選錯：1 包 $360 不可能只有 1 g、1 罐 $135 不可能有 750 公斤 → 回傳該是哪個單位
+  function wtWrong(r) {
+    var w = numv(r.wt), p = numv(r.price), u = wuOf(r); if (!w || !p || slipForm().sea || totMode() || wtSelf(r) || pbOf(r) !== 'u' || !WG[u]) return null;
+    var kg = p / (w * WG[u]) * 1000;
+    if (u !== '公斤' && w <= 30 && kg > 5000 && p / w >= 8) return { u: '公斤', sure: kg > 20000 };
+    if ((u === '公斤' || /斤$/.test(u)) && w >= 40 && kg < 10) return { u: 'g', sure: true };
+    return null;
+  }
+  function wtNote(i, j, r) {
+    if (r.wuFix) return '✓ ' + esc(r.wuFix);
+    var x = wtWrong(r); return x ? '⚠ 1 ' + esc(r.unit || '包') + '只有 ' + esc(r.wt + ' ' + wuOf(r)) + '？ <button type="button" class="btn small" data-wufix="' + i + '-' + j + '" style="padding:1px 8px">改成' + x.u + '</button>' : '';
+  }
+  // 很明顯錯的直接改好、寫給你看；自己選過單位的只提醒
+  function wtFix(t, force) {
+    if (!t || !t.hasAttribute || !t.hasAttribute('data-pi')) return;
+    var r = paperRowOf(t), tr = t.closest('tr'), i = t.getAttribute('data-pi'), j = t.getAttribute('data-pj'), x = wtWrong(r), sib = function (g) { return tr.querySelector('[data-pf="' + g + '"]'); };
+    if (x && (force || (x.sure && !r.wuHand))) { r.wuFix = wuOf(r) + ' 改成 ' + x.u; r.wu = x.u; if (sib('wu')) sib('wu').value = x.u; pbRefresh(r, sib); saveDraft(); }
+    var el = tr.querySelector('[data-wtnote]'); if (el) setHtml(el, wtNote(i, j, r));
+  }
+  $('slipBox').addEventListener('change', function (e) { var f = e.target.getAttribute && e.target.getAttribute('data-pf'); if (/^(name|wt|price|unit|amount)$/.test(f || '')) wtFix(e.target); });
+  $('slipBox').addEventListener('click', function (e) { var b = e.target.closest('[data-wufix]'); if (b) wtFix(b.closest('tr').querySelector('[data-pf="wt"]'), true); });
   function pbDefault() { return /海鮮|^D|肉商|^B/.test((cur && cur.b && cur.b.vendor) || '') ? '斤' : 'u'; }
   function pbOf(r) {
     if (!hasWt(r)) return 'u';
@@ -2872,6 +2931,7 @@
   }
   function pbRefresh(r, sib) {
     if (slipForm().sea) { if (sib('wu')) sib('wu').innerHTML = seaOpts(r); return; }
+    var cw = sib('wt') && sib('wt').closest('td'); if (cw) cw.classList.toggle('isw', wtSelf(r));
     var s2 = sib('pb'); if (!s2) return;
     s2.style.display = hasWt(r) ? '' : 'none';
     s2.innerHTML = pbOptHtml(r);
@@ -2898,6 +2958,7 @@
     else r[f] = t.value;
     if (r.fill && e.isTrusted) delete r.fill[f];
     if ((f === 'qty' || (sea && f === 'unit')) && totMode() && r.tw !== undefined && r.tw !== '') totApply(r);   // 總重量模式：改數量，每單位重量跟著重算（總重量不變）
+    if (f === 'wt') delete r.wuFix;
     if (f === 'wt' && !r.wu && !sea) { r.wu = wuOf(r); if (sib('wu')) sib('wu').value = r.wu; }
     if (f === 'unit' && !r.wu && !sea && W[String(r.unit || '').trim()] && sib('wu')) sib('wu').value = wuOf(r);   // 單位打公斤：總重量單位跟著變公斤
     if (f === 'wt' || f === 'unit' || (sea && f === 'qty')) pbRefresh(r, sib);
@@ -2918,6 +2979,8 @@
       } else if ((veg || itemUnit(n)) && n && !String(r.unit || '').trim()) { r.unit = veg ? '斤' : itemUnit(n); setV('unit', r.unit); }   // 菜商先帶斤；其他照食材總表的單位
     }
     if (f === 'qty' && !String(r.unit || '').trim() && (/[斤兩]/.test(r.qty) || ((/菜商/.test(cur.b.vendor || '') || formCols(slipForm()).indexOf('unit') < 0) && numv(r.qty) !== null))) { r.unit = '斤'; setV('unit', '斤'); }
+    // 乾貨、飲調單子寫「2 兩、單價 50」：50 是一兩的價錢（菜商、肉商、海鮮才是寫每斤）
+    if (f === 'unit' && !r.pu && String(r.unit || '').trim() === '兩' && !/^[ABD]|菜商|肉商|海鮮/.test(cur.b.vendor || '') && !(r.fill && r.fill.price)) { r.pu = '兩'; setV('pu', '兩'); }
     if (sea) pbRefresh(r, sib);
     sib('pu').style.display = puShow(r) ? '' : 'none';
     slipCalc(r, f === 'name' ? 'price' : f, sib);
@@ -2931,8 +2994,8 @@
     if (t.getAttribute && (t.getAttribute('data-pf') === 'wu' || t.getAttribute('data-pf') === 'pb')) {
       var r2w = paperRowOf(t), tr2 = t.closest('tr'), sb2 = function (g) { return tr2.querySelector('[data-pf="' + g + '"]'); };
       if (slipForm().sea) { if (t.value === 'u') { r2w.seaHand = 'u'; r2w.pb = undefined; if (r2w.tw === undefined) r2w.tw = totShow(r2w); } else { r2w.seaHand = true; r2w.wu = r2w.pb = t.value; if (r2w.tw === undefined && numv(r2w.wt) !== null) r2w.tw = totShow(r2w); } totApply(r2w); }
-      else if (t.getAttribute('data-pf') === 'wu') r2w.wu = t.value; else r2w.pb = t.value;
-      pbRefresh(r2w, sb2); slipCalc(r2w, 'pb', sb2); bigAmtMark(r2w, sb2); paperTotals(); saveDraft();
+      else if (t.getAttribute('data-pf') === 'wu') { r2w.wu = t.value; r2w.wuHand = true; delete r2w.wuFix; } else r2w.pb = t.value;
+      pbRefresh(r2w, sb2); slipCalc(r2w, 'pb', sb2); bigAmtMark(r2w, sb2); wtFix(t); paperTotals(); saveDraft();
     }
   });
   $('slipBox').addEventListener('click', function (e) {
