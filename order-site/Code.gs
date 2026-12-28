@@ -12809,10 +12809,11 @@ function boardNoticeRooms_(s) {
 }
 /** 🌐 輪播加別的網頁（例如課表系統）：管理者在系統設定貼網址，存在專案屬性 BOARD_PAGES
  *  一筆 {title, url（https）, sec（停幾秒）}；最多 3 個，接在「待辦」後面 */
+const OWN_PAGE_RE_ = /^https:\/\/script\.google\.com\/.*[?&](lights|board|live)=1(&|#|$)/;   // 訂貨網自己的看板／警示燈網址：嵌進輪播會變白畫面，不能當「別的網頁」
 function boardPages_() {
   let o = [];
   try { o = JSON.parse(PropertiesService.getScriptProperties().getProperty('BOARD_PAGES') || '[]') || []; } catch (e) {}
-  return (Array.isArray(o) ? o : []).filter(function (x) { return x && /^https:\/\//.test(String(x.url || '')); })
+  return (Array.isArray(o) ? o : []).filter(function (x) { return x && /^https:\/\//.test(String(x.url || '')) && !OWN_PAGE_RE_.test(String(x.url)); })
     .map(function (x) { return { title: String(x.title || ''), url: String(x.url), sec: Math.max(10, Math.min(300, Math.round(Number(x.sec) || 30))) }; });
 }
 /** 🔁 輪播內建四頁停幾秒：[使用狀態, 總課表, 待辦, 公告]，0＝不放這頁。存在專案屬性 BOARD_ROT；電視網址有 &rot=… 時以網址為準 */
@@ -12835,6 +12836,7 @@ function adminBoardPages(token, list, rot) {
       x = x || {};
       const url = String(x.url || '').trim();
       if (url && !/^https:\/\/[^\s"'<>]+$/.test(url)) throw new Error('網址要用 https:// 開頭，而且不能有空白：' + url.slice(0, 60));
+      if (OWN_PAGE_RE_.test(url)) throw new Error('這是訂貨網自己的畫面，放在這裡會變成白畫面。請把這一筆刪掉，改到「系統設定 → 電視和看板 → 🖥 我的螢幕」打勾就好（警示燈、四格、待辦…都有）。');
       return { title: String(x.title || '').trim().slice(0, 20), url: url.slice(0, 1000), sec: Math.max(10, Math.min(300, Math.round(Number(x.sec) || 30))) };
     }).filter(function (x) { return x.url; }).slice(0, 3);
     PropertiesService.getScriptProperties().setProperty('BOARD_PAGES', JSON.stringify(out));
@@ -12850,7 +12852,15 @@ const SCREEN_GONE_HTML_ = '<!doctype html><html lang="zh-Hant"><head><meta chars
 function screens_() {
   let o = null;
   try { o = JSON.parse(PropertiesService.getScriptProperties().getProperty('SCREENS') || 'null'); } catch (e) {}
-  return Array.isArray(o) ? o : null;
+  if (!Array.isArray(o)) return null;
+  o.forEach(function (s) {   // 把警示燈、四格…的網址當「別的網頁」放進來的：換成內建的那一頁
+    const seen = {};
+    s.pages = (s.pages || []).map(function (p) {
+      const u = String(p[0]).slice(2); if (String(p[0]).indexOf('x:') !== 0 || !OWN_PAGE_RE_.test(u)) return p;
+      return [/[?&]lights=1/.test(u) ? 'lights' : (u.match(/[?&]view=(live|week|todo|ann)(&|#|$)/) || [])[1] || (/[?&]live=1/.test(u) ? 'live' : 'st'), p[1]];
+    }).filter(function (p) { if (seen[p[0]]) return false; seen[p[0]] = 1; return true; });
+  });
+  return o;
 }
 function screenOf_(id) { return !id ? null : (screens_() || []).filter(function (s) { return s.id === String(id); })[0] || null; }
 function screenCan_(id, page) { const s = /^[0-9a-f]{32}$/.test(String(id || '')) ? screenOf_(id) : null; return !!s && (s.pages.some(function (p) { return p[0] === page; }) || (page === 'lights' && !!s.pop)); }
