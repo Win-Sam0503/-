@@ -3618,11 +3618,35 @@ function adminBatchReturn(token, orderNos, reason) {
 
 // =================== 🔀 停課／換教室（選手集訓、借教室…只有某一天的某幾堂） ===================
 const PLAIN_ROOM = '普通教室';   // 換到普通教室＝上理論課：不佔專業教室、不催叫料（老師要訂還是可以訂）
-/** 只改那一天那一堂：[{ d 日期, s 時段, t 老師, c 班級, r 原教室, p 節次, to 新教室（空白＝停課）, w 原因, by }]，存在專案屬性 CLASS_MOVES（課表分頁不動） */
+const MOVE_SHEET_ = '停課換教室', MOVE_HEADERS_ = ['日期', '時段', '教室', '班級', '老師', '節次', '改成', '原因', '設定人'];
+/**
+ * 只改那一天那一堂：[{ d 日期, s 時段, t 老師, c 班級, r 原教室, p 節次, to 新教室（空白＝停課）, w 原因, by }]（課表分頁不動）
+ * 存在「停課換教室」分頁，一列一堂，「改成」＝停課、照常，或新教室；同一堂寫兩列以下面那列為準。直接在分頁加列也可以（已送的料單不會自動退、教室不會自動改）。
+ * 以前存在專案屬性 CLASS_MOVES：還沒搬過來的照樣算，分頁有寫的那一堂以分頁為準；在網頁按一次「確定」就整批搬到分頁。
+ */
 function classMoves_() {
   return memo_('classMoves', function () {
-    try { const o = JSON.parse(PropertiesService.getScriptProperties().getProperty('CLASS_MOVES') || '[]'); return Array.isArray(o) ? o : []; } catch (e) { return []; }
+    let L = [];
+    try { const o = JSON.parse(PropertiesService.getScriptProperties().getProperty('CLASS_MOVES') || '[]'); if (Array.isArray(o)) L = o; } catch (e) {}
+    if (!ss_().getSheetByName(MOVE_SHEET_)) return L;
+    try {
+      readTable_(MOVE_SHEET_, MOVE_HEADERS_.slice(0, 7)).rows.forEach(function (r) {
+        const g = function (k) { return String(r[k] == null ? '' : r[k]).trim(); }, d = toDate_(r['日期']), to = g('改成');
+        const m = { d: d ? dateStr_(d) : '', s: g('時段'), t: g('老師'), c: g('班級'), r: boardRoom_(g('教室')) || g('教室'), p: g('節次'), to: to === '停課' ? '' : to, w: g('原因') || '臨時', by: g('設定人') };
+        if (!m.d || !m.t || !m.r || SESSIONS.indexOf(m.s) < 0 || (to !== '停課' && to !== '照常' && to !== PLAIN_ROOM && BOARD_ROOM_ORDER.indexOf(to) < 0)) return;   // 沒寫完整的列不算
+        L = L.filter(function (x) { return !(x.d === m.d && x.s === m.s && x.t === m.t && x.r === m.r && sameClass_(x.c, m.c)); });
+        if (to !== '照常') L.push(m);
+      });
+    } catch (e) {}
+    return L;
   });
+}
+/** 整批存到分頁：先加新的再刪舊的，中途斷線也不會不見 */
+function classMovesPut_(L) {
+  const sh = ensureSheet_(MOVE_SHEET_, MOVE_HEADERS_), old = readTable_(MOVE_SHEET_, MOVE_HEADERS_.slice(0, 7)).rows.map(function (r) { return r._row; });
+  appendRows_(MOVE_SHEET_, L.map(function (m) { return { '日期': m.d, '時段': m.s, '教室': m.r, '班級': m.c, '老師': m.t, '節次': m.p || '', '改成': m.to || '停課', '原因': m.w || '', '設定人': m.by || '' }; }));
+  if (old.length) deleteRows_(sh, old);
+  PropertiesService.getScriptProperties().deleteProperty('CLASS_MOVES');
 }
 /** 這堂課（room＝原本的教室）那天有沒有停課／換教室 → 那一筆或 null */
 function classMoveOf_(date, session, teacher, className, room) {
@@ -3701,9 +3725,7 @@ function adminMovesSave(token, list, why, from, to) {
     let L = classMoves_().filter(function (m) { return m.d >= old && !jobs.some(function (j) { const x = j.x; return m.d === x.d && m.s === x.s && m.t === x.t && m.c === x.c && m.r === x.r; }); });
     jobs.forEach(function (j) { const x = j.x; if (j.act) L.push({ d: x.d, s: x.s, t: x.t, c: x.c, r: x.r, p: x.p, to: j.to, w: why, by: admin }); });
     L.sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : 0; });
-    const js = JSON.stringify(L);
-    if (Utilities.newBlob(js).getBytes().length > 8800) throw new Error('停課／換教室的紀錄太多了，請先把用不到的改回「照常」。');
-    PropertiesService.getScriptProperties().setProperty('CLASS_MOVES', js);
+    classMovesPut_(L);
     memoClear_();
   } finally { lock.releaseLock(); }
   const res = { returned: [], moved: [], call: [], multi: [], fail: [] };
@@ -13075,7 +13097,7 @@ function attachShort_(list) {
 // ---- ⚡ 少讀試算表：很少改的分頁（課表、單位換算…）讀過就放在 Google 暫存 5 分鐘，下一次直接拿（快 0.2～1 秒／分頁） ----
 // 系統自己寫這些分頁時馬上丟掉暫存（bootDirty_）；這次執行有拿鎖（要存東西）就一律直接讀試算表，免得照舊的列號寫錯列。
 // 直接在試算表手動改的，最慢 5 分鐘後生效；急的話系統設定按「🔄 重新讀取試算表」。
-const TBL_CACHE_SHEETS_ = ['課表', '老師課表', '國技排班', '放假日', '不用訂貨', '單位換算', '成本對應', '科別替換', '班級人數', '廠商設定', '廠商聯絡', '單位', '範本', '丙級題庫', '修改紀錄', '老師刪除', '放置位置'];
+const TBL_CACHE_SHEETS_ = ['課表', '停課換教室', '老師課表', '國技排班', '放假日', '不用訂貨', '單位換算', '成本對應', '科別替換', '班級人數', '廠商設定', '廠商聯絡', '單位', '範本', '丙級題庫', '修改紀錄', '老師刪除', '放置位置'];
 const TBL_CACHE_SEC_ = 300, TBL_CHUNK_ = 90000;
 var TBL_NO_CACHE_ = false;
 function scriptLock_() { TBL_NO_CACHE_ = true; return LockService.getScriptLock(); }
