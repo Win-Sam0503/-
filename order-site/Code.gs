@@ -161,7 +161,6 @@ const OPTIONAL_COLUMNS = {
   '食材總表': ['舊編號'],
 };
 const UNIT_HEADERS = ['單位', '類型', '狀態', '提交老師', '提交時間', '審核人'];
-const TEMPLATE_HEADERS = ['老師', '範本名稱', '科別', '實作項目', '類型', '食材ID', '名稱', '廠商', '一組數量', '單位', '備註', '段落', '不叫貨', '建立時間'];
 
 const WEEKDAY = ['日', '一', '二', '三', '四', '五', '六'];
 // 試算表標題的別名：訂單總表用「使用日期」或「上課日期」都可以
@@ -6519,7 +6518,6 @@ function adminAccReqDo(token, id, ok) {
 // 準時＝在那堂課那週的訂貨截止前送出（例如下週一的課，這週一 12:00 前送出）。
 // 一張訂單算給「代訂對象老師」（沒有就是操作老師）；取消的不算。資料：訂單總表＋歷史訂單（約 13 個月）。
 const STREAK_GOALS_ = [3, 6, 10];             // 連續準時幾週拿徽章（3 週就有）
-const COUNT_GOALS_ = [1, 10, 50, 100, 200];   // 累計幾張拿徽章
 const MEDAL_RULES_ = [{ k: 'gold', ico: '🥇', name: '金牌', min: 1 }, { k: 'silver', ico: '🥈', name: '銀牌', min: 0.85 }, { k: 'bronze', ico: '🥉', name: '銅牌', min: 0.7 }];
 const MEDAL_MIN_ORDERS_ = 3;                  // 這學期至少幾張才給獎牌
 // ⚖️ 精準叫貨：算不出成本的單位（杯、少許、匙…或空白）
@@ -9737,7 +9735,6 @@ function lineStatus_() {
 //   4. 拍照上傳（管理者）：傳照片 → 選哪一筆核銷發票 → 選發票／銷貨單／送貨照片
 //   5. 誰有課、空教室：「今天誰有課」「這週誰有課」「空教室」「明天空教室」
 // =====================================================================
-const LX_MENU_TEXT = '功能';
 function lxQuick_(items) {
   return { items: items.slice(0, 13).map(function (x) {
     if (x.pick) return { type: 'action', action: { type: 'datetimepicker', label: String(x.label).slice(0, 20), data: x.data, mode: 'date', initial: x.pick, max: x.max } };
@@ -10558,11 +10555,6 @@ function lineAlias_(auth, alias, id) {
   if (c.getResponseCode() !== 200) throw new Error('設定選單分頁失敗：' + c.getContentText().slice(0, 200));
 }
 // ---- 校隊：加官方 LINE、傳「校隊 綁定碼」，選單只有看料單、看課表（唯讀，不能訂貨）----
-/** 管理者：產生校隊綁定碼（7 天內有效，全部校隊同學用同一個） */
-function adminCrewLineCode(token) {
-  auth_(token, true);
-  throw new Error('校隊綁定已經改成「每人一組碼」：請在下面的校隊名單新增名字，系統會給每個人自己的碼。');
-}
 /** 管理者：清掉全部校隊的 LINE（換屆、畢業）。選單換回一般版 */
 function adminCrewLineClear(token) {
   auth_(token, true);
@@ -11138,18 +11130,6 @@ function linePurchaseMsgs_(d) {
   return [Object.assign({ type: 'text', text: shortDateTw_(d) + ' 叫貨單：' + order.length + ' 家廠商' + (order.length > 1 ? '，左右滑動看每一家' : '') }, {}), Object.assign(fxFlexMsg_(shortDateTw_(d) + ' 叫貨單', bubbles.slice(0, 12)), { quickReply: qr })];
 }
 
-/** 只傳 LINE（沒綁定就不傳）。 */
-function notifyLine_(text) {
-  const props = PropertiesService.getScriptProperties();
-  const lineToken = props.getProperty('LINE_TOKEN'), lineTo = props.getProperty('LINE_TO');
-  if (!lineToken || !lineTo) return '尚未綁定 LINE';
-  const res = UrlFetchApp.fetch('https://api.line.me/v2/bot/message/push', {
-    method: 'post', contentType: 'application/json', muteHttpExceptions: true,
-    headers: { Authorization: 'Bearer ' + lineToken },
-    payload: JSON.stringify({ to: lineTo, messages: [{ type: 'text', text: String(text).slice(0, 4900) }] }),
-  });
-  return res.getResponseCode() === 200 ? '已傳到 LINE' : 'LINE 傳送失敗（錯誤碼 ' + res.getResponseCode() + '）';
-}
 
 // ---- 廠商訂貨單 ----
 

@@ -10333,30 +10333,6 @@
       (A.orphan.length ? '<div class="small" style="margin-top:6px;color:var(--warn)">⚠ 這些銷貨單那週沒有對到任何料單（錢沒有分出去）：' + A.orphan.map(function (x) { return esc(shortDate(x.wk) + ' ' + vco(x.g) + ' $' + money0(x.T)); }).join('、') + '</div>' : '') +
       (rg[0] !== isoDate(weekMon(rg[0])) || (parseDate(rg[1]).getDay() + 6) % 7 < 4 ? '<div class="muted small" style="margin-top:6px">選的日期不是整週：銷貨單是一週一張，系統用整週的料單算比例，上面只列選的日期裡的料單。</div>' : '') + '</details>';
   }
-  // 自動對應（名稱相近猜的）列出來給管理者確認：✓ 存成固定對應、✗ 以後不要自動對
-  function autoReviewHtml(list) {
-    var m = {}, keys = [];
-    list.forEach(function (o) {
-      (o.items || []).forEach(function (it) {
-        var g = it.spSug;
-        if (!g || it.sp || it.id === TOOL || it.noOrder || it.vendor === data.selfVendor || it.status === '已取消') return;
-        var k = it.vendor + '|' + it.name + '|' + g.to;
-        if (!m[k]) { m[k] = { v: it.vendor || '', n: it.name, to: g.to, sv: g.sv, c: 0, p: g.p, u: g.u }; keys.push(k); }
-        m[k].c++;
-      });
-    });
-    if (!keys.length) return '';
-    keys.sort(function (a, b) { return a.localeCompare(b, 'zh-Hant'); });
-    return '<details class="panel" id="costAutoBox" style="padding:12px 16px"' + (costAutoOpen ? ' open' : '') + '><summary style="cursor:pointer"><b>② 建議對應（' + keys.length + ' 樣）</b> <span class="muted small">名稱相近、系統猜的，<b>按 ✓ 才會算成本</b>，以後每週都固定這樣對；不對的按 ✗，再到「待處理」選正確的</span></summary>' +
-      '<div class="tablewrap" style="margin-top:6px"><table class="small"><tr><th>老師訂的</th><th>訂單廠商</th><th>可能是銷貨單的</th><th>單價</th><th>次數</th><th></th></tr>' +
-      keys.map(function (k) {
-        var x = m[k], d = esc(x.v) + '|' + esc(x.n) + '|' + esc(x.to);
-        return '<tr><td><b>' + esc(x.n) + '</b></td><td class="muted">' + esc(x.v) + '</td><td>' + esc(x.to) + (x.sv !== x.v ? '<div class="muted">' + esc(x.sv) + '</div>' : '') + '</td><td class="num">$' + esc(fmtQty(x.p)) + '／' + esc(x.u) + '</td><td class="num">' + x.c + '</td>' +
-          '<td style="white-space:nowrap"><button type="button" class="btn ghost small" data-arok="' + d + '" style="color:var(--ok)">✓ 對</button> <button type="button" class="btn ghost small" data-arno="' + d + '" style="color:var(--bad)">✗ 不對</button></td></tr>';
-      }).join('') + '</table></div></details>';
-  }
-  var costAutoOpen = true;
-  document.addEventListener('toggle', function (e) { if (e.target.id === 'costAutoBox') costAutoOpen = e.target.open; }, true);
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-arok], [data-arno]');
     if (!b) return;
@@ -14400,7 +14376,6 @@
     if (!sp) return '';
     return v === sp.baking ? sp.other : v === sp.other ? sp.baking : '';
   }
-  function shortSplit(v) { var sp = (data.vendorSplit || {})['E乾貨'] || {}; return v === sp.baking ? '烘焙' : v === sp.other ? '中餐' : v; }
   function pRowFromInput(tr) {
     var r = pState.rows[Number(tr.getAttribute('data-pi'))];
     // 純文字輸入（注音輸入法不會跑掉）：全形數字、「半」「兩」都看得懂；看不懂的先記成 NaN，儲存時提醒

@@ -525,11 +525,6 @@
     var t = b === '一二' ? '星期五進貨' : b === '三四五' ? '星期二進貨' : b ? b : '';
     return t + (c ? (t ? '・' : '') + '生涯實作' : '');
   }
-  function grpHtml(g) {
-    var c = /生涯$/.test(g), b = String(g).replace(/生涯$/, '');
-    return (c ? '<div style="display:inline-block;background:#ede9fe;color:#6d28d9;border-radius:999px;padding:1px 10px;font-weight:700;font-size:13px">🎓 生涯實作・另外一批</div>' : '') +
-      (b ? '<div class="muted">' + esc(gName(b)) + '</div>' : '');
-  }
   var WD = ['日', '一', '二', '三', '四', '五', '六'];
   // 卡片上的日期：銷貨單上的日期（＝實際送到）＋上課用哪幾天；送貨組別縮短成一個小標籤
   function dayList(ds) { ds = (ds || []).slice().sort(); return ds.length > 4 ? mdw(ds[0]) + '～' + mdw(ds[ds.length - 1]) + '（' + ds.length + ' 天）' : ds.map(mdw).join('、'); }
@@ -2326,7 +2321,6 @@
     });
     return out;
   }
-  function clsKey(pp) { return pp && pp.cls ? (pp.cdate || '') + '|' + pp.cls + '|' + (pp.teacher || '') : ''; }
   function clsLabel(g) { return (g.date ? mdOf(g.date) + ' ' : '') + g.cls + (g.teacher ? ' ' + g.teacher : ''); }
   function mdOf(d) { var m = String(d || '').match(/^\d{4}-(\d{2})-(\d{2})/); return m ? Number(m[1]) + '/' + Number(m[2]) : d; }
   function clsOfPaper(pp, gs) {
