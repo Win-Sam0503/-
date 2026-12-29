@@ -595,7 +595,9 @@
 
   // ---------------- 這週的叫貨單 ----------------
   // 廠商代號 → 公司名稱（銷貨單、發票上寫的）；打公司名稱也認得
-  var VENDOR_CO = { 'G統清': '統清', 'A菜商': '杰善', 'B肉商': '進億', 'D海鮮': '海鑫晟', 'C蛋商': '開勛蛋行', 'C烘焙蛋': '開勛蛋行', 'C中餐蛋': '開勛蛋行', 'E中餐乾貨': '銘哲', 'E烘焙乾貨': '旺來興', 'F飲調': '五洲' };
+  var VENDOR_CO = { 'G統清': '統清', 'A菜商': '杰善', 'B肉商': '進億', 'D海鮮': '海鑫晟', 'C蛋商': '開勛蛋行', 'C烘焙蛋': '開勛蛋行', 'C中餐蛋': '開勛蛋行', 'E中餐乾貨': '銘哲', 'E烘焙乾貨': '旺來興', 'F飲調': '五洲', 'H消耗品': '旺來興' };
+  function isGearV(v) { return /^H/.test(String(v || '')); }   // H消耗品：一律算器材，跟食材分開核銷
+  function gearSkip(pp) { return pp.kind === '器材' && !isGearV(cur && cur.b && cur.b.vendor); }   // 食材廠商的器材單不跟叫貨單比；H消耗品的要比
   var CO_VENDOR = { '統清': 'G統清', '杰善': 'A菜商', '進億': 'B肉商', '海鑫晟': 'D海鮮', '開勛蛋行': 'C蛋商', '開勛': 'C蛋商', '銘哲': 'E中餐乾貨', '旺來興': 'E烘焙乾貨', '五洲': 'F飲調' };
   function vco(v) { v = String(v || ''); return VENDOR_CO[v] && v.indexOf(VENDOR_CO[v]) < 0 ? v + '（' + VENDOR_CO[v] + '）' : v; }
   function coTag(v) { return VENDOR_CO[v] ? ' <span class="muted small" style="font-weight:normal">' + esc(VENDOR_CO[v]) + '</span>' : ''; }
@@ -2048,7 +2050,7 @@
     $('slipSum').innerHTML = '金額加總 <b>$' + money(s.sum) + '</b>' + (t !== null ? (Math.abs(t - s.sum) < 1 ? ' <span class="badge ok">✓ 跟合計一樣</span>' : ' <span class="badge bad">' + (t > s.sum ? '比合計少 $' : '比合計多 $') + money(Math.abs(r2(t - s.sum))) + '</span>') : '') + '　';
   }
   // ---------- 照紙本一張一張打：一張銷貨單一塊，同一個品項重複出現也可以 ----------
-  function newPaper(kind) { var prev = cur.slip && cur.slip.papers && cur.slip.papers.length ? cur.slip.papers[cur.slip.papers.length - 1].date : ''; var d = prev ? prev : cur.b.extra ? cur.b.date : (function () { var t = iso(new Date()); return week && t >= week.from && t <= week.to ? t : ''; })(); return { date: d, kind: kind || '食材', rows: [{ name: '', qty: '', unit: '', price: '', amount: '' }] }; }
+  function newPaper(kind) { var prev = cur.slip && cur.slip.papers && cur.slip.papers.length ? cur.slip.papers[cur.slip.papers.length - 1].date : ''; var d = prev ? prev : cur.b.extra ? cur.b.date : (function () { var t = iso(new Date()); return week && t >= week.from && t <= week.to ? t : ''; })(); return { date: d, kind: kind || (isGearV(cur.b.vendor) ? '器材' : '食材'), rows: [{ name: '', qty: '', unit: '', price: '', amount: '' }] }; }
   function paperMode() { if (!cur.slip) cur.slip = { ocr: false, text: '', total: '', rows: {}, extras: [] }; if (!cur.slip.papers) cur.slip.papers = [newPaper()]; delete cur.slip.totalOnly; }
   // 品名選單：叫貨單的、這家單價表的、食材總表（這家廠商的排前面）；選單的說明是別名，打別名也找得到
   function itemNames() { var out = slipNames().slice(); Object.keys(cur.b.prices || {}).forEach(function (n) { if (out.indexOf(n) < 0) out.push(n); }); return out; }
@@ -2265,7 +2267,7 @@
   function batchFar() {
     var box = $('bFarMsg'); if (!box) return;
     if (!cur || !cur.b || cur.b.extra || clsSlip() || !cur.slip || !cur.slip.papers) { box.innerHTML = ''; bfSig = ''; return; }
-    var names = []; cur.slip.papers.forEach(function (pp) { if (pp.kind === '器材') return; pp.rows.forEach(function (r) { var n = String(r.name || '').trim(); if (n && names.indexOf(n) < 0) names.push(n); }); });
+    var names = []; cur.slip.papers.forEach(function (pp) { if (gearSkip(pp)) return; pp.rows.forEach(function (r) { var n = String(r.name || '').trim(); if (n && names.indexOf(n) < 0) names.push(n); }); });
     var sig = names.length >= 3 ? cur.b.id + '|' + names.join('|') : '';
     if (sig === bfSig) return;
     bfSig = sig; clearTimeout(bfT);
@@ -2555,7 +2557,7 @@
     { re: /肉商|^B/, cols: ['name', 'qty', 'price', 'amount'], hide: ['unit', 'wt'], hd: { qty: '數量（斤）', amount: '總價' } },
     { re: /蛋|^C/, cols: ['name', 'qty', 'unit', 'price', 'amount'], hide: ['wt'], hd: { amount: '總價' } },
     { re: /海鮮|^D/, cols: ['name', 'qty', 'unit', 'wt', 'wu', 'price', 'amount'], sea: true, hd: { unit: '隻／條／包', wt: '總重量', wu: '單位' } },
-    { re: /烘焙乾貨/, cols: ['name', 'unit', 'qty', 'price', 'amount'], more: ['wt'], hd: { name: '商品名稱' } },
+    { re: /烘焙乾貨|^H/, cols: ['name', 'unit', 'qty', 'price', 'amount'], more: ['wt'], hd: { name: '商品名稱' } },
     { re: /統清|^G/, cols: ['name', 'wt', 'qty', 'unit', 'price', 'amount'], hd: { wt: '規格' } },
     { re: /飲調|^F/, cols: ['name', 'qty', 'unit', 'price', 'amount'], more: ['wt'], hd: { price: '產品售價', amount: '合計金額' } },
     { re: /./, cols: ['name', 'qty', 'unit', 'price', 'amount'], more: ['wt'] }
@@ -2699,7 +2701,7 @@
       var el = document.querySelector('[data-ordrow="' + i + '-' + j + '"]'), n = String(r.name || '').trim(), h = ''; if (!el || el.contains(ae)) return;
       var am = document.querySelector('[data-pi="' + i + '"][data-pj="' + j + '"][data-pf="amount"]');
       if (am) am.classList.toggle('noamt', !!n && numv(r.amount) === null && !el.closest('tr').contains(ae) && j < pp.rows.length - 1);   // 跳過沒填的金額標紅
-      if (!names.length || !n || pp.kind === '器材' || clsSlip()) { setHtml(el, ''); return; }
+      if (!names.length || !n || gearSkip(pp) || clsSlip()) { setHtml(el, ''); return; }
       if (ae && ae.getAttribute && ae.getAttribute('data-pf') === 'name' && ae.closest('tr') === el.closest('tr') && r.nmDone !== n) return;   // 還在打字
       if (exp[n]) h = '<div class="ord-ok">✓ 叫料單有：' + esc(exp[n].slice(0, 3).join('＋') + (exp[n].length > 3 ? '…' : '')) + '</div>';
       else {
@@ -3149,7 +3151,7 @@
         if (pp.date && pp.date > today0) out.push({ text: '第' + (i + 1) + '張 日期 ' + pp.date.slice(5).replace('-', '/') + ' 還沒到，是不是月份選錯？請對一下銷貨單上的日期', sel: '[data-pd="' + i + '"]' });
       }); }
     if (sl.papers) sl.papers.forEach(function (pp, i) {
-      if (pp.kind === '器材') return;
+      if (gearSkip(pp)) return;
       pp.rows.forEach(function (r, j) { var n = String(r.name || '').trim(); if (n || numv(r.amount) !== null) rows.push({ n: n, r: r, label: '第' + (i + 1) + '張「' + (n || '第 ' + (j + 1) + ' 行') + '」', sel: function (f) { return '[data-pi="' + i + '"][data-pj="' + j + '"][data-pf="' + f + '"]'; }, paper: true }); });
     });
     else {

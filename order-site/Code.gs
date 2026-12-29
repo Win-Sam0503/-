@@ -83,6 +83,8 @@ const IMPORT_MAX_MB = 10;                    // 上傳檔案大小上限
 const PENDING_ID = '待審核';
 // 廠商寫「自備」的食材（例如水、冰塊）：學校自己有，不跟廠商叫貨，但請料單上一定要印出來
 const SELF_VENDOR = '自備';
+// 要買的消耗器材（鋁箔杯、竹籤、包裝袋…）：跟旺來興叫，但叫貨單、銷貨單、核銷都跟食材（E烘焙乾貨）分開
+const CONSUM_VENDOR = 'H消耗品';
 // 同一家廠商依訂單科別分開叫貨：食材總表照舊寫「E乾貨」「C蛋商」，
 // 烘焙科的訂單算「E烘焙乾貨」「C烘焙蛋」，其他科算「E中餐乾貨」「C中餐蛋」。
 const VENDOR_SPLIT = {
@@ -615,6 +617,7 @@ function getBootstrap0_(token) {
   const items = cachedItems_();
   const vendors = [];
   items.forEach(function (it) { if (it.vendor && vendors.indexOf(it.vendor) < 0) vendors.push(it.vendor); });
+  if (vendors.indexOf(CONSUM_VENDOR) < 0) vendors.push(CONSUM_VENDOR);
   vendors.sort();
 
   const st = bootStatic_();
@@ -3296,7 +3299,7 @@ function adminSavePurchase(token, from, to, vendor, rows, confirm, quiet, mailVe
 
 /** 📧 確定叫貨後把叫貨單（合計＋備註）用 Email 寄給廠商。廠商聯絡要有「電子郵件」。回傳結果文字 */
 function mailVendorOrder_(vendor, range, out) {
-  const cs = readVendorContacts_(), c = cs[vendor] || cs[groupVendor_(vendor)] || {};
+  const cs = readVendorContacts_(), c = cs[vendor] || (vendor === CONSUM_VENDOR && cs['E烘焙乾貨']) || cs[groupVendor_(vendor === CONSUM_VENDOR ? 'E烘焙乾貨' : vendor)] || {};
   if (!c.email) return '「' + vendor + '」沒有設定電子郵件，沒有寄';
   const by = {}, order = [];
   out.forEach(function (x) {
@@ -3998,7 +4001,7 @@ function adminSetDryGoods(token, base, changes) {
 
 /** 訂單上可以用的廠商（食材總表的廠商，分科的換成兩家：E乾貨 → E烘焙乾貨、E中餐乾貨），不含自備 */
 function orderVendors_() {
-  const out = [];
+  const out = [CONSUM_VENDOR];
   cachedItems_().forEach(function (it) {
     const v = String(it.vendor || '').trim();
     if (!v || v === SELF_VENDOR) return;
@@ -10320,7 +10323,7 @@ function lxExtraAsk_(userId, vendor, date) {
   const no = { label: '❌ 取消', data: 'lxp=x', show: '取消' }, td = today_();
   vendor = String(vendor || '').replace(/\s+/g, ' ').trim().slice(0, 30);
   if (!vendor) {
-    const vs = ['A菜商', 'B肉商', 'C蛋商', 'D海鮮', 'E中餐乾貨', 'E烘焙乾貨', 'F飲調', 'G統清'];
+    const vs = ['A菜商', 'B肉商', 'C蛋商', 'D海鮮', 'E中餐乾貨', 'E烘焙乾貨', 'F飲調', 'G統清', CONSUM_VENDOR];
     if (ss_().getSheetByName('銷貨單紀錄')) readTable_('銷貨單紀錄', ['驗收編號', '廠商']).rows.slice().reverse().forEach(function (r) {   // 以前開過臨時單的店，最近的 3 家
       const v = String(r['廠商'] || '').trim(); if (/^S\d{8}-/.test(String(r['驗收編號'])) && v && vs.indexOf(v) < 0 && vs.length < 11) vs.push(v);
     });

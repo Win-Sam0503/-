@@ -565,7 +565,7 @@ function slipsById_() {
     (out[id] = out[id] || []).push({ name: String(r['食材名稱'] || ''), slipName: String(r['銷貨單品名'] || ''), qty: String(r['數量'] === undefined ? '' : r['數量']),
       unit: String(r['單位'] || ''), price: String(r['單價'] === undefined ? '' : r['單價']), amount: String(r['金額'] === undefined ? '' : r['金額']),
       code: String(r['貨品編號'] || ''), sheet: Number(r['第幾張']) || 0, date: r['銷貨單日期'] instanceof Date ? dateStr_(r['銷貨單日期']) : String(r['銷貨單日期'] || '').replace(/^'/, ''),
-      kind: String(r['類型'] || '').trim() === '器材' ? '器材' : '食材', pcs: r['件數'] === undefined || r['件數'] === '' ? '' : String(r['件數']), pcsUnit: String(r['件數單位'] || ''),
+      kind: String(r['類型'] || '').trim() === '器材' || isGearV_(r['廠商']) ? '器材' : '食材', pcs: r['件數'] === undefined || r['件數'] === '' ? '' : String(r['件數']), pcsUnit: String(r['件數單位'] || ''),
       pw: r['每單位重量'] === undefined || r['每單位重量'] === '' ? '' : String(r['每單位重量']), pwu: String(r['重量單位'] || ''),
       cls: String(r['上課班級'] || '').replace(/^'/, '').trim(), teacher: String(r['老師'] || '').trim(), ptotal: r['單子合計'] === undefined || r['單子合計'] === '' ? '' : String(r['單子合計']) });
   });
@@ -647,7 +647,7 @@ function saveSlip_(p) {
   const slip = (p.slip && p.slip.rows || []).map(function (x) {
     const q4 = num_(x.qty) === '' ? '' : Math.round(Number(String(x.qty).replace(/[,，\s]/g, '')) * 10000) / 10000;   // 斤兩換成斤會有 4 位小數（3 兩＝0.1875 斤）
     return { name: clean_(x.name, 40), slipName: clean_(x.slipName, 60), qty: q4, unit: clean_(x.unit, 10), price: num_(x.price), amount: amt0_(x.amount),
-      code: normCode_(clean_(x.code, 20)), noPrice: !!x.noPrice, sheet: Number(x.sheet) || '', date: parseDate_(x.date) ? dateStr_(parseDate_(x.date)) : '', kind: x.kind === '器材' ? '器材' : '食材',
+      code: normCode_(clean_(x.code, 20)), noPrice: !!x.noPrice, sheet: Number(x.sheet) || '', date: parseDate_(x.date) ? dateStr_(parseDate_(x.date)) : '', kind: x.kind === '器材' || isGearV_(vendor) ? '器材' : '食材',
       pcs: num_(x.pcs), pcsUnit: clean_(x.pcsUnit, 10), pw: num_(x.pw), pwu: clean_(x.pwu, 10),
       cls: clean_(x.cls, 20), teacher: clean_(x.teacher, 20), ptotal: num_(x.ptotal) };
   }).filter(function (x) { return (x.name || x.slipName) && (x.qty !== '' || x.price !== '' || x.amount !== ''); });
@@ -721,7 +721,7 @@ function slipMonth_(ym) {
   const addSlip = function (id, vendor, firstDate, rec) {
     const rs = slipsFor_(id);
     if (rs.length) rs.forEach(function (r) { add(r.date || firstDate, vendor, r.kind, Number(r.amount) || 0); });
-    else if (rec && rec.amount) add(firstDate, vendor, '食材', rec.amount);   // 只填合計
+    else if (rec && rec.amount) add(firstDate, vendor, isGearV_(vendor) ? '器材' : '食材', rec.amount);   // 只填合計
   };
   for (let d = first; d <= end; d = addDays_(d, 7)) {
     const f = dateStr_(d), wk = weekBatches_(rows, f, readChecks_(f), prices, recs);
@@ -780,7 +780,7 @@ function moveSlip_(fromId, t) {
     if (ss_().getSheetByName(SHEET.slip)) {
       const st = readTable_(SHEET.slip, ['驗收編號']);
       st.rows.filter(function (r) { return String(r['驗收編號']).trim() === fromId; }).forEach(function (r) {
-        setCell_(st, r._row, '驗收編號', toId); setCell_(st, r._row, '送貨日期（起）', from); setCell_(st, r._row, '廠商', vendor);
+        setCell_(st, r._row, '驗收編號', toId); setCell_(st, r._row, '送貨日期（起）', from); setCell_(st, r._row, '廠商', vendor); if (st.cols['類型'] !== undefined && isGearV_(vendor)) setCell_(st, r._row, '類型', '器材');
         const sd = r['銷貨單日期'] instanceof Date ? dateStr_(r['銷貨單日期']) : String(r['銷貨單日期'] || '').replace(/^'/, '');
         if (st.cols['銷貨單日期'] !== undefined && (!sd || sd < d0 || sd > d1)) { setCell_(st, r._row, '銷貨單日期', "'" + newDate); fixed++; }
       });
@@ -1587,7 +1587,7 @@ function auditSlips_(f, t) {
     if (!m || !rec) return;
     const mon = m[1] + '-' + m[2] + '-' + m[3];
     if (mon < fs || mon > ts) return;
-    const rows = SLIPS_MEMO_[id].filter(function (x) { return x.kind !== '器材'; }), per = rows.some(function (x) { return x.cls; });
+    const rows = SLIPS_MEMO_[id].filter(function (x) { return x.kind !== '器材' || /-H/.test(id); }), per = rows.some(function (x) { return x.cls; });
     const U = {};
     rows.forEach(function (x) {
       const k = per ? String(x.sheet || 0) : 'all', u = U[k] = U[k] || { sheets: [], names: [], cls: '', amount: 0 };
@@ -2374,7 +2374,7 @@ function hxPrintData_(id) {
       });
     });
   });
-  inv.extras.forEach(function (x) { add('食材', x.name, '', '', x.amount); });   // 另外叫料當食材
+  inv.extras.forEach(function (x) { add(isGearV_(inv.vendor) ? '器材' : '食材', x.name, '', '', x.amount); });   // 另外叫料當食材
   return { id: inv.id, vendor: inv.vendor, date: inv.date, amount: inv.amount, no: inv.no, kinds: kinds };
 }
 
@@ -2879,7 +2879,9 @@ function escHtml_(s) {
 // ---------------------------------------------------------------------
 /** 核銷編號（給人看的）：HX20261110081234 56 → 1110-0812（建立的月日-時分）。舊的 ID 格式不同就原樣 */
 function hxNo_(id) { const m = String(id || '').match(/^HX\d{4}(\d{4})(\d{4})/); return m ? m[1] + '-' + m[2] : String(id || ''); }
-const SIGN_VCO = { 'G統清': '統清', 'A菜商': '杰善', 'B肉商': '進億', 'D海鮮': '海鑫晟', 'C蛋商': '開勛蛋行', 'E中餐乾貨': '銘哲', 'E烘焙乾貨': '旺來興', 'F飲調': '五洲' };
+const SIGN_VCO = { 'G統清': '統清', 'A菜商': '杰善', 'B肉商': '進億', 'D海鮮': '海鑫晟', 'C蛋商': '開勛蛋行', 'E中餐乾貨': '銘哲', 'E烘焙乾貨': '旺來興', 'F飲調': '五洲', 'H消耗品': '旺來興' };
+/** H消耗品（要買的消耗器材）：跟旺來興叫，但一律算器材，跟食材分開核銷 */
+function isGearV_(v) { return /^H/.test(String(v || '').trim()); }
 const SIGN_LINE_HEADERS = ['關卡', 'LINE ID', '綁定時間', '綁定碼', '綁定碼期限', '主動通知'];   // 主動通知：「是」才主動推播（算 LINE 則數）；預設不推，在 LINE 傳「待簽」查（免費）
 const SIGN_LINE_RESERVE = 20;   // 本月剩下的則數少於這個，就不再主動推播
 function signSecret_() {
