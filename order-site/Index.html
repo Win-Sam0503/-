@@ -743,6 +743,7 @@
     @media screen { #sumOrders > .order:not(:has(details[open], :focus, .edit-table)) { content-visibility: auto; contain-intrinsic-size: auto 260px; } }
   }
   .csm-box { margin-top: 14px; border: 2px solid #0d9488; border-radius: 12px; padding: 10px 12px; } .csm-box .csm-t { font-weight: 700; } .csm-box .csm-t span { color: #0d9488; } .csm-box .chipbtn { border-color: #0d9488; color: #0f766e; padding: 7px 13px; } .csm-box .chipbtn.on { background: #0d9488; color: #fff; } .csm-box .cart-row.mk { border-left: 0; padding-left: 0; }
+  .csm-im { flex: none; width: 60px; height: 60px; object-fit: cover; border-radius: 10px; margin-right: 10px; } .item .csm-im + span { flex: 1; min-width: 0; } .pk-h .csm-im { width: 84px; height: 84px; margin-right: 4px; }
   .csm-pic { display: inline-flex; flex-direction: column; vertical-align: top; width: 90px; margin: 6px 8px 0 0; padding: 0; border: 2px solid var(--line); border-radius: 12px; overflow: hidden; background: #fff; color: var(--text); cursor: pointer; font-size: 14px; line-height: 1.35; } .csm-pic img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; } .csm-pic span { padding: 5px 4px 7px; width: 100%; box-sizing: border-box; overflow-wrap: anywhere; } .csm-pic.on { border-color: #0d9488; } .csm-pic.on span { background: #0d9488; color: #fff; } .csm-pic small, .csm-box .chipbtn small { display: block; font-size: 12px; line-height: 1.3; color: var(--muted); } .csm-pic small.no { color: #b91c1c; } .csm-pic small.pr { color: #b45309; font-weight: 700; } .csm-box .on small, .csm-pic.on small.no, .csm-pic.on small.pr { color: #fff; } .csm-gs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; } .csm-gs .chipbtn { margin: 0; } .csm-ps { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; margin: 10px 0; } .csm-ps .csm-pic { width: auto; margin: 0; }
   .csask td { vertical-align: middle; } .csask button { white-space: nowrap; } .csask button.on { background: #0d9488; color: #fff; border-color: #0d9488; }
   .tools-box { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 8px; }
@@ -7243,15 +7244,17 @@
         : '<div class="more">找不到符合的食材，可以換個關鍵字，或用下方「提交新食材」。</div>';
       return;
     }
-    var shown = list.slice(0, SHOW_LIMIT);
+    var csmL = !q && isConsum(vendorFilter), lim = csmL ? 999 : SHOW_LIMIT;   // 按「H消耗品」：全部列出來，順序跟下面綠色框一樣
+    if (csmL) { var gk = Object.keys(CONSUM_G), nk = Object.keys(CONSUM_INFO), rk = {}; list.forEach(function (it) { var n = nk.indexOf(it.name); rk[it.id] = gk.indexOf(csmInfo(it)[0]) * 1000 + (n < 0 ? 999 : n); }); list.sort(function (a, b) { return rk[a.id] - rk[b.id]; }); }
+    var shown = list.slice(0, lim);
     $('results').innerHTML = shown.map(function (it) {
       var added = inCart[it.id], last = fav && !added ? pkLast(it.id) : null;
-      return '<button type="button" class="item' + (added ? ' added' : '') + '" data-id="' + esc(it.id) + '">' +
+      return '<button type="button" class="item' + (added ? ' added' : '') + '" data-id="' + esc(it.id) + '">' + csmImg(it) +
         '<span><span class="nm">' + esc(it.name) + '</span>' +
         (it.alias ? '<div class="al">又名 ' + esc(it.alias) + '</div>' : '') +
-        '<div class="al">' + (it.code ? esc(it.code) + '・' : '') + vIco(it.vendor) + ' ' + esc(vName(it.vendor)) + (fav ? '・訂過 ' + favN[it.id].n + ' 次' : it.unit ? '・' + esc(it.unit) : '') + '</div></span>' +
+        '<div class="al">' + (it.code ? esc(it.code) + '・' : '') + vIco(it.vendor) + ' ' + esc(vName(it.vendor)) + (fav ? '・訂過 ' + favN[it.id].n + ' 次' : it.unit ? '・' + esc(it.unit) : '') + (isConsum(it.vendor) && csmInfo(it)[3] ? '・約' + esc(csmInfo(it)[3]) + '元' : '') + '</div></span>' +
         '<span class="add">' + (SQ ? '<span class="badge ok">＋ ' + esc(SQ.qty + ' ' + SQ.unit) + '</span>' : last ? '<span class="fav">↺ ' + esc(last.t.replace('上次訂', '上次')) + '</span>' : added ? '<span class="badge info">✓ ' + esc(added.length > 1 ? added.length + ' 筆' : pkAmt(added[0]) || '沒填數量') + '</span>' : '+') + '</span></button>';
-    }).join('') + (list.length > SHOW_LIMIT ? '<div class="more">還有 ' + (list.length - SHOW_LIMIT) + ' 項，請輸入關鍵字縮小範圍</div>' : '') + (fav ? '<div class="more">要找別的：按上面的「🧺 全部」，或直接打字搜尋</div>' : '');
+    }).join('') + (list.length > lim ? '<div class="more">還有 ' + (list.length - lim) + ' 項，請輸入關鍵字縮小範圍</div>' : '') + (fav ? '<div class="more">要找別的：按上面的「🧺 全部」，或直接打字搜尋</div>' : '');
   }
   $('search').addEventListener('input', renderResults);
   $('deptOnly').addEventListener('change', renderResults);
@@ -7395,7 +7398,7 @@
   }
   function pkHead(it, sub) {
     var c = { vendor: it.vendor };
-    return '<div class="pk-h"><div><b>' + esc(it.name) + '</b><div class="muted small">' + vIco(c.vendor) + ' ' + esc(dispVendor(c.vendor)) + (draft.sections.length && draft.activeSection ? '・放進「' + esc(draft.activeSection) + '」' : '') + '　' + sub + '</div></div><button type="button" class="pk-x" data-pkx aria-label="關閉">✕</button></div>';
+    return '<div class="pk-h">' + csmImg(it) + '<div><b>' + esc(it.name) + '</b><div class="muted small">' + vIco(c.vendor) + ' ' + esc(dispVendor(c.vendor)) + (draft.sections.length && draft.activeSection ? '・放進「' + esc(draft.activeSection) + '」' : '') + '　' + sub + '</div></div><button type="button" class="pk-x" data-pkx aria-label="關閉">✕</button></div>';
   }
   function pkUnitDraw() {
     var c = PK.c, al = itemAllowed(c), l = PK.last;
@@ -8967,6 +8970,7 @@
     '鋁製蒸蛋杯': 'b|'
   };
   var csmG = '';   // 現在打開哪一類
+  function csmImg(it) { var p = isConsum(it.vendor) && CONSUM_PIC[it.name]; return p ? '<img class="csm-im" src="' + p + '" alt="">' : ''; }   // 搜尋清單、選數量視窗的小照片
   function csmInfo(it) { return (CONSUM_INFO[it.name] || 'e|').split('|'); }
   function csmVars(it) { return isConsum(it.vendor) && (csmInfo(it)[4] || '').split(',').filter(Boolean).map(function (v) { return v.split('=')[0]; }) || []; }
   function csmVarP(it, v) { var m = v && (',' + (csmInfo(it)[4] || '') + ',').split(',' + v + '=')[1]; return m ? m.split(',')[0] : ''; }   // 價格不一樣的款式才有自己的價格（款式=價格）
