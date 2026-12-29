@@ -744,6 +744,7 @@
   }
   .csm-box { margin-top: 14px; border: 2px solid #0d9488; border-radius: 12px; padding: 10px 12px; } .csm-box .csm-t { font-weight: 700; } .csm-box .csm-t span { color: #0d9488; } .csm-box .chipbtn { border-color: #0d9488; color: #0f766e; padding: 7px 13px; } .csm-box .chipbtn.on { background: #0d9488; color: #fff; } .csm-box .cart-row.mk { border-left: 0; padding-left: 0; }
   .csm-wk { margin: 8px 0; padding: 8px 10px; border-radius: 10px; background: #f0fdfa; font-size: 15px; } .csm-wk .ok { color: #0f766e; } .csm-wk .no { color: var(--bad); } .csm-bar { position: relative; height: 12px; border-radius: 6px; background: #d5e5e2; overflow: hidden; margin: 6px 0 4px; } .csm-bar i, .csm-bar u { position: absolute; left: 0; top: 0; bottom: 0; background: #14b8a6; } .csm-bar u { background: #64748b; } .csm-bar.no i { background: #d92d20; }
+  #results .item.csm { border: 2px solid #0d9488; background: #e6f7f4; } #results .item.csm.added { background: #b9e8e0; } .csm-tag { display: inline-block; background: #0d9488; color: #fff; border-radius: 6px; font-size: 13px; font-weight: 700; padding: 1px 7px; margin-right: 6px; vertical-align: 2px; }
   .csm-im { flex: none; width: 60px; height: 60px; object-fit: cover; border-radius: 10px; margin-right: 10px; } .item .csm-im + span { flex: 1; min-width: 0; } .pk-h .csm-im { width: 84px; height: 84px; margin-right: 4px; }
   .csm-pic { display: inline-flex; flex-direction: column; vertical-align: top; width: 90px; margin: 6px 8px 0 0; padding: 0; border: 2px solid var(--line); border-radius: 12px; overflow: hidden; background: #fff; color: var(--text); cursor: pointer; font-size: 14px; line-height: 1.35; } .csm-pic img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; } .csm-pic span { padding: 5px 4px 7px; width: 100%; box-sizing: border-box; overflow-wrap: anywhere; } .csm-pic.on { border-color: #0d9488; } .csm-pic.on span { background: #0d9488; color: #fff; } .csm-pic small, .csm-box .chipbtn small { display: block; font-size: 12px; line-height: 1.3; color: var(--muted); } .csm-pic small.no { color: #b91c1c; } .csm-pic small.pr { color: #b45309; font-weight: 700; } .csm-box .on small, .csm-pic.on small.no, .csm-pic.on small.pr { color: #fff; } .csm-gs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; } .csm-gs .chipbtn { margin: 0; } .csm-ps { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; margin: 10px 0; } .csm-ps .csm-pic { width: auto; margin: 0; }
   .csask td { vertical-align: middle; } .csask button { white-space: nowrap; } .csask button.on { background: #0d9488; color: #fff; border-color: #0d9488; }
@@ -3719,7 +3720,9 @@
         $('fDate').focus();
       }).catch(function (e) { msg('orderMsg', 'error', '帶入失敗：' + e.message); });
     }
-    show(startPage === 'lessons' ? 'viewLessons' : startPage === 'mine' ? 'viewMine' : 'viewOrder');
+    var fxNo = data.isAdmin && /^fix-/.test(startPage) ? startPage.slice(4) : '';   // 聊聊「✏️ 改這張」：直接打開那張，不跳其他視窗
+    if (fxNo) { $('sFrom').value = $('sTo').value = isoDate(new Date()); show('viewSummary'); fixOpen(fxNo); }
+    else show(startPage === 'lessons' ? 'viewLessons' : startPage === 'mine' ? 'viewMine' : 'viewOrder');
     // 🚦 平板警示燈點一項（?page=v-viewSummary）：管理者登入後直接打開那一頁（照按上面的按鈕，資料才會讀）
     var goV = /^v-(view[A-Za-z]+)$/.exec(startPage);
     if (goV && data.isAdmin) setTimeout(function () { var nb = document.querySelector('#nav button[data-view="' + goV[1] + '"]'); if (nb) nb.click(); }, 0);
@@ -3727,8 +3730,7 @@
     setTimeout(prefetchPages, 4000);
     startPage = '';
     if (data.isAdmin) refreshPendingCount();
-    todayCheck();
-    eggLogin();
+    if (!fxNo) { todayCheck(); eggLogin(); }
     hdrLogoInit();
     noteLogin();
     loadMyStats(false);
@@ -3738,7 +3740,7 @@
     if (data.isAdmin) accTip(data.accReq);
     if (data.isAdmin) setTimeout(adminPrefetch, 1500);
     if (data.isAdmin) setTimeout(function () { if (data && data.isAdmin && !PB) pbLoad(true); }, 15000);   // 🔎 問題：背景先算好，選單顯示幾件
-    if (data.isAdmin) setTimeout(function () { tdShow(true); }, 2500);   // 📌 今天要做的事
+    if (data.isAdmin && !fxNo) setTimeout(function () { tdShow(true); }, 2500);   // 📌 今天要做的事
     if (data.isAdmin) setTimeout(wrAutoSaveLastWeek, 20000);   // 等常用的載入完再做
   }
   // 管理者登入：有老師拿到新的稀有徽章就提醒一次
@@ -7228,6 +7230,7 @@
       return (a.name.toLowerCase().indexOf(q) === 0 ? 0 : 1) - (b.name.toLowerCase().indexOf(q) === 0 ? 0 : 1);
     });
     if (fav) list.sort(function (a, b) { return favN[a.id].i - favN[b.id].i; });
+    else if (!isConsum(vendorFilter)) list = list.filter(function (it) { return !isConsum(it.vendor); }).concat(list.filter(function (it) { return isConsum(it.vendor); }));   // 食材在前、器材在後
     if (fav && !list.length) { $('results').innerHTML = '<div class="more">' + (deptOnly ? '「' + esc(dept) + '」還沒有常訂的食材。' : '這天沒有常訂的食材。') + '按上面的「🧺 全部」，或直接打字搜尋。</div>'; return; }
     SQ = null;
     if (!list.length && q) {   // 「洋蔥3斤」：拆成食材＋數量＋單位，點下去就填好
@@ -7250,8 +7253,8 @@
     var shown = list.slice(0, lim);
     $('results').innerHTML = shown.map(function (it) {
       var added = inCart[it.id], last = fav && !added ? pkLast(it.id) : null;
-      return '<button type="button" class="item' + (added ? ' added' : '') + '" data-id="' + esc(it.id) + '">' + csmImg(it) +
-        '<span><span class="nm">' + esc(it.name) + '</span>' +
+      return '<button type="button" class="item' + (isConsum(it.vendor) ? ' csm' : '') + (added ? ' added' : '') + '" data-id="' + esc(it.id) + '">' + csmImg(it) +
+        '<span>' + (isConsum(it.vendor) ? '<span class="csm-tag">器材</span>' : '') + '<span class="nm">' + esc(it.name) + '</span>' +
         (it.alias ? '<div class="al">又名 ' + esc(it.alias) + '</div>' : '') +
         '<div class="al">' + (it.code ? esc(it.code) + '・' : '') + vIco(it.vendor) + ' ' + esc(vName(it.vendor)) + (fav ? '・訂過 ' + favN[it.id].n + ' 次' : it.unit ? '・' + esc(it.unit) : '') + (isConsum(it.vendor) && csmInfo(it)[3] ? '・約' + esc(csmInfo(it)[3]) + '元' : '') + '</div></span>' +
         '<span class="add">' + (SQ ? '<span class="badge ok">＋ ' + esc(SQ.qty + ' ' + SQ.unit) + '</span>' : last ? '<span class="fav">↺ ' + esc(last.t.replace('上次訂', '上次')) + '</span>' : added ? '<span class="badge info">✓ ' + esc(added.length > 1 ? added.length + ' 筆' : pkAmt(added[0]) || '沒填數量') + '</span>' : '+') + '</span></button>';
@@ -7399,7 +7402,7 @@
   }
   function pkHead(it, sub) {
     var c = { vendor: it.vendor };
-    return '<div class="pk-h">' + csmImg(it) + '<div><b>' + esc(it.name) + '</b><div class="muted small">' + vIco(c.vendor) + ' ' + esc(dispVendor(c.vendor)) + (draft.sections.length && draft.activeSection ? '・放進「' + esc(draft.activeSection) + '」' : '') + '　' + sub + '</div></div><button type="button" class="pk-x" data-pkx aria-label="關閉">✕</button></div>';
+    return '<div class="pk-h">' + csmImg(it) + '<div>' + (isConsum(it.vendor) ? '<span class="csm-tag">器材</span>' : '') + '<b>' + esc(it.name) + '</b><div class="muted small">' + vIco(c.vendor) + ' ' + esc(dispVendor(c.vendor)) + (draft.sections.length && draft.activeSection ? '・放進「' + esc(draft.activeSection) + '」' : '') + '　' + sub + '</div></div><button type="button" class="pk-x" data-pkx aria-label="關閉">✕</button></div>';
   }
   function pkUnitDraw() {
     var c = PK.c, al = itemAllowed(c), l = PK.last;
@@ -8919,9 +8922,9 @@
     '包裝腰封（大）': 'i|歐洲花園・1包10個||37',
     '手扒雞手套': 'e|1包50雙||35',
     '拋棄式圍裙': 'e|1包6件||29|成人（橘）,兒童（藍）',
-    '擠花袋12吋': 'e|1個||93',
-    '擠花袋14吋': 'e|1個||93',
-    '奶油擠花袋16吋': 'e|1個||247',
+    '擠花袋12吋': 'e|可洗重複用・1個||93',
+    '擠花袋14吋': 'e|可洗重複用・1個||93',
+    '奶油擠花袋16吋': 'e|可洗重複用・1個||247',
     '棒棒糖紙棒 15cm': 'e|1包50支||53',
     '乾燥劑 2g': 'e|1包100個||66',
     '脫氧劑': 'e|1包||123～126|20cc 250個=123,50cc 200個=126',
@@ -9916,7 +9919,7 @@
       if (!x || got || $('sFrom').value !== from || ($('sTo').value || $('sFrom').value) !== to) return;
       sumCache = x.v; markDups(sumCache); renderSummary(); msg('sumMsg', 'info', snapNote(x));
     });
-    call('adminGetOrders', token, from, to).then(function (list) {
+    return call('adminGetOrders', token, from, to).then(function (list) {
       got = true;
       sumCache = list; markDups(sumCache);
       renderSummary();
@@ -9925,7 +9928,7 @@
         delete RCACHE[ck];
         var sig = function (L) { return JSON.stringify(L.map(function (o) { return [o.orderNo, o.status, o.items.length, (o.edits || []).length]; })); }, before = sig(list);
         call('adminGetOrders', token, from, to).then(function (fresh) {
-          if ($('sFrom').value !== from || ($('sTo').value || $('sFrom').value) !== to || sig(fresh) === before) return;
+          if ($('sFrom').value !== from || ($('sTo').value || $('sFrom').value) !== to || sig(fresh) === before || document.querySelector('#sumOrders .edit-table')) return;
           sumCache = fresh; markDups(sumCache); renderSummary(); toast('訂單彙整已更新到最新');
         }).catch(function () {});
       }
@@ -11755,6 +11758,21 @@
     call('adminGetOrders', token, $('sFrom').value, $('sTo').value || $('sFrom').value).then(function (list) {
       sumCache = list; markDups(sumCache); renderSummary(); $('sumMsg').innerHTML = keep;
     });
+  }
+  // 即時狀態的聊聊按「✏️ 改這張」：不用自己找，直接打開那張的「修改明細」
+  function fixOpen(no) {
+    msg('sumMsg', 'info', '正在打開這張料單…');
+    call('adminGetOrderDate', token, no).then(function (d) {
+      if (!d) { msg('sumMsg', 'error', '找不到訂單 ' + no + '（可能刪掉了）。'); return; }
+      $('sFrom').value = $('sTo').value = d; $('sTeacher').value = ''; $('sStatus').value = ''; $('sKeyword').value = no;
+      return loadSummary().then(function () {
+        var o = (sumCache || []).filter(function (x) { return x.orderNo === no; })[0], card = document.querySelector('#sumOrders .order[data-order="' + no + '"]');
+        if (!o || !card) { if (o) msg('sumMsg', 'info', '這張料單已經取消了，不能修改。'); return; }
+        openEditor(o, card);
+        card.scrollIntoView({ block: 'start' });
+        window.scrollBy(0, -(document.querySelector('header') || card).offsetHeight - 12);
+      });
+    }).catch(function (e) { msg('sumMsg', 'error', '打開失敗：' + e.message); });
   }
   $('sHideCancel').addEventListener('change', renderSummary);
   $('sTeacher').addEventListener('change', renderSummary);
@@ -18977,7 +18995,15 @@
   try { applySeasonTheme(); } catch (e) {}
 
   (function boot() {
-    var go = function () { if (token) start(); else showLogin(''); };
+    // 管理者按「✏️ 改這張」開新分頁：同一個瀏覽器已經有登入的訂貨網，就跟它拿登入，不用再打一次密碼
+    var ch = null, go = function (loc) {
+      if (token) { start(); return; }
+      if (!ch || !/^fix-/.test(loc && loc.parameter && loc.parameter.page || '')) { showLogin(''); return; }
+      var done = false, end = function (t) { if (done) return; done = true; if (t) { token = t; try { sessionStorage.setItem(TOKEN_KEY, t); } catch (e) {} start(); } else showLogin(''); };
+      ch.addEventListener('message', function (e) { if (e.data && e.data.tok) end(e.data.tok); });
+      ch.postMessage({ ask: 1 }); setTimeout(end, 800);
+    };
+    try { ch = new BroadcastChannel('ckOrder'); ch.addEventListener('message', function (e) { if (e.data && e.data.ask && token && data && data.isAdmin) ch.postMessage({ tok: token }); }); } catch (e) {}
     try {
       if (!(window.google && google.script && google.script.url)) { go(); return; }
       google.script.url.getLocation(function (loc) {
@@ -19006,7 +19032,7 @@
           }).catch(function (err) { showLogin(''); msg('loginMsg', 'error', err.message); });
           return;
         }
-        if (!lt) { go(); return; }
+        if (!lt) { go(loc); return; }
         call('loginByLink', lt).then(function (res) {
           token = res.token;
           try { sessionStorage.setItem(TOKEN_KEY, token); localStorage.setItem('ckOrder.lastAccount', res.account); } catch (e) {}
@@ -19039,7 +19065,7 @@
     if (data.isAdmin) call('adminGetPending', token).then(function (list) { refreshPendingCount(list); }).catch(function () {});
     if (vis('viewSummary') && sumCache) {
       var picked = document.querySelector('#viewSummary .pick input:checked, #pickAll:checked');
-      if (picked || typingIn('viewSummary')) liveNote('sumMsg', liveSummary); else liveSummary();
+      if (picked || typingIn('viewSummary') || document.querySelector('#sumOrders .edit-table')) liveNote('sumMsg', liveSummary); else liveSummary();
     }
     if (vis('viewPending')) { if (typingIn('viewPending')) liveNote('pendMsg', function () { loadPending(null, true); }); else keepScroll(loadPending(null, true) || Promise.resolve()); }
     if (vis('viewMine') && typeof mineCache !== 'undefined' && mineCache) { if (typingIn('viewMine')) liveNote('mineMsg', liveMine); else liveMine(); }
