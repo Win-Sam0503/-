@@ -1383,7 +1383,7 @@ function submitOrder(token, payload) {
     res.rounded = o.rounded;
     SpreadsheetApp.flush();
     res.line = lineSyncInfo_(account);   // 送出成功畫面：告訴老師可以在 LINE 查看這張料單
-    if (!isAdmin_(account)) try { ntfyNewOrder_(o, res); } catch (e) { console.error('ntfy：' + e.message); }
+    if (!isAdmin_(account)) try { ntfyNewOrder_(o, res, account); } catch (e) { console.error('ntfy：' + e.message); }
     // 平板大字報：老師自己送的，還有管理者幫老師代訂的（老師欄寫「（管理者代訂）」）
     if (!isAdmin_(account) || o.onBehalfOf) try { subLog_(o, res, account, isAdmin_(account)); } catch (e) { console.error('新料單播報：' + e.message); }
     return res;
@@ -7427,11 +7427,12 @@ function ntfyTick() {
   }
   if (changed) { sent.k = sent.k.slice(-80); props.setProperty('NTFY_SENT', JSON.stringify(sent)); }
 }
-/** 📋 老師剛送出料單：手機馬上響，通知上可以直接按「✓ 審核通過」（不寫老師名字） */
-function ntfyNewOrder_(o, res) {
+/** 📋 老師剛送出料單：手機馬上響，通知上可以直接按「✓ 審核通過」。Bark 是傳到管理者自己的手機，會寫老師名字（管理者 12/29 要的）；ntfy 是公開頻道，不寫 */
+function ntfyNewOrder_(o, res, account) {
   if (!pushOn_() || ntfyCfg_().sub === false) return;
   const d = o.useDate, md = (d.getMonth() + 1) + '/' + d.getDate() + '（' + '日一二三四五六'.charAt(d.getDay()) + '）';
-  const msg = md + ' ' + (o.className ? o.className + ' 班　' : '') + (o.project || '') + '\n食材 ' + res.count + ' 樣' + (res.tools ? '、器具 ' + res.tools + ' 樣' : '') +
+  const who = barkOf_() && String(account || '').trim();
+  const msg = (who ? '👤 ' + who + '\n' : '') + md + ' ' + (o.className ? o.className + ' 班　' : '') + (o.project || '') + '\n食材 ' + res.count + ' 樣' + (res.tools ? '、器具 ' + res.tools + ' 樣' : '') +
     (res.pending ? '\n⚠️ 有 ' + res.pending + ' 樣新食材，要先到網站審核新食材' : '');
   const late = d < earliestClassDate_(new Date());   // 臨時開放的：貨可能已經叫了
   ntfySend_(late ? '🔓 臨時開放的料單送來了' : '📋 新料單送來了', msg + (late ? '\n⏰ 已過截止：那週如果已經叫貨，記得跟廠商追加' : ''), 3, ['clipboard'], res.pending ? [] : [ntfyBtn_('✓ 審核通過', 'ok', res.orderNo), ntfyBtn_('✗ 取消', 'nok', res.orderNo)], true);
