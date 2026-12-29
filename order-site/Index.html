@@ -743,6 +743,7 @@
     @media screen { #sumOrders > .order:not(:has(details[open], :focus, .edit-table)) { content-visibility: auto; contain-intrinsic-size: auto 260px; } }
   }
   .csm-box { margin-top: 14px; border: 2px solid #0d9488; border-radius: 12px; padding: 10px 12px; } .csm-box .csm-t { font-weight: 700; } .csm-box .csm-t span { color: #0d9488; } .csm-box .chipbtn { border-color: #0d9488; color: #0f766e; padding: 7px 13px; } .csm-box .chipbtn.on { background: #0d9488; color: #fff; } .csm-box .cart-row.mk { border-left: 0; padding-left: 0; }
+  .csm-wk { margin: 8px 0; padding: 8px 10px; border-radius: 10px; background: #f0fdfa; font-size: 15px; } .csm-wk .ok { color: #0f766e; } .csm-wk .no { color: var(--bad); } .csm-bar { position: relative; height: 12px; border-radius: 6px; background: #d5e5e2; overflow: hidden; margin: 6px 0 4px; } .csm-bar i, .csm-bar u { position: absolute; left: 0; top: 0; bottom: 0; background: #14b8a6; } .csm-bar u { background: #64748b; } .csm-bar.no i { background: #d92d20; }
   .csm-im { flex: none; width: 60px; height: 60px; object-fit: cover; border-radius: 10px; margin-right: 10px; } .item .csm-im + span { flex: 1; min-width: 0; } .pk-h .csm-im { width: 84px; height: 84px; margin-right: 4px; }
   .csm-pic { display: inline-flex; flex-direction: column; vertical-align: top; width: 90px; margin: 6px 8px 0 0; padding: 0; border: 2px solid var(--line); border-radius: 12px; overflow: hidden; background: #fff; color: var(--text); cursor: pointer; font-size: 14px; line-height: 1.35; } .csm-pic img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; } .csm-pic span { padding: 5px 4px 7px; width: 100%; box-sizing: border-box; overflow-wrap: anywhere; } .csm-pic.on { border-color: #0d9488; } .csm-pic.on span { background: #0d9488; color: #fff; } .csm-pic small, .csm-box .chipbtn small { display: block; font-size: 12px; line-height: 1.3; color: var(--muted); } .csm-pic small.no { color: #b91c1c; } .csm-pic small.pr { color: #b45309; font-weight: 700; } .csm-box .on small, .csm-pic.on small.no, .csm-pic.on small.pr { color: #fff; } .csm-gs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; } .csm-gs .chipbtn { margin: 0; } .csm-ps { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; margin: 10px 0; } .csm-ps .csm-pic { width: auto; margin: 0; }
   .csask td { vertical-align: middle; } .csask button { white-space: nowrap; } .csask button.on { background: #0d9488; color: #fff; border-color: #0d9488; }
@@ -7370,7 +7371,7 @@
       PK = { it: it, pick: true };
       $('pkBox').innerHTML = pkHead(it, '這樣食材有 ' + had.length + ' 筆，要改哪一筆？') + had.map(function (c) {
         return '<button type="button" class="pk-row" data-pk="' + esc(c.key) + '">' + esc((c.section ? c.section + '・' : '') + (pkAmt(c) || '沒填數量') + (c.note ? '・' + c.note : '')) + '<span>改這筆</span></button>';
-      }).join('') + '<button type="button" class="pk-more" data-pkagain>再加一筆（同樣食材分開寫）</button>';
+      }).join('') + '<button type="button" class="pk-more" data-pkagain>' + (csmVars(it).length ? '＋ 再訂另一種規格' : '再加一筆（同樣食材分開寫）') + '</button>';
       pkShow(); return;
     }
     var o = had && had[0], last = pkLast(it.id), al = it.units && it.units.length ? it.units : null, u = validUnit(it.unit) || (last ? last.unit : '');
@@ -7385,14 +7386,14 @@
       '<div class="pk-lb' + (grp ? ' grp' : '') + '">' + (grp ? '一組的數量' + (g ? '（× ' + g + ' 組）' : '') : '數量') + '</div>' +
       '<div class="pk-q"><button type="button" data-pkstep="-1" aria-label="減少">−</button><input id="pkQty" type="text" class="num-input"' + (NO_IM ? '' : ' inputmode="decimal"') + ' enterkeyhint="done" autocomplete="off" maxlength="10" placeholder="' + (grp ? '一組多少' : '多少') + '" aria-label="' + esc(it.name) + ' 數量" value="' + esc((grp ? c.per : c.qty) || '') + '">' +
       '<button type="button" data-pkstep="1" aria-label="增加">＋</button></div>' +
-      (csmVars(it).length ? '<div class="pk-lb">款式（點一個）</div><div class="pk-u" id="pkVar">' + csmVars(it).map(function (v) { return '<button type="button" data-pkv="' + esc(v) + '"' + (v === csmVar(csmVars(it), c.note) ? ' class="on"' : '') + '>' + esc(v) + (csmVarP(it, v) ? ' <small>' + csmVarP(it, v) + '元</small>' : '') + '</button>'; }).join('') + '</div>' : '') +
+      (csmVars(it).length ? '<div class="pk-lb">規格、顏色（點一個）</div><div class="pk-u" id="pkVar">' + csmVars(it).map(function (v) { return '<button type="button" data-pkv="' + esc(v) + '"' + (v === csmVar(csmVars(it), c.note) ? ' class="on"' : '') + '>' + esc(v) + (csmVarP(it, v) ? ' <small>' + csmVarP(it, v) + '元</small>' : '') + '</button>'; }).join('') + '</div>' : '') +
       '<div class="pk-lb">單位</div><div class="pk-u" id="pkUnit"></div>' +
       '<div class="pk-info" id="pkInfo"></div>' +
       '<div class="pk-n"><input id="pkNote" type="text" maxlength="100" placeholder="備註（選填）" aria-label="備註" value="' + esc(c.note || '') + '">' +
       (self ? '<span class="muted small">自備</span>' : '<label title="勾選後不會跟廠商叫貨"><input id="pkHave" type="checkbox"' + (c.noOrder ? ' checked' : '') + '> 有貨</label>') + '</div>' +
       '<div class="pk-err" id="pkErr" role="alert"></div>' +
       '<div class="pk-go">' + (o ? '<button type="button" class="w" data-pkdel>🗑 拿掉</button><button type="button" data-pkgo>改好了</button>' : '<button type="button" data-pkgo>🛒 加入購物車</button>') + '</div>' +
-      (o ? '<button type="button" class="pk-more" data-pkagain>再加一筆（同樣食材分開寫）</button>' : '');
+      (o ? '<button type="button" class="pk-more" data-pkagain>' + (csmVars(it).length ? '＋ 再訂另一種規格' : '再加一筆（同樣食材分開寫）') + '</button>' : '');
     pkUnitDraw(); pkInfo(); pkShow();
     if (!o) $('pkQty').focus({ preventScroll: true });
   }
@@ -7436,7 +7437,7 @@
     var u = validUnit(c.unit), al = itemAllowed(c);
     if (!u) return bad(String(c.unit || '').trim() ? '單位沒有「' + c.unit + '」，請點選一個單位' : '還沒選單位，點一下就好');
     if (al && al.indexOf(u) < 0) return bad('這樣食材只能用：' + al.join('、'));
-    if (csmVars(PK.it).length && !csmVar(csmVars(PK.it), String(c.note || '').trim())) return bad('還沒選款式，點一個就好');
+    if (csmVars(PK.it).length && !csmVar(csmVars(PK.it), String(c.note || '').trim())) return bad('還沒選規格，點一個就好');
     c.unit = u;
     if (grp) c.per = normNum(c.per); else c.qty = normNum(c.qty);
     var key = PK.key, row = key && draft.cart.find(function (x) { return x.key === key; });
@@ -8498,7 +8499,7 @@
     if (c.vendor === data.selfVendor) return '';
     var x = priceOf(c);
     var web = !x && isConsum(c.vendor) && (csmVarP(c, csmVar(csmVars(c), c.note)) || csmInfo(c)[3]);   // 還沒有銷貨單的消耗品：先看旺來興網站價
-    if (web) return '<span class="muted">約' + esc(web) + '元（旺來興網站價）</span>';
+    if (web) { var wp = csmUnitP(c), wq = toNum(c.qty); return '<span class="muted">約' + esc(web) + '元（旺來興網站價）</span>' + (wp !== null && wq > 0 && !c.noOrder ? '・約 <b>$' + money0(wp * wq) + '</b>' : ''); }
     if (!x) return '<span class="muted">單價：還沒有資料</span>';
     var a = estCost(c);
     return '單價 $' + money0(x.p) + '／' + esc(x.u) + (x.c ? '<span class="muted">（' + esc(x.c.q + ' ' + x.c.u) + '）</span>' : '') +
@@ -8540,13 +8541,13 @@
     return budgetFor(g('fClass'), draft.lessonCourse || '', g('fFor') || data.account, g('fDate'));
   }
   function cartEst() {
-    var sum = 0; draft.cart.forEach(function (c) { if (c.noOrder || noPay(c.vendor)) return; var a = estCost(c); if (a !== null) sum += a; });
+    var sum = 0; draft.cart.forEach(function (c) { if (c.noOrder || noPay(c.vendor) || isConsum(c.vendor)) return; var a = estCost(c); if (a !== null) sum += a; });
     return sum;
   }
   function renderCost() {
     var sum = 0, none = 0, any = false;
     draft.cart.forEach(function (c) {
-      if (c.noOrder || noPay(c.vendor)) return;
+      if (c.noOrder || noPay(c.vendor) || isConsum(c.vendor)) return;   // 消耗品另外算（每週上限）
       any = true;
       var a = estCost(c);
       if (a === null) none++; else sum += a;
@@ -8593,7 +8594,7 @@
     if (el) el.innerHTML = priceText(c);
     var jn = row && row.querySelector('.c-jin');
     if (jn) jn.innerHTML = jinCart(c);
-    renderCost();
+    renderCost(); csmBar();
   }
 
   // 訂購清單顯示送出後實際的廠商（E乾貨、C蛋商依科別分成烘焙／中餐）
@@ -8975,6 +8976,49 @@
   function csmVars(it) { return isConsum(it.vendor) && (csmInfo(it)[4] || '').split(',').filter(Boolean).map(function (v) { return v.split('=')[0]; }) || []; }
   function csmVarP(it, v) { var m = v && (',' + (csmInfo(it)[4] || '') + ',').split(',' + v + '=')[1]; return m ? m.split(',')[0] : ''; }   // 價格不一樣的款式才有自己的價格（款式=價格）
   function csmVar(vs, note) { return vs.filter(function (v) { return note === v || String(note || '').indexOf(v + ' ') === 0; })[0] || ''; }   // 備註開頭是哪個款式
+  // 一個單位多少錢（跟主機 consumUnitPrice_ 同一套算法）：算不出來回 null
+  function csmUnitP(c) {
+    var f = csmInfo(c), it = itemById[c.id], vs = csmVars(c), diff = /=/.test(f[4] || ''), same = it && su(c.unit) === su(it.unit);
+    if (!diff) {
+      var sl = ((data.prices || {})[c.name] || []).filter(function (x) { return (isConsum(x.v) || x.v === 'E烘焙乾貨') && su(x.u) === su(c.unit); }).sort(function (a, b) { return String(b.d || '').localeCompare(String(a.d || '')); })[0];
+      if (sl) return sl.p;
+    }
+    if (!f[3] || !same) return null;
+    return Number(csmVarP(c, csmVar(vs, c.note)) || f[3].split('～').pop());
+  }
+  function csmSum() {
+    var o = { sum: 0, none: 0 };
+    draft.cart.forEach(function (c) { if (!isConsum(c.vendor) || c.noOrder) return; var p = csmUnitP(c), q = toNum(c.qty); if (p === null) o.none++; else if (q > 0) o.sum += p * q; });
+    return o;
+  }
+  // 💰 每週上限：全部科別加起來（主機送出時會再算一次，超過就不收）
+  var CSW = {};   // { key: 那週星期一｜修改中的訂單, d: 主機回的, t: 時間, busy }
+  function csmWeekKey() { var v = $('fDate').value; if (!parseDate(v)) return ''; return isoDate(weekMon(v)) + '|' + (draft.editing ? draft.editing.orderNo : ''); }
+  function csmWeek() {
+    var k = csmWeekKey(); if (!k || !(csmG || draft.cart.some(function (c) { return isConsum(c.vendor); }))) return null;   // 有在看消耗品才問主機，不然每位老師都要多等
+    if (CSW.key !== k) CSW = { key: k };
+    if (!CSW.busy && !(CSW.t && Date.now() - CSW.t < 180000)) {
+      var me = CSW; me.busy = true;
+      call('getConsumWeek', token, $('fDate').value, draft.editing ? draft.editing.orderNo : '').then(function (d) { me.d = d; }).catch(function () {}).then(function () { me.busy = false; me.t = Date.now(); if (CSW === me) csmBar(); });
+    }
+    return CSW.d || null;
+  }
+  function csmOver() {   // 超過多少（還不知道別人訂多少時先不擋）
+    var d = CSW.key === csmWeekKey() ? CSW.d : null, m = csmSum().sum; if (!d || !m) return 0;
+    var wk = isoDate(weekMon($('fDate').value)), n = 1 + (draft.editing ? 0 : (draft.multi || []).filter(function (y) { return isoDate(weekMon(y.date)) === wk; }).length);
+    return Math.max(0, d.used + m * n - d.max);
+  }
+  function csmBarHtml() {
+    var mine = csmSum(), d = csmWeek(), nn = mine.none + (d ? d.none : 0), none = nn ? '<div class="muted small">有 ' + nn + ' 項沒有價格，沒算進去</div>' : '';
+    if (!d) return '每週全部科別加起來最多 <b>$2,000</b>' + (!csmWeekKey() ? '<span class="muted">（選了上課日期，會顯示還剩多少）</span>' : CSW.busy ? '<span class="muted">（正在算還剩多少…）</span>' : '') + none;
+    var ov = csmOver(), all = d.used + mine.sum, w = function (x) { return Math.min(100, x / d.max * 100).toFixed(1) + '%'; };
+    return '<div>' + shortDate(d.from).replace(/（.*/, '') + '～' + shortDate(d.to).replace(/（.*/, '') + ' 全部科別最多 <b>$' + money0(d.max) + '</b></div><div>' +
+      (ov ? '<b class="no">超過 $' + money0(Math.ceil(ov)) + '，要減少才能送出</b>' : '<b class="ok">還可以訂 $' + money0(Math.floor(d.max - all)) + '</b>') + '</div>' +
+      '<div class="csm-bar' + (ov ? ' no' : '') + '"><i style="width:' + w(all) + '"></i><u style="width:' + w(d.used) + '"></u></div>' +
+      '<div class="muted small">其他訂單約 $' + money0(d.used) + '・這張約 $' + money0(mine.sum) + '</div>' + none;
+  }
+  function csmBar() { var el = $('csmWk'); if (el) el.innerHTML = csmBarHtml(); }
+  $('fDate').addEventListener('change', csmBar);
   // 🧻 消耗品（要買的）：訂購清單下面自己一區，先選分類再點照片；跟食材分開叫貨、分開核銷
   function consumHtml(rows) {
     var by = {}, ord = Object.keys(CONSUM_INFO), old = [];
@@ -8987,7 +9031,7 @@
     var ls = (by[csmG] || []).slice().sort(function (a, b) { var x = ord.indexOf(a.name), y = ord.indexOf(b.name); return (x < 0 ? 999 : x) - (y < 0 ? 999 : y); });
     ls.forEach(function (it) { if (!CONSUM_PIC[it.name]) old.push(it); });
     return '<div class="csm-box" id="csmBox"><div class="csm-t">🧻 消耗品　<span>要買的</span></div>' +
-      '<div class="muted small">點一類，再點照片。倉庫有的填下面「使用器具」；都不用就跳過。價格是旺來興網站的，參考用。</div>' +
+      '<div class="muted small">點一類，再點照片。倉庫有的填下面「使用器具」；都不用就跳過。價格是旺來興網站的，參考用。</div><div class="csm-wk" id="csmWk">' + csmBarHtml() + '</div>' +
       '<div class="csm-gs">' + Object.keys(CONSUM_G).filter(function (g) { return by[g]; }).map(function (g) {
         var n = by[g].filter(function (it) { return rows.some(function (c) { return c.id === it.id; }); }).length;
         return '<button type="button" class="chipbtn' + (g === csmG ? ' on' : '') + '" data-csmg="' + g + '">' + CONSUM_G[g] + (n ? ' ✓' + n : '') + '</button>';
@@ -9227,6 +9271,8 @@
       }
     }
     if (!err && !draft.cart.length && !tools.length) err = '請至少選擇一項食材或器具。';
+    var cov = err ? 0 : csmOver();
+    if (cov) { err = '消耗品這週超過 $' + money0(Math.ceil(cov)) + '（全部科別加起來最多 $' + money0(CSW.d.max) + '），請減少一點再送出。'; $('csmWk').scrollIntoView({ behavior: 'smooth', block: 'center' }); }
     if (err) {
       msg('orderMsg', 'error', err);
       toast(err);
@@ -9331,7 +9377,7 @@
         var rnd = ures && ures.rounded && ures.rounded.length ? '小數已自動進位：' + ures.rounded.join('、') + '。' : '';
         payload.newUnits.forEach(function (u) { if (data.pendingUnits.indexOf(u) < 0) data.pendingUnits.push(u); });
         var keep = { dept: draft.info.dept, classTime: draft.info.classTime, room: draft.info.room, groups: draft.info.groups };
-        draft = emptyDraft(); draft.info = keep; saveDraft();
+        draft = emptyDraft(); CSW = {}; draft.info = keep; saveDraft();
         writeInfo(); renderCart(); renderResults(); updateDateHint();
         keepMine = true;   // 下一行自己載入，才能顯示「已修改」
         show('viewMine');
@@ -9411,7 +9457,7 @@
       var keep = { dept: draft.info.dept, classTime: draft.info.classTime, room: draft.info.room, groups: draft.info.groups };
       var keepMode = draft.qtyMode;
       payload.newUnits.forEach(function (u) { if (data.pendingUnits.indexOf(u) < 0) data.pendingUnits.push(u); });
-      draft = emptyDraft();
+      draft = emptyDraft(); CSW = {};
       draft.info = keep;
       draft.qtyMode = keepMode;
       renderMultiBox();
@@ -9426,6 +9472,7 @@
       prog.stop();
       var net = /NetworkError|連線失敗|HTTP 0/.test(e.message);
       liveFailed(net ? '網路斷線' : e.message);
+      CSW = {}; csmBar();
       var text = net ? '網路斷線，訂單可能沒有送出。請先到「我的訂單」看有沒有這張，沒有再重新送出（清單還在）。' : '送出失敗：' + e.message;
       msg('orderMsg', 'error', text);
       toast(text);

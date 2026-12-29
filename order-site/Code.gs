@@ -85,6 +85,160 @@ const PENDING_ID = '待審核';
 const SELF_VENDOR = '自備';
 // 要買的消耗器材（鋁箔杯、竹籤、包裝袋…）：跟旺來興叫，但叫貨單、銷貨單、核銷都跟食材（E烘焙乾貨）分開
 const CONSUM_VENDOR = 'H消耗品';
+// 消耗品一週（看上課日期，星期一～日）全部科別加起來最多訂多少錢；超過就不能送出
+const CONSUM_WEEK_MAX = 2000;
+// 旺來興網站價（每個「單位」多少錢；款式價格不同的寫 款式=價格）。跟 Index.html 的 CONSUM_INFO 同一份，要一起改
+const CONSUM_PRICE = {
+  '捲口烤杯44mm（紅點）': '66',
+  '捲口烤杯50mm（紅點）': '74',
+  '烘焙紙杯中 43×27mm': '33',
+  '烘焙紙杯小 33×23mm': '28',
+  '烘焙紙杯大 47×37mm': '39',
+  '烘焙紙杯小（600個）': '白=64,紅=74,黃=74,桔=74,綠=74,棕=74',
+  '烘焙紙杯中（600個）': '白=116,紅=138,黃=138,桔=138,綠=138,棕=138',
+  '烘焙紙杯大（600個）': '白=145,紅=175,黃=175,綠=175,棕=175',
+  '有耳烘焙紙': '6吋=66,8吋=97',
+  '牛皮烤盤紙': '71',
+  '氣炸鍋紙托': '68',
+  '通花紙墊（250張）': '4.5吋=49,5.5吋=58,6.5吋=74,7.5吋=97,8.5吋=112,9.5吋=152',
+  '通花紙墊圓形 8.5吋': '51',
+  'OPP平板紙': '14×14=137,15×15=142,20×20=147',
+  '5吋紙盤': '100',
+  '5吋蛋糕盤叉組': '5',
+  '中布丁杯（含蓋）': '54',
+  '自扣蛋糕塑膠杯': '148',
+  '保羅布丁瓶（含蓋）': '18',
+  '保羅瓶蓋': '39',
+  '有耳蛋糕墊（金）': '16cm=34,18cm=43,20cm=49,22cm=59',
+  '金色慕斯盤': '圓形=160,正方形=160,長方形=160,三角形=217',
+  '塑膠蛋糕盒': '虎皮蛋糕盒=104,乳酪蛋糕盒=121',
+  '半圓瑞士捲盒': '102',
+  '木紋圓形蛋糕盒 9cm': '130',
+  '6K手提野餐盒': '45',
+  '派對手提盒': '47',
+  '牛皮船型盒': '158',
+  '木皮船 4吋': '82',
+  '三明治袋': '96',
+  '耐熱袋（俏媽咪）': '55',
+  '背心塑膠袋': '32',
+  '飲料杯袋': '49',
+  '麵包袋（1公斤）': '347',
+  '三明治自黏袋（花色）': '96',
+  '生吐司袋（白）': '74',
+  '12兩吐司袋': '251',
+  '防油袋（大）': '8兩=58,1斤=83,漢堡L袋=65,816=55',
+  '防油袋（小）': '6兩=50,4兩=42,蛋餅袋=47,玉米袋=51,薯條袋=40,雞排袋=53',
+  '牛皮紙袋': '842=48,843=42,844=45',
+  '大圓口V袋': '白色=68,牛皮=59',
+  '牛皮手提紙袋 3K': '牛皮=173,藍=251,咖=251',
+  'PP夾鏈袋': '6號12×17cm=87,7號14×20cm=96,8號17×24cm=121,9號20×28cm=161',
+  '牛皮夾鏈立袋 四兩': '158',
+  '牛皮夾鏈立袋 半斤': '242',
+  '藍色夾鏈立袋 半斤（20個）': '108',
+  '藍色夾鏈立袋 半斤（50個）': '238',
+  '抱袋小 S4-1': '126',
+  '抱袋大 S7-1': '162',
+  '透明自黏袋': '9×9cm=42,11×11cm=55,12×12cm=57,13×13cm=64,14×14cm=71,17×18cm=85,26×11cm=96',
+  '花色自黏袋（保利）': '貓咪時光=60,粉色花=60,蝴蝶結=60,貓爪混4款=49,瓶子混3款=60,小朋友混4款=49',
+  '小蛋糕自黏袋（楓丹）': '89',
+  '小蛋糕自黏袋（漫步香榭）': '89',
+  '長版麵包自黏袋（咖）': '139',
+  '長版麵包自黏袋（白）': '139',
+  '磨砂餅乾袋（白）': '110',
+  '櫻花霧面餅乾袋': '61',
+  '可愛貓西點袋': '54',
+  '豆塔袋（鐵塔）': '74',
+  '雪花蛋捲袋': '147',
+  '西點袋連底（大）': '261',
+  '西點袋連底（小）': '244',
+  '土鳳梨酥棉袋（寬）': '110',
+  '土鳳梨酥棉袋（長）': '110',
+  '鳳梨酥棉袋（米蘭花）': '110',
+  '鳳梨酥鋁箔袋（金）': '98',
+  '土鳳梨酥盒': '盒子可裝10粒=122,手提紙袋=77',
+  '單粒塑膠盒': '181',
+  '蛋黃酥圓盒（單粒）': '128',
+  '蛋黃酥方盒中（咖啡色）': '331',
+  '小香味禮盒組': '69',
+  '牛皮手提夾鏈袋（百福）': '半斤20個=99,一斤50個=272',
+  '牛軋糖袋（透明）': '34',
+  '牛軋糖袋（貓咪貓爪）': '43',
+  '牛軋糖玻璃紙': '76',
+  '蛋糕插牌（生日快樂）': '34',
+  '蛋糕插牌（許一個願）': '34',
+  '蛋糕插牌（花語鳥）': '34',
+  '蛋糕插牌（杯子蛋糕）': '34',
+  '蛋糕插牌（Best Dad）': '34',
+  '蛋糕插牌（康乃馨）': '34',
+  '蛋糕插牌（7款）': '55',
+  '數字蠟燭': '13',
+  '馬卡龍螺旋蠟燭': '18',
+  '彩虹螺紋蠟燭': '22',
+  'I LOVE YOU 蠟燭': '53',
+  '蛋糕圍邊條': '高5cm=86,高6cm=107',
+  '保存貼紙（可書寫）': '53',
+  '需冷藏貼紙': '33',
+  '手作幸福貼紙': '38',
+  '奶瓶貼紙': '49',
+  '餅名貼紙': '55',
+  '素食貼紙': '61',
+  '魔帶（封口鐵絲）': '59',
+  '金帶紅帶（鐵絲帶）': '金帶100碼=114,金帶200碼=191,紅帶100碼=114,紅帶200碼=191',
+  '易撕膠帶': '56',
+  '真珠帶': '87',
+  '金蔥條 50cm': '123',
+  '金蔥鬆緊帶': '420',
+  '包裝腰封': '19',
+  '包裝腰封（大）': '37',
+  '手扒雞手套': '35',
+  '拋棄式圍裙': '29',
+  '擠花袋12吋': '93',
+  '擠花袋14吋': '93',
+  '奶油擠花袋16吋': '247',
+  '棒棒糖紙棒 15cm': '53',
+  '乾燥劑 2g': '66',
+  '脫氧劑': '20cc 250個=123,50cc 200個=126',
+  '櫻葉（裝飾）': '104',
+  '包子饅頭紙 10×10cm': '43',
+  '包子饅頭紙（1000張）': '90',
+  '防油紙墊（圓形）': '6吋=98,7吋=154,8吋=187',
+  '炸物吸油紙': '33',
+  '炸物吸油紙（厚）': '37',
+  '蛋糕圍邊紙': '45',
+  '萬用調理紙': '51',
+  '五星紙盤': '40',
+  '環保紙盤': '橢圓4個=29,9吋5個=29,10吋4個=32',
+  '八角紙碗': '74',
+  '蛋糕盤叉組（生日帽）': '22',
+  '蛋糕盤叉組（吐司）': '23',
+  '蛋糕盤叉組（喵咪）': '22',
+  '蛋糕盤叉組（小熊）': '22',
+  '蛋糕盤叉組（白雲）': '21',
+  '三合一餐具組（黑）': '146',
+  '免洗湯匙': '76',
+  '葉子湯匙': '67',
+  '熊熊湯匙': '105',
+  '愛心布丁匙': '127',
+  '免洗餐匙（厚）': '27',
+  '免洗餐叉（厚）': '27',
+  '點心叉（圈圈叉叉）': '105',
+  '彩色果叉': '48',
+  '魚齒叉': '59',
+  '蛋糕刀（單支包裝）': '54',
+  '三角切托刀': '32',
+  '餐墊紙': '112',
+  '飲料杯套': '39',
+  '月餅提盒 12蛋（花暖日式）': '273',
+  '月餅提盒 12蛋（花暖）': '221',
+  '月餅提盒 6蛋（暮光）': '116',
+  '月餅提盒 6蛋（玉兔）': '116',
+  '月餅提盒 6蛋（龜兔）': '55',
+  '月餅提盒（憶念）': '6蛋=112,8蛋=180,12蛋=214',
+  '藥膳滷包袋': '32',
+  '湯汁吸油布 8吋': '36',
+  '咖啡濾紙（錐型）': '125',
+  '咖啡濾紙（掛耳）': '114'
+};
 // 同一家廠商依訂單科別分開叫貨：食材總表照舊寫「E乾貨」「C蛋商」，
 // 烘焙科的訂單算「E烘焙乾貨」「C烘焙蛋」，其他科算「E中餐乾貨」「C中餐蛋」。
 const VENDOR_SPLIT = {
@@ -1190,7 +1344,7 @@ function readItems_() {
         vendor: String(r['廠商'] || '').trim(),
         dept: String(r['科別'] || '通用').trim() || '通用',
         unit: String(r['單位'] || '').trim(),
-        units: itemUnits_(r['可用單位']),
+        units: itemUnits_(r['可用單位'] || consumUnit_(r)),
         group: String(r['適用組別'] || '全部').trim() || '全部',
         code: String(r['舊編號'] || '').trim(),
         prefer: String(r['建議改用'] || '').trim(),   // 學校統一用別樣（例如酥油→羅亞無鹽）：老師加入時提醒，一定要用要填原因
@@ -1274,6 +1428,7 @@ function submitOrder(token, payload) {
   const lock = scriptLock_();
   lock.waitLock(20000);
   try {
+    consumCheck_(o, '');
     const orderNo = nextOrderNo_();
     const res = writeOrder_(o, orderNo, new Date(), account, account, {});
     res.rounded = o.rounded;
@@ -1322,6 +1477,8 @@ function updateOrder(token, orderNo, payload) {
     o.keepStudent = p.keepStudent;
     if (operator !== account && !isAdmin) o.onBehalfOf = forWho;
 
+    consumCheck_(o, orderNo);
+
     before = groupOrders_(rows, null)[0];
     const pendingNames = {};
     readTable_(SHEET.pending, ['食材名稱']).rows.forEach(function (x) {
@@ -1351,6 +1508,56 @@ function updateOrder(token, orderNo, payload) {
   }
   res.updated = true;
   return res;
+}
+
+// ---- 🧻 消耗品每週上限（全部科別一起算）----
+/** 一個單位多少錢：款式價格不同的看備註開頭的款式（沒寫就用最貴的）；其他先看最近的銷貨單單價，沒有才用網站價。算不出來回 null */
+function consumUnitPrice_(name, unit, note, catUnit, prices) {
+  const web = CONSUM_PRICE[name] || '', u = vendUnit_(unit), sameU = !!catUnit && vendUnit_(catUnit) === u;
+  if (web.indexOf('=') >= 0) {
+    if (!sameU) return null;
+    const vs = web.split(',').map(function (x) { const k = x.split('='); return { n: k[0], p: Number(k[1]) }; });
+    const t = String(note || ''), hit = vs.find(function (x) { return t === x.n || t.indexOf(x.n + ' ') === 0; });
+    return hit ? hit.p : Math.max.apply(null, vs.map(function (x) { return x.p; }));
+  }
+  const slip = ((prices || {})[name] || []).filter(function (x) { return (x.v === CONSUM_VENDOR || x.v === 'E烘焙乾貨') && vendUnit_(x.u) === u; })
+    .sort(function (a, b) { return String(b.d).localeCompare(String(a.d)); })[0];
+  if (slip) return slip.p;
+  return web && sameU ? Number(web) : null;
+}
+/** 那一週（星期一～日）的消耗品：{ from, to, used 其他訂單的錢, none 沒有單價的項數, old exceptNo 那張原本的錢 } */
+function consumWeek_(useDate, exceptNo) {
+  const mon = addDays_(useDate, -((useDate.getDay() + 6) % 7)), a = dateStr_(mon), z = dateStr_(addDays_(mon, 6));
+  const units = {}, prices = orderPrices_(), out = { from: a, to: dateStr_(addDays_(mon, 4)), used: 0, none: 0, old: 0 };
+  readTable_(SHEET.items, ['食材ID', '食材名稱']).rows.forEach(function (r) { units[String(r['食材名稱']).trim()] = r['單位']; });
+  const price = function (l) { return consumUnitPrice_(l.name, l.unit, l.note, units[l.name], prices); };
+  readTable_(SHEET.orders, ['訂單編號', '使用日期', '廠商', '狀態']).rows.forEach(function (r) {
+    if (String(r['廠商']).trim() !== CONSUM_VENDOR || String(r['狀態']).trim() === '已取消' || isTrue_(r['不叫貨'])) return;
+    const d = toDate_(r['使用日期']), ds = d ? dateStr_(d) : '';
+    if (!ds || ds < a || ds > z) return;
+    const p = price({ name: String(r['食材名稱']).trim(), unit: r['單位'], note: String(r['備註'] || '').trim() }), mine = !!exceptNo && String(r['訂單編號']).trim() === exceptNo;
+    if (p === null) { if (!mine) out.none++; return; }
+    out[mine ? 'old' : 'used'] += p * (Number(r['數量']) || 0);
+  });
+  out.price = price;
+  return out;
+}
+/** 送出、修改訂單前：這張加上那一週其他訂單超過上限就擋下來（修改時，錢沒有變多就放行） */
+function consumCheck_(o, exceptNo) {
+  const ls = o.lines.filter(function (l) { return l.vendor === CONSUM_VENDOR && !l.noOrder; });
+  if (!ls.length) return;
+  const w = consumWeek_(o.useDate, exceptNo);
+  const mine = ls.reduce(function (s, l) { return s + (w.price(l) || 0) * l.qty; }, 0), all = w.used + mine;
+  if (!mine || all <= CONSUM_WEEK_MAX + 0.001 || (exceptNo && mine <= w.old)) return;
+  const m = function (n) { return '$' + Math.ceil(n); }, md = function (s) { return s.slice(5).split('-').map(Number).join('/'); };
+  throw new Error('消耗品每週全部科別加起來最多 $' + CONSUM_WEEK_MAX + '。' + md(w.from) + '～' + md(w.to) + ' 其他訂單約 ' + m(w.used) + '，這張約 ' + m(mine) + '，超過 ' + m(all - CONSUM_WEEK_MAX) + '。請把消耗品減少一點再送出。');
+}
+/** 網頁：這一週消耗品已經訂多少（只有金額，不給老師看是誰訂的） */
+function getConsumWeek(token, date, orderNo) {
+  auth_(token);
+  const d = parseDate_(date); if (!d) throw new Error('請選擇上課日期。');
+  const w = consumWeek_(d, String(orderNo || '').trim());
+  return { max: CONSUM_WEEK_MAX, from: w.from, to: w.to, used: w.used, none: w.none };
 }
 
 /** 寫入一張訂單的各列（新訂單和修改共用）。skipPending：已經在待審核清單裡的新食材名稱。 */
@@ -1616,9 +1823,11 @@ function itemUnits_(v) {
   String(v || '').split(/[、,，\/\s]+/).forEach(function (u) { u = normUnit_(u); if (u && out.indexOf(u) < 0) out.push(u); });
   return out;
 }
+/** 有價格的消耗品：只能用食材總表那個單位訂（1 包、1 條），才算得出錢 */
+function consumUnit_(r) { return r && String(r['廠商']).trim() === CONSUM_VENDOR && CONSUM_PRICE[String(r['食材名稱']).trim()] ? r['單位'] : ''; }
 /** 這樣食材有設「可用單位」：單位要在裡面 */
 function allowUnit_(r, unit, name) {
-  const ok = itemUnits_(r && r['可用單位']);
+  const ok = itemUnits_(r && (r['可用單位'] || consumUnit_(r)));
   if (ok.length && ok.indexOf(unit) < 0) throw new Error('「' + name + '」只能用這些單位：' + ok.join('、') + '（管理者在「🥕 食材管理 → 每樣食材的單位」設定）。');
   return unit;
 }
@@ -3638,7 +3847,7 @@ function adminUpdateOrder(token, orderNo, changes, info, reason, notify) {
   if (!Array.isArray(changes)) changes = [];
   const infoSet = orderInfoSet_(info);
   if (!changes.length && !infoSet) throw new Error('沒有要修改的內容。');
-  let changesDone = [];
+  let changesDone = [], over = '';
   const lock = scriptLock_();
   lock.waitLock(20000);
   try {
@@ -3756,11 +3965,15 @@ function adminUpdateOrder(token, orderNo, changes, info, reason, notify) {
     }
     SpreadsheetApp.flush();
     try { changesDone = diffOrders_(before, orderOf_(orderNo)); logOrderEdit_(orderNo, admin, changesDone, reason); } catch (e) { console.error(e.message); }
+    try {   // 管理者改明細不擋，只提醒消耗品超過每週上限
+      const now = orderOf_(orderNo), d0 = now && parseDate_(now.useDate);
+      if (d0 && (now.items || []).some(function (x) { return x.vendor === CONSUM_VENDOR; })) { const w = consumWeek_(d0, ''); if (w.used > CONSUM_WEEK_MAX) over = '⚠ 這週消耗品約 $' + Math.ceil(w.used) + '，超過 $' + CONSUM_WEEK_MAX + '。'; }
+    } catch (e) { console.error('消耗品上限：' + e.message); }
   } finally {
     lock.releaseLock();
   }
   // 傳 LINE 放在鎖外面，不讓別人等；管理者沒勾「LINE 通知老師」就不傳（notify === false）
-  return { ok: true, notify: changesDone.length && notify !== false ? notifyTeacherOfEdit_(orderNo, admin, changesDone, clean_(reason, 100)) : changesDone.length ? '沒有通知老師。' : '' };
+  return { ok: true, notify: over + (changesDone.length && notify !== false ? notifyTeacherOfEdit_(orderNo, admin, changesDone, clean_(reason, 100)) : changesDone.length ? '沒有通知老師。' : '') };
 }
 
 /**
