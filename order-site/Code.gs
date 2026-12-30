@@ -196,11 +196,19 @@ const VENDOR_SPLIT = {
 };
 const BAKING_DEPTS = ['烘焙'];
 const DRINK_DEPTS = ['飲調'], DRINK_VENDOR = 'F飲調';
-let DRINK_NOT_F_ = null;
-function drinkNotF_() {
-  if (DRINK_NOT_F_) return DRINK_NOT_F_;
-  try { DRINK_NOT_F_ = JSON.parse(PropertiesService.getScriptProperties().getProperty('DRINK_NOT_F') || '{}') || {}; } catch (e) { DRINK_NOT_F_ = {}; }
-  return DRINK_NOT_F_;
+// 五洲有賣的乾貨（管理者 2026/12/30 對著五洲的單子一樣一樣勾的）。食材總表寫 F飲調 的本來就跟五洲叫，不用列在這裡
+const DRINK_F_ITEMS = ['黑糖粉', '二砂糖', '細砂糖', '即溶咖啡粉', '桂花釀', '桂圓', '可可粉', '抹茶粉'];
+let DRINK_F_MAP_ = null;
+/** 管理者在 ② 訂貨單換廠商時記下來的：{ 食材: 1＝五洲有賣、0＝沒賣 }，比上面的清單優先 */
+function drinkFMap_() {
+  if (DRINK_F_MAP_) return DRINK_F_MAP_;
+  try { DRINK_F_MAP_ = JSON.parse(PropertiesService.getScriptProperties().getProperty('DRINK_F_MAP') || '{}') || {}; } catch (e) { DRINK_F_MAP_ = {}; }
+  return DRINK_F_MAP_;
+}
+function drinkFSells_(name) {
+  name = String(name || '').trim();
+  const m = drinkFMap_();
+  return Object.prototype.hasOwnProperty.call(m, name) ? !!m[name] : DRINK_F_ITEMS.indexOf(name) >= 0;
 }
 
 const SHEET = {
@@ -1962,9 +1970,8 @@ function readVendorGroups_() {
 
 /** 訂單上要寫的廠商：E乾貨、C蛋商依科別分成烘焙／中餐兩種。 */
 function orderVendor_(vendor, dept, name) {
-  // 🧋 飲調課的乾貨（E乾貨、E烘焙乾貨、E中餐乾貨）一律跟五洲（F飲調）叫，不跟旺來興混；
-  // 五洲沒賣的：管理者在 ② 訂貨單換回乾貨廠商時記下來（DRINK_NOT_F），之後這樣就不再改五洲
-  if (DRINK_DEPTS.indexOf(String(dept || '').trim()) >= 0 && /^E/.test(String(vendor || '').trim()) && !drinkNotF_()[String(name || '').trim()]) return DRINK_VENDOR;
+  // 🧋 飲調課的乾貨（E乾貨、E烘焙乾貨、E中餐乾貨）：五洲（F飲調）有賣的跟五洲叫，沒賣的留在原本的乾貨廠商
+  if (DRINK_DEPTS.indexOf(String(dept || '').trim()) >= 0 && /^E/.test(String(vendor || '').trim()) && drinkFSells_(name)) return DRINK_VENDOR;
   const split = VENDOR_SPLIT[String(vendor || '').trim()];
   if (!split) return vendor;
   return BAKING_DEPTS.indexOf(String(dept || '').trim()) >= 0 ? split.baking : split.other;
@@ -4235,11 +4242,13 @@ function adminMoveLineVendor(token, orderNo, name, fromVendor, toVendor, remembe
     lock.releaseLock();
   }
   if (!lines) throw new Error('找不到這筆訂單品項（可能已經被修改或取消），請重新產生。');
-  // 🧋 五洲沒賣：從五洲換回乾貨廠商 → 記下來，飲調課以後這樣就直接跟乾貨廠商叫；換到五洲 → 拿掉
+  // 🧋 從五洲換回乾貨廠商 → 記成五洲沒賣；乾貨換到五洲 → 記成有賣。飲調課以後照這個
   try {
-    const nf = Object.assign({}, drinkNotF_());
-    if (fromVendor === DRINK_VENDOR && /^E/.test(toVendor)) nf[name] = 1; else if (toVendor === DRINK_VENDOR) delete nf[name];
-    PropertiesService.getScriptProperties().setProperty('DRINK_NOT_F', JSON.stringify(nf)); DRINK_NOT_F_ = nf;
+    const sells = fromVendor === DRINK_VENDOR && /^E/.test(toVendor) ? 0 : /^E/.test(fromVendor) && toVendor === DRINK_VENDOR ? 1 : null;
+    if (sells !== null) {
+      const fm = Object.assign({}, drinkFMap_()); fm[name] = sells;
+      PropertiesService.getScriptProperties().setProperty('DRINK_F_MAP', JSON.stringify(fm)); DRINK_F_MAP_ = fm;
+    }
   } catch (e) {}
   const keep = !!(remember && id && id !== PENDING_ID);
   const more = keep ? setItemVendor_(id, toVendor) : [];
