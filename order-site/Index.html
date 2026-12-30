@@ -9001,7 +9001,8 @@
   }
   // 填在器具、但常常是要買的（紙杯、鋁箔模、包裝袋…）：送出前問一下。擠花袋、白報紙、油紙、三明治袋、抹布倉庫都有，不問
   var CONSUM_RE = /紙杯|紙模|油力士|馬芬杯|瑪芬杯|布丁杯|果凍杯|慕斯杯|蒸蛋.*杯|捲口杯|烤杯|塑膠.*杯|飲料杯|外帶杯|杯蓋|吸管|鋁箔|鋁模|鋁杯|錫箔|餅乾袋|包裝袋|塑膠袋|滷包袋|手套|竹籤|竹串|瓦斯罐|濾紙|餅乾盒|包裝盒|金線|糖果紙/;
-  function toolConsum(t) { var it = toolFoodMatch(t.name); return it ? isConsum(it.vendor) : CONSUM_RE.test(String(t.name || '')); }
+  var CONSUM_WH = /^(白報紙|油紙|擠花袋|三明治袋|白?抹布)/;   // 消耗品清單有賣，但倉庫也有：填在器具就是用拿的，不問
+  function toolConsum(t) { if (CONSUM_WH.test(String(t.name || '').trim())) return false; var it = toolFoodMatch(t.name); return it ? isConsum(it.vendor) : CONSUM_RE.test(String(t.name || '')); }
   $('cart').addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-uset]'); if (!b) return;
     var row = b.closest('.cart-row'), key = row.getAttribute('data-key');
@@ -9132,7 +9133,7 @@
     if (!e.target.closest || !e.target.closest('#toolToFood')) return;
     var moved = [];
     draft.tools = draft.tools.filter(function (t) {
-      var it = String(t.name || '').trim() && toolFoodMatch(t.name);
+      var it = String(t.name || '').trim() && !CONSUM_WH.test(String(t.name).trim()) && toolFoodMatch(t.name);
       if (!it) return true;
       // 「雞蛋 10顆」：名稱裡的數量、單位帶過去；備註只寫單位（g）也當單位
       var m = String(t.name).match(/([\d.]+)\s*([^\d\s.]{1,3})\s*$/), u = m && validUnit(m[2]) ? m[2] : validUnit(String(t.note || '').trim()) ? String(t.note).trim() : '';
@@ -9241,7 +9242,7 @@
     unitOkOnce = false;
     // 器具：送出前列出來給老師確認（常常把食材訂到器具）；名字跟食材總表一樣的標紅，可以一鍵移到食材
     if (tools.length && !toolOkOnce) {
-      var tf = tools.map(function (t) { var cs = toolConsum(t); return { t: t, cs: cs, it: cs ? null : toolFoodMatch(t.name) }; }), nc = tf.filter(function (x) { return x.cs; }).length, buy = {}, nf = tf.filter(function (x) { return x.it; }).length;
+      var tf = tools.map(function (t) { var cs = toolConsum(t); return { t: t, cs: cs, it: cs || CONSUM_WH.test(String(t.name || '').trim()) ? null : toolFoodMatch(t.name) }; }), nc = tf.filter(function (x) { return x.cs; }).length, buy = {}, nf = tf.filter(function (x) { return x.it; }).length;
       setTimeout(function () {
         Array.prototype.forEach.call(document.querySelectorAll('.csask [data-csbuy]'), function (b) { b.addEventListener('click', function () {   // 倉庫有／要買 二選一，要買的按送出時移到消耗品
           var k = b.getAttribute('data-csbuy'); buy[k] = b.getAttribute('data-v') === '1';
