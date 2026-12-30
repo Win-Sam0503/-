@@ -1082,6 +1082,8 @@
   .vedit .ptable .pqty { text-align: right; font-weight: 700; }
   .vedit .ptable table { table-layout: fixed; width: 100%; min-width: 720px; }
   .vedit .ptot-wrap { overflow-x: auto; }
+  .csm-sz { text-align: left; font-size: calc(var(--vfs, 14px) + 1px); line-height: 1.5; white-space: normal; }
+  .csm-szw { color: #b42318; font-weight: 700; font-size: 13px; }
   .vedit .ptot { width: auto; min-width: min(360px, 100%); margin: 4px 0 8px; }
   .vedit .ptot .tin { display: inline-flex; gap: 4px; align-items: center; vertical-align: middle; }
   .vedit .ptot .tin input { width: 70px; padding: 4px 6px; text-align: right; }
@@ -8797,7 +8799,7 @@
     '牛皮紙（大張）': 'a|全開約79×109cm・圖是示意圖|價格要問|',
     '通花紙墊（250張）': 'a|1包250張||49～152|4.5吋=49,5.5吋=58,6.5吋=74,7.5吋=97,8.5吋=112,9.5吋=152|直徑約11cm,直徑約14cm,直徑約16.5cm,直徑約19cm,直徑約21.5cm,直徑約24cm',
     '通花紙墊圓形 8.5吋': 'a|直徑21.5cm・1包40張||51',
-    'OPP平板紙': 'a|月餅包裝紙・尺寸是cm・1包250g||137～147|14×14=137,15×15=142,20×20=147',
+    'OPP平板紙': 'a|月餅包裝紙・1包250g||137～147|14×14=137,15×15=142,20×20=147|14×14cm,15×15cm,20×20cm',
     '5吋紙盤': 'c|直徑約13cm・1包100個|不能烤|100',
     '5吋蛋糕盤叉組': 'c|直徑約13cm・1包4組||5',
     '塑膠蛋糕盒': 'c|1包10個||104～121|虎皮蛋糕盒=104,乳酪蛋糕盒=121|23.5×14.5×高10cm,24.3×13.3×高8cm',
@@ -8898,6 +8900,25 @@
     '蒸蛋用鋁箔杯': 'b|',
     '鋁製蒸蛋杯': 'b|'
   };
+  // 📏 給廠商的單子：消耗品一定寫清楚尺寸。回傳 { ls: 每一種款式一行（款式（尺寸） 數量）, pack: 尺寸、包裝, warn: 要老師補的 }
+  function csmSize(name, note) {
+    var it = { name: name, vendor: CONSUM }, f = csmInfo(it), vs = csmVars(it), warn = '';
+    var pack = (f[1] || '').split('・').filter(function (x) { return x && !/倉庫|示意圖|^1.$/.test(x); }).join('・');
+    var ls = String(note || '').split('；').map(function (t) {
+      t = t.trim();
+      var i = vs.findIndex(function (v) { return t === v || t.indexOf(v + ' ') === 0; }), z = i >= 0 ? csmVarS(it, i) : '';
+      if (vs.length && i < 0) warn = '沒選規格，請問老師要哪一種：' + vs.join('、');
+      if (i >= 0 && !z && csmInfo(it)[5]) warn = '「' + vs[i] + '」沒有寫幾公分，請確認再叫';
+      return z ? vs[i] + '（' + z + '）' + t.slice(vs[i].length) : t;
+    }).filter(Boolean);
+    if (!warn && !/手套|瓦斯|乾燥劑|燈蕊|蛋糕刀|櫻葉|月餅提盒/.test(name) && !/\d\s*(cm|mm|公分|公尺|吋|碼)/.test([name, pack, ls.join(' ')].join(' '))) warn = '沒有寫幾公分，請確認再叫';
+    return { ls: ls, pack: pack, warn: warn };
+  }
+  function csmSizeHtml(name, note) {
+    var z = csmSize(name, note);
+    return '<div class="csm-sz">' + z.ls.map(function (t) { return '<b>' + esc(t) + '</b>'; }).concat(z.pack ? [esc(z.pack)] : []).join('<br>') + (z.warn ? '<div class="noprint csm-szw">⚠ ' + esc(z.warn) + '</div>' : '') + '</div>';
+  }
+  function csmSizeText(name, note) { var z = csmSize(name, note); return z.ls.concat(z.pack ? [z.pack] : []).join('；'); }
   var csmG = '';   // 現在打開哪一類
   function csmImg(it) { var p = isConsum(it.vendor) && CONSUM_PIC[it.name]; return p ? '<img class="csm-im" src="' + p + '" alt="">' : ''; }   // 搜尋清單、選數量視窗的小照片
   function csmInfo(it) { return (CONSUM_INFO[it.name] || 'e|').split('|'); }
@@ -10984,6 +11005,7 @@
         var k = it.name + '|' + cv.unit;
         var agg = day[k] = day[k] || { name: it.name, unit: cv.unit, qty: 0, detail: [], pending: it.id === '待審核' };
         agg.qty += cv.qty;
+        if (isConsum(it.vendor)) (agg.kinds = agg.kinds || []).push({ note: it.note, qty: cv.qty, unit: cv.unit });
         agg.detail.push({ who: shortDate(o.useDate) + ' ' + (o.className || o.teacher), qty: vendorQty(it.qty, it.unit, it.vendor, it.name), note: it.note });
       });
     });
@@ -11798,7 +11820,8 @@
     var text = Object.keys(v).sort().map(function (dk) {
       var lines = Object.keys(v[dk]).sort(byItemKey).map(function (k) {
         var r = v[dk][k];
-        return r.name + ' ' + fmtTotal(r.qty, r.unit, r.name);
+        var nt = isConsum(vName) ? csmSizeText(r.name, kindNote(r.kinds || [])) : '';   // 消耗品：寫清楚每一種尺寸各要幾個
+        return r.name + ' ' + fmtTotal(r.qty, r.unit, r.name) + (nt ? '（' + nt + '）' : '');
       });
       return '【' + vName + '】' + batchLabel(dk) + '\n' + lines.join('\n');
     }).join('\n\n');
@@ -13520,7 +13543,8 @@
           return '<h3>' + esc(batchLabel(dk)) + '</h3>' +
             '<table class="dsum"><thead><tr><th>食材</th><th style="width:22%">需求合計</th><th style="width:22%">' + act + '</th></tr></thead><tbody>' +
             tot.map(function (t) {
-              return '<tr><td>' + esc(t.name) + unitBadges(t, mixed) + '</td><td class="vq" style="text-align:right">' + esc(fmtTotal(t.qty, t.unit, t.name)) + '</td><td></td></tr>';
+              return '<tr><td>' + esc(t.name) + unitBadges(t, mixed) + (isConsum(v) ? csmSizeHtml(t.name, kindNote(by[v][dk].filter(function (r) { return r.name === t.name; }).reduce(function (a, r) { return a.concat(r.kinds || [{ note: r.note, qty: r.need, unit: r.needUnit }]); }, []))) : '') +
+                '</td><td class="vq" style="text-align:right">' + esc(fmtTotal(t.qty, t.unit, t.name)) + '</td><td></td></tr>';
             }).join('') + '</tbody></table>';
         }).join('') + (part === 'sum' ? extra : '') + '</div>';
       var detailPage = head('扣貨明細（各班）') +
@@ -13528,7 +13552,7 @@
           return '<h3>' + esc(batchLabel(dk)) + '</h3>' +
             blockTable(sortLines(by[v][dk]).map(function (r) { return Object.assign({}, r, { tag: r.dept }); }),   // 班級後面標科別【中餐】【烘焙】【飲調】…，同一種水果才不會搞混是哪一科的
               '<th>食材</th><th style="width:15%">老師訂</th><th style="width:16%">' + act + '</th>', function (r) {
-              return '<td>' + esc(r.name) + '</td><td class="vq" style="text-align:right">' + esc(vendorQty(r.need, r.needUnit, r.vendor, r.name, true)) + '</td><td></td>';
+              return '<td>' + esc(r.name) + (isConsum(v) ? csmSizeHtml(r.name, r.note) : '') + '</td><td class="vq" style="text-align:right">' + esc(vendorQty(r.need, r.needUnit, r.vendor, r.name, true)) + '</td><td></td>';
             });
         }).join('') + extra + '</div>';
       return (part !== 'detail' ? sumPage : '') + (part !== 'sum' ? detailPage : '');
@@ -14364,13 +14388,13 @@
           var needTd = function (name) { return !dry ? '' : '<td class="noprint num" style="color:#667085;font-size:13px;text-align:right;white-space:nowrap">' + (needBy[name] ? esc(needBy[name].join('＋')) : '—') + '</td>'; };
           var shownNames = {}; tot.forEach(function (t) { shownNames[t.name] = true; });
           var notOrdered = needNames.filter(function (n) { return !shownNames[n]; }).sort();
-          return '<h3>' + esc(batchLabel(dk)) + '</h3><table><thead><tr><th>食材</th><th style="width:20%">叫貨合計</th>' + (dry ? '<th class="noprint" style="width:16%;color:#667085;font-weight:normal" title="老師訂的加起來，只是參考，叫貨以左邊「叫貨合計」為準">需求合計（參考）</th>' : '') + '<th style="width:28%">備註</th><th class="noprint" style="width:150px"></th></tr></thead><tbody>' +
+          return '<h3>' + esc(batchLabel(dk)) + '</h3><table><thead><tr><th>食材</th><th style="width:20%">叫貨合計</th>' + (dry ? '<th class="noprint" style="width:16%;color:#667085;font-weight:normal" title="老師訂的加起來，只是參考，叫貨以左邊「叫貨合計」為準">需求合計（參考）</th>' : '') + '<th style="width:' + (isConsum(real.v) ? '48%">尺寸、規格' : '28%">備註') + '</th><th class="noprint" style="width:150px"></th></tr></thead><tbody>' +
             tot.map(function (t) {
               var key = esc(real.v + '|' + real.dk + '|' + t.name);
               return '<tr' + (t.deleted ? ' class="noprint" style="color:var(--muted);text-decoration:line-through"' : '') + '><td>' + esc(t.name) + unitBadges(t, mixed) +
                 (t.ovr ? ' <span class="badge warn noprint" title="在叫貨單直接改過">已改（原本 ' + esc(t.orig) + '）</span>' : '') + '</td>' +
                 '<td class="vq" style="text-align:right">' + (t.deleted ? '不叫' : esc(fmtTotal(t.qty, t.unit, t.name, true))) + '</td>' + needTd(t.name) +
-                '<td style="font-size:13px">' + (t.deleted ? '' : esc(purchaseNotes(rows, real.v, real.dk, t.name))) + '</td>' +
+                '<td style="font-size:13px">' + (t.deleted ? '' : isConsum(real.v) ? csmSizeHtml(t.name, purchaseNotes(rows, real.v, real.dk, t.name)) : esc(purchaseNotes(rows, real.v, real.dk, t.name))) + '</td>' +
                 '<td class="noprint" style="white-space:nowrap">' + (t.deleted ? '' : '<button type="button" class="btn ghost small" data-tedit="' + key + '">改量</button><button type="button" class="btn ghost small" data-tdel="' + key + '">刪除</button>') +
                 (t.ovr ? '<button type="button" class="btn ghost small" data-treset="' + key + '">恢復</button>' : '') + '</td></tr>';
             }).join('') + notOrdered.map(function (n) {   // 老師有訂、實際叫貨填 0（不叫）的：畫面上灰色列出來對照
@@ -14380,8 +14404,8 @@
       var detailPage = head('叫貨明細（各班）') +
         Object.keys(by[v]).sort().map(function (dk) {
           return '<h3>' + esc(batchLabel(dk)) + '</h3>' +
-            blockTable(sortLines(by[v][dk]), '<th>食材</th><th style="width:15%">叫貨</th><th style="width:22%">備註</th>', function (r) {
-              return '<td>' + esc(r.name) + '</td><td class="vq" style="text-align:right">' + esc(vendorQty(r.qty, r.unit, r.vendor, r.name)) + '</td><td>' + esc(r.note) + '</td>';
+            blockTable(sortLines(by[v][dk]), '<th>食材</th><th style="width:15%">叫貨</th><th style="width:' + (isConsum(v) ? '40%">尺寸、規格' : '22%">備註') + '</th>', function (r) {
+              return '<td>' + esc(r.name) + '</td><td class="vq" style="text-align:right">' + esc(vendorQty(r.qty, r.unit, r.vendor, r.name)) + '</td><td>' + (isConsum(r.vendor) ? csmSizeHtml(r.name, r.note) : esc(r.note)) + '</td>';
             });
         }).join('') + '</div>';
       return (part !== 'detail' ? sumPage : '') + (part !== 'sum' ? detailPage : '');
@@ -14453,7 +14477,7 @@
     return Object.keys(by[v] || {}).sort().map(function (dk) {
       var real = fromPage(v, dk);
       return '【' + v + '】' + batchLabel(dk) + '\n' + purchaseTotals(purchaseCache, real.v, real.dk).filter(function (t) { return !t.deleted; })
-        .map(function (t) { var nt = purchaseNotes(purchaseCache, real.v, real.dk, t.name); return t.name + ' ' + fmtTotal(t.qty, t.unit, t.name, true) + (nt ? '（' + nt + '）' : ''); }).join('\n');
+        .map(function (t) { var nt = purchaseNotes(purchaseCache, real.v, real.dk, t.name); if (isConsum(real.v)) nt = csmSizeText(t.name, nt); return t.name + ' ' + fmtTotal(t.qty, t.unit, t.name, true) + (nt ? '（' + nt + '）' : ''); }).join('\n');
     }).join('\n\n');
   }
   // ③ 叫貨單的合計：各班加總，再套用在叫貨單直接改的合計（類型「合計」：這家廠商這個送貨組別這個食材的總量，0 ＝ 不叫）
@@ -14692,7 +14716,8 @@
         var rc = (ov ? 'p-diff' : cls.replace(/^ class="|"$/g, '')) + (pState.seen && pState.seen[seenK] ? ' seen' : '');
         var er = est.by[k], estTd = '<td class="num noprint" style="color:#475467;white-space:nowrap">' + (er === undefined || (er && er.zero) ? '' : er === null ? '<span class="muted small" title="單價表沒有這樣，或單位換不過去">沒單價</span>' : '約 $' + money0(er.amt)) + '</td>';
         return '<tr' + (rc.trim() ? ' class="' + rc.trim() + '"' : '') + ' data-pname="' + esc(t.name) + '"><td>' + esc(t.name) + unitBadges(t, mixed) +
-          (ov ? ' <span class="badge warn noprint" title="直接改過合計，給廠商的是這個數字">已改（各班加總 ' + esc(fmtTotal(t.qty, t.unit, t.name, true)) + '）</span>' : '') + '</td><td class="num">' + (t.need ? esc(fmtTotal(t.need, t.unit, t.name, true)) : '—') + '</td><td class="num vq">' + shown + '</td>' + estTd +
+          (ov ? ' <span class="badge warn noprint" title="直接改過合計，給廠商的是這個數字">已改（各班加總 ' + esc(fmtTotal(t.qty, t.unit, t.name, true)) + '）</span>' : '') + (list[0] && isConsum(list[0].vendor) ? csmSizeHtml(t.name, purchaseNotes(list, list[0].vendor, list[0].group || '', t.name)) : '') +
+          '</td><td class="num">' + (t.need ? esc(fmtTotal(t.need, t.unit, t.name, true)) : '—') + '</td><td class="num vq">' + shown + '</td>' + estTd +
           move.replace('<td class="noprint">', '<td class="noprint" style="white-space:nowrap">' + edit) + '</tr>';
       }).join('') + (list[0] ? '<tr class="noprint pa-row" data-pav="' + esc(list[0].vendor) + '" data-pag="' + esc(list[0].group || '') + '" data-pad="' + esc(list[0].date) + '">' +
         '<td><input type="text" class="pa-name" list="pItems-' + esc(list[0].vendor) + '" autocomplete="off" maxlength="40" placeholder="＋ 補庫存：打食材名稱" title="食材總表沒有的會自動新增" aria-label="補庫存食材名稱"></td>' +
@@ -14758,7 +14783,7 @@
         html += '<h3>' + esc(batchLabel(dk)) + '</h3>' +
           '<div class="tablewrap ptable">' + blockTable(list, '<th style="width:20%">食材</th><th class="num" style="width:9%">老師訂</th><th style="width:10%">實際叫貨</th><th style="width:8%">單位</th><th style="width:12%">備註</th><th class="noprint" style="width:9%"></th>', function (r) {
             var add = r.kind === '補庫存', c = ' class="p-' + pDiff(r) + '"';
-            return '<td' + c + '>' + (add ? '<input class="pname" list="pItems-' + esc(v) + '" value="' + esc(r.name) + '" placeholder="食材名稱">' : esc(r.name)) +
+            return '<td' + c + '>' + (add ? '<input class="pname" list="pItems-' + esc(v) + '" value="' + esc(r.name) + '" placeholder="食材名稱">' : esc(r.name)) + (isConsum(r.vendor) && r.name ? csmSizeHtml(r.name, r.note) : '') +
               (r.flag ? '<div class="pflag noprint">⚠ ' + esc(r.flag) + '</div>' : '') + '</td>' +
               '<td class="num p-' + pDiff(r) + '">' + (add ? '—' : esc(vendorQty(r.need, r.needUnit, r.vendor, r.name, true)) + (r.roundQ != null && Number(r.qty) === r.roundQ ? '<div class="small noprint" style="color:#b45309;white-space:nowrap" title="菜商一支一條算，自動進位成整數">↑ 進位成 ' + r.roundQ + '</div>' : '')) + '</td>' +
               '<td' + c + '><input class="pqty num-input" type="text" autocomplete="off" value="' + esc(r.qty === '' ? '' : String(r.qty)) + '"></td>' +
@@ -17772,7 +17797,7 @@
     var title = '<div style="font-weight:700;font-size:17px">' + esc(x.teacher + ' 的料單：' + x.course) + '</div>';
     var seq = ++lessonSeq, mine = function () { return !$('askBox').classList.contains('hidden') && $('askText').querySelector('[data-lseq="' + seq + '"]'); };
     var shown = ask('', '修改這堂課', { noText: '關閉', html: title + '<div class="msg info" data-lseq="' + seq + '" style="margin-top:10px">⏳ 載入料單中…</div>' });
-    lessonDayOrders(x.date).then(function (list) {
+    lessonDayOrders((x.merged || x).date).then(function (list) {   // 合併在別天那張的，讀那一天的料單
       if (!mine()) return;   // 已經關掉（或換成別的視窗）了
       var orders = list.filter(function (o) { return nos.indexOf(o.orderNo) >= 0; });
       var body = orders.length ? orders.map(function (o) {
@@ -18290,7 +18315,7 @@
       var lx = lb.hasAttribute('data-gextra') ? (gridData.extras || [])[Number(lb.getAttribute('data-gextra'))]
         : gridRows.find(function (y) { return y.row === Number(lb.getAttribute('data-grow')); });
       if (lx) {
-        if ((lx.orders || []).length && lx.date) lessonDayOrders(lx.date).catch(function () {});   // 選單開著時就先讀，按「查看材料清單」馬上出來
+        if ((lx.orders || []).length && lx.date) lessonDayOrders((lx.merged || lx).date).catch(function () {});   // 選單開著時就先讀，按「查看材料清單」馬上出來
         var direct = function () { lb.setAttribute('data-direct', '1'); lb.click(); lb.removeAttribute('data-direct'); };
         gridChoose(lx).then(function (c) {
           if (c === 'edit') direct();
@@ -18487,7 +18512,7 @@
   // 已訂的課：看料單、修改（找自己的訂單；管理者看別的老師的課時用訂單彙整的資料）
   function lessonOrderAct(act, no, x, b) {
     var find = viewingOther()
-      ? lessonDayOrders(x.date).then(function (list) { return list.find(function (o) { return o.orderNo === no; }); })
+      ? lessonDayOrders((x.merged || x).date).then(function (list) { return list.find(function (o) { return o.orderNo === no; }); })
       : ((mineCache || []).some(function (o) { return o.orderNo === no; }) ? Promise.resolve(mineCache.find(function (o) { return o.orderNo === no; }))
         : call('getMyOrders', token, mineDays).then(function (list) { mineCache = list; return list.find(function (o) { return o.orderNo === no; }); }));
     setBusy(b, true, '載入中…');

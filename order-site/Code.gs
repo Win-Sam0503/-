@@ -87,6 +87,140 @@ const SELF_VENDOR = '自備';
 const CONSUM_VENDOR = 'H消耗品';
 // 消耗品一週（看上課日期，星期一～日）全部科別加起來最多訂多少錢；超過就不能送出
 const CONSUM_WEEK_MAX = 2000;
+// 消耗品的包裝、款式、每款尺寸（給廠商看的 Email、LINE 叫貨單用）。不要手改：改 Index.html 的 CONSUM_INFO，再跑 node tools/consum-spec.js write
+/*CONSUM_SPEC*/const CONSUM_SPEC = {
+  '捲口烤杯44mm（紅點）': '4.4×高3.5cm・1條50個',
+  '捲口烤杯50mm（紅點）': '5×高3.9cm・1條50個',
+  '213鋁箔模（蛋塔型）': '口徑7.8×底5×高2.4cm・1包125個',
+  '211鋁箔模': '口徑8×底4.9×高2.1cm・1包100個',
+  '201鋁箔模（小橢圓）': '11×6.5×高1.5cm・1包125個',
+  '555鋁箔模（圓）': '口徑8.8×底5.5×高6.2cm・1包50個',
+  '602鋁箔模（圓）': '口徑15×底12×高4.3cm・1包50個',
+  '231鋁箔模': '長方形 21×11×高5.1cm・1包50個',
+  '4吋鋁紙盤': '直徑約10cm・1包100個',
+  '6吋鋁紙盤': '直徑約15cm・1包100個',
+  '8吋鋁紙盤': '直徑約20cm・1包100個',
+  '烘焙紙杯中 43×27mm': '4.3×高2.7cm・1條100個|白,紅,黃,橘,綠',
+  '烘焙紙杯小 33×23mm': '3.3×高2.3cm・1條100個|白,紅,黃',
+  '烘焙紙杯大 47×37mm': '4.7×高3.7cm・1條100個|白,紅,黃,橘,綠',
+  '烘焙紙杯小（600個）': '3.8×高2.1cm・1條600個|白,紅,黃,桔,綠,棕',
+  '烘焙紙杯中（600個）': '4.7×高3.7cm・1條600個|白,紅,黃,桔,綠,棕',
+  '烘焙紙杯大（600個）': '7.8×高3.1cm・1條600個|白,紅,黃,綠,棕',
+  '牛皮烤盤紙': '42×62cm・1捲20張',
+  '白報紙': '|8K,6K,4K,2K,全開|27×39.5cm,30×39.5cm,39.5×54cm,54.5×79cm,79×109cm',
+  '油紙（捲）': '寬30cm×長8公尺|白色,牛皮色',
+  '牛皮紙（大張）': '全開約79×109cm',
+  '通花紙墊（250張）': '1包250張|4.5吋,5.5吋,6.5吋,7.5吋,8.5吋,9.5吋|直徑約11cm,直徑約14cm,直徑約16.5cm,直徑約19cm,直徑約21.5cm,直徑約24cm',
+  '通花紙墊圓形 8.5吋': '直徑21.5cm・1包40張',
+  'OPP平板紙': '月餅包裝紙・1包250g|14×14,15×15,20×20|14×14cm,15×15cm,20×20cm',
+  '5吋紙盤': '直徑約13cm・1包100個',
+  '5吋蛋糕盤叉組': '直徑約13cm・1包4組',
+  '塑膠蛋糕盒': '1包10個|虎皮蛋糕盒,乳酪蛋糕盒|23.5×14.5×高10cm,24.3×13.3×高8cm',
+  '6K手提野餐盒': '21.5×11.5×高9cm・1包5個',
+  '派對手提盒': '22×7.5×高8cm・含內襯・1包2個',
+  '牛皮船型盒': '7.5×5×高3cm・1包100個',
+  '木皮船 4吋': '11.5×6.5cm・1包50個',
+  '三明治袋': '三角形・1包約130～140個',
+  '耐熱袋（俏媽咪）': '|六兩180個,半斤140個,一斤70個|17×22cm,20×25cm,24×31cm',
+  '耐熱捲袋': '|半斤,1斤,2斤,3斤,5斤,10斤|22×27cm 約950個,24×31cm 約800個,27×38cm 約540個,32×43cm 約390個,36×50cm 約250個,43×60cm 約120個',
+  '背心塑膠袋': '1包約180g|小半斤,半斤,1斤,2斤|寬18＋側13×高34cm,寬21＋側17×高37cm,寬24＋側19×高41cm,寬26＋側21×高45cm 約25個',
+  '背心塑膠袋（大）': '1包約250g|3斤,5斤|寬28＋側20×高49cm 約27個,寬34.5＋側24×高60cm 約16個',
+  '飲料杯袋': '1包約300g|1杯袋,2杯袋,3杯袋|寬11.5＋側8.5×高34cm,寬11.5＋側8.5×高41cm,寬11.5＋側8.5×高49.5cm',
+  '麵包袋（1公斤）': '20×16.5cm・1包約830個',
+  '生吐司袋（白）': '底12×11×高30cm・開窗附鐵絲・1包10個',
+  '12兩吐司袋': '31.5×29.8＋底11cm・1包100個|白,橘',
+  '防油袋（大）': '1包100個|8兩,1斤,漢堡L袋,816|20.5×14.5cm,25.6×15.2cm,18.8×18.8cm,17×18.3cm',
+  '防油袋（小）': '1包100個|6兩,4兩,蛋餅袋,玉米袋,薯條袋,雞排袋|19×12.5cm,17×13.8cm,19.5×12cm,,13.1×10.8cm,17×14.5cm',
+  'PP夾鏈袋': '1包100個|6號12×17cm,7號14×20cm,8號17×24cm,9號20×28cm',
+  '牛皮夾鏈立袋 四兩': '12×20＋底3.5cm・1包50個',
+  '牛皮夾鏈立袋 半斤': '16.5×25＋底4.5cm・正面透明・1包50個',
+  '藍色夾鏈立袋 半斤（20個）': '16×25＋底4.5cm・手提開窗・1包20個',
+  '藍色夾鏈立袋 半斤（50個）': '16×25＋底4.5cm・手提開窗・1包50個',
+  '抱袋小 S4-1': '寬19×高35×側12cm・1包50個',
+  '抱袋大 S7-1': '寬22×高36.5×側12cm・1包50個',
+  '透明自黏袋': '1包100個|9×9cm,11×11cm,12×12cm,13×13cm,14×14cm,17×18cm,26×11cm',
+  '透明自黏袋 7×7cm': '1包100個',
+  '花色自黏袋（保利）': '封口另加3cm・1包100個|貓咪時光,粉色花,蝴蝶結,貓爪混4款,瓶子混3款,小朋友混4款|10×10cm,10×10cm,10×10cm,7×7cm,10×10cm,7×7cm',
+  '小蛋糕自黏袋（楓丹）': '10×10＋封口4cm・1包100個',
+  '小蛋糕自黏袋（漫步香榭）': '10×8＋封口4cm・1包100個',
+  '磨砂餅乾袋（白）': '15×7＋折邊2.8cm・1包100個',
+  '櫻花霧面餅乾袋': '9.5×6.4cm・1包100個',
+  '可愛貓西點袋': '14.7×7.5＋折邊2.5cm・1包50個',
+  '豆塔袋（鐵塔）': '12×6.5＋折邊2.5cm・1包100個|白色,金色',
+  '雪花蛋捲袋': '24×5.5cm・要用封口機・1包100個',
+  '西點袋連底（大）': '25×8.5＋折邊5.1cm・1包100個',
+  '西點袋連底（小）': '21×7.5＋折邊4.8cm・1包100個',
+  '土鳳梨酥棉袋（寬）': '12.5×5cm・1包100個',
+  '土鳳梨酥棉袋（長）': '13×4cm・1包100個',
+  '鳳梨酥棉袋（米蘭花）': '12.5×5cm・1包100個',
+  '鳳梨酥鋁箔袋（金）': '11×8cm・1包100個',
+  '土鳳梨酥盒': '1包5個|盒子可裝10粒,手提紙袋|20.3×10.2×高6cm,寬20.6×側10.3×高20.2cm',
+  '單粒塑膠盒': '底內徑5.5×高4.8cm・1包100個',
+  '蛋黃酥圓盒（單粒）': '6.2×6.2×高3cm・1束50個|黑色,金色',
+  '蛋黃酥方盒中（咖啡色）': '外7.6×7.6×高5cm・內5.5×5.5×高3.9cm・單粒・1條100個',
+  '小香味禮盒組': '15.3×21.3×高6cm・一格7×7.5cm・含提袋',
+  '牛皮手提夾鏈袋（百福）': '|半斤20個,一斤50個|18×28＋底4cm,21×32＋底4cm',
+  '牛軋糖袋（透明）': '9×4cm・1包100個',
+  '牛軋糖袋（貓咪貓爪）': '4.3×10cm・1包100個',
+  '牛軋糖玻璃紙': '12.2×9cm・1包500張',
+  '蛋糕圍邊條': '長72cm・1包10片|高5cm,高6cm',
+  '魔帶（封口鐵絲）': '0.4×10cm・1包1000條|金,銀,紅,綠,藍,紫',
+  '易撕膠帶': '寬1.1cm×12公尺|紅色,白色,綠色',
+  '真珠帶': '長約228公尺（250碼）|單色,雙色',
+  '金蔥條 50cm': '長50cm・1包100條',
+  '防油手套': '1盒100隻（50雙）・一次性、無粉|紫色S,紫色M,紫色L,黑色S,黑色M,黑色L',
+  '手扒雞手套': '1包50雙',
+  '廚房紙巾': '1張22×21.4cm・1袋6捲',
+  '擦手紙': '1張23×21cm・1包150抽',
+  '抽取式衛生紙': '1張18.5×20cm・1包100抽',
+  '濕紙巾': '單片包裝|扁的,圓的|21×15cm,21×19cm',
+  '瓦斯罐（卡式爐）': '1瓶220g・不能裝噴槍',
+  '拋棄式圍裙': '1包6件|成人（橘）,兒童（藍）|90×60cm,64×55cm',
+  '乾燥劑 2g': '1包100個',
+  '櫻葉（裝飾）': '1包200片',
+  '包子饅頭紙 10×10cm': '10×10cm・1包100張',
+  '包子饅頭紙（1000張）': '1包1000張|9×9cm,10×10cm',
+  '防油紙墊（圓形）': '1包200張|6吋,7吋,8吋|直徑19cm,直徑21cm,直徑22cm',
+  '炸物吸油紙': '20×23cm・1包50張',
+  '炸物吸油紙（厚）': '20.3×22.7cm・1包50張',
+  '蛋糕圍邊紙': '7×62cm・6～8吋用・1包50張',
+  '萬用調理紙': '30cm×5m',
+  '五星紙盤': '|7吋10個,9吋6個|直徑約18cm,直徑約23cm',
+  '環保紙盤': '|橢圓4個,9吋5個,10吋4個|26×19.5cm,直徑約23cm,直徑約25cm',
+  '八角紙碗': '約口徑11.5×高4cm・1包100個',
+  '餐巾紙': '1包100張|小,大|打開22×22.5cm,打開32×33.5cm',
+  '免洗湯匙': '長約10cm・單支包裝・1包100支|黑色,透明',
+  '免洗餐匙（厚）': '長15.5cm・1包10支',
+  '免洗餐叉（厚）': '長16cm・1包10支',
+  '點心叉（圈圈叉叉）': '長14cm・1包104支|紫,藍',
+  '彩色果叉': '長9cm・1包80支',
+  '蛋糕刀（單支包裝）': '1包20支|巧克力黑,珍珠白',
+  '餐墊紙': '41.5×28cm・1包100張',
+  '飲料杯套': '口徑9cm紙杯用・1包25個',
+  '月餅提盒 12蛋（花暖日式）': '26×19.5×高6.5cm・附內襯・1組10個',
+  '月餅提盒 12蛋（花暖）': '25.5×19×高5.3cm・附內襯・1組10個',
+  '月餅提盒 6蛋（暮光）': '19×12.5×高6cm・附內襯・1組10個',
+  '月餅提盒 6蛋（玉兔）': '19×12.5×高6cm・附內襯・1組10個',
+  '月餅提盒 6蛋（龜兔）': '22.4×14.8×高5.5cm・一格7.2×7.2cm',
+  '月餅提盒（憶念）': '附內襯・1組10個|6蛋,8蛋,12蛋',
+  '藥膳滷包袋': '|2號8個,3號6個,4號5個,5號4個|8×11.5cm,10.5×13cm,11×16cm,14×21cm',
+  '湯汁吸油布 8吋': '圓形直徑20cm・1包25張',
+  '咖啡濾紙（錐型）': '1～4人・1包100張',
+  '咖啡濾紙（掛耳）': '7.5×8cm・1盒30張',
+  '虹吸壺濾布': '圓形直徑約10cm・1包10片',
+  '酒精燈燈蕊': '虹吸壺酒精燈用・1包10條',
+  '竹籤20公分': '1包約750g'
+};/*END*/
+/** 消耗品給廠商看的規格：款式後面補尺寸，再加包裝（「8K 2包」→「8K（27×39.5cm） 2包」） */
+function consumNote_(name, note) {
+  const f = String(CONSUM_SPEC[name] || '').split('|'), vs = (f[1] || '').split(',').filter(Boolean), sz = (f[2] || '').split(',');
+  const segs = String(note || '').split('；').map(function (t) {
+    t = t.trim();
+    const i = vs.findIndex(function (v) { return t === v || t.indexOf(v + ' ') === 0; });
+    return i >= 0 && sz[i] ? vs[i] + '（' + sz[i] + '）' + t.slice(vs[i].length) : t;
+  }).filter(Boolean);
+  return segs.concat(f[0] ? [f[0]] : []).join('；');
+}
 // 旺來興網站價（每個「單位」多少錢；款式價格不同的寫 款式=價格）。跟 Index.html 的 CONSUM_INFO 同一份，要一起改
 const CONSUM_PRICE = {
   '捲口烤杯44mm（紅點）': '66',
@@ -2717,7 +2851,7 @@ function matchLessons_(list, start, end) {
   const brief = function (x) {
     const k = x.teacher + '|' + x.date + '|' + x.session;
     return { date: x.date, session: x.session, course: x.course, room: x.room, className: x.className, source: x.source,
-      status: st.have[k] ? 'ordered' : st.manual[k] ? 'manual' : st.skip[k] ? 'skipped' : holidayFor_(x.date, x.className, x.course) ? 'holiday' : 'todo' };
+      status: st.have[k] ? 'ordered' : st.manual[k] ? 'manual' : st.skip[k] ? 'skipped' : holidayFor_(x.date, x.className, x.course) ? 'holiday' : mergedOrderOf_(x, st.list) ? 'ordered' : 'todo' };
   };
   list.forEach(function (o) {
     if (isReturn_(o.project)) { o.lesson = null; return; }   // 還料單不對課表
@@ -3469,18 +3603,22 @@ function mailVendorOrder_(vendor, range, out) {
   const by = {}, order = [];
   out.forEach(function (x) {
     if (x['類型'] === '合計' || !(x['叫貨量'] > 0)) return;
-    const g = x['送貨組別'] || '', k = g + '|' + x['食材名稱'] + '|' + x['叫貨單位'];
+    // 消耗品：不同款式（尺寸）各一行，備註補上尺寸、包裝，廠商才知道是哪一種
+    const cs1 = vendor === CONSUM_VENDOR, nt = cs1 ? consumNote_(String(x['食材名稱']).trim(), x['備註']) : String(x['備註'] || '').trim();
+    const g = x['送貨組別'] || '', k = g + '|' + x['食材名稱'] + '|' + x['叫貨單位'] + (cs1 ? '|' + nt : '');
     if (!by[k]) { by[k] = { g: g, name: x['食材名稱'], unit: x['叫貨單位'], qty: 0, notes: [] }; order.push(k); }
     by[k].qty += Number(x['叫貨量']) || 0;
-    const nt = String(x['備註'] || '').trim(); if (nt && by[k].notes.indexOf(nt) < 0) by[k].notes.push(nt);
+    if (nt && by[k].notes.indexOf(nt) < 0) by[k].notes.push(nt);
   });
   out.forEach(function (x) {   // ③ 直接改過的合計：蓋掉各班加總（0 ＝ 不叫）
     if (x['類型'] !== '合計') return;
     const g = x['送貨組別'] || '';
-    order.filter(function (k) { return by[k].g === g && by[k].name === x['食材名稱']; }).forEach(function (k) { by[k].qty = 0; });
+    const old = order.filter(function (k) { return by[k].g === g && by[k].name === x['食材名稱']; }), oldNt = [];
+    old.forEach(function (k) { by[k].qty = 0; by[k].notes.forEach(function (n) { if (oldNt.indexOf(n) < 0) oldNt.push(n); }); });
     const k = g + '|' + x['食材名稱'] + '|' + x['叫貨單位'];
     if (!by[k]) { by[k] = { g: g, name: x['食材名稱'], unit: x['叫貨單位'], qty: 0, notes: [] }; order.push(k); }
     by[k].qty = Number(x['叫貨量']) || 0;
+    if (vendor === CONSUM_VENDOR) by[k].notes = oldNt.length ? oldNt : [consumNote_(String(x['食材名稱']).trim(), '')].filter(Boolean);
   });
   const groups = [];
   order.forEach(function (k) { if (by[k].qty > 0 && groups.indexOf(by[k].g) < 0) groups.push(by[k].g); });
@@ -8914,6 +9052,11 @@ function mergedOrderOf_(x, list) {
     return toks.length >= 2 && mine.some(function (c) { return toks.indexOf(c) >= 0; });
   })[0] || null;
 }
+/** 合併在別天那張的課：{ status:'ordered', merged, orders }；沒有就 null（總課表、我的課、未叫料名單都用這個） */
+function mergedStatus_(x, list) {
+  const m = mergedOrderOf_(x, list);
+  return m ? { status: 'ordered', merged: { orderNo: m.orderNo, date: m.date, project: m.project }, orders: [{ project: m.project + '（合併在 ' + shortDateTw_(parseDate_(m.date)) + ' 那張）', status: m.status, orderNo: m.orderNo }] } : null;
+}
 function lessonsWithStatus_(from, to, teacher, st0) {
   const lessons = lessonsBetween_(from, to, teacher);
   const st = st0 || lessonStatusMaps_(from, to), have = st.have, skip = st.skip, manual = st.manual;
@@ -8933,8 +9076,8 @@ function lessonsWithStatus_(from, to, teacher, st0) {
     x.status = have[k] || manual[k] ? 'ordered' : skip[k] ? 'skipped' : hol ? 'holiday' : nw ? 'skipped' : 'todo';
     // 一張訂單寫了好幾班（例如 12/14 那張寫「109/309/308」，一次叫整週的料）：同一週、同一位老師、班級有對到的其他堂課也算已叫料
     if (x.status === 'todo' && st.list) {
-      const m = mergedOrderOf_(x, st.list);
-      if (m) { x.status = 'ordered'; x.merged = { orderNo: m.orderNo, date: m.date, project: m.project }; x.orders = [{ project: m.project + '（合併在 ' + shortDateTw_(parseDate_(m.date)) + ' 那張）', status: m.status, orderNo: m.orderNo }]; }
+      const m = mergedStatus_(x, st.list);
+      if (m) Object.assign(x, m);
     }
     if (x.status === 'skipped' && typeof skip[k] === 'string') x.skipNote = skip[k];
     if (nw) { x.skipNote = '不用叫料的課（' + nw + '）'; x.autoSkip = true; }
@@ -9441,7 +9584,7 @@ function adminGetSchedule0_(token, weekOf) {
     const hol = holidayFor_(date, className, course);
     const nw = noOrderWordOf_(course, room);   // 餐服、烘焙概論…不用叫料
     const r = st.have[k] ? { status: 'ordered', orders: st.have[k] } : st.manual[k] ? { status: 'ordered', manual: st.manual[k] } : st.skip[k] ? { status: 'skipped' } : hol ? { status: 'holiday', holiday: hol } :
-      nw ? { status: 'skipped', autoSkip: nw } : { status: 'todo' };
+      nw ? { status: 'skipped', autoSkip: nw } : mergedStatus_({ teacher: teacher, date: date, session: session, className: className }, st.list) || { status: 'todo' };   // 一張訂單寫好幾班（109/309/308）：同週別天的課也算已叫料
     if (st.manual[k] || st.skip[k]) r.marked = true;   // 有手動標記（可以改回自動）
     return r;
   };
@@ -9454,6 +9597,7 @@ function adminGetSchedule0_(token, weekOf) {
     x.status = r.status;
     x.autoSkip = r.autoSkip || '';
     x.orders = r.orders || [];
+    x.merged = r.merged || null;
     x.manual = r.manual || null;
     x.marked = !!r.marked;
     x.holiday = r.holiday || '';
@@ -9466,7 +9610,7 @@ function adminGetSchedule0_(token, weekOf) {
     if (x.stopped && r.status === 'todo') { r.status = 'skipped'; r.autoSkip = x.moveWhy + '停課'; }
     if (x.moved && x.room === PLAIN_ROOM && r.status === 'todo') { r.status = 'skipped'; r.autoSkip = '改在普通教室'; }
     return { source: x.source, autoSkip: r.autoSkip || '', teacher: x.teacher, weekday: '一二三四五'.charAt(dates.indexOf(x.date)), session: x.session, course: x.course,
-      className: x.className, room: x.room, status: r.status, orders: r.orders || [], noAccount: !!x.teacher && !accounts[x.teacher],
+      className: x.className, room: x.room, status: r.status, orders: r.orders || [], merged: r.merged || null, noAccount: !!x.teacher && !accounts[x.teacher],
       manual: r.manual || null, marked: !!r.marked, date: x.date, holiday: r.holiday || '', mvTo: x.moved ? x.room : '', mvWhy: x.moveWhy || '', mvFrom: x.roomFrom || '',
       kind: x.source === '自訂' && x.session === '晚上' ? '夜間部' : '日間部' };
   });
@@ -11311,11 +11455,12 @@ function linePurchaseMsgs_(d) {
   if (!rows.length) return [Object.assign({ type: 'text', text: shortDateTw_(d) + ' 沒有要送貨的叫貨單（或還沒產生／還沒確定）。' }, { quickReply: qr })];
   const by = {}, order = [];
   rows.forEach(function (r) {
-    const v = String(r['廠商'] || '').trim(), k = String(r['食材名稱'] || '').trim() + '|' + String(r['叫貨單位'] || '').trim();
+    const v = String(r['廠商'] || '').trim(), nm = String(r['食材名稱'] || '').trim();
+    const nt = v === CONSUM_VENDOR ? consumNote_(nm, r['備註']) : String(r['備註'] || '').trim();   // 備註一起給廠商看（例如 6 公分長）；消耗品補上尺寸，每一種尺寸各一行
+    const k = nm + '|' + String(r['叫貨單位'] || '').trim() + (v === CONSUM_VENDOR ? '|' + nt : '');
     const g = by[v] = by[v] || (order.push(v), { items: {}, keys: [], draft: false, groups: {}, notes: {} });
     if (!g.items[k]) { g.items[k] = 0; g.keys.push(k); }
     g.items[k] += Number(r['叫貨量']) || 0;
-    const nt = String(r['備註'] || '').trim();   // 備註一起給廠商看（例如 6 公分長）
     if (nt) { const a = g.notes[k] = g.notes[k] || []; if (a.indexOf(nt) < 0) a.push(nt); }
     if (/草稿/.test(String(r['狀態'] || ''))) g.draft = true;
     if (String(r['送貨組別'] || '').trim()) g.groups[String(r['送貨組別']).trim()] = true;
