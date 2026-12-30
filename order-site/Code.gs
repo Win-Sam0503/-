@@ -13146,6 +13146,9 @@ function adminClearSheetCache(token) {
   const c = CacheService.getScriptCache();
   // 連食材總表、自備食材、管理者名單、教學影片清單一起清（登入狀態不動，不會把大家登出）
   c.removeAll(TBL_CACHE_SHEETS_.map(function (n) { return 'tbl:' + n + ':n'; }).concat([BOOT_CACHE_KEY, 'unitHist:v1', 'items:n', 'selfIds', 'extraAdmins', 'helpVideos']));
+  // 訂單、叫貨紀錄…平常從 Supabase 那份讀，直接在試算表改的它不知道：標成「剛改過」，馬上改讀試算表、等下一次同步
+  BOOT_SHEETS.concat(['訂單總表', '叫貨紀錄', '列印紀錄', '訂單異常', '課表', '老師課表', '不用訂貨']).forEach(function (n, i, all) { if (all.indexOf(n) === i) mirrorDirty_(n); });
+  dataBump_();
   return TBL_CACHE_SHEETS_.length;
 }
 

@@ -2447,7 +2447,7 @@
         </details>
       <div class="panel noprint" id="scPanel"><div id="scBox"></div><div id="scMsg"></div></div>
       <div class="panel noprint" id="blPanel"><div id="blBox"></div></div>
-      <div class="panel noprint" id="cachePanel"><div style="line-height:1.8">直接在試算表改了課表、單位換算、放假日…，網站最慢 5 分鐘才會讀到。<br>按下面的按鈕，馬上讀新的。</div><button type="button" class="btn" id="sfCache" style="margin-top:10px">🔄 重新讀取試算表</button></div>
+      <div class="panel noprint" id="cachePanel"><div style="line-height:1.8">直接在試算表改了課表、食材、訂單、放假日…，網站要過一陣子才會讀到。<br>按下面的按鈕，再把網頁關掉重開，馬上就是新的。</div><button type="button" class="btn" id="sfCache" style="margin-top:10px">🔄 重新讀取試算表</button></div>
       <div class="panel noprint" id="autoPanel">
         <div class="st-act"><button type="button" class="btn ghost small" id="aReload">重新整理</button></div>
         <div id="autoStatus" class="small" style="line-height:1.9"></div>
@@ -19416,7 +19416,7 @@
     home.addEventListener('input', function (e) { if (e.target.id === 'stQ') { q = e.target.value; out(); } });
     $('sfCache').addEventListener('click', function () {
       var cb = this; setBusy(cb, true, '…');
-      call('adminClearSheetCache', token).then(function () { setBusy(cb, false); toast('好了，網站會重新讀試算表（課表、單位換算、放假日…）。'); }).catch(function (er) { setBusy(cb, false); notice(er.message); });
+      call('adminClearSheetCache', token).then(function () { setBusy(cb, false); toast('好了。把網頁關掉再打開，就會看到新的（食材、訂單、課表…）。'); }).catch(function (er) { setBusy(cb, false); notice(er.message); });
     });
     // 🖥 我的螢幕：一台一張卡 → 改內容（勾哪幾頁、停幾秒、順序、老師送料單時跳出來）
     var SCN = { st: '🏫 使用狀態', week: '📅 總課表', todo: '📝 待辦事項', ann: '📢 公告', live: '📡 四格畫面', lights: '🚦 警示燈' }, SCD = { st: 30, week: 30, todo: 20, ann: 15, live: 30, lights: 30 }, scD = null, scE = null;
