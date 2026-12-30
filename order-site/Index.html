@@ -1083,9 +1083,10 @@
   .vedit .ptable table { table-layout: fixed; width: 100%; min-width: 720px; }
   .vedit .ptot-wrap { overflow-x: auto; }
   .vedit .ptot { width: auto; min-width: min(360px, 100%); margin: 4px 0 8px; }
-  .vedit .ptot .tin { display: inline-flex; gap: 4px; align-items: center; }
+  .vedit .ptot .tin { display: inline-flex; gap: 4px; align-items: center; vertical-align: middle; }
   .vedit .ptot .tin input { width: 70px; padding: 4px 6px; text-align: right; }
   .vedit .ptot .tin input.tu { width: 64px; text-align: left; }
+  .vedit .ptot .ppack { vertical-align: middle; margin-left: 6px; padding: 5px 9px; border: 1px solid #f59e0b; border-radius: 8px; background: #fffbeb; color: #b45309; font: inherit; font-size: 13px; font-weight: 700; white-space: nowrap; cursor: pointer; }
   @media screen and (max-width: 700px) {   /* 手機：食材欄不要一字一行、補庫存那格要點得到；說明不要擠成細長條 */
     .vedit .ptot tr > :first-child { min-width: 112px; }
     .vedit .ptot .pa-name { width: 100%; min-width: 96px; box-sizing: border-box; }
@@ -13168,11 +13169,11 @@
     var btn = this;
     setBusy(btn, true, '產生中…');
     msg('vendorMsg', 'info', '載入中…');
-    $('vendorSheets').innerHTML = '';
-    $('vPrint').disabled = $('vPdf').disabled = true;
     if (pState && Object.keys(pState.dirty).some(function (k) { return pState.dirty[k]; }) &&
         !safeConfirm('訂貨單有修改還沒儲存，重新產生會不見。確定要繼續？')) { setBusy(btn, false); msg('vendorMsg', '', ''); return; }
     pState = null;
+    $('vendorSheets').innerHTML = '';   // 問過了才清空，按取消時畫面還在
+    $('vPrint').disabled = $('vPdf').disabled = true;
     var kind = $('vKind').value, only = $('vVendor').value;
     var fetch = kind === 'deduct' || kind === 'labels' ? Promise.all([call('adminGetOrders', token, from, to, true)])
       : kind === 'pickup' ? Promise.all([call('adminGetOrders', token, from, to, true), call('adminGetPickups', token, from, to)])
@@ -14667,9 +14668,6 @@
     return out;
   }
   // 某一天的合計表（老師訂 → 實際叫貨），改數量時即時重算
-  // 食材總表上這樣食材原本的廠商（看飲調課的乾貨是不是被自動改成五洲）
-  var catVendorMap = null;
-  function catVendorOf(name) { if (!catVendorMap) { catVendorMap = {}; (data.items || []).forEach(function (it) { catVendorMap[it.name] = it.vendor || ''; }); } return catVendorMap[name] || ''; }
   function pTotalsHtml(list) {
     var need = sumLines(list, 'need', 'needUnit', true), act = sumLines(list, 'qty', 'unit', true), m = {}, keys = [];
     need.forEach(function (t) { var k = t.name + '|' + t.unit; m[k] = { name: t.name, unit: t.unit, need: t.qty, qty: 0 }; keys.push(k); });
@@ -14687,14 +14685,12 @@
         var iv = ov ? { q: ov.qty, u: ov.unit } : totInput(t.qty, t.unit);
         shown = '<span class="print-only">' + shown + '</span><span class="tin noprint"><input type="text" class="tq" data-tq="' + esc(t.name) + '" autocomplete="off" value="' + esc(String(iv.q)) + '" aria-label="' + esc(t.name) + ' 實際叫貨合計">' +
           '<input type="text" class="tu unit-input" data-free="1" maxlength="10" autocomplete="off" value="' + esc(iv.u) + '" aria-label="' + esc(t.name) + ' 單位"></span>' +
-          (function (cv) { return (isEgg(t.name) || isLiquidEgg(t.name) || isButter(t.name)) && /籃|罐|箱/.test(cv) ? '<span class="small noprint" style="color:#b45309;margin-left:6px;white-space:nowrap">＝ ' + esc(cv) + '</span>' : ''; })(fmtTotal(Number(iv.q) || 0, iv.u, t.name, true));
+          packBtn(t.name, iv.q, iv.u);
         var edit = ov ? '<button type="button" class="btn ghost small noprint" data-povrreset="' + esc(t.name) + '">恢復</button>' : '';
         var seenK = list[0] ? list[0].vendor + '|' + (list[0].group || '') + '|' + t.name : '';
         var rc = (ov ? 'p-diff' : cls.replace(/^ class="|"$/g, '')) + (pState.seen && pState.seen[seenK] ? ' seen' : '');
-        var dryMoved = list[0] && list[0].vendor === 'F飲調' && /^E/.test(catVendorOf(t.name));
         var er = est.by[k], estTd = '<td class="num noprint" style="color:#475467;white-space:nowrap">' + (er === undefined || (er && er.zero) ? '' : er === null ? '<span class="muted small" title="單價表沒有這樣，或單位換不過去">沒單價</span>' : '約 $' + money0(er.amt)) + '</td>';
         return '<tr' + (rc.trim() ? ' class="' + rc.trim() + '"' : '') + ' data-pname="' + esc(t.name) + '"><td>' + esc(t.name) + unitBadges(t, mixed) +
-          (dryMoved ? ' <span class="badge noprint" style="background:#ecfeff;color:#0e7490" title="食材總表是 ' + esc(catVendorOf(t.name)) + '，飲調課自動改跟五洲叫。五洲沒賣的話按右邊「全部換廠商」換回旺來興，系統會記住，以後這樣就不再改五洲">🧋 飲調乾貨改五洲・五洲沒賣請按「全部換廠商」換回</span>' : '') +
           (ov ? ' <span class="badge warn noprint" title="直接改過合計，給廠商的是這個數字">已改（各班加總 ' + esc(fmtTotal(t.qty, t.unit, t.name, true)) + '）</span>' : '') + '</td><td class="num">' + (t.need ? esc(fmtTotal(t.need, t.unit, t.name, true)) : '—') + '</td><td class="num vq">' + shown + '</td>' + estTd +
           move.replace('<td class="noprint">', '<td class="noprint" style="white-space:nowrap">' + edit) + '</tr>';
       }).join('') + (list[0] ? '<tr class="noprint pa-row" data-pav="' + esc(list[0].vendor) + '" data-pag="' + esc(list[0].group || '') + '" data-pad="' + esc(list[0].date) + '">' +
@@ -14703,6 +14699,17 @@
         '<td class="num"><span class="tin"><input type="text" class="pa-qty" autocomplete="off" placeholder="數量" aria-label="補庫存數量"><input type="text" class="pa-unit unit-input" data-free="1" maxlength="10" autocomplete="off" placeholder="單位" aria-label="補庫存單位"></span></td>' +
         '<td class="noprint"></td><td><button type="button" class="btn small" data-paddinline>＋ 加入</button></td></tr>' : '') +
         '<tr class="noprint"><td colspan="3" style="text-align:right;font-weight:700">這段估計</td><td class="num" style="font-weight:700;white-space:nowrap">約 $' + money0(est.sum) + '</td><td class="small muted">' + (est.miss ? est.miss + ' 樣沒單價' : '') + '</td></tr></tbody></table>';
+  }
+  // 廠商用籃、罐、箱賣的（雞蛋、蛋液、人造奶油）：格子旁邊橘色「＝ 23 罐」，點一下就把數量、單位換成那個
+  function packText(name, q, u) {
+    if (!(isEgg(name) || isLiquidEgg(name) || isButter(name))) return '';
+    var n = normNum(q), cv = Number(n) > 0 ? fmtTotal(Number(n), validUnit(u) || String(u || '').trim(), name, true) : '';
+    return /^\d+ [籃罐箱]$/.test(cv) && cv !== fmtQty(Number(n)) + ' ' + String(u || '').trim() ? cv : '';
+  }
+  function packBtn(name, q, u) {
+    if (!(isEgg(name) || isLiquidEgg(name) || isButter(name))) return '';
+    var cv = packText(name, q, u);
+    return '<button type="button" class="ppack noprint' + (cv ? '' : ' hidden') + '" data-ppack title="點一下，數量和單位直接換成這個">' + (cv ? '＝ ' + esc(cv) : '') + '</button>';
   }
   // 合計格子的預設值：兩換成斤、克取整數
   function totInput(q, u) {
@@ -14931,6 +14938,30 @@
     }, 0);
   });
 
+  // 橘色「＝ 23 罐」：打字時跟著算，點一下就換過去
+  $('vendorSheets').addEventListener('input', function (e) {
+    var inp = e.target.closest && e.target.closest('.vedit .ptot .tq, .vedit .ptot .tu'), tr = inp && inp.closest('tr[data-pname]'), b = tr && tr.querySelector('[data-ppack]');
+    if (!b) return;
+    var cv = packText(tr.getAttribute('data-pname'), tr.querySelector('.tq').value, tr.querySelector('.tu').value);
+    b.textContent = cv ? '＝ ' + cv : ''; b.classList.toggle('hidden', !cv);
+  });
+  // 按下去先不要讓正在打的格子失去焦點：不然表格馬上重畫，這顆按鈕被換掉，點了沒反應
+  $('vendorSheets').addEventListener('mousedown', function (e) { if (e.target.closest && e.target.closest('[data-ppack]')) e.preventDefault(); });
+  $('vendorSheets').addEventListener('click', function (e) {
+    var b = pState && e.target.closest && e.target.closest('[data-ppack]'); if (!b) return;
+    var tr = b.closest('tr[data-pname]'), name = tr.getAttribute('data-pname'), day = b.closest('.ptot-wrap').getAttribute('data-pday').split('|');
+    var m = packText(name, tr.querySelector('.tq').value, tr.querySelector('.tu').value).split(' ');
+    if (m.length !== 2) return;
+    // 別的格子打到一半：先存起來，不然重畫就不見了
+    var a = document.activeElement, o = a && a.closest && a.closest('.vedit .ptot .tq, .vedit .ptot .tu'), ow = o && o.closest('tr') !== tr && o.closest('.ptot-wrap');
+    if (ow) { if (pTotCommit(o) === false) return; }
+    tr.querySelector('.tq').value = m[0]; tr.querySelector('.tu').value = m[1];
+    if (pTotCommit(tr.querySelector('.tq')) === false) return;
+    if (ow && ow.getAttribute('data-pday') !== day.join('|')) { var od = ow.getAttribute('data-pday').split('|'); pRefresh({ vendor: od[0], group: od.slice(1).join('|') }); }
+    pRefresh({ vendor: day[0], group: day.slice(1).join('|') });
+    toast('「' + name + '」改成 ' + m.join(' ') + '，記得按儲存或確定叫貨。');
+  });
+
   function vBox(v, attr) { return Array.prototype.filter.call($('vendorSheets').querySelectorAll('[' + attr + ']'), function (el) { return el.getAttribute(attr) === v; })[0]; }
   function pRefresh(r) {
     var box = vBox(r.vendor + '|' + (r.group || ''), 'data-pday');
@@ -15030,7 +15061,7 @@
     var it = data.items.filter(function (x) { return x.name === name && x.vendor === v; })[0] || data.items.filter(function (x) { return x.name === name || (x.alias && (' ' + x.alias + ' ').replace(/[、,，]/g, ' ').indexOf(' ' + name + ' ') >= 0); })[0];
     var made = it ? Promise.resolve(it) : call('adminAddItem', token, { name: name, vendor: v, unit: unit || '', dept: '通用' }).then(function (ni) {
       ni = Object.assign({ name: name, vendor: v, unit: unit || '', dept: '通用' }, ni || {});
-      data.items.push(ni); if (typeof itemById === 'object' && ni.id) itemById[ni.id] = ni; catVendorMap = null;
+      data.items.push(ni); if (typeof itemById === 'object' && ni.id) itemById[ni.id] = ni;
       toast('「' + name + '」是新食材，已加進食材總表（' + v + '）。');
       return ni;
     });
@@ -15215,7 +15246,7 @@
         chain = chain.then(function () {
           if (data.items.some(function (x) { return x.name === r.name; })) return;
           return call('adminAddItem', token, { name: r.name, vendor: r.vendor, unit: r.unit || '', dept: '通用' }).then(function (ni) {
-            ni = Object.assign({ name: r.name, vendor: r.vendor, unit: r.unit || '', dept: '通用' }, ni || {}); data.items.push(ni); catVendorMap = null;
+            ni = Object.assign({ name: r.name, vendor: r.vendor, unit: r.unit || '', dept: '通用' }, ni || {}); data.items.push(ni);
           });
         });
       });
